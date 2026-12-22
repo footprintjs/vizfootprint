@@ -90,7 +90,7 @@ export function assemble(input: Assembly): Dashboard {
   const keys: Record<string, string> = Object.fromEntries(Object.entries(def.data).flatMap(([t, d]) => (d.key !== undefined ? [[t, d.key]] : [])));
   // WHY: the materialized-links precedent — the default `kind` is written onto the runtime, not back into the def,
   // so a reader never re-derives it and the def stays byte-identical to what was declared
-  const relations: RelationEdge[] = (def.relations ?? []).map((r) => ({ from: { ...r.from }, to: { ...r.to }, kind: r.kind ?? DEFAULT_RELATION_KIND, ...(r.label !== undefined ? { label: r.label } : {}) }));
+  const relations: RelationEdge[] = (def.relations ?? []).map((r) => ({ from: { ...r.from }, to: { ...r.to }, kind: r.kind ?? DEFAULT_RELATION_KIND, ...(r.label !== undefined ? { label: r.label } : {}), ...(r.end !== undefined ? { end: r.end } : {}) }));
   const defaultTable = def.defaultTable ?? tables[0]!;
 
   // ── promote declared analyses (L3) ──

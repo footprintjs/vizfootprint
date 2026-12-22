@@ -1,7 +1,38 @@
 import { DISPATCH_VERBS } from '../../def/index.js';
 import { OPTIONAL_INTENT } from './schemas.js';
 
-export const DISPATCH_SCHEMA = {
+const WALK_START =
+  'NEIGHBOURHOOD select only, and OPTIONAL — WHICH walk to run from the seed. Omit it for the ' +
+  'default, one hop of "ego". ';
+const EGO_AND_PATH =
+  'derivation: "ego" (the seed and everything within hops of it), "path" (the nodes IN ORDER from the seed to to — a ' +
+  'shortest path) ';
+const WALK_HOPS = 'hops: 1 or 2, and only with "ego" — past two hops an ego set is most of any real graph (a policy), ';
+const WALK_END =
+  'to: the node a "path" runs to ' +
+  '— required there, refused elsewhere; to equal to the seed is the trivial path, and a to nothing ' +
+  'joins to the seed records hops: null with just those two nodes (the honest "no path"). A walk ' +
+  'whose answer would hold more nodes than a commit records is refused with the count and a remedy.';
+
+const UNDIRECTED_WALKS =
+  WALK_START + 'Every walk is UNDIRECTED (either end joins). ' + EGO_AND_PATH +
+  'or "component" (everything the seed can reach, however far). ' + WALK_HOPS +
+  'and a path and a component ANSWER their own distance rather than being told one. ' + WALK_END;
+
+/** The same words, and the two walks that follow the edges: which way each goes, what it needs, and that one step needs no walk. */
+const WITH_DIRECTED_WALKS =
+  WALK_START + '"ego", "path" and "component" are UNDIRECTED (either end joins). ' + EGO_AND_PATH +
+  'or "component" (everything joined to the seed, however far, whichever way the edges point). Two walks follow the edges ' +
+  'from source to target: "upstream" (everything that leads to the seed, however far) and "downstream" (everything the seed ' +
+  'leads to, however far). They run only on edges whose two entries in whats_here.relations carry end: "source" and ' +
+  'end: "target", which also say which column is which. For ONE step along the edges use no walk: a point select of the node on the ' +
+  'target column keeps the edges that lead straight to it, and on the source column the edges that leave it. ' + WALK_HOPS +
+  'and every other walk ANSWERS its own distance rather than being told one. ' + WALK_END;
+
+const walkDescription = (directedWalks: boolean): string => (directedWalks ? WITH_DIRECTED_WALKS : UNDIRECTED_WALKS);
+
+/** The input schema of `dispatch`. `directedWalks` moves the words of `walk` and nothing else. */
+export const dispatchSchema = (directedWalks: boolean) => ({
   type: 'object',
   properties: {
     verb: { type: 'string', enum: [...DISPATCH_VERBS], description: 'The semantic verb.' },
@@ -35,16 +66,7 @@ export const DISPATCH_SCHEMA = {
     },
     walk: {
       type: 'object',
-      description:
-        'NEIGHBOURHOOD select only, and OPTIONAL — WHICH walk to run from the seed. Omit it for the ' +
-        'default, one hop of "ego". Every walk is UNDIRECTED (either end joins). derivation: "ego" (the ' +
-        'seed and everything within hops of it), "path" (the nodes IN ORDER from the seed to to — a ' +
-        'shortest path) or "component" (everything the seed can reach, however far). hops: 1 or 2, and ' +
-        'only with "ego" — past two hops an ego set is most of any real graph (a policy), and a path and ' +
-        'a component ANSWER their own distance rather than being told one. to: the node a "path" runs to ' +
-        '— required there, refused elsewhere; to equal to the seed is the trivial path, and a to nothing ' +
-        'joins to the seed records hops: null with just those two nodes (the honest "no path"). A walk ' +
-        'whose answer would hold more nodes than a commit records is refused with the count and a remedy.',
+      description: walkDescription(directedWalks),
     },
     values: {
       type: ['array', 'null'],
@@ -147,4 +169,7 @@ export const DISPATCH_SCHEMA = {
   },
   required: ['verb'],
   additionalProperties: false,
-} as const;
+} as const);
+
+/** The schema over a dashboard that declares no direction. */
+export const DISPATCH_SCHEMA = dispatchSchema(false);

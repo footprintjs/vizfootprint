@@ -2,17 +2,17 @@ import { chartKindsDescriptor } from '../chartKinds/catalog.js';
 import type { VizTool } from '../port.js';
 import { createToolNameMap, type VizToolNameStyle } from '../toolNames.js';
 import { selectionHistoryDescriptor } from '../selectionChanges.js';
-import { WHATS_HERE_DESCRIPTION, DISPATCH_DESCRIPTION, DECLARE_ANALYSIS_DESCRIPTION, WHY_DESCRIPTION, FORK_DESCRIPTION, BOOKMARK_DESCRIPTION, PATHS_DESCRIPTION, COMPARE_DESCRIPTION, PROPOSE_CHART_DESCRIPTION } from './descriptions.js';
+import { WHATS_HERE_DESCRIPTION, dispatchDescription, DECLARE_ANALYSIS_DESCRIPTION, WHY_DESCRIPTION, FORK_DESCRIPTION, BOOKMARK_DESCRIPTION, PATHS_DESCRIPTION, COMPARE_DESCRIPTION, PROPOSE_CHART_DESCRIPTION } from './descriptions.js';
 import { DECLARE_ANALYSIS_SCHEMA, WHY_SCHEMA, FORK_SCHEMA, BOOKMARK_SCHEMA, PATHS_SCHEMA, COMPARE_SCHEMA, PROPOSE_CHART_SCHEMA, WHATS_HERE_SCHEMA } from './schemas.js';
-import { DISPATCH_SCHEMA } from './dispatchSchema.js';
+import { dispatchSchema } from './dispatchSchema.js';
 import { gestureDescriptors, type VizGestureTool } from '../gestures/menu.js';
 import { withMeaningsDescriptions } from '../declaredActs/descriptions.js';
 import { withAttentionDescription } from '../attention/description.js';
 import { NOTE_TOOL } from '../note/menu.js';
 
-const baseDescriptors: readonly VizTool[] = [
+const baseDescriptors = (directedWalks: boolean): readonly VizTool[] => [
   { name: 'whats_here', description: WHATS_HERE_DESCRIPTION, inputSchema: WHATS_HERE_SCHEMA },
-  { name: 'dispatch', description: DISPATCH_DESCRIPTION, inputSchema: DISPATCH_SCHEMA },
+  { name: 'dispatch', description: dispatchDescription(directedWalks), inputSchema: dispatchSchema(directedWalks) },
   { name: 'declare_analysis', description: DECLARE_ANALYSIS_DESCRIPTION, inputSchema: DECLARE_ANALYSIS_SCHEMA },
   { name: 'why', description: WHY_DESCRIPTION, inputSchema: WHY_SCHEMA },
   { name: 'fork', description: FORK_DESCRIPTION, inputSchema: FORK_SCHEMA },
@@ -21,7 +21,6 @@ const baseDescriptors: readonly VizTool[] = [
   { name: 'compare', description: COMPARE_DESCRIPTION, inputSchema: COMPARE_SCHEMA },
   { name: 'propose_chart', description: PROPOSE_CHART_DESCRIPTION, inputSchema: PROPOSE_CHART_SCHEMA },
 ];
-const historyDescriptors = [...baseDescriptors, selectionHistoryDescriptor('selection_changes')];
 
 export interface VizDescriptorOptions {
   namespace?: string;
@@ -38,10 +37,13 @@ export interface VizDescriptorOptions {
   attention?: boolean;
   /** Include `note`, which writes a finding into the dashboard's notes, after every other tool but the gesture tools. */
   notes?: boolean;
+  /** Offer the walks "upstream" and "downstream", as a port does over a dashboard whose relations declare `end`. */
+  directedWalks?: boolean;
 }
 
-function descriptorSet(options: Pick<VizDescriptorOptions, 'selectionHistory' | 'chartKinds' | 'gestures' | 'meanings' | 'attention' | 'notes'>): readonly VizTool[] {
-  const tools = options.selectionHistory ? historyDescriptors : baseDescriptors;
+function descriptorSet(options: Pick<VizDescriptorOptions, 'selectionHistory' | 'chartKinds' | 'gestures' | 'meanings' | 'attention' | 'notes' | 'directedWalks'>): readonly VizTool[] {
+  const base = baseDescriptors(options.directedWalks === true);
+  const tools = options.selectionHistory ? [...base, selectionHistoryDescriptor('selection_changes')] : base;
   const withKinds = options.chartKinds ? [...tools, chartKindsDescriptor] : tools;
   // the meanings add words to the base tools' descriptions only; the gesture tools come after, untouched
   const meant = options.meanings ? withMeaningsDescriptions(withKinds) : withKinds;

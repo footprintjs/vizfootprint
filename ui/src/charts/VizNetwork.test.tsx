@@ -641,6 +641,20 @@ describe('the walk QUESTION (protocol 1.4) — two hops, a component, and the tw
     expect(whole.emit).toHaveBeenCalledWith({ rawValue: 'flu', encoding: { kind: 'neighbourhood', field: 'source', walk: { derivation: 'component' } } });
   });
 
+  it('the two walks that follow the edges ride out by name, and every sentence says which way they go', () => {
+    const cases = [['upstream', 'everything that leads to it'], ['downstream', 'everything it leads to']] as const;
+    for (const [derivation, words] of cases) {
+      const door = walkDoor();
+      const { container } = renderNet({ walk: { ...door.walk, question: { derivation } }, selection: walkedAs({ seed: 'flu', derivation, hops: 2, ids: ['flu', 'cold', 'strep'] }) });
+      expect(nodeAt(container, 'cold').querySelector('title')!.textContent).toContain(`alt-click for ${words}`);
+      expect(nodeAt(container, 'flu').querySelector('title')!.textContent).toContain(`alt-click to clear ${words}`);
+      expect(container.querySelector('desc')!.textContent).toContain(`to select ${words}`);
+      fireEvent.click(nodeAt(container, 'cold'), { altKey: true });
+      expect(door.emit).toHaveBeenCalledWith({ rawValue: 'cold', encoding: { kind: 'neighbourhood', field: 'source', walk: { derivation } } });
+      cleanup();
+    }
+  });
+
   it('the PATH takes two clicks: the first lands the seed\'s own neighbourhood, the second asks for the path', () => {
     const { walk, emit } = walkDoor();
     const question = { derivation: 'path' } as const;

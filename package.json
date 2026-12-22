@@ -432,6 +432,7 @@
     "examples/measure-data.mjs",
     "examples/selection-history.mjs",
     "examples/nearby.mjs",
+    "examples/directed-network.mjs",
     "examples/conversation.mjs",
     "examples/dense.mjs",
     "examples/execution.mjs",

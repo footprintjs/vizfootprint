@@ -279,8 +279,8 @@ describe('a walk over nodes that are dates', () => {
   const day = (n: number) => new Date(Date.UTC(2026, 2, n));
   // every row holds its own Date objects, as rows read from a file do
   const TIES = [[1, 2], [2, 3], [5, 6]].map(([from, to]) => ({ from: day(from!), to: day(to!) }));
-  const ids = (seed: unknown, walk = {}, rows: readonly Row[] = TIES) => {
-    const out = walkNeighbourhood(rows, ['from', 'to'], { seed, ...walk });
+  const ids = (seed: unknown, walk = {}, rows: readonly Row[] = TIES, directed?: readonly [string, string]) => {
+    const out = walkNeighbourhood(rows, ['from', 'to'], { seed, ...walk }, directed);
     if (!out.ok) throw new Error(out.rejected);
     return out.body;
   };
@@ -292,6 +292,15 @@ describe('a walk over nodes that are dates', () => {
     }
     expect(ids(day(1), { derivation: 'path', to: '2026-03-03' })).toEqual({ seed: day(1), derivation: 'path', hops: 2, to: '2026-03-03', ids: [day(1), day(2), day(3)] });
     expect(ids(day(9)).ids).toEqual([day(9)]);
+  });
+
+  it('follows the edges both ways where a direction is declared', () => {
+    for (const seed of [day(2), '2026-03-02']) {
+      expect(ids(seed, { derivation: 'downstream' }, TIES, ['from', 'to'])).toEqual({ seed, derivation: 'downstream', hops: 1, ids: [day(2), day(3)] });
+      expect(ids(seed, { derivation: 'upstream' }, TIES, ['from', 'to'])).toEqual({ seed, derivation: 'upstream', hops: 1, ids: [day(2), day(1)] });
+      expect(ids(seed, { derivation: 'upstream' }, TIES, ['to', 'from']).ids).toEqual([day(2), day(3)]); // the edge points the other way
+    }
+    expect(ids(day(1), { derivation: 'downstream' }, TIES, ['from', 'to'])).toMatchObject({ hops: 2, ids: [day(1), day(2), day(3)] });
   });
 
   it('gives an invalid date no node, and leaves a text endpoint as text', () => {

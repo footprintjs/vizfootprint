@@ -462,7 +462,7 @@ relations: [
 ],
 ```
 
-Seven laws. The door does not judge them in this order: per end it first asks that the table is declared (law 3) and only then judges the column on it (law 2) or the key it points at (law 1); self-join and repeat (law 3) and `kind` / `label` (law 4) come last; law 5 is a runtime fact, not a door law.
+Eight laws. The door does not judge them in this order: per end it first asks that the table is declared (law 3) and only then judges the column on it (law 2) or the key it points at (law 1); self-join and repeat (law 3) and `kind` / `label` (law 4) come last, and the direction of an edge (law 8) is judged once every relation stands on its own; law 5 is a runtime fact, not a door law.
 
 1. **A relation points at an identity.** `to.column` must be the declared `data[to.table].key`. A table with no key has no identity to point at, and the sentence says what to declare first:
    ```
@@ -514,6 +514,26 @@ Seven laws. The door does not judge them in this order: per end it first asks th
    "edges" names "nodes.disease" through 3 columns (source, target, via) — a neighbourhood walks an edge with exactly two ends
    ```
    The reader is directional the way law 6's `joinsTables` is not: a permission to READ across an edge runs both ways, but the two ENDS of one edge are columns of the same table, and only relations pointing at the same `(table, key)` are the same edge. What the walk then does with the pair — read the rows at the cursor, land ONE commit carrying the question and its answer — is the session's to say (`../session/README.md`, "One gesture on a node").
+
+8. **An edge may declare which way it points: both of its ends, or neither.** `end: 'source'` goes on the relation of the column the edge starts from, `end: 'target'` on the other. Declared nowhere, the edge has no direction, and every definition written before `end` existed keeps its bytes. The overview and `whats_here` show `end` beside the label.
+   ```ts
+   relations: [
+     { from: { table: 'steps', column: 'uses' },  to: { table: 'items', column: 'item' }, end: 'source' },
+     { from: { table: 'steps', column: 'makes' }, to: { table: 'items', column: 'item' }, end: 'target' },
+   ],
+   neighbourhoodEndpoints(relations, 'steps', 'makes');   // { fields: ['uses', 'makes'], directed: ['uses', 'makes'] }
+   ```
+   `fields` keeps the order of declaration, so no recorded pair moves. `directed` always names the source column first. An edge is the relations of one table that point at one key (law 7), so a table that holds two edges, at two node tables, is judged one edge at a time. The same two columns may be the ends at more than one node table. They then declare the same ends at each, or none, because a gesture names a column and no column could say which of the two edges it means. Every other shape is refused, and the sentence names the fix:
+   ```
+   relations[0].end must be one of source|target
+   relations[1] declares no end, and relations[0] declares end "source" for the same edge; declare end: "target" on relations[1], or remove the end on relations[0]
+   relations[0] and relations[1] both declare end "source", and an edge has one source and one target; declare end: "target" on one of them
+   relations[0].end "source": no other relation points from "steps" at "items.item", and an edge has two ends; declare the column at its other end with end: "target", or remove this end
+   relations[1].end "source": "steps" points at "items.item" through 3 columns (also, uses, makes), and an edge has two ends; keep the two relations that are its ends, or remove every end
+   relations[2] declares end "source", and relations[1] declares end "target" for the same column "steps.makes"; the same two columns point one way at every table they name, so swap the ends of relations[2] and relations[3]
+   relations[2] declares no end, and relations[1] declares end "target" for the same column "steps.makes"; the same two columns point one way at every table they name, so declare end: "target" on relations[2] and end: "source" on relations[3], or remove the ends on relations[0], relations[1]
+   ```
+   One column at both ends is one relation declared twice, which law 3 refuses. What reads the direction is the two directed walks (`../session/README.md`, "Upstream and downstream"). Reading across a relation (law 6) and a clause that travels one still run both ways. A version before this one refuses the key `end` by name.
 
 The shape sentences, for completeness: `relations, if present, must be an array of { from, to }` · `relations[i] must be an object { from, to, kind?, label? }` · `relations[i]: unknown key "x"` · `relations[i].from must be { table, column } with non-empty strings` · `relations[i].from: unknown key "x"` (an end is exactly those two keys, and an extra one is named, the way a relation's is). A table refused on its own line (`data["bad"] must be an object …`) is not refused again through a relation at either end; the empty table map is refused on its own line and no relation is judged against it.
 

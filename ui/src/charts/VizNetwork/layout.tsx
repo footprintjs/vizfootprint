@@ -133,24 +133,31 @@ export function nodeLabel(node: NetworkNode, degree: number): string {
  */
 export function askOf(question: NetworkWalkQuestion | undefined): WalkAsk | undefined {
   if (question === undefined || question.derivation === 'path') return undefined;
-  if (question.derivation === 'component') return { derivation: 'component' };
+  if (question.derivation !== 'ego') return { derivation: question.derivation };
   return (question.hops ?? 1) === 1 ? undefined : { derivation: 'ego', hops: question.hops };
 }
+
+/** The walks that go as far as the edges lead, in the words a person reads: one sentence part each, shared by the asking and the landed words below. */
+const FAR_WORDS: ReadonlyMap<string, string> = new Map([
+  ['component', 'everything it connects to'],
+  ['upstream', 'everything that leads to it'],
+  ['downstream', 'everything it leads to'],
+]);
 
 /**
  * What an alt-click ASKS FOR, in the words a person reads — used by the node
  * `<title>`s, so a tooltip says which walk this frame is set to.
  *
  * Asked only of the walks ONE click completes (ego at either depth, and the
- * component): a PATH takes two clicks and its words say which of them you are
+ * three that go all the way): a PATH takes two clicks and its words say which of them you are
  * about to make, so `walkTitle` writes those itself and never comes here.
  *
  * The default question's words are the ones this chart has always said: a
  * gesture that did not change may not read as though it did.
  */
 export function walkWords(question: NetworkWalkQuestion | undefined): string {
-  if (question === undefined || question.derivation === 'ego') return (question?.hops ?? 1) === 1 ? 'its neighbourhood' : 'its neighbourhood two hops out';
-  return 'everything it connects to';
+  const far = question && FAR_WORDS.get(question.derivation);
+  return far ?? ((question?.hops ?? 1) === 1 ? 'its neighbourhood' : 'its neighbourhood two hops out');
 }
 
 /**
@@ -166,9 +173,8 @@ export function walkWords(question: NetworkWalkQuestion | undefined): string {
  */
 export function landedWords(walked: SelfSelectedNeighbourhood): string {
   if (walked.derivation === 'path') return 'the path';
-  if (walked.derivation === 'component') return 'everything it connects to';
   if (walked.derivation === 'ego') return walked.hops === 2 ? 'its neighbourhood two hops out' : 'its neighbourhood';
-  return 'this walk';
+  return FAR_WORDS.get(walked.derivation) ?? 'this walk';
 }
 
 /**
@@ -177,7 +183,8 @@ export function landedWords(walked: SelfSelectedNeighbourhood): string {
  * the modifier does (a node's own `aria-label` wins over its `<title>`).
  */
 export function descGesture(question: NetworkWalkQuestion | undefined): string {
-  if (question?.derivation === 'component') return 'to select everything it connects to';
+  const far = question && FAR_WORDS.get(question.derivation);
+  if (far !== undefined) return `to select ${far}`;
   if (question?.derivation === 'path') return 'to start a path, then alt-click another node for the path between them';
   return (question?.hops ?? 1) === 1 ? 'to select it and everything it links to' : 'to select it and everything within two hops';
 }

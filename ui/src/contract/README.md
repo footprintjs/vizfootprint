@@ -1136,7 +1136,9 @@ beside the answer (the materialized `ids`).
 
 **WHICH walk is the renderer's to ask and the host's to run (protocol 1.4).**
 `encoding.walk` says which: `{ derivation: 'ego', hops: 2 }` for two hops out,
-`{ derivation: 'component' }` for everything the seed reaches, or
+`{ derivation: 'component' }` for everything joined to the seed,
+`{ derivation: 'upstream' }` or `{ derivation: 'downstream' }` for everything
+that leads to it or that it leads to, or
 `{ derivation: 'path', to: <node> }` for the nodes in order between two of them.
 Absent means one hop of ego, so a 1.3 renderer's emission is byte-identical and
 lands the act it always did. It is still a QUESTION: the host owns the rows, so
@@ -1194,8 +1196,7 @@ the kind (the `match` arm's own model): it drives `plan.neighbourhoodGesture`
 and requires exactly ONE commit — both endpoint columns, the seed INSIDE the
 recorded set, and an addressable clause at whichever address spoke.
 
-Not in this version: k-hop beyond one, shortest paths, connected components,
-community detection.
+Not in this version: more than two hops, community detection.
 
 ---
 

@@ -288,13 +288,15 @@ clauseFromWire('neighbourhood', 'from ↔ to', record.value, record.fields);
 
 **The answer is recorded with its question.** The wire value is `{ seed, derivation, hops, to?, ids }` (or `null` to clear): the ids are the ANSWER a walk produced, and the seed, the derivation and the hop count are the QUESTION that produced them. A record carrying only the seed would have to re-walk to be read, and a read at a cursor must answer about THAT cursor — the rows a later act may have changed. The clause tier keeps only the `ids`, exactly as a match keeps only its `values`; the rest is provenance, never predicate. `clauseFields` answers both endpoint columns, `neighbourhoodFieldLabel(['from','to'])` mints the display-only `"from ↔ to"` for the slots that expect one field name (`×` is the cell's; `↔` says "one edge", whose both ends the predicate asks about), and `renameClauseFields` rewrites both columns and never the ids — those are node keys, not column names.
 
-**Three derivations, one value shape.** `derivation` says WHICH walk (all UNDIRECTED — either end joins; a directed walk is not offered), and `hops` says HOW FAR IT WENT — which means a different thing in each:
+**Five derivations, one value shape.** `derivation` says WHICH walk (the first three are UNDIRECTED, either end joins; `'upstream'` and `'downstream'` follow the direction the dashboard's relations declare), and `hops` says HOW FAR IT WENT — which means a different thing in each:
 
 | `derivation` | `ids` | `hops` | `to` |
 |---|---|---|---|
 | `'ego'` | the seed first, then by distance, then row order | the distance ASKED (1 or 2) | — |
 | `'path'` | the nodes IN ORDER, seed → `to` (a shortest path; unreachable: just `[seed, to]`) | the path's length in EDGES, `0` for the trivial path, **`null` when no path exists** | the far end it ran to |
 | `'component'` | the seed first, then by distance, then row order | the FARTHEST node's distance (`0` for a node no edge names) | — |
+| `'upstream'` | everything that leads to the seed, in the same order | the FARTHEST node's distance | — |
+| `'downstream'` | everything the seed leads to, in the same order | the FARTHEST node's distance | — |
 
 ```ts
 { seed: 'flu', derivation: 'ego', hops: 2, ids: ['flu', 'cold', 'strep'] }                     // two hops out
