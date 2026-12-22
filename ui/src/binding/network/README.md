@@ -139,7 +139,7 @@ Call `surface.show` after every completed draw, and `surface.show({ unavailable:
 
 The surface hands `act` the picture the gesture was made on, so the step names the node that was pressed, also when another picture has been drawn since. For a "clear" button of your own, call `act({ kind: 'clear' }, undefined, cause)`. Return what `act` answers, and a refusal is said. When it fails, the person hears that it is not known whether the step was recorded, because the answer may be lost and the step not. The error goes on to `reportError`.
 
-The element can be an SVG, a canvas or a box around either. An SVG is read in its own units, so it may be scaled. For anything else a pixel of the picture is a CSS pixel of the element. A press on a button (a `<button>` or `role="button"`), a link, a label, a field or editable text inside the element is left to it.
+The element can be an SVG, a canvas or a box around either. An SVG is read in its own units, so it may be scaled. For anything else a pixel of the picture is a CSS pixel of the element. A press on a `<button>`, a link, a label, a field or editable text inside the element is left to it. Put any other control beside the element and not in it: a `role` says nothing here, because a drawing may give one to its own marks.
 
 ## What a person can do
 

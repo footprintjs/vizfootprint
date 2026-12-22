@@ -73,18 +73,19 @@ describe('networkSurface: the pointer', () => {
   it('leaves a press on a control inside the element to that control', () => {
     const element = document.createElement('div');
     element.innerHTML = `<button><b>B</b></button><a href="#">A</a><input><select></select><textarea></textarea><details><summary>S</summary></details><p contenteditable="true"><i>P</i></p>
-      <label>L</label><div role="button" tabindex="0"><em>D</em></div>
-      <svg><use href="#flour"/></svg><a>no link</a><p contenteditable="false">Q</p>`;
+      <label>L</label>
+      <svg><use href="#flour"/><g role="button"><rect/></g></svg><div role="button"><em>D</em></div><a>no link</a><p contenteditable="false">Q</p>`;
     const { surface, acts, last } = host({ element });
     const pressOn = (target: Element) => { for (const type of ['pointerdown', 'pointerup']) target.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, clientX: 50, clientY: 50 }), { pointerId: 1, pointerType: 'mouse', isPrimary: true })); };
     for (const mode of ['nearest', 'lasso'] as const) {
       surface.show({ ...recipe(), mode });
-      for (const control of element.querySelectorAll('b, a[href], input, select, textarea, summary, i, label, em')) pressOn(control);
+      for (const control of element.querySelectorAll('b, a[href], input, select, textarea, summary, i, label')) pressOn(control);
       expect([mode, acts, last()?.area ?? []]).toEqual([mode, [], []]);
     }
     surface.show(recipe());
-    for (const drawn of element.querySelectorAll('use, a:not([href]), [contenteditable=false]')) pressOn(drawn);
-    expect(acts).toHaveLength(3);
+    // a drawing may call its own marks buttons, in an SVG and in a box
+    for (const drawn of element.querySelectorAll('use, rect, em, a:not([href]), [contenteditable=false]')) pressOn(drawn);
+    expect(acts).toHaveLength(5);
     // a control the drawing itself lies in takes nothing from it
     const button = document.createElement('button');
     const inside = host({ element: document.createElement('div') });

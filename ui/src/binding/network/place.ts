@@ -64,8 +64,11 @@ export function locateRow(element: SurfaceElement, frame: NetworkFrame | undefin
   return { found: true, kind: 'box', box: screenBoxOf(map, { left: node.x - width / 2, top: node.y - height / 2, right: node.x + width / 2, bottom: node.y + height / 2 }) };
 }
 
-/** What answers a press itself. `use` and `image` of an SVG name an `href` too, so only a link counts by it. */
-const CONTROLS = 'button, [role="button"], a[href], label, input, select, textarea, summary, [contenteditable]:not([contenteditable="false"])';
+/**
+ * What answers a press itself. `use` and `image` of an SVG name an `href` too, so only a link counts by it.
+ * A role does not count: a drawing may give `button` to its own marks.
+ */
+const CONTROLS = 'button, a[href], label, input, select, textarea, summary, [contenteditable]:not([contenteditable="false"])';
 
 /** Did this press land on a control inside the element? Then it is the control's, and not the drawing's. */
 export function onControl(element: SurfaceElement, { target }: Event): boolean {
