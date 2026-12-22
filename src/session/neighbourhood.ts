@@ -23,7 +23,7 @@
  * why the CEILING lives at the door and not in the session: a re-ask hits the
  * same refusal the first ask did.
  */
-import { cellOf, type NeighbourhoodDerivation, type NeighbourhoodValueBody, type Row } from '../data/index.js';
+import { cellOf, dateTimeOf, type NeighbourhoodDerivation, type NeighbourhoodValueBody, type Row } from '../data/index.js';
 import type { WalkAsk } from './types.js';
 
 /**
@@ -300,6 +300,32 @@ function walkBack(cameFrom: Map<unknown, unknown>, seed: unknown, to: unknown): 
   return back.reverse();
 }
 
+/**
+ * A DATE IS ONE NODE, however many `Date` objects hold it, and ISO text names it too (`dateTimeOf`, the rule a
+ * selection finds its rows by). The walks compare nodes by identity, so each date reaches them as the first object
+ * the rows hold for it. An invalid `Date` is no node, as a missing endpoint is none. A text endpoint stays text.
+ * Rows without a `Date` endpoint are handed on as they are.
+ */
+function oneNodePerDate(rows: readonly Row[], fields: readonly [string, string]): { readonly rows: readonly Row[]; readonly nodeOf: (value: unknown) => unknown } {
+  const dates = new Map<number | null, Date>();
+  let dated = false;
+  for (const row of rows) {
+    for (const field of fields) {
+      const cell = cellOf(row, field);
+      if (!(cell instanceof Date)) continue;
+      dated = true;
+      const at = dateTimeOf(cell);
+      if (at !== null && !dates.has(at)) dates.set(at, cell);
+    }
+  }
+  if (!dated) return { rows, nodeOf: (value) => value };
+  const endOf = (cell: unknown): unknown => (cell instanceof Date ? dates.get(dateTimeOf(cell)) : cell);
+  return {
+    rows: rows.map((row) => ({ [fields[0]]: endOf(cellOf(row, fields[0])), [fields[1]]: endOf(cellOf(row, fields[1])) })),
+    nodeOf: (value) => dates.get(dateTimeOf(value)) ?? value,
+  };
+}
+
 /** The words a refusal uses for the walk it refused — the derivation, and the node it started from. */
 function walkPhrase(question: WalkQuestion, hops: number): string {
   const derivation = question.derivation ?? 'ego';
@@ -331,12 +357,14 @@ export function walkNeighbourhood(rows: readonly Row[], fields: readonly [string
   if (refusal !== null) return { ok: false, rejected: refusal };
   const derivation = question.derivation ?? 'ego';
   const asked = question.hops ?? 1;
+  const { rows: ties, nodeOf } = oneNodePerDate(rows, fields);
+  const seed = nodeOf(question.seed);
   const walked =
     derivation === 'path'
-      ? pathIds(rows, fields, question.seed, question.to)
+      ? pathIds(ties, fields, seed, nodeOf(question.to))
       : derivation === 'component'
-        ? componentIds(rows, fields, question.seed)
-        : { ids: egoIds(rows, fields, question.seed, asked), hops: asked }; // ego records the distance ASKED, not the one it found
+        ? componentIds(ties, fields, seed)
+        : { ids: egoIds(ties, fields, seed, asked), hops: asked }; // ego records the distance ASKED, not the one it found
   // WHY the ceiling judges the ANSWER and not the graph: the refusal has to name the COUNT
   // ("the component of X holds 24,113 nodes"), and a reader can only act on a number that is true.
   // WHY walking a huge one first is affordable: the rows are already read and the adjacency map is

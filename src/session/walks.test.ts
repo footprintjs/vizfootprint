@@ -274,3 +274,28 @@ describe('what counts as ONE node — the adjacency map\'s own law', () => {
     expect(pathIds(nan, ENDS, Number.NaN, Number.NaN)).toEqual({ ids: [Number.NaN], hops: 0 });
   });
 });
+
+describe('a walk over nodes that are dates', () => {
+  const day = (n: number) => new Date(Date.UTC(2026, 2, n));
+  // every row holds its own Date objects, as rows read from a file do
+  const TIES = [[1, 2], [2, 3], [5, 6]].map(([from, to]) => ({ from: day(from!), to: day(to!) }));
+  const ids = (seed: unknown, walk = {}, rows: readonly Row[] = TIES) => {
+    const out = walkNeighbourhood(rows, ['from', 'to'], { seed, ...walk });
+    if (!out.ok) throw new Error(out.rejected);
+    return out.body;
+  };
+
+  it('is one node per moment, whichever object or ISO text names it', () => {
+    for (const seed of [day(2), day(2).toISOString(), '2026-03-02']) {
+      expect(ids(seed)).toEqual({ seed, derivation: 'ego', hops: 1, ids: [day(2), day(1), day(3)] });
+      expect(ids(seed, { derivation: 'component' }).ids).toEqual([day(2), day(1), day(3)]);
+    }
+    expect(ids(day(1), { derivation: 'path', to: '2026-03-03' })).toEqual({ seed: day(1), derivation: 'path', hops: 2, to: '2026-03-03', ids: [day(1), day(2), day(3)] });
+    expect(ids(day(9)).ids).toEqual([day(9)]);
+  });
+
+  it('gives an invalid date no node, and leaves a text endpoint as text', () => {
+    expect(ids(day(1), { hops: 2 }, [{ from: day(1), to: new Date(NaN) }, { from: new Date(NaN), to: day(2) }]).ids).toEqual([day(1)]);
+    expect(ids(day(1), {}, [{ from: day(1), to: '2026-03-02' }, { from: day(2), to: 'other' }]).ids).toEqual([day(1), '2026-03-02']);
+  });
+});
