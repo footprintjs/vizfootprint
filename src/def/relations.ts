@@ -178,9 +178,10 @@ function judgeDirection(relations: readonly RelationDecl[], problems: string[]):
 /**
  * Law 8, between edges: the same two columns may be the ends of an edge at more
  * than one node table, and they then declare the same ends at each, or none.
- * WHY: a gesture names a column and never a node table. Edges that share ONE
- * column are told apart by their other one; these share both, so no gesture
- * could say which of two directions it means.
+ * WHY: a gesture names a column and never a node table. An edge that shares ONE
+ * column with another is named by its other column, unless a third edge shares
+ * that one: over `s, t`, then `t, u`, then `s, u` the last edge cannot be named.
+ * These share both, so no gesture could say which of two directions it means.
  */
 function judgeSharedColumns(relations: readonly RelationDecl[], edges: readonly (readonly number[])[], problems: string[]): void {
   const sharing = new Map<string, (readonly number[])[]>();

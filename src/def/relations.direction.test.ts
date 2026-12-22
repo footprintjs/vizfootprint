@@ -182,3 +182,14 @@ describe('a declared direction, read back', () => {
     expect(declaresDirection([])).toBe(false);
   });
 });
+
+describe('three edges over three columns', () => {
+  const edge = (from: string, to: string, table: string) => [from, to].map((column) => ({ kind: 'many-to-one' as const, from: { table: 'moves', column }, to: { table, column: 'id' } }));
+  const named = (relations: ReturnType<typeof edge>, columns: readonly string[]) => columns.map((column) => (neighbourhoodEndpoints(relations, 'moves', column) as { fields: readonly string[] }).fields);
+
+  it('no column names the edge declared last, and a column of its own does', () => {
+    const first = [...edge('s', 't', 'shops'), ...edge('t', 'u', 'depots')];
+    expect(named([...first, ...edge('s', 'u', 'farms')], ['s', 't', 'u'])).toEqual([['s', 't'], ['s', 't'], ['t', 'u']]);
+    expect(named([...first, ...edge('s', 'own', 'farms')], ['own'])).toEqual([['s', 'own']]);
+  });
+});

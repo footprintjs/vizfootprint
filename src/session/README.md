@@ -1507,7 +1507,7 @@ await session.dispatch({ ...ask, field: 'uses', value: 'dough' });    // what it
 
 [Run this example](../../examples/directed-network.mjs).
 
-The rows a directed walk keeps are exactly the edges it walked: an edge out of a node reached downstream always leads to another node reached, and upstream is the mirror. The act names either endpoint column and lands the same bytes. A column that belongs to two edges names the one declared first, so name the column that only the wanted edge has.
+The rows a directed walk keeps are exactly the edges it walked: an edge out of a node reached downstream always leads to another node reached, and upstream is the mirror. The act names either endpoint column and lands the same bytes. A column that belongs to two edges names the one declared first, so name the column that only the wanted edge has. Sometimes there is no such column. Three edges over the columns `s, t`, then `t, u`, then `s, u` share every column, so no gesture can name the edge declared last. Keep that edge in a table of its own, or give it a column that no other edge uses.
 
 On an edge that declares no direction the walk is refused with what to declare, as a `guard-failed` gap, and nothing lands. A saved selection that holds one is judged the same way before anything is cleared. The agent menu names the two walks only on a dashboard that declares a direction. A record that holds one still replays anywhere, because the recorded `ids` are the predicate. If the definition later swaps its two ends, the record keeps its old rows, while a saved selection and an undo walk again and follow the new ends. Versions 11.0.0 and 11.1.0 replay and name it too, over a definition without `end` (they refuse that key), and refuse by name to run it again.
 
