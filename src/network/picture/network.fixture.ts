@@ -1,9 +1,9 @@
 /** Small networks for the tests, by hand and at random from a seed. */
 import { mulberry32 } from '../../fdr/rng.js';
-import type { Network, NodePlace } from './types.js';
+import type { NetworkShape, PlacedShape } from './types.js';
 
 /** Nodes `0 .. count - 1` and one edge per pair of ends. */
-export const networkOfPairs = (count: number, pairs: readonly (readonly [number, number])[], directed = true): Network => ({
+export const networkOfPairs = (count: number, pairs: readonly (readonly [number, number])[], directed = true): NetworkShape => ({
   directed,
   nodes: Array.from({ length: count }, (_, row) => ({ key: `n${row}`, row })),
   edges: pairs.map(([source, target], row) => ({ row, source, target })),
@@ -11,8 +11,8 @@ export const networkOfPairs = (count: number, pairs: readonly (readonly [number,
 
 export interface Sample {
   readonly name: string;
-  readonly network: Network;
-  readonly places: readonly (NodePlace | undefined)[];
+  readonly network: NetworkShape;
+  readonly places: readonly (PlacedShape | undefined)[];
 }
 
 /** Circles, boxes and nodes with no place, some of them touching; edges with twins, two-way pairs and loops. */
@@ -20,7 +20,7 @@ export function randomSample(seed: number, directed = seed % 2 === 0): Sample {
   const random = mulberry32(seed);
   const below = (n: number) => Math.floor(random() * n);
   const count = 1 + below(24), wide = 200 + random() * 900;
-  const places = Array.from({ length: count }, (): NodePlace | undefined => {
+  const places = Array.from({ length: count }, (): PlacedShape | undefined => {
     if (random() < 0.1) return undefined;
     const at = { x: random() * wide - 100, y: random() * wide };
     return random() < 0.5 ? { ...at, r: 3 + random() * 25 } : { ...at, width: 20 + random() * 120, height: 12 + random() * 50 };

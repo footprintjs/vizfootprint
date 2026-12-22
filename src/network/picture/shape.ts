@@ -1,7 +1,7 @@
 /** ONE NODE'S SHAPE: what it holds, where a line meets its border, and what lies over it. */
 import { circleHolds, rectHolds } from '../../interaction/contains.js';
 import { isCoordinate } from '../../interaction/coordinates.js';
-import type { NodePlace, Point } from './types.js';
+import type { PlacedShape, Point } from './types.js';
 
 /** A node that has a place. A circle is as wide and as high as its radius to each side. */
 export interface PlacedNode extends Point {
@@ -13,7 +13,7 @@ export interface PlacedNode extends Point {
 }
 
 /** Undefined when the node has no place to stand on. A size that is no size is the caller's mistake, so it is refused. */
-export function placedNode(place: NodePlace | undefined, node: number): PlacedNode | undefined {
+export function placedNode(place: PlacedShape | undefined, node: number): PlacedNode | undefined {
   if (!place || !isCoordinate(place.x) || !isCoordinate(place.y)) return undefined;
   const round = 'r' in place;
   const halfWidth = round ? place.r : place.width / 2;

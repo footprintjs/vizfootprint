@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { borderToward, countOverlapping, distanceToSegment, enters, holds, overlap, placedNode } from './shape.js';
-import type { NodePlace, Point } from './types.js';
+import type { PlacedShape, Point } from './types.js';
 
 const at = (x: number, y: number): Point => ({ x, y });
 const circle = (x: number, y: number, r: number) => placedNode({ x, y, r }, 0)!;
@@ -17,7 +17,7 @@ describe('placedNode', () => {
   });
 
   it('refuses a size that is no size, and names the node', () => {
-    const sizes = [{ r: -1 }, { r: NaN }, { r: undefined }, { width: 10 }, { width: 10, height: -2 }, {}] as unknown as NodePlace[];
+    const sizes = [{ r: -1 }, { r: NaN }, { r: undefined }, { width: 10 }, { width: 10, height: -2 }, {}] as unknown as PlacedShape[];
     for (const size of sizes) expect(() => placedNode({ ...size, x: 0, y: 0 }, 7)).toThrow('Node 7 needs a radius, or a width and a height, of 0 or more');
   });
 });

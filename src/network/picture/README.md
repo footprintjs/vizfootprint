@@ -68,6 +68,6 @@ Without a direction, Right goes on and Left goes back. Nothing comes before a no
 
 Edges drawn, `edgesWithoutPlace` and `edgesWithoutRoom` add up to the edges of the network. `nodesOverlapping` counts nodes that lie over or under another one. Nodes that only touch do not count. `edgesBehindNodes` is `'not checked'` when going around was not asked for, never 0. When it is a number, loops are counted too.
 
-`edges`, `in` and `out` on a node count the edges of the network, drawn or not. An edge to itself is one edge, one in and one out. Without a direction there is no `in` and no `out`.
+`edgeCount`, `edgesIn` and `edgesOut` on a node count the edges of the network, drawn or not. An edge to itself is one edge, one in and one out. Without a direction there is no `edgesIn` and no `edgesOut`.
 
 [What a picture costs](https://github.com/footprintjs/vizfootprint/blob/v11.1.0/bench/network-picture/README.md) · Run `npx vitest run src/network/picture`.

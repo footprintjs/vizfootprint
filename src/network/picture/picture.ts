@@ -8,7 +8,7 @@ import { keyMoves } from './keys.js';
 import { drawnLine } from './line.js';
 import { routesOf } from './routes.js';
 import { countOverlapping, placedNode } from './shape.js';
-import type { Network, NetworkPicture, NodePlace, PictureEdge, PictureNode } from './types.js';
+import type { NetworkShape, NetworkPicture, PlacedShape, PictureEdge, PictureNode } from './types.js';
 
 /**
  * Draws up a network. `places` holds one entry per node, undefined for a node with no place. Keep the answer until
@@ -22,7 +22,7 @@ import type { Network, NetworkPicture, NodePlace, PictureEdge, PictureNode } fro
  * picture.next({ node: 0 }, 'ArrowRight'); // → { edge: 0, from: 'source' }
  * ```
  */
-export function networkPicture(network: Network, places: readonly (NodePlace | undefined)[], { around = false }: { readonly around?: boolean } = {}): NetworkPicture {
+export function networkPicture(network: NetworkShape, places: readonly (PlacedShape | undefined)[], { around = false }: { readonly around?: boolean } = {}): NetworkPicture {
   const { directed } = network;
   if (places.length !== network.nodes.length) {
     throw new RangeError(`Expected one place per node, undefined for a node with none: ${network.nodes.length} nodes and ${places.length} places`);
@@ -30,19 +30,19 @@ export function networkPicture(network: Network, places: readonly (NodePlace | u
   const placed = places.map(placedNode);
   const standing = placed.filter((n) => n !== undefined);
 
-  const touching = places.map(() => ({ edges: 0, in: 0, out: 0 }));
+  const touching = places.map(() => ({ edgeCount: 0, edgesIn: 0, edgesOut: 0 }));
   let edgesWithoutPlace = 0;
   for (const { source, target } of network.edges) {
-    touching[source]!.out++;
-    touching[target]!.in++;
-    touching[source]!.edges++;
-    if (source !== target) touching[target]!.edges++;
+    touching[source]!.edgesOut++;
+    touching[target]!.edgesIn++;
+    touching[source]!.edgeCount++;
+    if (source !== target) touching[target]!.edgeCount++;
     if (!placed[source] || !placed[target]) edgesWithoutPlace++;
   }
 
   const nodes: PictureNode[] = standing.map(({ node }) => {
-    const { edges, ...ways } = touching[node]!;
-    return { ...places[node]!, ...network.nodes[node]!, node, edges, ...(directed && ways) };
+    const { edgeCount, ...ways } = touching[node]!;
+    return { ...places[node]!, ...network.nodes[node]!, node, edgeCount, ...(directed && ways) };
   });
 
   const edges: PictureEdge[] = [];

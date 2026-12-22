@@ -3,7 +3,7 @@
  * later questions about it cost. `README.md` says how to read the table.
  */
 import { networkPicture } from '../../src/network/picture/picture.js';
-import type { Network, NodePlace } from '../../src/network/picture/types.js';
+import type { NetworkShape, PlacedShape } from '../../src/network/picture/types.js';
 import { mulberry32, stats } from '../step0/gen.js';
 import { gc, spin } from '../step0-wasm/measure.js';
 
@@ -13,7 +13,7 @@ const QUESTIONS = 500;
 const SIZES = [{ nodes: 300, edges: 450 }, { nodes: 1000, edges: 4000 }];
 
 /** Boxes of 120 by 40 px, strewn over a square that gives each one 240 by 160 px, joined at random. */
-function sample(nodes: number, edges: number): { network: Network; places: NodePlace[]; side: number } {
+function sample(nodes: number, edges: number): { network: NetworkShape; places: PlacedShape[]; side: number } {
   const random = mulberry32(42), side = Math.sqrt(nodes * 240 * 160);
   return {
     side,

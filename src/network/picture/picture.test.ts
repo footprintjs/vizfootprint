@@ -2,10 +2,10 @@
 import { describe, expect, it } from 'vitest';
 import { networkOfPairs } from './network.fixture.js';
 import { networkPicture } from './picture.js';
-import type { NodePlace } from './types.js';
+import type { PlacedShape } from './types.js';
 
-const circle = (x: number, y: number, r = 10): NodePlace => ({ x, y, r });
-const box = (x: number, y: number, width = 120, height = 40): NodePlace => ({ x, y, width, height });
+const circle = (x: number, y: number, r = 10): PlacedShape => ({ x, y, r });
+const box = (x: number, y: number, width = 120, height = 40): PlacedShape => ({ x, y, width, height });
 const NOTHING = { nodesWithoutPlace: 0, nodesOverlapping: 0, edgesWithoutPlace: 0, edgesWithoutRoom: 0, edgesBehindNodes: 'not checked' };
 
 describe('what is drawn', () => {
@@ -19,24 +19,24 @@ describe('what is drawn', () => {
     const network = { directed: true, nodes: [0, '', false].map((key, i) => ({ key, row: i + 5 })), edges: [{ row: 3, source: 0, target: 1 }, { row: 4, source: 0, target: 0 }, { row: 9, source: 2, target: 0 }] };
     const { nodes, edges } = networkPicture(network, [circle(0, 0), box(200, 0), circle(0, 200)]);
     expect(nodes).toEqual([
-      { node: 0, key: 0, row: 5, x: 0, y: 0, r: 10, edges: 3, in: 2, out: 2 },
-      { node: 1, key: '', row: 6, x: 200, y: 0, width: 120, height: 40, edges: 1, in: 1, out: 0 },
-      { node: 2, key: false, row: 7, x: 0, y: 200, r: 10, edges: 1, in: 0, out: 1 },
+      { node: 0, key: 0, row: 5, x: 0, y: 0, r: 10, edgeCount: 3, edgesIn: 2, edgesOut: 2 },
+      { node: 1, key: '', row: 6, x: 200, y: 0, width: 120, height: 40, edgeCount: 1, edgesIn: 1, edgesOut: 0 },
+      { node: 2, key: false, row: 7, x: 0, y: 200, r: 10, edgeCount: 1, edgesIn: 0, edgesOut: 1 },
     ]);
     expect(edges.map(({ edge, row, source, target, arrow }) => [edge, row, source, target, arrow!.length])).toEqual([[0, 3, 0, 1, 3], [1, 4, 0, 0, 3], [2, 9, 2, 0, 3]]);
   });
 
   it('claims no way in or out, and no arrowhead, when the network has no direction', () => {
     const { nodes, edges } = networkPicture(networkOfPairs(2, [[1, 0], [0, 0]], false), [circle(0, 0), circle(100, 0)]);
-    expect(nodes.map(({ edges: touching }) => touching)).toEqual([2, 1]);
-    for (const thing of [...nodes, ...edges]) for (const name of ['in', 'out', 'arrow']) expect(name in thing).toBe(false);
+    expect(nodes.map(({ edgeCount }) => edgeCount)).toEqual([2, 1]);
+    for (const thing of [...nodes, ...edges]) for (const name of ['edgesIn', 'edgesOut', 'arrow']) expect(name in thing).toBe(false);
   });
 
   it('leaves out a node with no place, and its edges, and counts both', () => {
     const { nodes, edges, counts } = networkPicture(networkOfPairs(3, [[0, 1], [1, 2], [2, 2], [0, 2]]), [circle(0, 0), circle(100, 0), undefined]);
     expect([nodes.length, edges.map(({ edge }) => edge)]).toEqual([2, [0]]);
     expect(counts).toEqual({ ...NOTHING, nodesWithoutPlace: 1, edgesWithoutPlace: 3 });
-    expect(nodes[1]).toMatchObject({ in: 1, out: 1 }); // the network's edges, drawn or not
+    expect(nodes[1]).toMatchObject({ edgesIn: 1, edgesOut: 1 }); // the network's edges, drawn or not
   });
 
   it('refuses a list of places that does not match the nodes', () => {
@@ -72,7 +72,7 @@ describe('edges between one pair', () => {
 
   it('draws three edges to itself as loops of three sizes, each with room to press', () => {
     const { nodes, edges, markAt } = networkPicture(networkOfPairs(1, [[0, 0], [0, 0], [0, 0]]), [box(0, 0)]);
-    expect(nodes[0]).toMatchObject({ edges: 3, in: 3, out: 3 });
+    expect(nodes[0]).toMatchObject({ edgeCount: 3, edgesIn: 3, edgesOut: 3 });
     for (const { edge, middle } of edges) expect(markAt(middle, 6)).toEqual({ edge });
     const out = edges.map(({ middle }) => middle.x);
     expect(out[1]! - out[0]!).toBeGreaterThan(6);

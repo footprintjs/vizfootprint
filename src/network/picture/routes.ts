@@ -3,7 +3,7 @@ import { clearWays, nodesInTheWay, type Look, type Try } from './around.js';
 import { bundlesOf, slotsOf, stepOf } from './bundle.js';
 import { lineBetween, loopAt, pointsOf, type Route } from './line.js';
 import type { PlacedNode } from './shape.js';
-import type { Network, Point } from './types.js';
+import type { NetworkShape, Point } from './types.js';
 
 const STEP = 22; // px between two lines of a bundle
 const LOOP = 34, LOOP_STEP = 18; // the `size` of a loop, and how much larger the next one is
@@ -16,7 +16,7 @@ export interface EdgeRoute {
 }
 
 /** The route of each edge, by its position in `edges`. Undefined when it is not drawn. */
-export function routesOf(network: Network, placed: readonly (PlacedNode | undefined)[], around: boolean): (EdgeRoute | undefined)[] {
+export function routesOf(network: NetworkShape, placed: readonly (PlacedNode | undefined)[], around: boolean): (EdgeRoute | undefined)[] {
   const routes = network.edges.map((): EdgeRoute | undefined => undefined);
   const look: Look = around ? nodesInTheWay(placed.filter((n) => n !== undefined)) : () => ({ behind: 0, crowded: 0 });
 

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { mulberry32 } from '../../fdr/rng.js';
 import { samples } from './network.fixture.js';
 import { networkPicture } from './picture.js';
-import type { NetworkMark, NodePlace, Point } from './types.js';
+import type { NetworkMark, PlacedShape, Point } from './types.js';
 
 const SAMPLES = samples(120);
 const pictures = SAMPLES.flatMap((sample) => [false, true].map((around) => ({
@@ -11,7 +11,7 @@ const pictures = SAMPLES.flatMap((sample) => [false, true].map((around) => ({
 })));
 
 /** How far a point is from a border, by its own arithmetic. */
-function fromBorder(place: NodePlace, p: Point): number {
+function fromBorder(place: PlacedShape, p: Point): number {
   const dx = Math.abs(p.x - place.x), dy = Math.abs(p.y - place.y);
   if ('r' in place) return Math.abs(Math.hypot(dx, dy) - place.r);
   const w = place.width / 2, h = place.height / 2;
@@ -20,7 +20,7 @@ function fromBorder(place: NodePlace, p: Point): number {
 }
 
 /** Is a point in a shape at least `deep` px from its border? */
-const within = (place: NodePlace, p: Point, deep = 0): boolean => ('r' in place
+const within = (place: PlacedShape, p: Point, deep = 0): boolean => ('r' in place
   ? Math.hypot(p.x - place.x, p.y - place.y) <= place.r - deep
   : Math.abs(p.x - place.x) <= place.width / 2 - deep && Math.abs(p.y - place.y) <= place.height / 2 - deep);
 

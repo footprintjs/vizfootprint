@@ -3,27 +3,27 @@ import type { Point } from '../../interaction/search/bounds.js';
 export type { Point };
 
 /** One node: its key, and the row it was read from. */
-export interface NetworkNode {
+export interface NodeEntry {
   readonly key: unknown;
   readonly row: number;
 }
 
 /** One edge: the row it was read from, and its two ends as positions in `nodes`. */
-export interface NetworkEdge {
+export interface EdgeEntry {
   readonly row: number;
   readonly source: number;
   readonly target: number;
 }
 
 /** What a picture needs of a network. */
-export interface Network {
+export interface NetworkShape {
   readonly directed: boolean;
-  readonly nodes: readonly NetworkNode[];
-  readonly edges: readonly NetworkEdge[];
+  readonly nodes: readonly NodeEntry[];
+  readonly edges: readonly EdgeEntry[];
 }
 
 /** Where a node's middle is and how large it is, in pixels, with y growing downward: a circle, or a box. */
-export type NodePlace = Point & ({ readonly r: number } | { readonly width: number; readonly height: number });
+export type PlacedShape = Point & ({ readonly r: number } | { readonly width: number; readonly height: number });
 
 /** A node or an edge of the picture, as a position in the network's `nodes` or `edges`. */
 export type NetworkMark =
@@ -34,18 +34,18 @@ export type NetworkMark =
       readonly from?: 'source' | 'target';
     };
 
-export type PictureNode = NodePlace & NetworkNode & {
+export type PictureNode = PlacedShape & NodeEntry & {
   /** Its position in the network's `nodes`. */
   readonly node: number;
   /** Every edge of the network that touches it, drawn or not. An edge to itself is one. */
-  readonly edges: number;
+  readonly edgeCount: number;
   /** Edges that come in. Absent when the network has no direction. */
-  readonly in?: number;
+  readonly edgesIn?: number;
   /** Edges that go out. Absent when the network has no direction. */
-  readonly out?: number;
+  readonly edgesOut?: number;
 };
 
-export interface PictureEdge extends NetworkEdge {
+export interface PictureEdge extends EdgeEntry {
   /** Its position in the network's `edges`. */
   readonly edge: number;
   /** The line as straight pieces, from the source's border to the target's. */

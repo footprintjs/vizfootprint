@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { drawnLine, lineBetween, loopAt, pointsOf } from './line.js';
 import { placedNode } from './shape.js';
-import type { NodePlace } from './types.js';
+import type { PlacedShape } from './types.js';
 
-const node = (place: NodePlace) => placedNode(place, 0)!;
+const node = (place: PlacedShape) => placedNode(place, 0)!;
 const [left, right] = [node({ x: 0, y: 0, r: 10 }), node({ x: 100, y: 0, width: 20, height: 30 })];
 const draw = (bow: number, directed = true) => {
   const route = lineBetween(left, right, bow)!;
