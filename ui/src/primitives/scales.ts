@@ -30,7 +30,7 @@ export {
   ticksThatFit,
   squeezedLength,
 } from './scale/ticks.js';
-export { AXIS_LABEL_CHAR_PX, charactersOf, clipToWidth } from './scale/text.js';
+export { AXIS_LABEL_CHAR_PX, charactersOf, clipToWidth, columnsOf, columnsOfCharacter, linesToWidth } from './scale/text.js';
 export { EXTENT_ROOM, roomyExtent, type ScaleBuilder, scaleFor, placeable, padFor } from './scale/extent.js';
 export {
   excludedNote,

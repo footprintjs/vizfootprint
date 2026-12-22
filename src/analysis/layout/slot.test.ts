@@ -22,6 +22,11 @@ describe('the one caller of a layout', () => {
     expect(places[0]).not.toBe(answer[0]);
   });
 
+  it('counts the nodes before a layout uses up the list it was handed', () => {
+    const queue: NetworkLayout = { name: 'queue', place: ({ nodes }) => { const places = []; while ((nodes as unknown[]).pop() !== undefined) places.push({ x: places.length, y: 0 }); return places; } };
+    expect(placesOf(queue, { ...TWO, nodes: [...TWO.nodes] })).toEqual([{ x: 0, y: 0 }, { x: 1, y: 0 }]);
+  });
+
   it('refuses a wrong count, a number that is not finite, and anything that is not a place, by the layout’s name', () => {
     const here = { x: 1, y: 2 };
     expect(refusal([here])).toBe('the layout "shelf" must answer one place per node; nodes: 2, places answered: 1');

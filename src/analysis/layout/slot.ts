@@ -46,21 +46,20 @@ export function placesOf<Options>(layout: NetworkLayout<Options>, input: LayoutI
   const refuse = (problem: string): never => {
     throw new LayoutError(`the layout "${layout.name}" ${problem}`);
   };
-  let answer: unknown;
+  const { length } = input.nodes; // first: a layout may use up the list it is handed
   try {
-    answer = layout.place(input);
+    const answer: unknown = layout.place(input);
+    if (!Array.isArray(answer)) return refuse(`must answer a list with one place per node, and answered ${shown(answer)}`);
+    if (answer.length !== length) return refuse(`must answer one place per node; nodes: ${length}, places answered: ${answer.length}`);
+    return Array.from(answer as readonly unknown[], (place, i) => {
+      if (place === null) return null;
+      const { x, y } = Object(place) as { readonly x?: unknown; readonly y?: unknown };
+      if (Number.isFinite(x) && Number.isFinite(y)) return { x: x as number, y: y as number };
+      const said = x === undefined && y === undefined ? shown(place) : `{ x: ${shown(x)}, y: ${shown(y)} }`;
+      return refuse(`must place a node at { x, y }, two finite numbers, or answer null; it answered ${said} for node ${i}`);
+    });
   } catch (error) {
     if (error instanceof LayoutError) throw error;
-    return refuse(`stopped: ${error instanceof Error ? error.message : String(error)}`);
+    return refuse(`stopped: ${error instanceof Error ? error.message : String(error)}`); // also when the answer cannot be read
   }
-  const { length } = input.nodes;
-  if (!Array.isArray(answer)) return refuse(`must answer a list with one place per node, and answered ${shown(answer)}`);
-  if (answer.length !== length) return refuse(`must answer one place per node; nodes: ${length}, places answered: ${answer.length}`);
-  return Array.from(answer as readonly unknown[], (place, i) => {
-    if (place === null) return null;
-    const { x, y } = Object(place) as { readonly x?: unknown; readonly y?: unknown };
-    if (Number.isFinite(x) && Number.isFinite(y)) return { x: x as number, y: y as number };
-    const said = x === undefined && y === undefined ? shown(place) : `{ x: ${shown(x)}, y: ${shown(y)} }`;
-    return refuse(`must place a node at { x, y }, two finite numbers, or answer null; it answered ${said} for node ${i}`);
-  });
 }
