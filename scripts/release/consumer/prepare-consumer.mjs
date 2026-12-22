@@ -32,7 +32,7 @@ function inspect({ name, bytes, version }, { root, scratch, report, full }, entr
   const files = new Set(readdirSync(installed, { recursive: true })
     .filter(path => statSync(join(installed, path)).isFile()).map(path => path.split(sep).join('/')));
   assert(readFileSync(join(installed, 'LICENSE')).equals(readFileSync(join(root, 'LICENSE'))), name + ' stale LICENSE');
-  for (const path of ['README.md', 'ui/README.md', 'studio/README.md', 'bridges/vega-lite/README.md']) {
+  for (const path of ['README.md', 'CHANGELOG.md', 'ui/README.md', 'studio/README.md', 'bridges/vega-lite/README.md']) {
     const expected = installGuide(path, readFileSync(join(root, path), 'utf8'), files, version);
     assert.equal(readFileSync(join(installed, path), 'utf8'), expected, name + ' stale ' + path);
   }

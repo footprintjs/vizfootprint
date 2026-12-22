@@ -57,8 +57,9 @@ describe('a guide that ships in a package', () => {
     });
     const inRepository = path => existsSync(join(ROOT, path));
     const checkoutFiles = [...new Set([...files, ...source])];
-    expect(brokenLinks({ files: checkoutFiles, version, read: checkout, inRepository })).toEqual([]);
+    expect(brokenLinks({ files: checkoutFiles, guides: checkoutFiles.filter(isGuide), version, read: checkout, inRepository })).toEqual([]);
     expect(brokenLinks({ files, version, read, inRepository })).toEqual([]);
+    expect(read('CHANGELOG.md')).toContain(`(${REPOSITORY}/blob/${tag}/examples/host-walkthrough/README.md)`);
     // Migration tables can name the old packages, but a copied command must work today.
     const splitImport = /\b(?:import|from)\s*\(?\s*['"]vizfootprint-(?:ui|studio|vega-lite)\b/;
     const splitInstall = /\bnpm (?:i|install) [^\n]*\bvizfootprint-(?:ui|studio|vega-lite)\b/;
@@ -137,7 +138,21 @@ describe('a guide that ships in a package', () => {
       '[words](target)',
       '```',
     ].join('\n');
-    expect(wrong({ 'README.md': guide, 'src/guide.md': '[up](../README.md) [the package](..) [the same](../)', 'CHANGELOG.md': '[then](ui/README.md)' })).toEqual([]);
+    expect(wrong({ 'README.md': guide, 'src/guide.md': '[up](../README.md) [the package](..) [the same](../)' })).toEqual([]);
+  });
+
+  it('lets only the changelog point at an older release, and checks the rest of its links', () => {
+    const older = `[then](${REPOSITORY}/blob/v1.0.0/ui/old.md)`;
+    expect(wrong({ 'CHANGELOG.md': older })).toEqual([]);
+    expect(wrong({ 'README.md': older })).toHaveLength(1);
+    const lost = ['ui/README.md', `${REPOSITORY}/blob/main/ui/README.md`, `${REPOSITORY}/blob/v2.0.0/ui/old.md`];
+    expect(wrong({ 'CHANGELOG.md': lost.map(link => `[then](${link})`).join(' ') })).toEqual(lost.map(link => 'CHANGELOG.md: ' + link));
+  });
+
+  it('points any file the archive leaves out at the release, and nothing outside the repository', () => {
+    const text = '[a](examples/tour/README.md#start) [b](src/guide.md) [c](../elsewhere.md) [d](src) [e](.github/checks.yml)';
+    expect(installGuide('CHANGELOG.md', text, new Set(['src/guide.md']), '11.0.1')).toBe(text
+      .replace('examples/', REPOSITORY + '/blob/v11.0.1/examples/').replace('.github/', REPOSITORY + '/blob/v11.0.1/.github/'));
   });
 
   it.each([

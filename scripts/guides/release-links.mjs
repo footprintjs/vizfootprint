@@ -14,6 +14,7 @@ export function atRelease(text, version) {
   return guides.replace(archive, (_, prefix) => prefix + version + '/vizfootprint-' + version + '.tgz');
 }
 export const repositoryPath = path => source.exec(path) ?? [];
+// The changelog also tells of older releases, so it is never retagged. Packing still resolves its links.
 export const isGuide = file => file.endsWith('.md') && file !== 'CHANGELOG.md';
 
 // Include every shipped guide, even files outside the navigation index such as AGENTS.md.
@@ -26,7 +27,7 @@ export function guideFiles(dir, files) {
   return paths.filter(isGuide).map(file => posix.join(dir, file)).sort();
 }
 
-// Keep local examples and guides local. Link omitted source and deeper guides
+// Keep local examples and guides local. Link a file the archive leaves out
 // to this release, preserving headings and line numbers. Code samples are literal.
 const references = /^```[\s\S]*?^```.*$|`[^`\n]*`|<!--[\s\S]*?-->|(\]\(\s*<?|^ {0,3}\[(?!\^)[^\]]+\]:\s*<?|\b(?:href|src)=["'])([^\s)>"']+)/gim;
 export function installGuide(file, text, files, version) {
@@ -35,7 +36,7 @@ export function installGuide(file, text, files, version) {
     if (!href || /^(?:[a-z]+:|\/|[?#])/i.test(href)) return match;
     const path = href.split(/[?#]/)[0];
     const target = posix.join(posix.dirname(file), path);
-    if (files.has(target) || !/^(?:(?:ui|studio|bridges\/vega-lite)\/)?src\/.+\.(?:md|tsx?|css|mjs)$/.test(target)) return match;
+    if (files.has(target) || !/^(?!\.\.\/).+\.\w+$/.test(target)) return match;
     return prefix + 'https://github.com/footprintjs/vizfootprint/blob/' + tag + '/' + target + href.slice(path.length);
   });
 }
