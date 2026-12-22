@@ -36,6 +36,10 @@ Vega-Lite works the other way round: `vizfootprint/vega-lite` draws your spec, a
 
 [Try the same data in four libraries](https://footprintjs.github.io/vizfootprint-demos/recipes/binding/), or read the [binding guide](https://github.com/footprintjs/vizfootprint/blob/main/ui/src/binding/README.md) for the code of each one.
 
+## Draw your own network
+
+If you draw boxes and arrows yourself, the library can place the nodes, lead the lines, find what is under the pointer and move with the arrow keys. A press, an area and a walk along the edges each become a recorded step, and the agent reads what is drawn in words. It works for SVG, D3, React and a canvas. This part is experimental and may still change. [Draw your own network](https://github.com/footprintjs/vizfootprint/blob/main/ui/src/binding/network/README.md) is one short program.
+
 ## Or use the built-in charts
 
 `vizfootprint/ui` has bars, lines, scatters, histograms, box plots, heatmaps, maps, networks, tables, candlesticks and more. They describe themselves and need no binding. To build your own chart from their parts, see [compose](https://github.com/footprintjs/vizfootprint/blob/main/ui/src/compose/README.md).

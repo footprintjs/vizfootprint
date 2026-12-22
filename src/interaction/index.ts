@@ -6,4 +6,9 @@ export { createGeometryIndex } from './geometry/index.js';
 export type { GeometryIndex, GeometryIndexOptions, MarkGeometry } from './geometry/index.js';
 export { createTimeIndex, type TimeIndex } from './timeIndex.js';
 export { createBoundsCandidates } from './search/boxes.js';
+export { networkOf, type Network, type NetworkColumns } from '../network/network.js';
+export { networkPicture } from '../network/picture/picture.js';
+export type {
+  NetworkMark, NetworkPicture, NetworkShape, PictureCounts, PictureEdge, PictureNode, PlacedShape,
+} from '../network/picture/types.js';
 export { rectHolds, circleHolds, ringsHold } from './contains.js';

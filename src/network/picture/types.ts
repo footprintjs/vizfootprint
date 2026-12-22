@@ -3,13 +3,13 @@ import type { EdgeEntry, Network, NodeEntry } from '../network.js';
 
 export type { Point };
 
-/** What a picture needs of a network. */
+/** Experimental. What a picture needs of a network. `networkOf` answers it, and so does a list made by hand. */
 export type NetworkShape = Pick<Network, 'directed' | 'nodes' | 'edges'>;
 
-/** Where a node's middle is and how large it is, in pixels, with y growing downward: a circle, or a box. */
+/** Experimental. Where a node's middle is and how large it is, in pixels, with y growing downward: a circle, or a box. */
 export type PlacedShape = Point & ({ readonly r: number } | { readonly width: number; readonly height: number });
 
-/** A node or an edge of the picture, as a position in the network's `nodes` or `edges`. */
+/** Experimental. A node or an edge of the picture, as a position in the network's `nodes` or `edges`. */
 export type NetworkMark =
   | { readonly node: number }
   | {
@@ -18,6 +18,7 @@ export type NetworkMark =
       readonly from?: 'source' | 'target';
     };
 
+/** Experimental. A node that is drawn. */
 export type PictureNode = PlacedShape & NodeEntry & {
   /** Its position in the network's `nodes`. */
   readonly node: number;
@@ -29,6 +30,7 @@ export type PictureNode = PlacedShape & NodeEntry & {
   readonly edgesOut?: number;
 };
 
+/** Experimental. An edge that is drawn. */
 export interface PictureEdge extends EdgeEntry {
   /** Its position in the network's `edges`. */
   readonly edge: number;
@@ -41,6 +43,7 @@ export interface PictureEdge extends EdgeEntry {
   readonly arrow?: readonly Point[];
 }
 
+/** Experimental. What is not shown, and what covers something. */
 export interface PictureCounts {
   /** Nodes with no place, so not drawn. */
   readonly nodesWithoutPlace: number;
@@ -54,6 +57,7 @@ export interface PictureCounts {
   readonly edgesBehindNodes: number | 'not checked';
 }
 
+/** Experimental. A network with its places, ready to draw, to press and to step through. */
 export interface NetworkPicture {
   /** The nodes that have a place, in the network's order. Draw them in this order, over the edges. */
   readonly nodes: readonly PictureNode[];

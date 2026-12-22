@@ -13,7 +13,7 @@ export interface GridOptions {
   readonly cells?: readonly GridCell[];
 }
 
-/** Rows and columns. Row 0 is the top one, column 0 the left one, and a number nobody uses leaves a gap. */
+/** Experimental. Rows and columns. Row 0 is the top one, column 0 the left one, and a number nobody uses leaves a gap. */
 export const grid: NetworkLayout<GridOptions> = {
   name: 'grid',
   place({ nodes, options: { cells = blockOf(nodes.length) } }) {

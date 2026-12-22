@@ -5,8 +5,10 @@
  * file only asks it. What is left out is counted, and what cannot be read
  * honestly is refused in a sentence. The rules are in `./README.md`.
  */
-import { cellOf, dateTimeOf, hasCell, isPlainDate, type Row } from '../data/index.js';
-import { gotWhat } from '../data/plainValue.js';
+import { gotWhat, isPlainDate } from '../data/plainValue.js';
+import { dateTimeOf } from '../data/rangeEnd.js';
+import { cellOf, hasCell } from '../data/rowRecord.js';
+import type { Row } from '../data/types.js';
 import { oneNodePerDate, tiesOf } from './ties.js';
 
 /** One node: its own key cell, and which row of the node table it is (counted from 0). */
@@ -17,12 +19,14 @@ export interface NodeEntry {
 
 /** One edge: which row of the edge table it is, and its two ends as positions in `nodes`. */
 export interface EdgeEntry {
+  /** Its own key cell. Absent when no key column was named, or its cell is empty. */
+  readonly key?: unknown;
   readonly row: number;
   readonly source: number;
   readonly target: number;
 }
 
-/** A network as plain data. `source` and `target` point a way only when `directed` is true. */
+/** Experimental. A network as plain data. `source` and `target` point a way only when `directed` is true. */
 export interface Network {
   readonly directed: boolean;
   readonly nodes: readonly NodeEntry[];
@@ -39,11 +43,13 @@ export interface Network {
   readonly typesDiffer?: string;
 }
 
-/** The three columns a network is read from. */
+/** Experimental. The columns a network is read from. */
 export interface NetworkColumns {
   readonly key: string;
   readonly source: string;
   readonly target: string;
+  /** The edge table's own key, when it has one. */
+  readonly edgeKey?: string;
 }
 
 /** The names both tables are read under: one reader for a node key and for an edge's end. */
@@ -70,8 +76,29 @@ function absentColumn(rows: readonly Row[], what: string, column: string): strin
   return `no ${what} row has a column "${column}"; the first row has ${Object.keys(rows[0]!).join(', ')}`;
 }
 
+/** The keys of one column, met one by one: which entry holds a key, and the sentence for a key that cannot be one. */
+function keyColumn(column: string, what: 'node' | 'edge') {
+  const spelt = new Map<unknown, unknown>();
+  const at = new Map<unknown, number>();
+  /** The key `key` is mistaken for: one spelling, another type. */
+  const lookalike = (key: unknown): unknown => {
+    const other = spelt.get(spelling(key));
+    return other !== undefined && typeof other !== typeof key ? other : undefined;
+  };
+  function add(key: unknown, entry: number): string | undefined {
+    if (isNoKey(key)) return refuseObject(column, key);
+    if (at.has(key)) return `two ${what} rows hold ${said(key)} in column "${column}", and a key names one ${what}; keep one row for each key`;
+    const other = lookalike(key);
+    if (other !== undefined) return `column "${column}" holds both ${said(other)} and ${said(key)}, two spellings of one key; make every cell of the column one type`;
+    spelt.set(spelling(key), key);
+    at.set(key, entry);
+    return undefined;
+  }
+  return { at, lookalike, add };
+}
+
 /**
- * Read a node table and an edge table as one network, or say why not.
+ * Experimental. Read a node table and an edge table as one network, or say why not.
  *
  * ```ts
  * const items = [{ id: 'flour' }, { id: 'bread' }];
@@ -80,41 +107,36 @@ function absentColumn(rows: readonly Row[], what: string, column: string): strin
  * ```
  */
 export function networkOf(nodeRows: readonly Row[], edgeRows: readonly Row[], columns: NetworkColumns, directed: boolean): Network | { readonly rejected: string } {
-  const absent = absentColumn(nodeRows, 'node', columns.key) ?? absentColumn(edgeRows, 'edge', columns.source) ?? absentColumn(edgeRows, 'edge', columns.target);
+  const absent = absentColumn(nodeRows, 'node', columns.key) ?? absentColumn(edgeRows, 'edge', columns.source) ?? absentColumn(edgeRows, 'edge', columns.target)
+    ?? (columns.edgeKey === undefined ? undefined : absentColumn(edgeRows, 'edge', columns.edgeKey));
   if (absent !== undefined) return { rejected: absent };
 
   // a node row is read as an edge from its key to itself, so the reader of an end reads every key, and a date is one object in both tables
-  const keyOf = (row: Row) => ({ a: cellOf(row, columns.key), b: cellOf(row, columns.key) });
+  const keyIn = (column: string) => (row: Row) => ({ a: cellOf(row, column), b: cellOf(row, column) });
   const endsOf = (row: Row) => ({ a: cellOf(row, columns.source), b: cellOf(row, columns.target) });
-  const { rows } = oneNodePerDate([...nodeRows.map(keyOf), ...edgeRows.map(endsOf)], ENDS);
-  const read = (at: number) => tiesOf([rows[at]!], ENDS)[0];
-
-  const spelt = new Map<unknown, unknown>();
-  /** The node key `key` is mistaken for: one spelling, another type. */
-  const lookalike = (key: unknown): unknown => {
-    const other = spelt.get(spelling(key));
-    return other !== undefined && typeof other !== typeof key ? other : undefined;
-  };
+  const { rows } = oneNodePerDate([
+    ...nodeRows.map(keyIn(columns.key)), ...edgeRows.map(endsOf), ...(columns.edgeKey === undefined ? [] : edgeRows.map(keyIn(columns.edgeKey))),
+  ], ENDS);
+  const read = (at: number) => rows[at] && tiesOf([rows[at]], ENDS)[0];
 
   const nodes: NodeEntry[] = [];
-  const at = new Map<unknown, number>();
+  const { at, lookalike, add } = keyColumn(columns.key, 'node');
   for (let row = 0; row < nodeRows.length; row += 1) {
     const tie = read(row);
     if (tie === undefined) continue;
-    const key = tie[0];
-    if (isNoKey(key)) return { rejected: refuseObject(columns.key, key) };
-    if (at.has(key)) return { rejected: `two node rows hold ${said(key)} in column "${columns.key}", and a key names one node; keep one row for each key` };
-    const other = lookalike(key);
-    if (other !== undefined) return { rejected: `column "${columns.key}" holds both ${said(other)} and ${said(key)}, two spellings of one key; make every cell of the column one type` };
-    spelt.set(spelling(key), key);
-    at.set(key, nodes.length);
-    nodes.push({ key, row });
+    const rejected = add(tie[0], nodes.length);
+    if (rejected !== undefined) return { rejected };
+    nodes.push({ key: tie[0], row });
   }
 
   const edges: EdgeEntry[] = [];
   let [edgesWithoutEnd, edgesWithoutNode, mistaken] = [0, 0, 0];
   let example = '';
+  const edgeKeys = keyColumn(String(columns.edgeKey), 'edge');
   for (let row = 0; row < edgeRows.length; row += 1) {
+    const own = read(nodeRows.length + edgeRows.length + row);
+    const rejected = own && edgeKeys.add(own[0], row);
+    if (rejected !== undefined) return { rejected };
     const tie = read(nodeRows.length + row);
     if (tie === undefined) {
       edgesWithoutEnd += 1;
@@ -124,7 +146,7 @@ export function networkOf(nodeRows: readonly Row[], edgeRows: readonly Row[], co
     if (noKey >= 0) return { rejected: refuseObject(noKey === 0 ? columns.source : columns.target, tie[noKey]) };
     const [source, target] = [at.get(tie[0]), at.get(tie[1])];
     if (source !== undefined && target !== undefined) {
-      edges.push({ row, source, target });
+      edges.push({ row, source, target, ...(own && { key: own[0] }) });
       continue;
     }
     edgesWithoutNode += 1;

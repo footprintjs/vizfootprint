@@ -1,15 +1,15 @@
 import { LayoutError } from './contract.js';
 
-/** The box a node takes, in the unit the places are in. */
+/** Experimental. The box a node takes, in the unit the places are in. */
 export interface NodeSize {
   readonly width: number;
   readonly height: number;
 }
 
-/** The middle of one node, `[x, y]`, with y growing DOWNWARD. `null`: the layout has no place for it. */
+/** Experimental. The middle of one node, `[x, y]`, with y growing DOWNWARD. `null`: the layout has no place for it. */
 export type NodePlace = readonly [number, number] | null;
 
-/** What a layout is handed: plain data. An edge is two positions in `nodes`, and points from the first to the second when `directed`. */
+/** Experimental. What a layout is handed: plain data. An edge is two positions in `nodes`, and points from the first to the second when `directed`. */
 export interface LayoutInput<Options = Readonly<Record<string, unknown>>> {
   readonly nodes: readonly NodeSize[];
   readonly edges: readonly (readonly [number, number])[];
@@ -17,7 +17,7 @@ export interface LayoutInput<Options = Readonly<Record<string, unknown>>> {
   readonly options: Options;
 }
 
-/** A layout: a name, and one place per node. `./README.md` shows a small one. */
+/** Experimental. A layout: a name, and one place per node. `./README.md` shows a small one. */
 export interface NetworkLayout<Options = Readonly<Record<string, unknown>>> {
   readonly name: string;
   place(input: LayoutInput<Options>): readonly NodePlace[];

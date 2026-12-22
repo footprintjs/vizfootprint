@@ -11,7 +11,7 @@ import { countOverlapping, placedNode } from './shape.js';
 import type { NetworkShape, NetworkPicture, PlacedShape, PictureEdge, PictureNode } from './types.js';
 
 /**
- * Draws up a network. `places` holds one entry per node, undefined for a node with no place. Keep the answer until
+ * Experimental. Draws up a network. `places` holds one entry per node, undefined for a node with no place. Keep the answer until
  * the places, the sizes or the edges change. `around` leads lines around nodes in their way, and counts those that stay behind one.
  *
  * ```ts
@@ -49,8 +49,7 @@ export function networkPicture(network: NetworkShape, places: readonly (PlacedSh
   let behind = 0;
   routesOf(network, placed, around).forEach((way, edge) => {
     if (!way) return;
-    const { row, source, target } = network.edges[edge]!;
-    edges.push({ edge, row, source, target, ...drawnLine(way, directed) });
+    edges.push({ ...network.edges[edge]!, edge, ...drawnLine(way, directed) });
     if (way.behind) behind++;
   });
 

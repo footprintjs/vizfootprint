@@ -49,7 +49,7 @@ export function placeLayers(nodes: readonly NodeSize[], { below, rank }: Layerin
   return places;
 }
 
-/** A map read from top to bottom. Every edge goes down, except one that closes a circle. The steps are one module each, in `./layered/README.md`. */
+/** Experimental. A map read from top to bottom. Every edge goes down, except one that closes a circle. The steps are one module each, in `./layered/README.md`. */
 export const layered: NetworkLayout = {
   name: 'layered',
   place({ nodes, edges }) {

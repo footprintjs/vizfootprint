@@ -66,7 +66,7 @@ describe('demo server + bundles', () => {
   });
 
   it('serves all three pages, both bundles, and the CSV with 200', async () => {
-    for (const p of ['/', '/dashboard', '/analyst', '/education', '/bundle/dashboard.js', '/bundle/analyst.js', '/data/dresses.csv']) {
+    for (const p of ['/', '/dashboard', '/analyst', '/education', '/network', '/bundle/dashboard.js', '/bundle/analyst.js', '/data/dresses.csv']) {
       const res = await fetch(handle.url + p);
       expect(res.status, p).toBe(200);
       expect((await res.text()).length).toBeGreaterThan(0);

@@ -1,9 +1,9 @@
 # The picture of a network
 
-[`networkPicture`](picture.ts) takes a network and a place and a shape for each node. It answers everything a drawing, a pointer and a key press need, as plain data. It knows no renderer, no color and no session, so any drawing can use it. No public entry exports it yet.
+[`networkPicture`](picture.ts) takes a network and a place and a shape for each node. It answers everything a drawing, a pointer and a key press need, as plain data. It knows no renderer, no color and no session, so any drawing can use it. `vizfootprint/interaction` exports it, and it is **Experimental**.
 
 ```ts
-import { networkPicture } from './picture.js';
+import { networkPicture } from 'vizfootprint/interaction';
 
 const network = {
   directed: true,

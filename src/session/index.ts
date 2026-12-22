@@ -5,6 +5,7 @@
  */
 
 export { bindMarkPicker } from './bindMarkPicker.js';
+export { bindNetwork, type NetworkAnswer, type NetworkBinding, type NetworkGesture } from './bindNetwork.js';
 export { createInteractionSession } from './session.js';
 export type { InteractionSession } from './contract.js';
 export { GapLedger } from './gapLedger.js';

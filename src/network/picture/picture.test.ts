@@ -16,7 +16,7 @@ describe('what is drawn', () => {
   });
 
   it('carries each node with its key, its row, its shape and its edges, and falsy keys are ordinary', () => {
-    const network = { directed: true, nodes: [0, '', false].map((key, i) => ({ key, row: i + 5 })), edges: [{ row: 3, source: 0, target: 1 }, { row: 4, source: 0, target: 0 }, { row: 9, source: 2, target: 0 }] };
+    const network = { directed: true, nodes: [0, '', false].map((key, i) => ({ key, row: i + 5 })), edges: [{ row: 3, source: 0, target: 1 }, { row: 4, source: 0, target: 0 }, { row: 9, source: 2, target: 0, key: 'step 9' }] };
     const { nodes, edges } = networkPicture(network, [circle(0, 0), box(200, 0), circle(0, 200)]);
     expect(nodes).toEqual([
       { node: 0, key: 0, row: 5, x: 0, y: 0, r: 10, edgeCount: 3, edgesIn: 2, edgesOut: 2 },
@@ -24,6 +24,7 @@ describe('what is drawn', () => {
       { node: 2, key: false, row: 7, x: 0, y: 200, r: 10, edgeCount: 1, edgesIn: 0, edgesOut: 1 },
     ]);
     expect(edges.map(({ edge, row, source, target, arrow }) => [edge, row, source, target, arrow!.length])).toEqual([[0, 3, 0, 1, 3], [1, 4, 0, 0, 3], [2, 9, 2, 0, 3]]);
+    expect(edges.map((edge) => ('key' in edge ? edge.key : 'none'))).toEqual(['none', 'none', 'step 9']);
   });
 
   it('claims no way in or out, and no arrowhead, when the network has no direction', () => {
