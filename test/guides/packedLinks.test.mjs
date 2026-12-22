@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { atRelease, guideFiles, installGuide, isGuide } from '../../scripts/guides/release-links.mjs';
+import { atRelease, guideFiles, installGuide, isGuide, recentChanges } from '../../scripts/guides/release-links.mjs';
 import { brokenLinks } from '../../scripts/release/consumer/readme-links.mjs';
 import { packWorkspace } from '../../scripts/release/unified/pack.mjs';
 import { verifyPackedFiles } from '../../scripts/release/snapshot.mjs';
@@ -59,7 +59,25 @@ describe('a guide that ships in a package', () => {
     const checkoutFiles = [...new Set([...files, ...source])];
     expect(brokenLinks({ files: checkoutFiles, guides: checkoutFiles.filter(isGuide), version, read: checkout, inRepository })).toEqual([]);
     expect(brokenLinks({ files, version, read, inRepository })).toEqual([]);
-    expect(read('CHANGELOG.md')).toContain(`(${REPOSITORY}/blob/${tag}/examples/host-walkthrough/README.md)`);
+    // The installed changelog holds the recent majors, each entry whole, and says where the rest is.
+    const whole = checkout('CHANGELOG.md');
+    const installed = read('CHANGELOG.md');
+    expect(installed).toBe(installGuide('CHANGELOG.md', whole, new Set(files), version));
+    const headings = text => text.match(/^## .*$/gm);
+    const recent = headings(whole).filter(line => line === '## Unreleased' || parseInt(line.slice(3), 10) >= parseInt(version, 10) - 2);
+    expect(headings(installed)).toEqual(recent);
+    expect(recent.length).toBeLessThan(headings(whole).length);
+    // Refusals of the reader store send a host to this table in the installed file, so the file must lead there.
+    const last = installed.trimEnd().split('\n').at(-1);
+    expect(last).toContain(`[whole changelog](${REPOSITORY}/blob/${tag}/CHANGELOG.md)`);
+    expect(last).toContain('the table "Stored reader keys"');
+    expect(whole).toContain('**Stored reader keys.**');
+    // A guide that names an older entry must open the whole changelog, not the installed one.
+    for (const file of files.filter(isGuide)) {
+      for (const [, major] of read(file).matchAll(/\[(\d+)\.\d+\.\d+\]\((?:\.\.?\/)*CHANGELOG\.md/g)) {
+        expect(Number(major), file).toBeGreaterThanOrEqual(parseInt(version, 10) - 2);
+      }
+    }
     // Migration tables can name the old packages, but a copied command must work today.
     const splitImport = /\b(?:import|from)\s*\(?\s*['"]vizfootprint-(?:ui|studio|vega-lite)\b/;
     const splitInstall = /\bnpm (?:i|install) [^\n]*\bvizfootprint-(?:ui|studio|vega-lite)\b/;
@@ -153,6 +171,43 @@ describe('a guide that ships in a package', () => {
     const text = '[a](examples/tour/README.md#start) [b](src/guide.md) [c](../elsewhere.md) [d](src) [e](.github/checks.yml)';
     expect(installGuide('CHANGELOG.md', text, new Set(['src/guide.md']), '11.0.1')).toBe(text
       .replace('examples/', REPOSITORY + '/blob/v11.0.1/examples/').replace('.github/', REPOSITORY + '/blob/v11.0.1/.github/'));
+  });
+
+  describe('the installed changelog', () => {
+    const title = '# Changelog\n\nWhat changed in the bakery.\n\n';
+    const entry = heading => `## ${heading}\n\n- Bread for ${heading}.\n\n  ### Rolls\n\n  \`\`\`md\n## not a heading\n  \`\`\`\n\n`;
+    const releases = ['12.0.0-beta.1', '11.10.0', '11.0.0', '11.0.0-rc.1+7', '10.2.0', '9.0.0', '9.0.0-beta.0', '8.3.1', '10.1.9', '7.0.0', '2.0.0', '1.0.0']
+      .map(number => number + ' — 2026-01-02');
+    const changelog = title + ['Unreleased', ...releases].map(entry).join('');
+    const closing = (count, oldest, tag) => `This copy leaves out the ${count} entries before ${oldest}.0.0. `
+      + `They are in the [whole changelog](${REPOSITORY}/blob/${tag}/CHANGELOG.md), with the table "Stored reader keys".\n`;
+
+    it('keeps whole entries of this major and the two before it, in their order, whatever the major is', () => {
+      for (let major = 0; major <= 16; major += 1) {
+        for (const version of [`${major}.0.0`, `${major}.10.2-beta.1`]) {
+          const kept = releases.filter(heading => parseInt(heading, 10) >= major - 2);
+          const cut = kept.length > 0 && kept.length < releases.length;
+          expect(recentChanges(changelog, version), version).toBe(!cut ? changelog
+            : title + ['Unreleased', ...kept].map(entry).join('') + closing(releases.length - kept.length, major - 2, 'v' + version));
+        }
+      }
+    });
+
+    it('keeps the whole file when a heading has another shape', () => {
+      for (const heading of ['## 8.0.0', '## v8.0.0 — 2026-01-02', '## 8.0 — 2026-01-02', '## 8.0.0 - 2026-01-02', '## 8.0.0 — soon',
+        '## [8.0.0] — 2026-01-02', '## 8.0.0 — 2026-01-02 (withdrawn)', '  ## 8.0.0 — 2026-01-02', '##8.0.0', '## Older']) {
+        const odd = `${changelog}${heading}\n\n- Cake.\n`;
+        expect(recentChanges(odd, '11.0.0'), heading).toBe(odd);
+      }
+      expect(recentChanges(title, '11.0.0')).toBe(title);
+    });
+
+    it('reads a file with Windows line ends, and leaves every other guide whole', () => {
+      const windows = changelog.replaceAll('\n', '\r\n');
+      expect(recentChanges(windows, '11.0.0').replaceAll('\r\n', '\n')).toBe(recentChanges(changelog, '11.0.0'));
+      expect(installGuide('CHANGELOG.md', changelog, new Set(), '11.0.0')).toBe(recentChanges(changelog, '11.0.0'));
+      expect(installGuide('ui/CHANGELOG.md', changelog, new Set(), '11.0.0')).toBe(changelog);
+    });
   });
 
   it.each([

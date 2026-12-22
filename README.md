@@ -834,7 +834,7 @@ For contributors, `npm run docs:generate` refreshes the foundation counts, the e
 
 **11 groups released · 0 remaining**
 
-These changes are in [7.0.0](CHANGELOG.md). Use matching core, UI, Studio and bridge versions. When upgrading, handle absent hover counts and check bookmark return values.
+These changes are in [7.0.0](https://github.com/footprintjs/vizfootprint/blob/v11.1.0/CHANGELOG.md). Use matching core, UI, Studio and bridge versions. When upgrading, handle absent hover counts and check bookmark return values.
 Start with the [screen assistant](https://github.com/footprintjs/vizfootprint/blob/v11.1.0/ui/src/pointer/FOLLOW_UPS.md), the [server entry](https://github.com/footprintjs/vizfootprint/blob/v11.1.0/ui/src/screen/README.md) or [chart proposals](src/dashboardCharts/README.md).
 
 | Request | Area | Check | Evidence or next step |
@@ -855,7 +855,7 @@ Start with the [screen assistant](https://github.com/footprintjs/vizfootprint/bl
 <!-- host-follow-ups -->
 ## Dashboard integration follow-ups
 
-These changes are in [8.0.0](CHANGELOG.md). For version 10 and later, follow the [one-package migration](#release-notes-and-upgrades). Handle `suspended` and `unhanded` in exhaustive checks. Custom screen ports need the new lifecycle methods. See [chart readiness](https://github.com/footprintjs/vizfootprint/blob/v11.1.0/ui/src/pointer/readiness.md).
+These changes are in [8.0.0](https://github.com/footprintjs/vizfootprint/blob/v11.1.0/CHANGELOG.md). For version 10 and later, follow the [one-package migration](#release-notes-and-upgrades). Handle `suspended` and `unhanded` in exhaustive checks. Custom screen ports need the new lifecycle methods. See [chart readiness](https://github.com/footprintjs/vizfootprint/blob/v11.1.0/ui/src/pointer/readiness.md).
 
 | ID | Change | Status |
 | --- | --- | --- |

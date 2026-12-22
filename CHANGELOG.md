@@ -18,6 +18,7 @@
 - `recommendChart` now says what it could not check. When you leave out counts, a successful answer carries `unchecked`, a list of sentences such as `Could not check that "desk" has at most 24 categories. Supply its distinct count.` It also says when side-by-side bars were left out because nobody counted the groups. The list is absent when no missing count could refuse the chart or bring in another one. No request that got a chart before is refused, and the chart is the same.
 - Fixed: a Vite host got a warning about a dynamic import in `dist/data/duckdbConnection.js`. The installed file had lost the `@vite-ignore` hint that the source carries.
 - Fixed: links in the installed `CHANGELOG.md` pointed at files that are not in the package. They now open the file at the matching release, as in the other installed guides.
+- The installed `CHANGELOG.md` now holds the entries of this major version and the two before it. Its last line opens the whole changelog at the matching release. The repository keeps every entry.
 - Changed words in the Studio `ConversationDashboard`: without a dashboard yet (`state` is `null` or `undefined`) it says "No charts in this conversation." instead of "Result unavailable". Several results without a drawable chart share one line, for example "3 latest results unavailable", instead of repeating the same line.
 
 ## 11.1.0 — 2026-12-21
