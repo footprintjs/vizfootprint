@@ -81,7 +81,7 @@ export type Point = { readonly x: number; readonly y: number };
 
 export interface Running {
   live: Spans | null;
-  /** The spans before they were rounded to days. A wheel goes on from here, or its small steps would never add up to a day. */
+  /** The live spans, or after a wheel where it stood before they were rounded to days: it goes on from here, so its small steps add up. */
   exact: Spans | null;
   /** Where the running gesture began: what it must differ from to be recorded. */
   start: Spans | null;

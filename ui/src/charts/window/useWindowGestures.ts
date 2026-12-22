@@ -48,7 +48,7 @@ import {
 } from './useWindowGestures/gestures.js';
 import { useState, useRef, useEffect, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { sameSpan, type Span, type SpanMove, gestureSpan } from './gestureSpan.js';
-import { daySpan, dayStep, instantSpan, instantBounds } from './instantWindow.js';
+import { daySpan, dayStep, dayZoom, instantSpan, instantBounds } from './instantWindow.js';
 import type { ChartWindow } from './chartWindow.js';
 import { svgPoint, validPoint } from '../../primitives/svgPoint.js';
 import type { BrushHandlers } from '../../primitives/brush.js';
@@ -72,9 +72,9 @@ export function useWindowGestures(options: WindowGestureOptions): WindowGestures
   const whole = (c: GestureChannel, span: Span): boolean => sameSpan(span, c.full, c.full, c.kind);
   /** Is a button or a finger down in a pan or a pinch? The gesture cannot end before it is released. */
   const held = (): boolean => g.pan !== null || g.pinch !== null;
-  const show = (next: Spans, exact = next): void => {
+  const show = (next: Spans): void => {
     g.live = next;
-    g.exact = exact;
+    g.exact = next;
     redraw((n) => n + 1);
   };
   /** Whatever ran or was held is gone, and nothing is recorded. */
@@ -124,7 +124,8 @@ export function useWindowGestures(options: WindowGestureOptions): WindowGestures
     g.running = true;
     return g.live;
   };
-  const move = (from: Spans, moveOf: (c: GestureChannel) => SpanMove | undefined): void => {
+  /** Draw the moved spans. The answer is where they stood before they were rounded to days. */
+  const move = (from: Spans, moveOf: (c: GestureChannel) => SpanMove | undefined): Spans => {
     const exact: Partial<Record<WindowChannelName, Span>> = {};
     show(Object.fromEntries(channels.map((c) => {
       const m = moveOf(c);
@@ -132,7 +133,8 @@ export function useWindowGestures(options: WindowGestureOptions): WindowGestures
       const shown = c.days ? daySpan(next, c.full) : c.instants ? instantSpan(next, c.full) : next;
       exact[c.channel] = c.days ? next : shown;
       return [c.channel, shown];
-    })), exact);
+    })));
+    return exact;
   };
   /** The whole window the chart should show next: a channel on its whole range is left out. */
   const windowOf = (spans: Spans): ChartWindow => Object.fromEntries(channels.flatMap((c) => {
@@ -145,6 +147,10 @@ export function useWindowGestures(options: WindowGestureOptions): WindowGestures
     g.timer = undefined;
     g.restsAt = 0;
     g.running = false;
+    // a wheel that moved but stopped inside a day moves one day, as an arrow key does
+    if (g.exact !== g.live && sameSpans(g.live!, g.start)) {
+      g.live = Object.fromEntries(channels.map((c) => [c.channel, c.days ? dayZoom(g.exact![c.channel]!, g.live![c.channel]!, c.full) : g.live![c.channel]!]));
+    }
     const next = g.live!;
     if (sameSpans(next, g.start)) {
       // nothing to record; a picture still waiting for its answer keeps waiting
@@ -221,7 +227,8 @@ export function useWindowGestures(options: WindowGestureOptions): WindowGestures
     const at = svgPoint({ currentTarget: g.wheelOn!, clientX: ev.clientX, clientY: ev.clientY });
     if (!validPoint(at)) return;
     begin();
-    move(g.exact!, (c) => { const share = inPlot(shareOf(c, at)); return { from: share, to: share, k }; });
+    // (only the wheel goes on from between the days, so its small steps add up)
+    g.exact = move(g.exact!, (c) => { const share = inPlot(shareOf(c, at)); return { from: share, to: share, k }; });
     settle();
   };
   const api = useRef({ end, wheel });

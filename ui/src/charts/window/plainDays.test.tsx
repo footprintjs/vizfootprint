@@ -11,7 +11,7 @@ import { createDashboardContext, DashboardContextProvider } from '../../chartCon
 import { polyfillPointerEvent } from '../../contract/pointerEvent.coverage.helpers.js';
 import { VizLine, type VizLineProps } from '../VizLine.js';
 import { WINDOW_SETTLE_MS, type ChartWindow } from './index.js';
-import { canZoomDays, daySpan, dayStep } from './instantWindow.js';
+import { canZoomDays, daySpan, dayStep, dayZoom } from './instantWindow.js';
 
 polyfillPointerEvent();
 beforeEach(() => { vi.useFakeTimers(); });
@@ -86,20 +86,98 @@ it('an arrow key moves a short window by one day, and stops at the end of the ra
   expect(c.recorded).toHaveLength(4);
 });
 
-it('small wheel steps add up to a day, and each one that has not is no window', () => {
-  const c = chart(TEN);
-  const svg = c.root.querySelector('svg.vzf-line')!;
-  const wheel = () => fireEvent.wheel(svg, { ctrlKey: true, deltaY: -1, ...c.at(0.5) });
-  wheel();
-  expect(c.words()).toBe('');
-  for (let i = 0; i < 12; i++) wheel();
-  expect(c.words()).toMatch(/^showing x 2024-\d\d-\d\d – 2024-\d\d-\d\d; nothing is filtered$/);
-  c.settle();
+describe('a wheel', () => {
+  /** One finished gesture: `steps` wheel events, then a rest. */
+  const turn = (c: ReturnType<typeof chart>, deltaY: number, steps = 1, share = 0.5) => {
+    const svg = c.root.querySelector('svg.vzf-line')!;
+    for (let i = 0; i < steps; i++) fireEvent.wheel(svg, { ctrlKey: true, deltaY, ...c.at(share) });
+    c.settle();
+  };
+  const length = (c: ReturnType<typeof chart>) => {
+    const [lo, hi] = c.window() ?? [dayAt(0), dayAt(10)];
+    return (Date.parse(hi as string) - Date.parse(lo as string)) / DAY;
+  };
+
+  it('adds its small steps up, draws whole days on the way and records them once', () => {
+    const c = chart(TEN);
+    const svg = c.root.querySelector('svg.vzf-line')!;
+    const wheel = () => fireEvent.wheel(svg, { ctrlKey: true, deltaY: -1, ...c.at(0.5) });
+    wheel();
+    expect(c.words()).toBe('');
+    for (let i = 0; i < 12; i++) wheel();
+    expect(c.words()).toMatch(/^showing x 2024-\d\d-\d\d – 2024-\d\d-\d\d; nothing is filtered$/);
+    c.settle();
+    expect(c.recorded).toHaveLength(1);
+  });
+
+  it('moves one day when it stops inside one, however many steps it took, and never one more', () => {
+    for (const steps of [1, 5, 16]) {
+      const c = chart(TEN, { x: [dayAt(3), dayAt(7)] });
+      turn(c, -1, steps);
+      expect(length(c)).toBe(3);
+      turn(c, 1, steps);
+      turn(c, 1, steps);
+      expect(length(c)).toBe(5);
+      expect(c.recorded).toHaveLength(3);
+      cleanup();
+    }
+  });
+
+  it('moves the end that is further from the pointer', () => {
+    for (const [share, closer, wider] of [[0, [3, 6], [3, 8]], [1, [4, 7], [2, 7]]] as const) {
+      for (const [deltaY, days] of [[-1, closer], [1, wider]] as const) {
+        const c = chart(TEN, { x: [dayAt(3), dayAt(7)] });
+        turn(c, deltaY, 1, share);
+        expect(c.recorded).toEqual([{ x: days.map(dayAt) }]);
+        cleanup();
+      }
+    }
+  });
+
+  it('leaves a window of one day again, one notch at a time, also at the end of the range', () => {
+    for (const first of [0, 5, 9]) {
+      const c = chart(TEN, { x: [dayAt(first), dayAt(first + 1)] });
+      for (const share of [0, 0.5, 1]) for (const deltaY of [-1, -100]) turn(c, deltaY, 1, share);
+      expect(c.recorded).toEqual([]);
+      for (let notch = 1; c.window(); notch++) {
+        const before = length(c);
+        turn(c, 1);
+        expect(length(c), `notch ${notch} from day ${first}`).toBe(before + 1);
+      }
+      expect(c.recorded).toHaveLength(9);
+      cleanup();
+    }
+  });
+
+  it('records nothing when it turns back to where it began', () => {
+    const c = chart(TEN, { x: [dayAt(3), dayAt(7)] });
+    const svg = c.root.querySelector('svg.vzf-line')!;
+    for (const deltaY of [-1, 1]) fireEvent.wheel(svg, { ctrlKey: true, deltaY, ...c.at(0.5) });
+    c.settle();
+    expect(c.recorded).toEqual([]);
+  });
+});
+
+it('an arrow toward the end a window of clock times already touches records nothing', () => {
+  const c = chart(TEN, { x: ['2024-02-25T04:48:00.000Z', dayAt(10)] });
+  c.press('ArrowRight');
+  expect(c.recorded).toEqual([]);
+  c.press('ArrowLeft');
   expect(c.recorded).toHaveLength(1);
-  // a new gesture goes on from the days that were recorded, not from where the last one stood between them
-  wheel();
-  c.settle();
-  expect(c.recorded).toHaveLength(1);
+});
+
+it('wraps the words of a window of days where the chart is narrow, and keeps them on one line where it is not', () => {
+  const x = [dayAt(3), dayAt(8)] as const;
+  const lines = (width: number) => {
+    const c = chart(TEN, { x }, { width });
+    const texts = [...c.root.querySelectorAll('.vzf-window-words tspan')].map(line => line.textContent);
+    expect(c.words()).toBe(`showing x ${x.join(' – ')}; nothing is filtered`);
+    cleanup();
+    return texts.length;
+  };
+  expect(lines(240)).toBeGreaterThan(1);
+  expect(lines(300)).toBeGreaterThan(1);
+  expect(lines(900)).toBe(0);
 });
 
 it('a wheel turned far past one day stops at one day', () => {
@@ -192,6 +270,8 @@ it('keeps whole days inside a range a host cut in the middle of a day', () => {
   expect(daySpan([DAY / 2, 2 * DAY], full)).toEqual([DAY, 3 * DAY]);
   expect(daySpan([4 * DAY, 5 * DAY + 1], full)).toEqual([4 * DAY, 5 * DAY]);
   expect(dayStep(full, full, full, 1)).toBe(full);
+  // a pointer in the middle of a day still leaves whole days
+  expect(dayZoom([DAY, 3 * DAY + 2], [DAY, 3 * DAY], full)).toEqual([DAY, 4 * DAY]);
   expect(canZoomDays(full)).toBe(true);
   expect(canZoomDays([DAY / 2, 2.5 * DAY])).toBe(false);
   expect(canZoomDays([-1e15, 0])).toBe(false);

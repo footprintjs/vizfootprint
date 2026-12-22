@@ -5,15 +5,17 @@
  * reads (the chart context). The generated test at the end feeds both charts
  * the same random rows.
  */
-import { cleanup, render } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { cleanup, fireEvent, render } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { missingPosition } from 'vizfootprint/data';
 import { createDashboardContext, DashboardContextProvider } from '../../chartContext/index.js';
+import { polyfillPointerEvent } from '../../contract/pointerEvent.coverage.helpers.js';
 import { VizBar } from '../VizBar.js';
 import { VizLine } from '../VizLine.js';
 import type { RawBarProps } from './bar.js';
 import type { RawLineProps } from './line.js';
 
+polyfillPointerEvent();
 afterEach(cleanup);
 
 function read(chart: React.ReactNode) {
@@ -70,6 +72,11 @@ describe('what is left out', () => {
     expect(l.svg.querySelectorAll('.vzf-line-path')).toHaveLength(1);
     expect(l.name).toContain('1 row draws nothing: 1 has no value to draw');
     expect(l.told).toMatchObject({ marks: 2, omitted: 1 });
+    // nor where the label is the short one of a date, which is only written in full beside its rival
+    const d = new Date(1);
+    const dated = line({ data: [{ t: 1, k: d, v: 1 }, { t: 2, k: String(d), v: null }, { t: 3, k: d, v: 3 }], x: 't', y: 'v', seriesField: 'k' });
+    expect(dated.svg.querySelectorAll('.vzf-line-path')).toHaveLength(1);
+    expect(dated.told).toMatchObject({ marks: 2, omitted: 1, details: { series: 1 } });
   });
 
   it('still names a series none of whose rows can be drawn', () => {
@@ -100,10 +107,80 @@ describe('what is left out', () => {
     expect(l.told).toMatchObject({ marks: 2, omitted: 1, channels: { x: { scale: 'date' } } });
   });
 
+  it('a number that no drawn row holds does not take the axis from the dates', () => {
+    const days = ['2026-03-01', '2026-03-02', '2026-03-03', '2026-03-04', '2026-03-05'].map((t, v) => ({ t, k: 'a', v }));
+    const unmeasured = line({ data: [...days.slice(0, 2), { t: 7, k: 'a', v: null }, ...days.slice(2)], x: 't', y: 'v' });
+    expect(unmeasured.name).toContain('1 value is not drawn: it cannot be placed as a date');
+    expect(unmeasured.told).toMatchObject({ marks: 5, omitted: 1, channels: { x: { scale: 'date' } } });
+    expect(unmeasured.svg.querySelectorAll('.vzf-line-path')).toHaveLength(1);
+    const unnamed = line({ data: [{ t: 7, k: 1, v: 1 }, ...days, { t: 8, k: '1', v: 1 }], x: 't', y: 'v', seriesField: 'k' });
+    expect(unnamed.name).toContain('2 values are not drawn: they cannot be placed as a date');
+    expect(unnamed.told).toMatchObject({ marks: 5, omitted: 2, channels: { x: { scale: 'date' } } });
+  });
+
+  it('rows that draw nothing choose the axis only where no row can be drawn', () => {
+    const said = (data: readonly object[]) => line({ data, x: 't', y: 'v', seriesField: 'k' }).name;
+    expect(said([{ t: 1, k: 1, v: 1 }, { t: 2, k: '1', v: 1 }])).toContain('2 rows draw nothing: their label stands for more than one value');
+    expect(said([{ t: 1, k: 'a', v: null }])).toContain('1 row draws nothing: 1 has no value to draw');
+    expect(said([{ t: 'soon', k: 'a', v: 1 }])).toContain('1 value is not drawn');
+  });
+
   it('a line of dates says which rows hold no date', () => {
     const l = line({ data: ['2026-03-01', '2026-03-02', 'soon', Infinity].map(t => ({ t, k: 'a', v: 1 })), x: 't', y: 'v', seriesField: 'k' });
     expect(l.name).toContain('2 values are not drawn: they cannot be placed as a date');
     expect(l.told).toMatchObject({ marks: 2, omitted: 2 });
+  });
+});
+
+describe('a line on a given category order', () => {
+  const domain = { categories: ['1', '2026-03-01'] };
+  const slots = (l: ReturnType<typeof read>) => [...l.svg.querySelectorAll('.vzf-line-dot title')].map(tip => tip.textContent);
+
+  it('draws a number and a date in their own slots, joined, and leaves nothing out', () => {
+    const l = line({ data: [{ t: 1, v: 1 }, { t: '2026-03-01', v: 2 }], x: 't', y: 'v', domain });
+    expect(l.name).toBe('mean v over t');
+    expect(slots(l)).toEqual([expect.stringMatching(/^1 /), expect.stringMatching(/^2026-03-01 /)]);
+    expect(l.svg.querySelectorAll('.vzf-line-path')).toHaveLength(1);
+    expect(l.told).toMatchObject({ marks: 2, omitted: 0 });
+  });
+
+  it('gives a category the order does not name its own slot after it', () => {
+    const l = line({ data: [{ t: 'Mon', v: 1 }, { t: 'Tue', v: 2 }], x: 't', y: 'v', domain });
+    expect(l.name).toBe('mean v over t');
+    expect(slots(l)).toEqual([expect.stringMatching(/^Mon /), expect.stringMatching(/^Tue /)]);
+    expect(l.told).toMatchObject({ marks: 2, omitted: 0 });
+  });
+
+  it('leaves out the rows of a slot that stands for two values, as a bar does, and keeps a missing position a gap', () => {
+    const data = [{ t: 1, v: 1 }, { t: '1', v: 5 }, { t: 'Mon', v: 1 }, { t: null, v: 1 }, { t: 'Tue', v: 2 }, { t: 'Wed', v: null }, { t: 'Thu', v: '7' }];
+    const l = line({ data, x: 't', y: 'v', domain: { categories: ['1', 'Mon', 'Tue'] } });
+    const b = bar({ data, x: 't', y: 'v' });
+    const why = '3 rows draw nothing: 2 have no value to draw, 1 holds a value that cannot be placed as a number. 2 rows draw nothing: their label stands for more than one value';
+    expect([l.name, b.name]).toEqual([`mean v over t — ${why}`, `mean v by t — ${why}`]);
+    expect(l.told).toMatchObject({ marks: 2, omitted: 5 });
+    expect(l.svg.querySelectorAll('.vzf-line-path')).toHaveLength(0);
+  });
+
+  it('a row with no measurement does not take or break the slot of another value', () => {
+    const data = [{ t: 'Mon', v: 1 }, { t: '1', v: null }, { t: 1, v: 2 }];
+    const l = line({ data, x: 't', y: 'v', domain: { categories: ['Mon', '1'] } });
+    expect(slots(l)).toHaveLength(2);
+    expect(l.svg.querySelectorAll('.vzf-line-path')).toHaveLength(1);
+    expect(l.told).toMatchObject({ marks: 2, omitted: 1 });
+  });
+
+  it('writes a date as the text of its moment, whether a cell holds the text or the date', () => {
+    const day = new Date(Date.UTC(2026, 2, 1));
+    const data = [{ t: day, v: 1 }, { t: day.toISOString(), v: 3 }, { t: Infinity, v: 1 }];
+    const l = line({ data, x: 't', y: 'v', domain: { categories: [day.toISOString()] } });
+    expect(slots(l)).toEqual([expect.stringMatching(/2 rows/), expect.stringMatching(/^Infinity /)]);
+    expect(l.told).toMatchObject({ marks: 2, omitted: 0 });
+    // a press on the slot sends the cell, as a press on a bar does
+    const onEmit = vi.fn();
+    const svg = line({ data: [{ t: day, v: 1 }], x: 't', y: 'v', domain: { categories: [day.toISOString()] }, onEmit }).svg.querySelector('svg')!;
+    fireEvent.pointerDown(svg, { pointerId: 1, clientX: 180, clientY: 60 });
+    fireEvent.pointerUp(svg, { pointerId: 1, clientX: 180, clientY: 60 });
+    expect(onEmit.mock.calls).toEqual([[{ encoding: { field: 't', kind: 'point' }, rawValue: day }]]);
   });
 });
 
@@ -132,6 +209,15 @@ describe('the words of the measure', () => {
         expect(labelOf(chart({ data, x: 't', y: 'v', aggregate: 'count', ...lists } as never))).toBe('count Wait');
       }
     }
+  });
+
+  it('names the caller’s own unit once, and no other', () => {
+    const given = { data, x: 't', y: 'v', fieldLabels };
+    const own = bar({ ...given, measure: { field: 'v', unit: 'h' } });
+    expect(own.tip).toBe('click to select 1 · mean Wait 1.5 h');
+    expect(own.told.channels.y).toMatchObject({ label: 'mean Wait', unit: 'h' });
+    expect(bar({ ...given, measure: { field: 'v' } }).tip).toBe('click to select 1 · mean Wait (min) 1.5');
+    expect(bar({ data, x: 't', y: 'v', measure: { field: 'v', unit: 'h' } }).tip).toBe('click to select 1 · mean v 1.5 h');
   });
 
   it('a count is never an amount in the column’s unit', () => {
@@ -233,6 +319,11 @@ describe('the same random rows', () => {
         if (counts.overflow === 0) expect(counts.noValue + counts.notANumber + counts.ambiguous, at).toBe(b.told.omitted);
         else expect(b.told.omitted, at).toBeGreaterThan(counts.noValue + counts.notANumber + counts.ambiguous);
         for (const why of Object.keys(seen) as (keyof typeof seen)[]) seen[why] += counts[why];
+        // on a given order of categories every position is one, as on the bars
+        const banded = line({ ...common, ...place, domain: { categories: ['a', '2'] }, ...(label && { yLabel: label }) } as RawLineProps);
+        expect(said(banded.name), at).toEqual(counts);
+        expect(banded.told.omitted, at).toBe(b.told.omitted);
+        expect(banded.told.marks, at).toBe(b.told.marks);
         cleanup();
       }
     }

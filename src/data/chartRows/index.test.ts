@@ -84,15 +84,28 @@ describe('a label stands for one value', () => {
     });
   });
 
-  it('knows a value by its type, and an object or a date by what it holds', () => {
+  it('knows a number, a text and a boolean by type and value', () => {
     const big = [10n, 11n, 10n, 10];
     expect(aggregateChartRows(big.map(x => ({ x })), { x: 'x' })).toMatchObject({ data: [{ category: '11' }], leftOut: { ambiguous: 3 } });
-    const lists = [['a', 'b'], ['a', 'b'], ['a,b']];
-    expect(aggregateChartRows(lists.slice(0, 2).map(x => ({ x })), { x: 'x' }).data).toMatchObject([{ category: 'a,b', count: 2 }]);
-    expect(aggregateChartRows(lists.map(x => ({ x })), { x: 'x' })).toMatchObject({ data: [], leftOut: { ambiguous: 3 } });
-    // a cell no JSON writer takes is still told from one that reads differently
-    expect(aggregateChartRows([[1n], [2n]].map(x => ({ x })), { x: 'x' }).data).toHaveLength(2);
     expect(aggregateChartRows([0, -0].map(x => ({ x })), { x: 'x' }).data).toHaveLength(1);
+  });
+
+  it('knows any object but a date only by itself, whatever it prints', () => {
+    const bars = (cells: readonly unknown[]) => {
+      const { data, leftOut } = aggregateChartRows(cells.map((x, i) => ({ x, v: 2 * i + 1 })), { x: 'x', y: 'v' });
+      return [data.map(d => [d.category, d.count]), leftOut.ambiguous];
+    };
+    // values JSON writes alike, under labels of their own
+    expect(bars([[NaN], [null]])).toEqual([[['NaN', 1], ['', 3]], 0]);
+    expect(bars([/a/, /b/])).toEqual([[['/a/', 1], ['/b/', 3]], 0]);
+    expect(bars([[1n], [2n]])).toEqual([[['1', 1], ['2', 3]], 0]);
+    // different values under one label: none is drawn, and none is added to another
+    for (const alike of [
+      [new Map([[1, 2]]), new Map([[3, 4]])], [new Set([1]), new Set([2])], [[1n], ['1']], [{ a: undefined }, {}], [['a', 'b'], ['a', 'b']], [['a', 'b'], 'a,b'],
+    ]) expect(bars(alike)).toEqual([[], 2]);
+    // one list held by two rows is one value
+    const list = ['a', 'b'];
+    expect(bars([list, list])).toEqual([[['a,b', 2]], 0]);
   });
 
   it('writes dates in full where cells print alike, and gives no label to a cell it was not asked about', () => {
@@ -100,5 +113,66 @@ describe('a label stands for one value', () => {
     const short = cellLabels([day, 1, '1']);
     expect([day, new Date(0), 1, '1', 'a'].map(short)).toEqual(['1970-01-01T00:00:00.000Z', '1970-01-01T00:00:00.000Z', undefined, undefined, undefined]);
     expect(cellLabels([day, String(day)])(day)).toBe('1970-01-01T00:00:00.000Z');
+  });
+});
+
+describe('any mixture of cells', () => {
+  /** A small seeded generator (mulberry32): a failing seed runs again by its number. */
+  function random(seed: number) {
+    let state = seed;
+    return (below: number) => {
+      state = (state + 0x6d2b79f5) | 0;
+      let t = Math.imul(state ^ (state >>> 15), 1 | state);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return Math.floor((((t ^ (t >>> 14)) >>> 0) / 4294967296) * below);
+    };
+  }
+  const list = ['a', 'b'];
+  const when = 1_700_000_000_123;
+  /** Every call makes its objects anew, apart from the one list, which rows can share. */
+  const CELLS: readonly (() => unknown)[] = [
+    () => 1, () => '1', () => 1n, () => [1], () => ['1'], () => [1n], () => 0, () => -0, () => '0', () => true, () => 'true', () => 'a,b',
+    () => list, () => ['a', 'b'], () => [NaN], () => [null], () => 'NaN', () => /a/, () => /b/, () => '/a/', () => new Map([[1, 2]]), () => new Map(),
+    () => new Set([1]), () => ({}), () => ({ a: 1 }), () => '[object Object]', () => new Error('a'), () => Symbol.for('a'), () => Infinity,
+    () => new Date(when), () => new Date(when), () => new Date(when + 1), () => new Date(when + 5000), () => String(new Date(when)),
+    () => new Date(when).toISOString(), () => new Date(NaN), () => null, () => undefined, () => NaN, () => ' ',
+  ];
+  /** The law, written without the code under test. */
+  const same = (a: unknown, b: unknown) => a instanceof Date && b instanceof Date ? a.getTime() === b.getTime() : a === b;
+
+  const missing = (cell: unknown) => cell === undefined || cell === null || cell === ' ' || Number.isNaN(cell) || (cell instanceof Date && Number.isNaN(cell.getTime()));
+
+  it('puts two rows in one bar only for one value, and every row in one bar or one count', () => {
+    let shared = 0;
+    let ambiguous = 0;
+    for (let seed = 1; seed <= 600; seed++) {
+      const next = random(seed);
+      const some = Array.from({ length: 2 + next(5) }, () => CELLS[next(CELLS.length)]!);
+      const rows = Array.from({ length: 1 + next(20) }, (_, id) => ({ id, x: some[next(some.length)]!(), v: [1, 2, null, '7'][next(8)] ?? 3 }));
+      const { data, omitted, leftOut } = aggregateChartRows(rows, { x: 'x', y: 'v' });
+      const at = `seed ${seed}`;
+      const drawn = data.map(bar => bar.rowIds.map(id => rows[Number(id)]!));
+      for (const [i, bar] of drawn.entries()) {
+        for (const row of bar) expect(same(row.x, data[i]!.cell), at).toBe(true);
+        // no other row to draw holds that value
+        expect(rows.filter(row => typeof row.v === 'number' && same(row.x, data[i]!.cell)), at).toEqual(bar);
+        if (bar.length > 1) shared++;
+      }
+      expect(new Set(data.map(bar => bar.category)).size, at).toBe(data.length);
+      const behind = drawn.flat();
+      expect(new Set(behind).size, at).toBe(behind.length);
+      expect(leftOut.noValue + leftOut.notANumber + leftOut.ambiguous, at).toBe(omitted);
+      expect(behind.length + omitted, at).toBe(rows.length);
+      // a row is ambiguous only beside another value that prints as it does
+      const rivals = rows.filter(row => typeof row.v === 'number' && !behind.includes(row) && !missing(row.x));
+      expect(rivals, at).toHaveLength(leftOut.ambiguous);
+      const texts = (cell: unknown) => cell instanceof Date ? [String(cell), cell.toISOString()] : [String(cell)];
+      for (const row of rivals) {
+        expect(rows.some(other => !missing(other.x) && !same(other.x, row.x) && texts(other.x).some(text => texts(row.x).includes(text))), at).toBe(true);
+      }
+      ambiguous += rivals.length;
+    }
+    expect(shared).toBeGreaterThan(300);
+    expect(ambiguous).toBeGreaterThan(300);
   });
 });

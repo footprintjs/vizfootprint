@@ -10,11 +10,11 @@ A row that is behind no bar is counted, never dropped quietly. `omitted` is ever
 |---|---|
 | `noValue` | rows with a missing category or a missing measurement |
 | `notANumber` | rows whose measurement is there but is not a finite number, such as the text `'7'` |
-| `ambiguous` | rows under a label that stands for more than one value. `1` and `"1"` would both be drawn as "1", so neither is drawn and nobody merges them. Give the column one type to draw them |
+| `ambiguous` | rows under a label that stands for more than one value. `1` and `"1"` would both be drawn as "1", so neither is drawn and nobody merges them. Two lists that print alike are two values too. Give the column one type to draw them |
 | `overflow` | sums, not rows, too large for a number. Their rows are in `omitted`. Choose a smaller unit to draw them |
 
-[labels.ts](labels.ts) owns the label rule: `cellLabels` gives each value its label, or none where two values would share it. A bar asks it for its categories and a line for its series.
+[labels.ts](labels.ts) owns the label rule: `cellLabels` gives each value its label, or none where two values would share it. A bar asks it for its categories and a line for its series and its slots. Two cells are one value as a JavaScript `Map` compares its keys: a number, a text or a boolean by type and value, any other object only by itself. A date is the exception and is compared by its moment.
 
-Date cells group by the moment they name, whichever objects hold them. An invalid date is a missing position. A cell of ISO text is text, so it is a category of its own beside a `Date` of the same moment. The label is `String(date)`. That text stops at the second, so when two dates would share it, every date is labelled with its full ISO text.
+Date cells group by the moment they name, whichever objects hold them. An invalid date is a missing position. A cell of ISO text is text, so it is a category of its own beside a `Date` of the same moment. The label is `String(date)`. That text stops at the second, so when two values would share a label, every date is labelled with its full ISO text.
 
 The [React adapters](../../../ui/src/charts/observations/README.md) translate the result into chart props. Lines use their existing position and series grouping so a gap remains a gap. Run `npm test -- src/data/chartRows ui/src/charts/observations`.

@@ -41,9 +41,20 @@ export function daySpan([lo, hi]: Span, full: Span): Span {
   return [start * DAY, (start + days) * DAY];
 }
 
-/** Where an arrow key leaves a window of days (`moved`, a `daySpan`): a tenth of a short window rounds to nothing, so it moves one day at least. */
+/** An arrow key moves a window of days by one day at least, and one that touches the end it is moved toward not at all. */
 export function dayStep(moved: Span, from: Span, full: Span, toward: number): Span {
+  const end = toward > 0 ? 1 : 0;
+  if (from[end] === full[end]) return from;
   const was = daySpan(from, full);
-  if (moved === full || moved[0] !== was[0]) return moved;
-  return daySpan([was[0] + toward * DAY, was[1] + toward * DAY], full);
+  return moved[0] === was[0] ? daySpan([was[0] + toward * DAY, was[1] + toward * DAY], full) : moved;
+}
+
+/**
+ * A wheel that stopped less than a day from where it began: one day shorter or longer, at the end it moved further.
+ * A window of one day gets no shorter. `exact` is where the wheel stood between the days.
+ */
+export function dayZoom(exact: Span, was: Span, full: Span): Span {
+  const [lo, hi] = [exact[0] - was[0], exact[1] - was[1]];
+  const next: Span = Math.abs(lo) > Math.abs(hi) ? [was[0] + Math.sign(lo) * DAY, was[1]] : [was[0], was[1] + Math.sign(hi) * DAY];
+  return next[1] - next[0] < DAY ? was : daySpan(next, full);
 }

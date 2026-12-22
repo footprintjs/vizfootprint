@@ -1,30 +1,32 @@
 import { cellString } from '../cellText.js';
 
-/** The value a cell holds, by its type: 1 and "1" are two values, two Date objects at one moment are one. */
-export const cellValueKey = (cell: unknown): string => `${typeof cell}:${cellString(cell)}`;
-
-/** The one value under each label, or null for several. */
-function owners(cells: readonly unknown[], text: (cell: unknown) => string) {
-  const keys = new Map<string, string | null>();
-  for (const cell of cells) {
-    const label = text(cell);
-    const key = cellValueKey(cell);
-    keys.set(label, !keys.has(label) || keys.get(label) === key ? key : null);
-  }
-  return keys;
+/**
+ * Brings every date to the first object that names its moment, so a Map tells cells apart by the value they
+ * hold: a number, a text or a boolean by type and value, a date by its moment, any other object only by itself.
+ */
+export function oneObjectPerDate(): (cell: unknown) => unknown {
+  const dates = new Map<number, Date>();
+  return cell => {
+    if (!(cell instanceof Date)) return cell;
+    const at = cell.getTime();
+    if (!dates.has(at)) dates.set(at, cell);
+    return dates.get(at);
+  };
 }
 
 /**
  * The label each of these cells is drawn under, or undefined for a cell that has none.
  * A label stands for one value: where 1 and "1" would share it, neither has it, so nobody merges them.
+ * Two lists with the same content are two values.
  */
 export function cellLabels(cells: readonly unknown[]): (cell: unknown) => string | undefined {
-  let text: (cell: unknown) => string = String;
-  let keys = owners(cells, text);
-  // String(date) stops at the second, so where two cells print alike the dates are written in full
-  if ([...keys.values()].includes(null)) {
-    text = cell => cell instanceof Date ? cellString(cell) : String(cell);
-    keys = owners(cells, text);
-  }
-  return cell => keys.get(text(cell)) === cellValueKey(cell) ? text(cell) : undefined;
+  const valueOf = oneObjectPerDate();
+  const values = [...new Set(cells.map(valueOf))];
+  let labels = values.map(String);
+  // String(date) stops at the second, so where two values print alike the dates are written in full
+  if (new Set(labels).size < values.length) labels = values.map(value => value instanceof Date ? cellString(value) : String(value));
+  const owners = new Map<string, number>();
+  labels.forEach((label, i) => owners.set(label, owners.has(label) ? -1 : i));
+  const labelOf = new Map(values.map((value, i) => [value, owners.get(labels[i]!) === i ? labels[i] : undefined]));
+  return cell => labelOf.get(valueOf(cell));
 }

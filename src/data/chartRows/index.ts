@@ -2,7 +2,7 @@ import { RunningSum } from '../compensatedSum.js';
 import { holdsValue } from '../describeTable.js';
 import { cellReader } from '../rowRecord.js';
 import { rowIdText } from '../rowId.js';
-import { cellLabels, cellValueKey } from './labels.js';
+import { cellLabels, oneObjectPerDate } from './labels.js';
 
 export { cellLabels } from './labels.js';
 
@@ -30,7 +30,7 @@ export interface LeftOutRows {
   readonly noValue: number;
   /** Rows whose measurement is there but is not a finite number, such as text. */
   readonly notANumber: number;
-  /** Rows under a label that stands for more than one value, such as 1 beside "1". */
+  /** Rows under a label that stands for more than one value, such as 1 beside "1", or two lists that print alike. */
   readonly ambiguous: number;
   /** SUMS, not rows: how many are too large for a number. */
   readonly overflow: number;
@@ -58,12 +58,13 @@ export function observationReader({ x, y, idField = 'id', aggregate = y === unde
 
 /**
  * Bars group by category in input order. A display label must identify one typed value.
- * Dates are one category when they name one moment, whichever objects hold them.
+ * Dates are one category when they name one moment, whichever objects hold them. Any other object is its own.
  * `omitted` counts every row behind no bar. `leftOut` says why.
  */
 export function aggregateChartRows(rows: readonly object[], fields: ObservationFields) {
   const { read, aggregate } = observationReader(fields);
-  const groups = new Map<string, { cell: unknown; ids: (string | undefined)[]; sum: RunningSum }>();
+  const valueOf = oneObjectPerDate();
+  const groups = new Map<unknown, { cell: unknown; ids: (string | undefined)[]; sum: RunningSum }>();
   const counts = { noValue: 0, notANumber: 0, ambiguous: 0, overflow: 0 };
   for (const row of rows) {
     const { cell, value, id, leftOut } = read(row);
@@ -71,7 +72,7 @@ export function aggregateChartRows(rows: readonly object[], fields: ObservationF
       counts[leftOut]++;
       continue;
     }
-    const key = cellValueKey(cell);
+    const key = valueOf(cell);
     let group = groups.get(key);
     if (!group) groups.set(key, group = { cell, ids: [], sum: new RunningSum() });
     group.ids.push(id);

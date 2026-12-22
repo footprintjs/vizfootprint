@@ -18,7 +18,7 @@ export function useBarRows(input: RawBarProps | VizBarProps) {
   const { data, aggregate, omitted, leftOut } = projection;
   // a measure of another column is what the chart showed before its y was bound again
   const own = !y || input.measure?.field === y ? input.measure : undefined;
-  const words = measureWords(aggregate, y, own?.label, input);
+  const words = measureWords(aggregate, y, own, input);
   // a count of rows measures no column, so it names none
   const measure = y ? { field: y, label: words, unit: aggregate === 'count' ? undefined : own?.unit } : undefined;
   return { props: { ...input, data, measure, field: x } as VizBarProps, raw: { aggregate, omitted, leftOut, words } };
