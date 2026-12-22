@@ -42,6 +42,8 @@ describe('every picture', () => {
       const [first, last] = network.directed || source <= target ? [s, t] : [t, s];
       expect(fromBorder(first, points[0]!), `${name}, edge ${edge}`).toBeLessThan(1e-6);
       expect(fromBorder(last, points.at(-1)!), `${name}, edge ${edge}`).toBeLessThan(1e-6);
+      // Neither end is drawn inside the other node, unless it is a loop.
+      if (source !== target) expect(within(last, points[0]!) || within(first, points.at(-1)!), `${name}, edge ${edge}`).toBe(false);
       lines++;
     }
     expect(lines).toBeGreaterThan(2000);

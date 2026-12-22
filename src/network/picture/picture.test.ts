@@ -65,6 +65,11 @@ describe('edges between one pair', () => {
     }
   });
 
+  it('gives each of three thousand a path of its own', () => {
+    const { edges } = networkPicture(networkOfPairs(2, Array.from({ length: 3000 }, () => [0, 1])), [circle(0, 0), circle(200, 0)]);
+    expect(new Set(edges.map(({ path }) => path)).size).toBe(3000);
+  });
+
   it('draws three edges to itself as loops of three sizes, each with room to press', () => {
     const { nodes, edges, markAt } = networkPicture(networkOfPairs(1, [[0, 0], [0, 0], [0, 0]]), [box(0, 0)]);
     expect(nodes[0]).toMatchObject({ edges: 3, in: 3, out: 3 });
@@ -88,10 +93,13 @@ describe('going around', () => {
   });
 
   it('keeps a two-way pair on its own sides, and runs each edge from its source', () => {
-    const { edges } = networkPicture(networkOfPairs(3, [[1, 0], [0, 1]]), inTheWay, { around: true });
-    expect(edges.map(({ middle }) => middle.y)).toEqual([-33, 33]);
-    expect(edges.map(({ points }) => points[0]!.x < 200)).toEqual([false, true]);
-    expect(edges.map(({ arrow }) => arrow![0]!.x < 200)).toEqual([true, false]);
+    const [there, back] = [[0, 1], [1, 0]] as const;
+    for (const pairs of [[there, back], [back, there]]) {
+      const { edges } = networkPicture(networkOfPairs(3, pairs), inTheWay, { around: true });
+      expect(edges.map(({ middle }) => middle.y)).toEqual(pairs.map((pair) => (pair === there ? 33 : -33)));
+      expect(edges.map(({ points }) => points[0]!.x < 200)).toEqual(pairs.map((pair) => pair === there));
+      expect(edges.map(({ arrow }) => arrow![0]!.x < 200)).toEqual(pairs.map((pair) => pair === back));
+    }
   });
 
   it('takes the way behind the fewest nodes when nothing clears, and counts it', () => {

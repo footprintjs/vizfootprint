@@ -1,0 +1,73 @@
+# The picture of a network
+
+[`networkPicture`](picture.ts) takes a network and a place and a shape for each node. It answers everything a drawing, a pointer and a key press need, as plain data. It knows no renderer, no color and no session, so any drawing can use it. No public entry exports it yet.
+
+```ts
+import { networkPicture } from './picture.js';
+
+const network = {
+  directed: true,
+  nodes: [{ key: 'flour', row: 0 }, { key: 'bread', row: 1 }],
+  edges: [{ row: 0, source: 0, target: 1 }], // positions in `nodes`
+};
+const picture = networkPicture(network, [{ x: 0, y: 0, r: 10 }, { x: 100, y: 0, r: 10 }]);
+picture.edges[0].path;                   // 'M10,0L90,0'
+picture.markAt({ x: 50, y: 4 }, 6);      // { edge: 0 }
+picture.next({ node: 0 }, 'ArrowRight'); // { edge: 0, from: 'source' }
+picture.counts.edgesBehindNodes;         // 'not checked'
+```
+
+Places are in pixels and y grows downward. A place is the middle of a circle (`r`) or of a box (`width`, `height`), and each node may have its own. A node with no place is `undefined` in the list. Keep the answer until places, sizes or edges change. The same input gives the same picture, and hover and selection are not part of it.
+
+| Module | Its one job |
+| --- | --- |
+| [picture](picture.ts) | puts the parts together and counts |
+| [shape](shape.ts) | a circle or box: what it holds, where a line meets it, what lies over it |
+| [line](line.ts) | one line or loop, its path data, its middle and its arrowhead |
+| [bundle](bundle.ts) | how edges between the same two nodes part |
+| [around](around.ts) | which nodes a line meets, and the way that meets none |
+| [routes](routes.ts) | one route per edge, from the three above |
+| [hit](hit.ts) | what is under a point |
+| [keys](keys.ts) | where a key goes |
+| [types](types.ts) | the input and the answer |
+
+This folder imports the hit tests of [`../../interaction`](../../interaction/README.md) file by file, not through its public entry. That entry can then export this folder without a circle. `../../interaction` itself never imports from here.
+
+## How lines run
+
+1. **A line stops at the border.** It aims from the middle of its node and starts where it leaves the circle or box. When less than 2 px would show, or when an end lies inside the other node, the edge is not drawn and is counted.
+2. **Edges between the same two nodes part.** They stand 22 px apart half way, or closer, so that the outermost two are never 132 px apart. When edges point both ways, each keeps to its own right-hand side, so the side tells the direction. When all point one way they part evenly to both sides, and one of an odd number runs straight.
+3. **No direction, no difference.** In an undirected network it does not matter which end a row names first. Every line runs from the node that comes first in `nodes`.
+4. **An edge to itself is a loop** at the top right corner. The next one reaches 8 px farther out, or less when there are many.
+5. **Going around is a switch, `{ around: true }`.** A line that is clear stays where it was. A line that would run behind another node, or closer than 4 px to one, moves to the nearest clear way, up to 220 px out. This may be farther than the spread of rule 2. When no way is clear it takes the one behind the fewest nodes. Loops do not move. Only nodes near a line are looked at.
+
+An arrowhead is three points, the tip first. It is not an SVG marker, so two charts on one page cannot share an id and a canvas can draw it.
+
+## What is under a point
+
+`markAt(point, reach)` answers a node, an edge or nothing. A node wins over a line, and the node drawn last wins over the ones below it. A node is found by its own shape, so the corner of a circle's box is not the circle. `reach` is for lines only. The nearest line within reach wins, and a tie goes to the one drawn last. Where two lines cross at the middle of both, only the last one is found there. The search indexes are built at the first question.
+
+## Where a key goes
+
+`next(mark, key)` takes the name a keyboard event gives. It answers `undefined` when the key leads nowhere, and the same mark at the end of a list.
+
+| On | Key | With a direction | Without |
+| --- | --- | --- | --- |
+| a node | Right | the first edge that goes out | its first edge |
+| a node | Left | the first edge that comes in | nowhere |
+| a node | Up, Down | the node before or after it, read from the top and from the left | the same |
+| an edge | Right | its target | the other end |
+| an edge | Left | its source | the node you came from |
+| an edge | Up, Down | the edge beside it: those going out of the node you came from, or those coming in | every edge of the node you came from |
+| an edge | Escape | the node you came from | the same |
+| anything | Home, End | the first or last node | the same |
+
+Without a direction, Right goes on and Left goes back. Nothing comes before a node, so Left on a node does nothing: an edge there would claim to be an incoming one. A mark from a press has no `from` and counts as left from its source. Before the first mark, or on a mark that is no longer drawn, an arrow key goes to the first node. Only what is drawn is ever reached.
+
+## What is counted
+
+Edges drawn, `edgesWithoutPlace` and `edgesWithoutRoom` add up to the edges of the network. `nodesOverlapping` counts nodes that lie over or under another one. Nodes that only touch do not count. `edgesBehindNodes` is `'not checked'` when going around was not asked for, never 0. When it is a number, loops are counted too.
+
+`edges`, `in` and `out` on a node count the edges of the network, drawn or not. An edge to itself is one edge, one in and one out. Without a direction there is no `in` and no `out`.
+
+[What a picture costs](https://github.com/footprintjs/vizfootprint/blob/v11.1.0/bench/network-picture/README.md) · Run `npx vitest run src/network/picture`.

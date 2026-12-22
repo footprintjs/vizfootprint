@@ -27,7 +27,9 @@ describe('what is under a point', () => {
     expect(rows.markAt(at(100, 5), 6)).toEqual({ edge: 1 });
     // Two lines on one spot: the short one covers part of the long one.
     const inLine = networkPicture(networkOfPairs(3, [[0, 2], [0, 1]]), [{ x: 0, y: 0, r: 4 }, { x: 70.1, y: 33.3, r: 4 }, { x: 210.3, y: 99.9, r: 4 }]);
-    expect(inLine.markAt(at(35, 17), 6)).toEqual({ edge: 1 });
+    for (let share = 0.05; share < 0.3; share += 0.01) for (const off of [0, 1, -3]) {
+      expect(inLine.markAt(at(210.3 * share - off, 99.9 * share + off), 6), `${share}, ${off}`).toEqual({ edge: 1 });
+    }
     expect(inLine.markAt(at(140, 66.5), 6)).toEqual({ edge: 0 });
   });
 
@@ -53,6 +55,6 @@ describe('what is under a point', () => {
   });
 
   it('refuses a reach that is no distance', () => {
-    for (const reach of [NaN, -1]) expect(() => networkPicture(networkOfPairs(2, [[0, 1]]), [{ x: 0, y: 0, r: 4 }, { x: 200, y: 0, r: 4 }]).markAt(at(100, 0), reach)).toThrow(RangeError);
+    for (const reach of [NaN, -1]) for (const point of [at(100, 0), at(0, 0)]) expect(() => rows.markAt(point, reach)).toThrow('The reach is a distance');
   });
 });

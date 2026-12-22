@@ -23,7 +23,7 @@ export function lineBetween(s: PlacedNode, t: PlacedNode, bow: number): Route | 
   return bow ? [from, { x: 2 * top.x - (from.x + to.x) / 2, y: 2 * top.y - (from.y + to.y) / 2 }, to] : [from, to];
 }
 
-/** An edge from a node to itself: a loop at its top right corner that reaches out about `size` px. */
+/** An edge from a node to itself: a loop at its top right corner. Its two middle stops stand `size` px out, and the curve reaches a little less than half as far. */
 export function loopAt({ x, y, round, halfWidth, halfHeight }: PlacedNode, size: number): Route {
   const edge = round ? Math.sqrt(3) / 2 : 1; // with the half below, a point on the circle
   const from = { x: x + halfWidth / 2, y: y - halfHeight * edge };

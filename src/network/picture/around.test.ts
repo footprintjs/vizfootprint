@@ -13,6 +13,11 @@ describe('nodesInTheWay', () => {
     expect(look(LINE, 7, 8, Infinity)).toEqual({ behind: 3, crowded: 4 });
   });
 
+  it('keeps the same room beside a line that runs down', () => {
+    const down = [{ x: 0, y: 0 }, { x: 0, y: 300 }];
+    for (const [x, crowded] of [[12, 1], [-12, 1], [14, 0], [-14, 0]] as const) expect(nodesInTheWay([circle(2, x, 100)])(down, 0, 1, Infinity)).toEqual({ behind: 0, crowded });
+  });
+
   it('finds a large node whose middle is far from the line', () => {
     const wide = placedNode({ x: 150, y: 200, width: 40, height: 402 }, 2)!, long = placedNode({ x: 600, y: 0, width: 602, height: 10 }, 3)!;
     expect(nodesInTheWay([circle(0, 0, 0), wide, long])(LINE, 0, 1, Infinity)).toEqual({ behind: 2, crowded: 2 });

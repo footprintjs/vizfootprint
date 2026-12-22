@@ -14,6 +14,8 @@ rows[0].from === rows[1].from;                                             // tr
 nodeOf('2026-03-01') === rows[0].from;                                     // true
 ```
 
+[picture/](picture/README.md) draws up a network, with a place for each node, as plain data: lines, arrowheads, what is under a point and where a key goes.
+
 Three rules.
 
 1. **Two keys are the same node when they have the same type and the same value.** `1` and `"1"` are two nodes. This is the rule a `Map` key follows, so `NaN` is itself and `0` is `-0`.

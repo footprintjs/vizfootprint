@@ -4,8 +4,8 @@ import type { NetworkMark, PictureEdge, PictureNode } from './types.js';
 type End = 'source' | 'target';
 
 export function keyMoves(directed: boolean, nodes: readonly PictureNode[], edges: readonly PictureEdge[]): (from: NetworkMark | undefined, key: string) => NetworkMark | undefined {
-  // Nodes are read as a page is: from the top, and from the left within a line.
-  const order = [...nodes].sort((a, b) => a.y - b.y || a.x - b.x || a.node - b.node).map(({ node }) => ({ node }));
+  // Nodes are read as a page is: from the top, and from the left within a line. Those on one spot keep their order.
+  const order = [...nodes].sort((a, b) => a.y - b.y || a.x - b.x).map(({ node }) => ({ node }));
 
   /** The edges a key steps through at a node: those that go out, or come in, and all of them when there is no direction. */
   const edgesAt = (node: number, end: End) => edges

@@ -491,6 +491,7 @@
     "bench:layout": "node bench/layout/run.mjs",
     "bench:layered": "node bench/layout/layered.mjs",
     "bench:via": "node bench/via/run.mjs",
+    "bench:network-picture": "node bench/network-picture/run.mjs",
     "bench:row-count": "node bench/row-count/run.mjs",
     "bench:replay": "node bench/replay/run.mjs",
     "bench:name": "node bench/name/run.mjs",

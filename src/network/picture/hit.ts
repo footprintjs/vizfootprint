@@ -21,7 +21,7 @@ export function hitTest(nodes: readonly PlacedNode[], edges: readonly PictureEdg
   };
 
   const edgeAt = (at: Point, reach: number) => {
-    if (!lines || !(reach <= lines.reach)) {
+    if (!lines || reach > lines.reach) {
       const of = pieces();
       lines = { reach, of, index: createGeometryIndex(of.map(({ from, to }) => ({ kind: 'segment', from, to, radius: reach }))) };
     }
@@ -30,12 +30,13 @@ export function hitTest(nodes: readonly PlacedNode[], edges: readonly PictureEdg
       const piece = lines.of[i]!, away = distanceToSegment(at, piece.from, piece.to);
       if (away > reach + SAME || away > nearest + SAME) continue;
       edge = piece.edge; // the pieces come in drawing order, so among equals the last one stays
-      nearest = Math.min(nearest, away);
+      nearest = away;
     }
     return edge;
   };
 
   return (at, reach) => {
+    if (!(reach >= 0)) throw new RangeError('The reach is a distance in pixels, 0 or more');
     const node = nodeAt(at);
     if (node !== undefined) return { node };
     const edge = edgeAt(at, reach);

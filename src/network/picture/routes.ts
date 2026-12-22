@@ -6,7 +6,7 @@ import type { PlacedNode } from './shape.js';
 import type { Network, Point } from './types.js';
 
 const STEP = 22; // px between two lines of a bundle
-const LOOP = 34, LOOP_STEP = 18; // px a loop reaches out, and how much farther the next one does
+const LOOP = 34, LOOP_STEP = 18; // the `size` of a loop, and how much larger the next one is
 
 /** A route from the edge's source to its target. `behind` counts the nodes it runs behind, 0 when nobody looked. */
 export interface EdgeRoute {
