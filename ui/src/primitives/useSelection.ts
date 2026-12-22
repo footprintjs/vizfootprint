@@ -20,6 +20,7 @@
 import { useMemo } from 'react';
 import { brightPredicate, keepPredicate, selfSelectedSet, selfSelectedValue, type SelfSelectedSet } from '../contract/selection.js';
 import type { RenderRow, RenderSelection } from '../contract/types.js';
+import { sameValue } from './heldValues.js';
 
 /** The memoized self-excluded crossfilter fold (filter edges only) — null when no selection rides the props. */
 export function useKeepPredicate(selection: RenderSelection | undefined): ((row: RenderRow) => boolean) | null {
@@ -54,13 +55,13 @@ export function selectedSet(explicit: string | null | undefined, selection: Rend
   return selection ? selfSelectedSet(selection) : { values: [], exclude: false };
 }
 
-/** Is a mark's (string) value a member of the set? The set keeps its values typed; the mark compares by their string. */
-export function inSet(value: string, set: SelfSelectedSet): boolean {
-  return set.values.some((v) => String(v) === value);
+/** Is a mark's value a member of the set? By its text; pass a `Date` cell itself to compare it by its moment (`./heldValues.ts`). */
+export function inSet(value: unknown, set: SelfSelectedSet): boolean {
+  return set.values.some((held) => sameValue(held, value));
 }
 
 /** The outline class for a mark whose value is (or is not) in the view's own set — `''` when it is not. */
-export function markClass(value: string, set: SelfSelectedSet): string {
+export function markClass(value: unknown, set: SelfSelectedSet): string {
   if (!inSet(value, set)) return '';
   return set.exclude ? ' vzf-excluded' : ' vzf-selected';
 }

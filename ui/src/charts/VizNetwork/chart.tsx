@@ -8,6 +8,7 @@ import {
 } from './layout.js';
 import { selfSelectedNeighbourhood, type SelfSelectedNeighbourhood } from '../../contract/selection.js';
 import { useBrightPredicate, selectedSet, dimClass, inSet, markClass } from '../../primitives/useSelection.js';
+import { setAsDrawn } from '../../primitives/heldValues.js';
 import { useMarkScreen, markOutline } from '../markScreen.js';
 import { numberText } from '../../primitives/amount.js';
 import { useChartDescription } from '../../chartContext/useChartDescription.js';
@@ -54,6 +55,7 @@ export function VizNetwork(props: VizNetworkProps): JSX.Element {
   // judgement the edge rows can answer. `null` for a 1.7 host, and then no row is asked.
   const edgeBright = useBrightPredicate(edgeSelection);
   const set = selectedSet(undefined, selection);
+  const drawnSet = setAsDrawn(set, props.nodes.map(({ id, cell }) => ({ name: id, cell })));
 
   // The frame is render-INVARIANT — it depends on the rows and the box, never
   // on the hover — so it is derived once and not on every pointer crossing.
@@ -252,7 +254,7 @@ export function VizNetwork(props: VizNetworkProps): JSX.Element {
       </g>
       <g className="vzf-net-nodes">
         {nodes.map((n, i) => {
-          const isSel = inSet(n.id, set);
+          const isSel = inSet(n.id, drawnSet);
           const links = degree.get(n.id) ?? 0;
           const label = nodeLabel(n, links);
           const fill = props.colorOfNode?.(n);
@@ -267,7 +269,7 @@ export function VizNetwork(props: VizNetworkProps): JSX.Element {
                 address: [n.id], label: props.showNodeLabels ? n.label ?? n.id : n.id,
                 measure: links, outline: markOutline(isSel, set.exclude),
               }) : undefined}
-              className={`vzf-dot${markClass(n.id, set)}${dimClass(nodeIsBright(n))}`}
+              className={`vzf-dot${markClass(n.id, drawnSet)}${dimClass(nodeIsBright(n))}`}
               cx={cx}
               cy={cy}
               r={radius}

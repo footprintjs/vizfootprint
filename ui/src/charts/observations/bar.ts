@@ -1,7 +1,6 @@
 import { useMemo } from 'react';
 import { aggregateChartRows, type ObservationFields } from 'vizfootprint/data';
 import type { VizBarProps } from '../barProps.js';
-import { selectedDateBar } from './dateBars.js';
 
 export type RawBarProps = Omit<VizBarProps, 'data' | 'field' | 'undrawn' | 'groupField' | 'measurement'>
   & ObservationFields & { readonly data: readonly object[] };
@@ -17,6 +16,5 @@ export function useBarRows(input: RawBarProps | VizBarProps): { props: VizBarPro
   const measure = y === undefined ? undefined
     : projection.aggregate === 'count' ? { field: y, label: 'count' }
     : input.measure?.field === y ? input.measure : { field: y, label: projection.aggregate + ' ' + y };
-  const selected = input.selected === undefined ? selectedDateBar(input.selection, x!, projection.data) : input.selected;
-  return { ...projection, props: { ...input, data: projection.data, measure, field: x, selected } as VizBarProps };
+  return { ...projection, props: { ...input, data: projection.data, measure, field: x } as VizBarProps };
 }

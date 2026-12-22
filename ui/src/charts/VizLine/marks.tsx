@@ -12,6 +12,7 @@ import { useSeriesControls, FrameLegendActions } from '../lineSelection/controls
 import { useRef, useContext, useMemo, useCallback } from 'react';
 import { forField } from '../lineSelection/selection.js';
 import { selectedSet, markClass } from '../../primitives/useSelection.js';
+import { setAsDrawn } from '../../primitives/heldValues.js';
 import { selfSelectedInterval } from '../../contract/selection.js';
 import { positionTest } from '../../primitives/rangeInForce.js';
 import { lineBrush } from '../line/brush.js';
@@ -75,6 +76,7 @@ export function useLineMarks(props: VizLineProps, layout: ReturnType<typeof useL
   const qualifyX = !!props.measurement || seriesField !== undefined || !!props.nearby?.field || !!selection?.rowOutline;
   const xSelection = useMemo(() => (qualifyX ? forField(selection, dateField) : selection), [qualifyX, selection, dateField]);
   const set = useMemo(() => selectedSet(undefined, xSelection), [xSelection]);
+  const drawnSet = useMemo(() => setAsDrawn(set, slotRows), [set, slotRows]);
   // …AND THE RUN'S OWN LIVE INTERVAL, which closes the numeric arm's round trip: the clause a numeric
   // drag emitted comes back through the read door and the points inside it wear the outline
   // (`selfSelectedInterval`, the ONE owner of "what interval does this view itself hold" — the very
@@ -87,14 +89,14 @@ export function useLineMarks(props: VizLineProps, layout: ReturnType<typeof useL
    * (`OUTLINES`), decided again only when the clause or the data changes; `null` when it outlines nothing.
    */
   const outlineOf = useMemo(() => {
-    if (band !== undefined) return set.values.length === 0 ? null : (mark: number): number => OUTLINES.indexOf(markClass(allMeans[mark]!.key, set));
+    if (band !== undefined) return set.values.length === 0 ? null : (mark: number): number => OUTLINES.indexOf(markClass(allMeans[mark]!.key, drawnSet));
     if (ownSpan === null) return null;
     // the range's own test (`positionTest`, the library's one owner of "is this value in the range"): an open
     // side claims everything on it, an end left out claims nothing at its value, and a bound that is not this
     // axis's own quantity claims NOTHING — so a string interval landed by someone else outlines no numeric point
     const holds = positionTest(ownSpan);
     return (mark: number): number => (holds(allMeans[mark]!.at) ? 1 : 0);
-  }, [band, set, ownSpan, allMeans]);
+  }, [band, set, drawnSet, ownSpan, allMeans]);
   const nearbyOptions = seriesField === undefined ? props.nearby : undefined;
   const nearbyEnabled = nearbyOptions !== undefined;
   // The brush owns pointer capture. Resolve a tap against the committed draw below.

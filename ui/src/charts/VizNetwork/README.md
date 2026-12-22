@@ -12,7 +12,7 @@ Use `selection` for nodes and `edgeSelection` for edges. When a host omits the e
 
 ## Keys that are not text
 
-`NetworkNode.id` is the text a node is drawn and tied by. When the key in the data is a number or `true`/`false`, give it as `cell` beside the id: `{ id: '7', cell: 7, x, y }`. A press and a walk send `cell`, so the recorded act finds the node's rows. Without `cell` they send `id`. `networkRenderer` fills it in from the rows. If the edges table spells the same key another way (`"7"` there, `7` on the nodes), the renderer asks the walk in the edges' spelling (`NetworkWalk.keyOf`).
+`NetworkNode.id` is the text a node is drawn and tied by. When the key in the data is a number, `true`/`false` or a `Date`, give it as `cell` beside the id: `{ id: '7', cell: 7, x, y }`. A press and a walk send `cell`, so the recorded act finds the node's rows. Without `cell` they send `id`. `networkRenderer` fills it in from the rows. If the edges table spells the same key another way (`"7"` there, `7` on the nodes), the renderer asks the walk in the edges' spelling (`NetworkWalk.keyOf`). When no edge row on screen names the node, it uses the kind of key the other edge rows have.
 
 ## Walks and hover
 

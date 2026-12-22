@@ -13,10 +13,12 @@ import {
 import { useMarkWarnings } from '../frameWarnings/markWarnings.js';
 import { BOXPLOT_PAD as PAD } from '../chartPads.js';
 import { noteRoom, MarginNotes } from '../frameWarnings/MarginNotes.js';
-import { selectedValue } from '../../primitives/useSelection.js';
+import { inSet, selectedSet, selectedValue } from '../../primitives/useSelection.js';
+import { setAsDrawn } from '../../primitives/heldValues.js';
 import { slotPress } from '../../primitives/slotValues.js';
 import { announce } from '../../primitives/announce.js';
-import { togglePointEmission, keyActivates } from '../../primitives/pointSelect.js';
+import type { SelfSelectedSet } from '../../contract/selection.js';
+import { clickEmission, keyActivates } from '../../primitives/pointSelect.js';
 import { useReencodePicker } from '../../primitives/reencode.js';
 import { useMarkScreen, markOutline } from '../markScreen.js';
 import { categoryIndex, boundsIndex, rectBox, usePlotLocator, dateValue, drawnBox } from '../locate/index.js';
@@ -29,6 +31,8 @@ import { amountText } from '../../primitives/amount.js';
 import { AxisLabel } from '../../primitives/AxisLabel.js';
 import { EncodingPicker } from '../EncodingPicker.js';
 import { defaultCompat } from '../../primitives/compat.js';
+
+const NOTHING_HELD: SelfSelectedSet = { values: [], exclude: false };
 
 export function VizBoxPlot(props: VizBoxPlotProps): JSX.Element {
   // the layout this chart is drawn inside, if any: a refusal names the host's size (`./refusal/viewRoom.tsx`)
@@ -117,6 +121,10 @@ export function VizBoxPlot(props: VizBoxPlotProps): JSX.Element {
 
   // explicit `selected` wins; otherwise the outline derives from the fold's own point clause
   const selected = selectedValue(props.selected, selection);
+  const slotRows = data.map((d) => ({ name: d.category, cell: d.cell }));
+  // a point only: the box plot sends and outlines one value, never a list
+  const set = selected === null ? NOTHING_HELD : selectedSet(props.selected, selection);
+  const drawnSet = setAsDrawn(set, slotRows);
 
   const emit = (category: string): void => {
     // WHAT IS LANDED IS THE SLOT'S VALUE, not its label (`slotPress` → `slotValues`, the one owner the
@@ -124,15 +132,13 @@ export function VizBoxPlot(props: VizBoxPlotProps): JSX.Element {
     // selects `63`, and a clause spelled from the label would land on the record and keep nothing. A
     // slot the rows name no value for, and one naming SEVERAL (a point addresses one), land nothing and
     // say why. On a band of strings the label IS the value and nothing moves.
-    const pressed = slotPress(category, data.map((d) => ({ name: d.category, cell: d.cell })));
+    const pressed = slotPress(category, slotRows);
     if ('note' in pressed) {
       announce(pressed.note);
       return;
     }
-    // clicking the selected category again CLEARS the point selection — the
-    // togglePointEmission primitive (rawValue undefined = the cleared state of
-    // src/data's three-way point split; null would mean "match SQL NULL")
-    onEmit?.(togglePointEmission(xField, pressed.value, selected));
+    // clicking the selected category again CLEARS the point selection
+    onEmit?.(clickEmission(xField, pressed.value, set));
   };
 
   const { pickerChannel, openPicker, closePicker } = useReencodePicker(onReencodeRequest);
@@ -220,7 +226,7 @@ export function VizBoxPlot(props: VizBoxPlotProps): JSX.Element {
         {axes && <Axis orient="left" ticks={placeTicks(yTicks(), y)} at={PAD.l} range={[top, height - PAD.b]} labelBounds={[0, width]} />}
         {/* boxes */}
         {geoms.map((g, i) => {
-          const sel = selected === g.category;
+          const sel = inSet(g.category, drawnSet);
           const box = boxRect(g, i);
           const boxTop = box.y;
           const boxBottom = y(g.q1p);

@@ -2,6 +2,7 @@ import type { VizHeatmapProps } from './types.js';
 import type { JSX } from 'react';
 import { useCellLayout, edgesOf, type ColumnGeom, edgePos, PAD, labelGutter, edgeLabel, fitLabel, yCompat } from './layout.js';
 import { slotPress } from '../../primitives/slotValues.js';
+import { sameValue } from '../../primitives/heldValues.js';
 import { pressedRange, isRangeInForce } from '../histogramBins.js';
 import { selfSelectedCell } from '../../contract/selection.js';
 import { finiteBound, endValue } from '../../primitives/rangeInForce.js';
@@ -51,7 +52,9 @@ export function VizHeatmap(props: VizHeatmapProps): JSX.Element {
   // every row label in `rows` came from `data`, so the fold above has an answer for each one
   const onRow = (y: string): boolean => {
     const press = pressedY.get(y)!;
-    return own !== null && !('note' in press) && JSON.stringify(own.values[1]) === JSON.stringify(press.value);
+    if (own === null || 'note' in press) return false;
+    // a date by its moment, whichever way the record holds it; anything else with its type
+    return press.value instanceof Date ? sameValue(own.values[1], press.value) : JSON.stringify(own.values[1]) === JSON.stringify(press.value);
   };
   // WHAT IS DRAWN (the histogram's rule): a cell is outlined when its row is the y value in force and its
   // column lies inside the x range in force, by position — each end placed at its value (`endValue`, so a
@@ -78,8 +81,9 @@ export function VizHeatmap(props: VizHeatmapProps): JSX.Element {
       announce(press.note);
       return;
     }
-    // `edgesOf` keeps both edges of a column of one kind, so the range is a side the cell rail holds
-    onEmit?.({ rawValue: [xSide(c) as CellSide, press.value], encoding: { kind: 'cell', fields: [xField, yField] } });
+    // `edgesOf` keeps both edges of a column of one kind, so the range is a side the cell rail holds; a `Date` is a
+    // plain value a side is compared with as a moment, which its type leaves unsaid
+    onEmit?.({ rawValue: [xSide(c) as CellSide, press.value as CellSide], encoding: { kind: 'cell', fields: [xField, yField] } });
   };
 
   const { pickerChannel, openPicker, closePicker } = useReencodePicker(onReencodeRequest);

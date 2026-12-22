@@ -23,7 +23,7 @@ export interface HeatmapCellDatum {
    * bucket EDGES already ride here as the numbers or ISO strings they are.
    * Absent = the label IS the value.
    */
-  readonly yCell?: number | string | boolean;
+  readonly yCell?: number | string | boolean | Date;
 }
 
 export interface VizHeatmapProps {

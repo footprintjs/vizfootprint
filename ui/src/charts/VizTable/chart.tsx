@@ -249,7 +249,7 @@ export function VizTable(props: VizTableProps): JSX.Element {
                   // the outline asks the view's own set by the set's rule (`inSet`, a condition on values)
                   const key = cellOf(row, idField);
                   const id = rowNameOf(key);
-                  const isSelected = inSet(String(key), set);
+                  const isSelected = inSet(key, set);
                   const isKept = keep ? keep(row) : true;
                   // the hover owner's one question, for a mark of one row; a row id is its id cell read once (`rowIdOf`)
                   const h = markHover(props.hover, [rowIdOf(key)]);
@@ -263,7 +263,7 @@ export function VizTable(props: VizTableProps): JSX.Element {
                     <tr
                       key={id}
                       ref={first ? roving.ref : undefined}
-                      className={`vzf-table-row${markClass(String(key), set)}${dimClass(isKept)}${hoverClass(h)}`}
+                      className={`vzf-table-row${markClass(key, set)}${dimClass(isKept)}${hoverClass(h)}`}
                       {...hoverAttrs(h)}
                       tabIndex={i === stopRow ? 0 : -1}
                       aria-selected={isSelected && !set.exclude}

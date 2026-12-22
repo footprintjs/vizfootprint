@@ -1,7 +1,7 @@
 import type { RenderEncodings, RenderLayer, RenderRow } from '../types.js';
 import { frameDomains, type ResolvedChannel } from 'vizfootprint/def';
 import { boundField } from '../../charts/binding.js';
-import { cellOf, keyCell, num } from '../rowValues.js';
+import { cellOf, keyCell, keyLike, num } from '../rowValues.js';
 import type { ChartDomain } from '../../primitives/scales.js';
 import type { NetworkEdge, NetworkNode } from '../../charts/VizNetwork.js';
 import { slotValue } from '../../primitives/slotValues.js';
@@ -106,14 +106,18 @@ export function endpointKeysOf(layer: RenderLayer): readonly [string, string] {
 
 /**
  * A node's key as the edges hold it. A walk is judged on the endpoint columns, so where the two tables spell one
- * key differently (`7` and `"7"`) the edges' spelling is the one that finds its ties. A node no edge names keeps
- * its own key.
+ * key differently (`7` and `"7"`) the edges' spelling is the one that finds its ties. When no edge row on this frame
+ * names the node, its key takes the kind the other edge keys have (`keyLike`), and stays its own when they do not
+ * tell. A `Date` is one key in any spelling the walk reads, so it is sent as it is.
  */
 export function endpointKeyOf(layer: RenderLayer, node: NetworkNode): unknown {
   const own = slotValue(node.id, node.cell);
+  if (own instanceof Date) return own;
   const fields = endpointKeysOf(layer);
-  const named = layer.rows.flatMap((row) => fields.map((field) => cellOf(row, field))).filter((cell) => String(cell) === node.id);
-  return named.includes(own) ? own : (named.find((cell) => typeof cell === 'string' || keyCell(cell).cell !== undefined) ?? own);
+  const keys = layer.rows.flatMap((row) => fields.map((field) => cellOf(row, field)));
+  const named = keys.filter((key) => String(key) === node.id);
+  if (named.includes(own)) return own;
+  return named.find((key) => typeof key === 'string' || keyCell(key).cell !== undefined) ?? keyLike(node.id, keys) ?? own;
 }
 
 /**

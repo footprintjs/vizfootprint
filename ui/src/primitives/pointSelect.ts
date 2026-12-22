@@ -24,6 +24,7 @@
 import type { KeyboardEvent } from 'react';
 import { matchEmission, type ChartEmission } from 'vizfootprint/selection';
 import type { WalkAsk } from 'vizfootprint/data';
+import { sameValue } from './heldValues.js';
 
 /** The R3 point emission for a DATA value on a field. */
 export function pointEmission(field: string, value: unknown): ChartEmission {
@@ -42,10 +43,11 @@ export function pointEmission(field: string, value: unknown): ChartEmission {
  * `String(own.value)` and `markClass`/`inSet` compare by `String(v)`, because
  * a set an agent landed keeps its own types. So the emitted value stays typed
  * and the click-again test reads the name — byte-identical for every string
- * value, which is every caller this function had before.
+ * value, which is every caller this function had before. A `Date` is compared
+ * by its moment (`./heldValues.ts` · `sameValue`, which all three emissions ask).
  */
 export function togglePointEmission(field: string, value: unknown, selected: string | null): ChartEmission {
-  return selected === String(value)
+  return selected !== null && sameValue(selected, value)
     ? { rawValue: null, encoding: { kind: 'point', field } }
     : { rawValue: value, encoding: { kind: 'point', field } };
 }
@@ -62,9 +64,8 @@ export function toggleInSetEmission(field: string, value: unknown, current: { re
   // them too — `../primitives/slotValues.ts`): membership is by NAME, the survivors keep their type,
   // and the value ADDED keeps its own. Byte-identical for a string value, which is every band of
   // categories and every row key that is one.
-  const name = String(value);
-  const has = current.values.some((v) => String(v) === name);
-  const next = has ? current.values.filter((v) => String(v) !== name) : [...current.values, value];
+  const rest = current.values.filter((held) => !sameValue(held, value));
+  const next = rest.length < current.values.length ? rest : [...current.values, value];
   return matchEmission(field, next.length === 0 ? null : next, current.exclude);
 }
 
@@ -75,11 +76,9 @@ export function toggleInSetEmission(field: string, value: unknown, current: { re
  * value it clears; anywhere else it selects that one value (a point).
  */
 export function clickEmission(field: string, value: unknown, current: { readonly values: readonly unknown[]; readonly exclude: boolean }): ChartEmission {
-  const name = String(value);
-  const member = current.values.some((v) => String(v) === name);
+  const member = current.values.some((held) => sameValue(held, value));
   if (current.exclude && member) return toggleInSetEmission(field, value, current);
-  const single = current.values.length === 1 && !current.exclude && member ? name : null;
-  return togglePointEmission(field, value, single);
+  return pointEmission(field, member && current.values.length === 1 ? null : value);
 }
 
 /**

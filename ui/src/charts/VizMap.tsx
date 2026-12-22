@@ -49,6 +49,7 @@ import type { ChartEmission } from 'vizfootprint/selection';
 import type { RenderSelection } from '../contract/types.js';
 import { clickEmission, toggleInSetEmission } from '../primitives/pointSelect.js';
 import { inSet, markClass, selectedSet } from '../primitives/useSelection.js';
+import { setAsDrawn } from '../primitives/heldValues.js';
 import { SEQ_RAMP_STEPS } from '../primitives/scales.js';
 import { regionIndex, usePlotLocator, type MarkAnswer } from './locate/index.js';
 import { MAX_SCREEN_ROWS, type LocatePort, type MarkScreen } from '../contract/locate.js';
@@ -144,6 +145,7 @@ export function VizMap(props: VizMapProps): JSX.Element {
 
   // explicit `selected` wins; otherwise the outline derives from the fold's own point OR match clause (SET-1)
   const set = selectedSet(props.selected, selection);
+  const drawnSet = setAsDrawn(set, data.map(({ region, cell }) => ({ name: region, cell })));
 
   const { regions, max, measured, omitted, missingGeometry, unmatched, duplicates, ambiguous, note } =
     joinRegions(shapes.features, nameProperty, data);
@@ -218,14 +220,14 @@ export function VizMap(props: VizMapProps): JSX.Element {
       <g data-vzf-geography="">
       {visible.map(({ d, name, value, duplicate }) => {
         const { filled, fill, label } = regionAppearance(valueKind, valueLabel, max, value, duplicate);
-        const isSel = inSet(name, set);
+        const isSel = inSet(name, drawnSet);
         const read = value !== undefined ? screenMark?.({
           inView: node => !node.closest('[data-vzf-geography][transform]'),
           address: [name], label: name, measure: value, outline: markOutline(isSel, set.exclude),
         }) : undefined;
         return observeRecord({ read, preview: props.recordRef?.(name), value, draw: ref =>
           <path key={name} ref={ref}
-            className={`vzf-region${filled ? '' : ' vzf-region-empty'}${markClass(name, set)}`}
+            className={`vzf-region${filled ? '' : ' vzf-region-empty'}${markClass(name, drawnSet)}`}
             d={d}
             fillRule="evenodd"
             fill={fill}

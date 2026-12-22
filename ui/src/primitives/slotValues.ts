@@ -114,6 +114,9 @@ export function slotValue<TCell>(name: string, cell?: TCell): TCell | string {
   return cell === null || cell === undefined ? name : cell;
 }
 
+/** Two `Date` objects for one moment are one value. */
+const sameMoment = (a: unknown, b: unknown): boolean => a instanceof Date && b instanceof Date && a.getTime() === b.getTime();
+
 /** One row's value — {@link slotValue} over the pair a {@link SlotRow} carries. */
 function valueOf<TCell>(row: SlotRow<TCell>): TCell | string {
   return slotValue(row.name, row.cell);
@@ -126,7 +129,8 @@ function valueOf<TCell>(row: SlotRow<TCell>): TCell | string {
  * `names` is the slots asked about, already in the band's order (a caller maps
  * `slotsCovered`'s indices through its own band list); `rows` is every row the
  * chart holds, in any order. The answer is DISTINCT per slot and in `names`
- * order: two rows in one slot holding one value name it once.
+ * order: two rows in one slot holding one value name it once, and two `Date`
+ * objects for one moment are one value.
  *
  * MIXED TYPES IN ONE SLOT ARE ANSWERED WITH BOTH, and the argument is the
  * picture: a column holding `1` and `"1"` draws ONE mark in slot `"1"` — one
@@ -145,7 +149,7 @@ export function slotValues<TCell>(names: readonly string[], rows: readonly SlotR
     const value = valueOf(row);
     const seen = held.get(row.name);
     if (seen === undefined) held.set(row.name, [value]);
-    else if (!seen.includes(value)) seen.push(value);
+    else if (!seen.includes(value) && !seen.some((other) => sameMoment(other, value))) seen.push(value);
   }
   // A VALUE BAND — each named slot's own values; a name the rows do not reach contributes nothing (law 2)
   return names.flatMap((name) => held.get(name) ?? []);

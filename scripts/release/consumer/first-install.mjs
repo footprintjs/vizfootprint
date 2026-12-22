@@ -34,7 +34,7 @@ async function chartImports() {
   const entries = [
     ['vizfootprint/dense', 'prepareDensePlot, prepareDensePlotAsync'],
     ['vizfootprint/ui/session', 'createSessionView'],
-    // 26000 up to 11.1.0. Pressing a date added about 1160: the shared date reader, the press and its two sentences.
+    // 26000 up to 11.1.0. Knowing a date in a selection added about 950, and 650 of it is the shared ISO date reader.
     ['vizfootprint/ui/bar', 'VizBar', 27500],
     ['vizfootprint/ui/binding', 'createDashboardContext, bindChartContext', 5000],
     ['vizfootprint/ui', 'VizBar', 32000],

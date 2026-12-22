@@ -32,7 +32,7 @@ import {
 } from './renderers.js';
 import { RENDERER_PROTOCOL_VERSION, type Renderer, type RendererCallbacks, type RenderLayer, type RenderState } from './types.js';
 
-type Key = string | number | boolean;
+type Key = string | number | boolean | Date;
 interface Row { readonly id: string; readonly key: Key; readonly x: number; readonly y: number }
 
 polyfillPointerEvent();
@@ -63,7 +63,12 @@ const KINDS: Readonly<Record<string, (next: () => number) => readonly Key[]>> = 
   'very large': () => [1e21, 2.5e21, 4e300],
   fractional: next => [0.5 + Math.floor(next() * 9), Math.floor(next() * 9) + 0.125, 1e-7],
   booleans: () => [true, false],
+  dates: next => [new Date(Date.UTC(2026, 2, 1)), new Date(Date.UTC(2026, 2, 2, 9, 30, 0, Math.floor(next() * 1000))), new Date(Date.UTC(1999, 11, 31, 23, 59, 59, 999))],
 };
+/** One key, whichever object holds a date. */
+const same = (a: Key, b: Key) => a instanceof Date && b instanceof Date ? a.getTime() === b.getTime() : a === b;
+/** The key as another row holds it: rows read from a file never share a `Date` object. */
+const again = (key: Key): Key => key instanceof Date ? new Date(key) : key;
 
 const box = (at: number) => [[at, 0], [at + 1, 0], [at + 1, 1], [at, 1], [at, 0]] as const;
 const shapes = (keys: readonly Key[]): GeoFeatureCollection => ({
@@ -104,8 +109,8 @@ const all = (selector: string) => (el: HTMLElement) => [...el.querySelectorAll(s
 const data = (name: string) => (mark: Element) => mark.getAttribute(name);
 /** One row for each key, holding what the stock adapters read. */
 const perKey = (rows: readonly Row[], keys: readonly Key[]) => keys.map(key => {
-  const own = rows.filter(row => row.key === key);
-  return { key, count: own.length, value: own.length, x0: 0, x1: 10, y: key, q1: 1, median: 2, q3: 3, whiskerLo: 0, whiskerHi: 4 };
+  const own = rows.filter(row => same(row.key, key));
+  return { key: again(key), count: own.length, value: own.length, x0: 0, x1: 10, y: key, q1: 1, median: 2, q3: 3, whiskerLo: 0, whiskerHi: 4 };
 });
 const barName = (mark: Element) => /^select (.*) \(/.exec(mark.getAttribute('aria-label')!)?.[1] ?? null;
 const legendEntries = (el: HTMLElement) => all('.vzf-key-hit')(el).map(hit => hit.parentElement!);
@@ -125,7 +130,8 @@ const CHARTS: readonly Chart[] = [
   { name: 'table', kind: 'table', channels: { x: 'x' }, unique: true, sets: true, renderer: () => tableRenderer({ columns: ['key', 'x'], idField: 'key' }), marks: all('.vzf-table-row'), nameOf: mark => mark.querySelector('td')!.textContent },
   { name: 'network', kind: 'network', channels: { x: 'x', y: 'y', key: 'key' }, unique: true, sets: true, renderer: () => networkRenderer(), marks: all('[data-node]'), nameOf: data('data-node') },
   { name: 'scatter legend', kind: 'scatter', channels: { x: 'x', y: 'y', color: 'key' }, renderer: () => scatterRenderer({ selectGroups: true }), marks: legendEntries, nameOf: mark => mark.querySelector('.vzf-tick')!.textContent },
-  { name: 'line legend', kind: 'line', channels: { x: 'x', y: 'y', color: 'key' }, renderer: () => lineRenderer({ selectSeries: true }), marks: legendEntries, nameOf: mark => mark.querySelector('.vzf-tick')!.textContent },
+  // a line's key offers no press for a series whose value is a date (`charts/lineSelection/identity.ts`), so there is no act to check
+  { name: 'line legend', kind: 'line', channels: { x: 'x', y: 'y', color: 'key' }, renderer: () => lineRenderer({ selectSeries: true }), kinds: Object.keys(KINDS).filter(kind => kind !== 'dates'), marks: legendEntries, nameOf: mark => mark.querySelector('.vzf-tick')!.textContent },
   // a pick by nearness takes text, and numbers that are exact as row ids; it says so for any other (`charts/nearby`)
   { name: 'scatter pick', kind: 'scatter', channels: { x: 'x', y: 'y' }, unique: true, ringed: true, tap: true, kinds: ['text', 'numbers', 'zero', 'negative', 'fractional'],
     renderer: () => scatterRenderer({ idField: 'key', nearby: { createIndex: createPointIndex, field: 'key', maxDistance: 20, k: 1 } }), marks: all('circle.vzf-dot'), nameOf: mark => mark.querySelector('title')!.textContent },
@@ -151,8 +157,8 @@ async function open(chart: Chart, rows: readonly Row[], keys: readonly Key[]) {
   act(() => void (mounted = chart.renderer(keys).mount(el, { protocolVersion: RENDERER_PROTOCOL_VERSION, viewId: 'chart', callbacks, ...(chart.layer === undefined ? {} : { layers: { [chart.layer]: callbacks } }) })));
   mounts.push(mounted);
   const drawn = (chart.rows?.(rows, keys) ?? rows) as RenderState['rows'];
-  const paint = () => {
-    const part = { rows: drawn, encodings: chart.channels, selection: selectionForView(view.getState().selections, address) };
+  const paint = (selections = view.getState().selections) => {
+    const part = { rows: drawn, encodings: chart.channels, selection: selectionForView(selections, address) };
     act(() => mounted.update({ ...part, hover: null, theme: {}, size: SIZE, ...(chart.layer === undefined ? {} : { layers: [{ layerId: chart.layer, table: 'trees', ...part }] }) }));
   };
   paint();
@@ -176,6 +182,8 @@ async function open(chart: Chart, rows: readonly Row[], keys: readonly Key[]) {
       paint();
       return session.log.records.at(-1)!;
     },
+    /** Draw the selection as a saved record gives it back: a date is ISO text there. */
+    reopen: () => paint(JSON.parse(JSON.stringify(view.getState().selections)) as ReturnType<typeof view.getState>['selections']),
     /** The keys whose marks look selected. */
     lit: () => keys.filter(key => chart.ringed ? el.querySelector(`circle[r="6"][cx="${mark(key).getAttribute('cx')}"]:not([class])`) !== null : mark(key).getAttribute('aria-pressed') === 'true' || /vzf-selected/.test(mark(key).getAttribute('class') ?? '')),
   };
@@ -188,18 +196,20 @@ const kept = (act: Act, rows: readonly Row[]) => {
   const clause = clauseFromWire(saved.kind, saved.field, saved.value, saved.fields);
   return rows.filter(row => matchesClause(row as never, clause)).map(row => row.id);
 };
-const rowsOf = (rows: readonly Row[], ...keys: readonly Key[]) => rows.filter(row => keys.includes(row.key)).map(row => row.id);
+const rowsOf = (rows: readonly Row[], ...keys: readonly Key[]) => rows.filter(row => keys.some(key => same(row.key, key))).map(row => row.id);
 
 describe.each(CHARTS)('$name', chart => {
   it.each(chart.kinds ?? Object.keys(KINDS))('finds the rows of the mark pressed: %s', async kind => {
     const next = numbersFrom(SEED);
     const keys = KINDS[kind]!(next);
     const rows: Row[] = keys.flatMap((key, group) => Array.from({ length: chart.unique ? 1 : 1 + Math.floor(next() * 3) }, (_, at) => (
-      { id: `${String(key)} row ${at}`, key, x: chart.unique ? group : at, y: 1 + Math.floor(next() * 20) })));
+      { id: `${String(key)} row ${at}`, key: again(key), x: chart.unique ? group : at, y: 1 + Math.floor(next() * 20) })));
     const page = await open(chart, rows, keys);
     for (const key of keys) {
       expect(kept(await page.press(key), rows)).toEqual(rowsOf(rows, key));
       expect(page.lit()).toEqual([key]);
+      page.reopen();
+      expect(page.lit(), 'read back from a saved record').toEqual([key]);
     }
     if (chart.ringed) return;
     const last = keys.at(-1)!;
@@ -217,7 +227,7 @@ describe.each(CHARTS)('$name', chart => {
 /** A chain of nodes: each key is tied to the next. `endpoint` is how the edges spell a key. */
 async function openChain(keys: readonly Key[], endpoint = (key: Key) => key) {
   const nodes = keys.map((id, at) => ({ id, x: at, y: at % 2 }));
-  const ties = nodes.slice(1).map((node, at) => ({ source: endpoint(nodes[at]!.id), target: endpoint(node.id), sx: at, sy: at % 2, tx: node.x, ty: node.y }));
+  const ties = nodes.slice(1).map((node, at) => ({ source: again(endpoint(nodes[at]!.id)), target: again(endpoint(node.id)), sx: at, sy: at % 2, tx: node.x, ty: node.y }));
   const layers: readonly RenderLayer[] = [
     { layerId: 'edges', table: 'edges', rows: ties, encodings: { source: 'source', target: 'target', sourceX: 'sx', sourceY: 'sy', targetX: 'tx', targetY: 'ty' } },
     { layerId: 'nodes', table: 'nodes', rows: nodes, encodings: { x: 'x', y: 'y', key: 'id' } },

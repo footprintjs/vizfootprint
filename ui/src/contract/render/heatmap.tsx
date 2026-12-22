@@ -8,11 +8,11 @@ import { labelsOf } from './view.js';
 
 /**
  * A ROW-LABEL CELL as the y side of a cell clause can carry it — `CellSide`'s
- * point arm (`vizfootprint/data`), which is a scalar. Anything else offers
+ * point arm (`vizfootprint/data`), which is a scalar or a date. Anything else offers
  * no typed clause value. A present non-scalar keeps its existing display label.
  */
-function rowCell(v: unknown): number | string | boolean | undefined {
-  if (typeof v === 'number' || typeof v === 'string' || typeof v === 'boolean') return v;
+function rowCell(v: unknown): number | string | boolean | Date | undefined {
+  if (v instanceof Date || typeof v === 'number' || typeof v === 'string' || typeof v === 'boolean') return v;
   return v == null ? undefined : slotName(v);
 }
 

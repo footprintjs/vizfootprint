@@ -8,11 +8,11 @@ Use [self.ts](self.ts) to read the chart's own selection and [walk.ts](walk.ts) 
 
 The adapter projects the session's active clauses at the current history cursor. Keep them individually addressable so a chart can evaluate other views' clauses without including its own. Recompile when the relevant clause changes and reuse the resulting predicate across rows.
 
-Use `clauseFromWire` from `vizfootprint/data` for the conversion. A recorded match nests its values and exclusion flag under `value`. A cell's `field` is a display label and the column identities are in `fields`. The core owns both translations. Compare the compiled predicate against `matchesClause` on rows that carry the relevant columns.
+Use `clauseFromWire` from `vizfootprint/data` for the conversion. A recorded match nests its values and exclusion flag under `value`. A cell's `field` is a display label and the column identities are in `fields`. The core owns both translations. The row test is the core's own `clauseMatcher`. This folder only adds the rule for missing columns.
 
 | Clause | Meaning |
 | --- | --- |
-| Point | `undefined` clears the point. `null` selects a missing value. Other values use strict equality. |
+| Point | `undefined` clears the point. `null` selects a missing value. A `Date` cell is compared by its moment. Other values use strict equality. |
 | Interval | `null` clears the range. Use the core matcher for bounds and instants. |
 | Match | Use typed membership and SQL null semantics. An empty inclusion list selects nothing. An empty exclusion list keeps everything. |
 | Cell | Apply both sides together, treating an array side as a range and a scalar as a point. |

@@ -143,3 +143,14 @@ describe('the sentences — one owner, quoting the evidence', () => {
     expect(ambiguousSlotNote('x', [undefined, 1])).toBe('the slot "x" names 2 different values (undefined, 1) — a press selects one, so nothing was selected; drag across the slot to select them all');
   });
 });
+
+describe('a slot over dates', () => {
+  const day = new Date(0);
+  const rows: readonly SlotRow[] = [{ name: 'day', cell: day }, { name: 'day', cell: new Date(0) }, { name: 'later', cell: new Date(1) }, { name: 'later', cell: new Date(2) }];
+
+  it('names one value for two Date objects of one moment, and two for two moments', () => {
+    expect(slotPress('day', rows)).toEqual({ value: day });
+    expect(slotValues(['day', 'later'], rows)).toEqual([day, new Date(1), new Date(2)]);
+    expect(slotPress('later', rows)).toEqual({ note: ambiguousSlotNote('later', [new Date(1), new Date(2)]) });
+  });
+});
