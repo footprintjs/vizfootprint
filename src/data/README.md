@@ -229,7 +229,7 @@ rows.filter((row) => matchesClause(row, clauseFromWire(c.kind, c.field, c.value,
 
 It is **total**, and CLEARED is its only fallback: nothing throws, and a value the wire's declared shape does not cover (a match body with no list, an interval or cell value that is not a two-element pair, a cell whose `fields` never arrived) keeps every row rather than narrowing on a value nobody can interpret.
 
-**Two evaluators are fine; two translations are not.** `matchesClause` interprets a clause per row. `ui/src/contract/selection.ts` COMPILES the same clause once and closes over the answer, because its predicate runs per row per frame over a 90k-row table. Those can only differ in speed — but two readings of a triple can differ about what a commit MEANS, silently, and the answer on screen would be the one nobody tested. The compiler therefore calls `clauseFromWire` and its test is a *delegation check*, not a parity pin: compiled must equal interpreted over the same translation.
+**One translation and one test.** `clauseMatcher` decides a clause once and answers per row, and `matchesClause` is the same function asked for one row. `ui/src/contract/selection.ts` calls `clauseFromWire` and then `clauseMatcher`, and adds one law of its own: a row that does not carry the column is kept. So a chart on screen and the engine cannot read one act two ways.
 
 **Did the two readings agree before they were merged?** Measured, not assumed: the old ui mirror and today's `clauseFromWire` were run against each other over every kind × field × value × field-pair × row — 9,730 comparisons inside the wire's declared shape, and **zero disagreements**. There was no live bug to find; what there was, was a rule kept in step by hand.
 
@@ -249,7 +249,27 @@ rows.filter((r) => matchesClause(r, { kind: 'match', field: 'v', values: [1, nul
 rows.filter((r) => matchesClause(r, { kind: 'match', field: 'v', values: [], exclude: true }));    // all four   — the empty exclude-list renders `(TRUE)`, the renderer's own rule
 ```
 
-Before this the memory engine answered `===` over the raw list, row by row: `[null]` kept the null row where the database keeps none, every exclude-list kept the NULL rows the database drops, and an exclude-list holding a NULL kept the rest — and a match with 10,000 values over 20,598 rows cost 185 ms (`bench/via/README.md`). The ui contract tier's compiler closes over the same `membershipOf` set, so the two evaluators still differ only in speed. A person who means "the null rows" has the point clause's `IS NULL` (`value: null`); a NULL in an IN-list keeps nothing, on both engines.
+Before this the memory engine answered `===` over the raw list, row by row: `[null]` kept the null row where the database keeps none, every exclude-list kept the NULL rows the database drops, and an exclude-list holding a NULL kept the rest — and a match with 10,000 values over 20,598 rows cost 185 ms (`bench/via/README.md`). A person who means "the null rows" has the point clause's `IS NULL` (`value: null`); a NULL in an IN-list keeps nothing, on both engines.
+
+## A `Date` cell is a moment
+
+A `Date` cell is matched by any value that names the same moment: another `Date`, or ISO 8601 text, which is what a saved record holds a `Date` as. This holds for a point, a list, a side of a cell and the ids of a walk. A range has always worked this way. `dateTimeOf` in [rangeEnd/comparison.ts](rangeEnd/comparison.ts) is the one reader.
+
+```ts
+import { matchesClause } from 'vizfootprint/data';
+
+const row = { day: new Date('2026-03-01T00:00:00Z') };
+matchesClause(row, { kind: 'point', field: 'day', value: '2026-03-01' });                          // true
+matchesClause({ day: '2026-03-01' }, { kind: 'point', field: 'day', value: new Date('2026-03-01') }); // false: a text cell is text
+```
+
+- Text finer than a millisecond names no `Date`, because a `Date` cannot hold it.
+- An invalid `Date` is an empty cell: kept by a point whose value is `null`, and by no list.
+- A column that holds both `Date` cells and ISO text has two kinds of value. A press on a date selects the `Date` cells. A saved record writes that date as ISO text, so read back it also names a text cell with exactly those characters.
+
+DuckDB holds a `Date` as a TIMESTAMP and answers the same, measured in `engineInvariant.test.ts`. Three kinds of value differ there, because DuckDB casts the text itself: it ignores a time zone other than UTC in a point or a list (a range reads it), it refuses text that is no date where memory finds no row, and it reads some spellings that are not ISO, such as `2026/03/01`.
+
+DuckDB hands a date column back as ISO text. So a walk that is asked for a date also looks among the text ends for the first one that names that moment ([Network, rule 3](../network/README.md)).
 
 ## One gesture on a node: the `neighbourhood` clause
 

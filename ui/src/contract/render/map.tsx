@@ -1,7 +1,7 @@
 import { mountContexts, storeFor } from '../../chartContext/store.js';
 import type { Renderer } from '../types.js';
 import { boundField } from '../../charts/binding.js';
-import { cellOf, num } from '../rowValues.js';
+import { cellOf, keyCell, num } from '../rowValues.js';
 import { missingPosition } from '../../charts/positions/missing.js';
 import { VizMap, type GeoFeatureCollection, type VizMapProps } from '../../charts/VizMap.js';
 import { reactRenderer } from './react.js';
@@ -46,7 +46,7 @@ export function mapRenderer(options: MapRendererOptions): Renderer {
       const valueField = options.valueField ?? 'value';
       const data = state.rows.map((r) => {
         const key = cellOf(r, regionField);
-        return { region: missingPosition(key) ? '' : String(key), value: num(cellOf(r, valueField)) };
+        return { region: missingPosition(key) ? '' : String(key), ...keyCell(key), value: num(cellOf(r, valueField)) };
       });
       return (
         <VizMap

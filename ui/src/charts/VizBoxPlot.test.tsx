@@ -181,6 +181,14 @@ describe('the point gesture — category select, click-again clears', () => {
     expect(onEmit.mock.calls[0]![0]).toEqual({ rawValue: 'Formal', encoding: { kind: 'point', field: 'category' } });
   });
 
+  it('a list outlines nothing: a box plot holds one value, and a press starts a new one', () => {
+    const selection = selectionForView([{ viewId: 'boxplot', field: 'category', kind: 'match', value: { values: ['Casual', 'Formal'] } }], 'boxplot');
+    const { container, onEmit } = renderBoxPlot({ selection });
+    expect(container.querySelectorAll('[aria-pressed="true"], .vzf-selected')).toHaveLength(0);
+    fireEvent.click(container.querySelector('[data-box="Casual"]')!);
+    expect(onEmit.mock.calls[0]![0]).toEqual({ rawValue: 'Casual', encoding: { kind: 'point', field: 'category' } });
+  });
+
   it('an explicit `selected` prop wins over the fold', () => {
     const { container } = renderBoxPlot({ selected: 'Party', selection: ownSelection('Casual') });
     expect(container.querySelector('[data-box="Party"]')!.getAttribute('aria-pressed')).toBe('true');

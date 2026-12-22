@@ -66,8 +66,7 @@ export { literalToSQL, notOnePlainValue, matchesClause, clauseMatcher, resolvePr
 // An IN-list's membership has ONE owner: the set `membershipOf` builds once per
 // borrowed array, and the NULL verdict `isSQLNull` gives to a list's entries
 // and a row's value alike — the memory engine's match and neighbourhood arms
-// ask it, and so does the ui contract tier's compiler, so the two evaluators
-// cannot part on NaN, ±Infinity, null or undefined.
+// ask it. A `Date` cell is a member by its moment, which `clauseMatcher` adds.
 export { isSQLNull, membershipOf } from './predicate.js';
 export type { Membership } from './predicate.js';
 // The TEXT FORM of a cell — one owner, below every door that reads it: the
@@ -124,7 +123,7 @@ export { binLocator, binRange, equalWidthBins, recountBins } from './bins.js';
 // a column's cells binned whole: the domain they decide, the edges, and why a cell is in no bin (one rule for a chart and a headless host)
 export { binCells } from './binCells.js';
 export type { BinCellsOptions, CellBins, UnbinnedReason } from './binCells.js';
-export { endIssue, holdsExclusiveEnd, isExclusiveEnd, momentOf, readEnd, sameRange, type ReadEnd } from './rangeEnd.js';
+export { endIssue, holdsExclusiveEnd, isExclusiveEnd, momentOf, dateTimeOf, readEnd, sameRange, type ReadEnd } from './rangeEnd.js';
 export type { Bin, Bins, EqualWidthBinsOptions } from './bins.js';
 
 export { boxSummary } from './boxSummary.js';

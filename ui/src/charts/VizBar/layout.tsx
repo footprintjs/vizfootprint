@@ -10,6 +10,7 @@ import { undrawnWords } from '../../contract/marks/words.js';
 import { typedBarSet } from '../barSelection.js';
 import { forField } from '../lineSelection/selection.js';
 import { selectedSet } from '../../primitives/useSelection.js';
+import { setAsDrawn } from '../../primitives/heldValues.js';
 import { barDomain, barScale, barExtent } from '../barGeometry.js';
 import { type OutsideAsk, bandOrder, bandWidth, crowdedMarksNote, pointerTargetWidth, bandStart } from '../../primitives/scales.js';
 import { categoryIndex } from '../locate/index.js';
@@ -106,6 +107,7 @@ export function useBarLayout(props: VizBarProps, textScale: number, omitted: num
   const active = selectedSet(props.selected, selection);
   // Explicit display-label selection retains its documented precedence.
   const set = props.selected === undefined ? typedBarSet(active, slotRows) : active;
+  const drawnSet = setAsDrawn(set, slotRows);
   // the slot geometry is `bandWidth`/`bandStart`/`bandCentre` (../primitives/scales.ts), the ONE owner shared with
   // the line's band points and the frame's merged ticks — so one category is one x on every mark that stands on it
   const band = bandWidth(PAD.l, width - PAD.r, bands.length);
@@ -163,7 +165,7 @@ export function useBarLayout(props: VizBarProps, textScale: number, omitted: num
   // and each bar's highlighted part matched by its category AND its group
   const slots = groupRead === undefined ? undefined : bands.map((b, i) => bandSlots(bandStart(PAD.l, band, i), band, groupRead.names, (g) => counted.find((d) => d.category === b.category && groupOf(groupRead, d.group) === g)));
   return {
-    slots, bands, band, groupRead, unit, outside, grouped, slotRows, field, set, selection,
+    slots, bands, band, groupRead, unit, outside, grouped, slotRows, field, set, drawnSet, selection,
     width, bandNamed, span, countY, drawX, slanted, row, axisY, extentOf, data,
     top, categories, tickY, grouping, input, min, max, rejected, counted, height,
     linesAt, notesAt, topAt, namesAt, drawY, label, columns, hasOutside, barsDrawn, report,

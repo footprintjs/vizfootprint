@@ -1514,3 +1514,103 @@ describe('D24 invariant — a range with an end that leaves its value out keeps 
     });
   }
 });
+
+// A `Date` cell lands in DuckDB as a TIMESTAMP, and the database compares a value with it as a moment. The memory
+// engine compared the object until 11.1.0, so a point or a list over dates found no row in memory.
+describe('D24 invariant: a Date cell is a moment in both engines, for a point, a list, a cell side and a walk', () => {
+  const TABLE = 'visits';
+  const at = (text: string): Date => new Date(text);
+  const VISITS: Row[] = [
+    { id: 'jan', at: at('2026-01-05T00:00:00Z'), n: 1 },
+    { id: 'mid', at: at('2026-01-05T10:30:00.250Z'), n: 2 },
+    { id: 'next', at: at('2026-01-05T10:30:00.251Z'), n: 3 },
+    { id: 'feb', at: at('2026-02-05T00:00:00Z'), n: 4 },
+    { id: 'none', at: null, n: 5 },
+    { id: 'invalid', at: new Date(Number.NaN), n: 6 },
+  ];
+  const DATED = ['jan', 'mid', 'next', 'feb'];
+  const held = memoryProvider(VISITS, { layout: 'row', tableName: TABLE });
+  let connection: LoadingConnection;
+  let live: DataProvider;
+
+  beforeAll(async () => {
+    const opened = await duckdbConnection()();
+    if (!canLoad(opened)) throw new Error('the shipped opener answered a connection that cannot land a table');
+    connection = opened;
+    await connection.load(TABLE, { kind: 'rows', rows: VISITS });
+    live = wasmProvider({ sources: [TABLE], connection });
+  });
+
+  afterAll(async () => {
+    await connection?.close?.();
+  });
+
+  const ask = (engine: DataProvider, clause: PredicateClause) => engine.evaluate(TABLE, clause, { mode: 'rows', indices: true });
+  const idsOf = (res: EvaluateResult): readonly unknown[] => byIndex(res).map(([, row]) => row['id']);
+  const point = (value: unknown): PredicateClause => ({ kind: 'point', field: 'at', value });
+  const list = (values: readonly unknown[], exclude = false): PredicateClause => ({ kind: 'match', field: 'at', values, ...(exclude ? { exclude } : {}) });
+
+  /** One value, written the ways both engines read alike, and the rows it names. */
+  const VALUES: readonly { readonly name: string; readonly value: unknown; readonly keeps: readonly string[] }[] = [
+    { name: 'a Date', value: at('2026-01-05T10:30:00.250Z'), keeps: ['mid'] },
+    { name: 'a Date at the start of its day', value: at('2026-01-05'), keeps: ['jan'] },
+    { name: 'the ISO text a saved record holds', value: '2026-01-05T10:30:00.250Z', keeps: ['mid'] },
+    { name: 'a plain day', value: '2026-02-05', keeps: ['feb'] },
+    { name: 'a time with no zone, read as UTC', value: '2026-01-05 10:30:00.250', keeps: ['mid'] },
+    { name: 'the same moment written to the microsecond', value: '2026-01-05T10:30:00.250000Z', keeps: ['mid'] },
+    { name: 'text finer than a millisecond', value: '2026-01-05T10:30:00.250100Z', keeps: [] },
+    { name: 'a moment no row holds', value: at('2025-01-05T00:00:00Z'), keeps: [] },
+    { name: 'an invalid Date', value: new Date(Number.NaN), keeps: [] },
+  ];
+  const but = (kept: readonly string[]): readonly string[] => DATED.filter((id) => !kept.includes(id));
+  const MATRIX: readonly { readonly name: string; readonly clause: PredicateClause; readonly expected: readonly string[] }[] = [
+    ...VALUES.flatMap(({ name, value, keeps }) => {
+      const absent = value instanceof Date && Number.isNaN(value.getTime());
+      return [
+        { name: `point: ${name}`, clause: point(value), expected: keeps },
+        { name: `kept: ${name}`, clause: list([value]), expected: keeps },
+        { name: `kept, with a null: ${name}`, clause: list([value, null]), expected: keeps },
+        { name: `left out: ${name}`, clause: list([value], true), expected: absent ? [] : but(keeps) },
+        { name: `left out, with a null: ${name}`, clause: list([value, null], true), expected: [] },
+        { name: `a cell side: ${name}`, clause: { kind: 'cell' as const, fields: ['at', 'n'] as const, value: [value, [1, 6]] as const } as CellClause, expected: keeps },
+        { name: `a walk: ${name}`, clause: { kind: 'neighbourhood' as const, fields: ['at', 'at'] as const, ids: [value] }, expected: keeps },
+      ];
+    }),
+    { name: 'a list of a Date, ISO text and a plain day', clause: list([at('2026-01-05'), '2026-01-05T10:30:00.251Z', '2026-02-05']), expected: ['jan', 'next', 'feb'] },
+    { name: 'no value: the empty cell and the invalid Date', clause: point(null), expected: ['none', 'invalid'] },
+    { name: 'the empty exclude-list keeps every row', clause: list([], true), expected: [...DATED, 'none', 'invalid'] },
+  ];
+
+  for (const { name, clause, expected } of MATRIX) {
+    it(`${name}: the same descriptor, the same rows, from the database and from memory`, async () => {
+      const [real, fold] = [answered(await ask(live, clause), `database ${name}`), answered(await ask(held, clause), `memory ${name}`)];
+      expect(fold.sql).toBe(real.sql);
+      expect(idsOf(real)).toEqual(expected);
+      expect(idsOf(fold)).toEqual(expected);
+    });
+  }
+
+  // WHERE THEY STILL DIFFER, each with its reason. The SQL is the text the log records, so it is not rewritten here.
+  it('text in another time zone: memory reads the moment, DuckDB drops the offset and compares the clock time', async () => {
+    const clause = point('2026-01-05T12:30:00.250+02:00');
+    expect(idsOf(answered(await ask(held, clause), 'memory'))).toEqual(['mid']);
+    expect(idsOf(answered(await ask(live, clause), 'database'))).toEqual([]);
+    // a range reads the offset in both engines, so it is the way to ask DuckDB with such text
+    const range: PredicateClause = { kind: 'interval', field: 'at', value: ['2026-01-05T12:30:00.250+02:00', '2026-01-05T12:30:00.250+02:00'] };
+    expect(idsOf(answered(await ask(held, range), 'memory'))).toEqual(['mid']);
+    expect(idsOf(answered(await ask(live, range), 'database'))).toEqual(['mid']);
+  });
+
+  it('a value that is no moment: memory keeps no row, DuckDB refuses to cast it and answers a rejection', async () => {
+    for (const value of ['January', '2026-02-30', 1767609000250, true]) {
+      expect(idsOf(answered(await ask(held, point(value)), String(value)))).toEqual([]);
+      expect(isRejection(await ask(live, point(value))), String(value)).toBe(true);
+    }
+  });
+
+  it('text only DuckDB reads as a date names no moment in memory, where a date is ISO 8601', async () => {
+    const clause = point('2026/01/05');
+    expect(idsOf(answered(await ask(held, clause), 'memory'))).toEqual([]);
+    expect(idsOf(answered(await ask(live, clause), 'database'))).toEqual(['jan']);
+  });
+});

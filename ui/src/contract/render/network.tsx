@@ -13,6 +13,7 @@ import {
   bindsEndpoint,
   edgeLayerOf,
   nodesOf,
+  endpointKeyOf,
   endpointKeysOf,
   edgesOf,
   substrateOf,
@@ -194,7 +195,7 @@ export function networkRenderer(options: NetworkRendererOptions = {}): Renderer 
       // for it, means no walk to offer — never a walk spoken from the wrong
       // address.
       const edgeVoice = edge === null ? undefined : handshake.layers?.[edge.layer.layerId];
-      const walk = edge === null || edgeVoice === undefined ? undefined : { field: endpointKeysOf(edge.layer)[0], emit: edgeVoice.emit };
+      const walk: VizNetworkProps['walk'] = edge === null || edgeVoice === undefined ? undefined : { field: endpointKeysOf(edge.layer)[0], keyOf: (node) => endpointKeyOf(edge.layer, node), emit: edgeVoice.emit };
       const marks = { nodes: nodesOf(rows, encodings, keyField), edges: edge === null ? [] : edgesOf(edge.layer, edge.endpoints) };
       // the substrate both groups are placed by — the library's fold, or the host's when it pushed one
       const domain = substrateOf(marks.nodes.filter(placedNode), marks.edges.filter(placedEdge), layers, state.frame);

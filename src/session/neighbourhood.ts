@@ -26,7 +26,8 @@
  * same refusal the first ask did.
  */
 import type { DirectedDerivation, NeighbourhoodValueBody, Row } from '../data/index.js';
-import { sameKey, tiesOf } from '../network/ties.js';
+import { asSaved } from '../data/rangeEnd.js';
+import { oneNodePerDate, sameKey, tiesOf } from '../network/ties.js';
 import { isDirectedWalk, isKnownWalk, walksOffered } from './walkNames.js';
 import type { WalkAsk } from './types.js';
 
@@ -346,6 +347,10 @@ function walkPhrase(question: WalkQuestion, hops: number): string {
  * `directed` is the same two columns with the SOURCE first, present when the
  * edge declares its direction.
  *
+ * The body names every node as the EDGES hold it, the seed and `to` included,
+ * and a date as the ISO text a saved record holds. So the seed is always one of
+ * the `ids`, and a walk reads the same live and saved, on every engine.
+ *
  * ```ts
  * walkNeighbourhood(rows, ['source', 'target'], { seed: 'flu' });
  * // → { ok: true, body: { seed: 'flu', derivation: 'ego', hops: 1, ids: ['flu', 'cold'] } }
@@ -358,14 +363,17 @@ export function walkNeighbourhood(rows: readonly Row[], fields: readonly [string
   if (refusal !== null) return { ok: false, rejected: refusal };
   const derivation = question.derivation ?? 'ego';
   const asked = question.hops ?? 1;
+  const { rows: ties, nodeOf } = oneNodePerDate(rows, fields);
+  const seed = nodeOf(question.seed);
+  const to = nodeOf(question.to);
   const walked =
     derivation === 'path'
-      ? pathIds(rows, fields, question.seed, question.to)
+      ? pathIds(ties, fields, seed, to)
       : derivation === 'component'
-        ? componentIds(rows, fields, question.seed)
+        ? componentIds(ties, fields, seed)
         : isDirectedWalk(derivation)
-          ? directedIds(rows, directed!, question.seed, derivation) // refused above without one
-          : { ids: egoIds(rows, fields, question.seed, asked), hops: asked }; // ego records the distance ASKED, not the one it found
+          ? directedIds(ties, directed!, seed, derivation) // refused above without one
+          : { ids: egoIds(ties, fields, seed, asked), hops: asked }; // ego records the distance ASKED, not the one it found
   // WHY the ceiling judges the ANSWER and not the graph: the refusal has to name the COUNT
   // ("the component of X holds 24,113 nodes"), and a reader can only act on a number that is true.
   // WHY walking a huge one first is affordable: the rows are already read and the adjacency map is
@@ -380,11 +388,11 @@ export function walkNeighbourhood(rows: readonly Row[], fields: readonly [string
     ok: true,
     // the key order the ego body has always had, with `to` beside the question it belongs to
     body: {
-      seed: question.seed,
+      seed: asSaved(seed),
       derivation,
       hops: walked.hops,
-      ...(derivation === 'path' ? { to: question.to } : {}),
-      ids: walked.ids,
+      ...(derivation === 'path' ? { to: asSaved(to) } : {}),
+      ids: walked.ids.map(asSaved),
     },
   };
 }

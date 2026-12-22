@@ -426,6 +426,10 @@ describe('the walk language (protocol 1.3) — walkEmission, toggleWalkEmission'
     expect(toggleWalkEmission('source', 'flu', undefined)).toEqual(walkEmission('source', 'flu'));
     // a seed that is not a string on the wire still compares by its words — an agent may have landed a number
     expect(toggleWalkEmission('source', '7', 7)).toEqual(walkEmission('source', null));
+    // a date is one seed however the record holds it: a saved one holds ISO text
+    const at = new Date(Date.UTC(2026, 2, 1, 9, 30, 0, 250));
+    for (const current of [new Date(at), at.toISOString()]) expect(toggleWalkEmission('source', at, current)).toEqual(walkEmission('source', null));
+    expect(toggleWalkEmission('source', at, '2026-03-01')).toEqual(walkEmission('source', at));
   });
 });
 

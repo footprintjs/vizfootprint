@@ -274,3 +274,44 @@ describe('what counts as ONE node — the adjacency map\'s own law', () => {
     expect(pathIds(nan, ENDS, Number.NaN, Number.NaN)).toEqual({ ids: [Number.NaN], hops: 0 });
   });
 });
+
+describe('a walk over nodes that are dates', () => {
+  const day = (n: number) => new Date(Date.UTC(2026, 2, n));
+  const iso = (n: number) => day(n).toISOString();
+  // every row holds its own Date objects, as rows read from a file do
+  const TIES = [[1, 2], [2, 3], [5, 6]].map(([from, to]) => ({ from: day(from!), to: day(to!) }));
+  const ids = (seed: unknown, walk = {}, rows: readonly Row[] = TIES, directed?: readonly [string, string]) => {
+    const out = walkNeighbourhood(rows, ['from', 'to'], { seed, ...walk }, directed);
+    if (!out.ok) throw new Error(out.rejected);
+    return out.body;
+  };
+
+  it('is one node per moment, whichever object or ISO text names it, and is written as a saved record holds it', () => {
+    for (const seed of [day(2), iso(2), '2026-03-02']) {
+      expect(ids(seed)).toEqual({ seed: iso(2), derivation: 'ego', hops: 1, ids: [iso(2), iso(1), iso(3)] });
+      expect(ids(seed, { derivation: 'component' }).ids).toEqual([iso(2), iso(1), iso(3)]);
+    }
+    expect(ids(day(1), { derivation: 'path', to: '2026-03-03' })).toEqual({ seed: iso(1), derivation: 'path', hops: 2, to: iso(3), ids: [iso(1), iso(2), iso(3)] });
+    expect(ids(day(9))).toMatchObject({ seed: iso(9), ids: [iso(9)] });
+  });
+
+  it('follows the edges both ways where a direction is declared', () => {
+    for (const seed of [day(2), '2026-03-02']) {
+      expect(ids(seed, { derivation: 'downstream' }, TIES, ['from', 'to'])).toEqual({ seed: iso(2), derivation: 'downstream', hops: 1, ids: [iso(2), iso(3)] });
+      expect(ids(seed, { derivation: 'upstream' }, TIES, ['from', 'to'])).toEqual({ seed: iso(2), derivation: 'upstream', hops: 1, ids: [iso(2), iso(1)] });
+      expect(ids(seed, { derivation: 'upstream' }, TIES, ['to', 'from']).ids).toEqual([iso(2), iso(3)]); // the edge points the other way
+    }
+    expect(ids(day(1), { derivation: 'downstream' }, TIES, ['from', 'to'])).toMatchObject({ hops: 2, ids: [iso(1), iso(2), iso(3)] });
+  });
+
+  it('gives an invalid date no node, and leaves a text endpoint as text', () => {
+    expect(ids(day(1), { hops: 2 }, [{ from: day(1), to: new Date(NaN) }, { from: new Date(NaN), to: day(2) }]).ids).toEqual([iso(1)]);
+    expect(ids(day(1), {}, [{ from: day(1), to: '2026-03-02' }, { from: day(2), to: 'other' }]).ids).toEqual([iso(1), '2026-03-02']);
+  });
+
+  it('starts from the text that was asked, although the same day also stands there as a date', () => {
+    const both = [{ from: day(1), to: day(2) }, { from: '2026-03-01', to: 'inventory' }];
+    expect(ids('2026-03-01', {}, both)).toMatchObject({ seed: '2026-03-01', ids: ['2026-03-01', 'inventory'] });
+    for (const seed of [day(1), iso(1)]) expect(ids(seed, {}, both)).toMatchObject({ seed: iso(1), ids: [iso(1), iso(2)] });
+  });
+});

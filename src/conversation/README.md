@@ -91,7 +91,8 @@ invalid data or an unsupported preference, otherwise `undefined`.
   cross-conversation records return `undefined`. The returned state is
   frozen. A successful restore still requires a fresh lookup for each panel.
 - Keep `resultId` stable for each result stream. Increase `revision` as a
-  nonnegative safe integer within that stream. Older, repeated, foreign
+  nonnegative safe integer within that stream. After a reload, deliver the saved
+  revision again before a newer one, so that the panel keeps its place. Apart from that, older, repeated, foreign
   or unaddressable deliveries leave the state unchanged. Deliver authorized
   completed results even when the body is invalid. The latest revision then
   advances to an unavailable head, retires the prior preview and blocks late
@@ -130,12 +131,17 @@ detached copy from an authorized resolver. This avoids repeated validation,
 binning and hashing. The original input remains mutable and is never cached.
 Replace the copy for a new revision. Recheck permission on every lookup.
 
-The default identity is private to one loaded runtime. A page reload, server
+The default identity is private to one loaded runtime. After a reload, each saved
+panel reads `unavailable` until you deliver its result again with `addResult`: the saved revision first, then any
+newer one. The panel keeps its position and its dismissal. To reopen panels without a new delivery, and to check a pin saved in a
+finding, give a durable identity as described next.
+
+A page reload, server
 restart or another process needs a durable host mapping. To share a pin, pass
 `prepareConversationResult(result, identify)` at both ends. The trusted
 host's synchronous `identify(domain, digest)` must return a stable, unique,
 opaque token of 16–128 URL-safe characters per viewer, conversation, domain
-and digest. For example, use random IDs from an authorized mapping that the
+and digest. Names that start with `local-` belong to the library, so do not return one. For example, use random IDs from an authorized mapping that the
 host has preloaded. Keep digests and keys private. Never persist raw digests
 in the dashboard or treat a token as a grant. Renderer preferences are
 independent of measurement identity.

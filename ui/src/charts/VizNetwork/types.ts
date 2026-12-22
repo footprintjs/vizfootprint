@@ -5,7 +5,13 @@ import type { LocatePort, MarkScreen } from '../../contract/locate.js';
 
 /** One node: its key, the position the layout act wrote, and the source row the clauses judge. */
 export interface NetworkNode {
+  /** The node's name: what is drawn, and what the edges' `source` and `target` point at. */
   readonly id: string;
+  /**
+   * The node's key as its row holds it, when that is not text: `7`, where `id` is `"7"`. A press and a walk
+   * send it, so the act finds the node's rows. Absent, they send `id`.
+   */
+  readonly cell?: unknown;
   readonly x: number;
   readonly y: number;
   /** Optional visible caption; omitted uses the id, and an empty string hides it. */
@@ -59,6 +65,11 @@ export interface NetworkEdge {
 export interface NetworkWalk {
   /** The EDGES table's endpoint column the seed is judged against. */
   readonly field: string;
+  /**
+   * A node's key as the EDGES table holds it, for a table that spells it another way than the nodes do (`7` in
+   * one, `"7"` in the other). Absent, a walk sends the node's own key.
+   */
+  readonly keyOf?: (node: NetworkNode) => unknown;
   /** The edges layer's own voice — a walk narrows the LINKS, so their bundle speaks it. */
   readonly emit: (emission: ChartEmission) => void;
   /**

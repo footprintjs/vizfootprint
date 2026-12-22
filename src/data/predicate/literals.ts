@@ -14,8 +14,6 @@ export const CLEARED_SQL = 'null';
  * `membershipOf` asks it for a list's entries and `matchesClause`'s match arm
  * for the row's own value, which is how the memory engine answers an IN-list
  * as the database does (three-valued logic, said at `matchesClause`).
- * EXPORTED so the ui contract tier's compiler asks the same verdict rather
- * than keeping a twin (`ui/src/contract/selection.ts`).
  */
 export function isSQLNull(value: unknown): boolean {
   return value == null || (typeof value === 'number' && !Number.isFinite(value)) || (isPlainDate(value) && Number.isNaN(timeOf(value)));

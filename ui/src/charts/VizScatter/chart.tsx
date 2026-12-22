@@ -3,6 +3,7 @@ import { type JSX, useMemo } from 'react';
 import { useScatterScales } from './scales.js';
 import { useScatterMarks, POINTS } from './marks.js';
 import { selectedSet, inSet, dimClass } from '../../primitives/useSelection.js';
+import { setAsDrawn } from '../../primitives/heldValues.js';
 import { forField } from '../lineSelection/selection.js';
 import { slotPress } from '../../primitives/slotValues.js';
 import { announce } from '../../primitives/announce.js';
@@ -47,6 +48,7 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
   const press = props.selectGroups === true && onEmit !== undefined && colorField !== undefined;
   const ownSet = useMemo(() => selectedSet(undefined, colorField === undefined ? undefined : forField(selection, colorField)), [selection, colorField]);
   const slotRows = useMemo(() => groupOf.flatMap((name, at) => (name === undefined ? [] : [{ name, cell: drawable[at]!.categoryValue }])), [groupOf, drawable]);
+  const drawnSet = useMemo(() => setAsDrawn(ownSet, slotRows), [ownSet, slotRows]);
   const pickGroup = (group: string): void => {
     const pressed = slotPress(group, slotRows);
     if ('note' in pressed) {
@@ -57,7 +59,7 @@ export function VizScatter(props: VizScatterProps): JSX.Element {
   };
   const legendItems: LegendItem[] = !legendOn ? [] : [
     ...counts.shown.map((g): LegendItem => {
-      const member = inSet(g.group, ownSet);
+      const member = inSet(g.group, drawnSet);
       const said = { key: `group ${g.group}`, text: entryText(g.group, g.share, g.total), ink: inkOf(g.group) };
       return press
         ? { ...said, action: { label: entryName(g, POINTS, true, member && ownSet.exclude), pressed: member && !ownSet.exclude, activate: () => pickGroup(g.group) } }

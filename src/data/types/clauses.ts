@@ -221,7 +221,7 @@ export interface WalkAsk {
  */
 export interface NeighbourhoodValueBody {
   /**
-   * The node the gesture landed on — the id the walk started from. `null` means
+   * The node the walk started from, as the edges hold it: one of the `ids`. `null` means
    * the seed is UNNAMED: a walk projected from a clause with no commit behind it
    * (`../session/wire.ts`), never a node whose key is `null`.
    */
@@ -265,7 +265,8 @@ export interface NeighbourhoodValueBody {
    * The materialized set, the seed included — the answer, recorded with its
    * question. The ORDER is the walk's own: every walk but `'path'` puts the
    * seed first, then by distance, then row order; `'path'` puts the nodes in
-   * order from the seed to `to` (or, with no path, just those two).
+   * order from the seed to `to` (or, with no path, just those two). Every node
+   * is named as the edges hold it, and a date by its ISO text.
    */
   readonly ids: readonly unknown[];
 }

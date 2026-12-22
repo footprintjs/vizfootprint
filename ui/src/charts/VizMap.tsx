@@ -22,7 +22,7 @@
  * (`--vzf-map-empty` + dashed outline) plus a tooltip note — never step 1 of
  * the ramp, which means "low", not "none".
  *
- * GESTURE: click a region → the R3 point emission `{ rawValue: regionName,
+ * GESTURE: click a region → the R3 point emission `{ rawValue: the region's key,
  * encoding: { kind: 'point', field: regionField } }` (the emission contract
  * carries kind+field only — a chart never builds clauses). The selected
  * region wears the selection stroke; clicking it AGAIN emits the CLEARED
@@ -32,6 +32,8 @@
  */
 import { joinRegions } from './regions/join.js';
 import { regionAppearance } from './regions/appearance.js';
+import { regionPress } from './regions/press.js';
+import { announce } from '../primitives/announce.js';
 import { amountText } from '../primitives/amount.js';
 import { noValueNote } from '../primitives/scales.js';
 import { useMarkWarnings } from './frameWarnings/markWarnings.js';
@@ -47,6 +49,7 @@ import type { ChartEmission } from 'vizfootprint/selection';
 import type { RenderSelection } from '../contract/types.js';
 import { clickEmission, toggleInSetEmission } from '../primitives/pointSelect.js';
 import { inSet, markClass, selectedSet } from '../primitives/useSelection.js';
+import { setAsDrawn } from '../primitives/heldValues.js';
 import { SEQ_RAMP_STEPS } from '../primitives/scales.js';
 import { regionIndex, usePlotLocator, type MarkAnswer } from './locate/index.js';
 import { MAX_SCREEN_ROWS, type LocatePort, type MarkScreen } from '../contract/locate.js';
@@ -74,6 +77,8 @@ export interface GeoFeatureCollection {
 /** One region's value under the current crossfilter (row count in the canonical wiring). */
 export interface RegionDatum {
   readonly region: string;
+  /** The region's key as the data holds it, when that is not text: `7`, where `region` is `"7"`. A press sends it. Absent, a press sends `region`. */
+  readonly cell?: unknown;
   readonly value: number;
 }
 
@@ -140,6 +145,7 @@ export function VizMap(props: VizMapProps): JSX.Element {
 
   // explicit `selected` wins; otherwise the outline derives from the fold's own point OR match clause (SET-1)
   const set = selectedSet(props.selected, selection);
+  const drawnSet = setAsDrawn(set, data.map(({ region, cell }) => ({ name: region, cell })));
 
   const { regions, max, measured, omitted, missingGeometry, unmatched, duplicates, ambiguous, note } =
     joinRegions(shapes.features, nameProperty, data);
@@ -191,7 +197,12 @@ export function VizMap(props: VizMapProps): JSX.Element {
     // plain click: the selected region again CLEARS the point (rawValue undefined —
     // src/data's three-way split; null would mean "match SQL NULL"), another
     // region selects it; shift/⌘/ctrl-click toggles it in the view's own SET (SET-1)
-    const emission: ChartEmission = additive ? toggleInSetEmission(regionField, region, set) : clickEmission(regionField, region, set);
+    const pressed = regionPress(region, data, set.values);
+    if ('note' in pressed) {
+      announce(pressed.note);
+      return;
+    }
+    const emission: ChartEmission = additive ? toggleInSetEmission(regionField, pressed.value, set) : clickEmission(regionField, pressed.value, set);
     onEmit?.(emission);
   };
 
@@ -209,14 +220,14 @@ export function VizMap(props: VizMapProps): JSX.Element {
       <g data-vzf-geography="">
       {visible.map(({ d, name, value, duplicate }) => {
         const { filled, fill, label } = regionAppearance(valueKind, valueLabel, max, value, duplicate);
-        const isSel = inSet(name, set);
+        const isSel = inSet(name, drawnSet);
         const read = value !== undefined ? screenMark?.({
           inView: node => !node.closest('[data-vzf-geography][transform]'),
           address: [name], label: name, measure: value, outline: markOutline(isSel, set.exclude),
         }) : undefined;
         return observeRecord({ read, preview: props.recordRef?.(name), value, draw: ref =>
           <path key={name} ref={ref}
-            className={`vzf-region${filled ? '' : ' vzf-region-empty'}${markClass(name, set)}`}
+            className={`vzf-region${filled ? '' : ' vzf-region-empty'}${markClass(name, drawnSet)}`}
             d={d}
             fillRule="evenodd"
             fill={fill}

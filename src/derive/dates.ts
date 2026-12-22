@@ -85,8 +85,8 @@ export function dayOf(year: number, month: number, day: number): number {
  * column is a commitment, and a day {@link isoOf} cannot spell as ten characters
  * is absent, not spelled wrong — text no reader here would call a date.
  */
-const EARLIEST_DAY = dayOf(0, 1, 1);
-const LATEST_DAY = dayOf(9999, 12, 31);
+const EARLIEST_DAY = /* @__PURE__ */ dayOf(0, 1, 1);
+const LATEST_DAY = /* @__PURE__ */ dayOf(9999, 12, 31);
 
 /** A day number back to its parts. */
 export function partsOf(day: number): { readonly year: number; readonly month: number; readonly day: number } {
@@ -143,7 +143,7 @@ export const ISO_INSTANT_PATTERN =
   '^(000[1-9]|00[1-9][0-9]|0[1-9][0-9]{2}|[1-9][0-9]{3})-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])' +
   '(?:[T ]([01][0-9]|2[0-3]):([0-5][0-9])(?::([0-5][0-9])(?:[.]([0-9]{1,6}))?)?(Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])?)?$';
 
-const ISO_INSTANT = new RegExp(ISO_INSTANT_PATTERN);
+const ISO_INSTANT = /* @__PURE__ */ new RegExp(ISO_INSTANT_PATTERN);
 
 /** Two spellings the sentence of a refusal shows: a date alone, and a moment with its zone. */
 export const ISO_INSTANT_EXAMPLES = '"2020-01-05" or "2020-01-05T10:30:00Z"';

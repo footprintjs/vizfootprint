@@ -7,6 +7,25 @@
  */
 export { cellOf } from 'vizfootprint/data';
 
+/**
+ * THE KEY BESIDE ITS TEXT, for a mark named by text (a node, a region): a number, `true`/`false` or a `Date` rides
+ * as `cell`, so a press sends the key and not its spelling. Text needs none, it is its own name. Any other cell has
+ * no plain value a point can hold, so the mark keeps its text alone.
+ */
+export function keyCell(v: unknown): { readonly cell?: number | boolean | Date } {
+  return typeof v === 'boolean' || (v instanceof Date && !Number.isNaN(v.getTime())) || (typeof v === 'number' && Number.isFinite(v)) ? { cell: v } : {};
+}
+
+/**
+ * A key's text as the kind of key the others are: `"8"` beside `7` is `8`. Undefined when the others are of several
+ * kinds, when there are none, or when the text is no key of that kind.
+ */
+export function keyLike(text: string, others: readonly unknown[]): string | number | boolean | undefined {
+  const kinds = new Set(others.filter((other) => other !== null && other !== undefined).map((other) => typeof other));
+  if (kinds.size !== 1) return undefined;
+  return [text, Number(text), text === 'true'].find((key) => kinds.has(typeof key) && String(key) === text);
+}
+
 /** A numeric coordinate as supplied. NaN has no drawable position. */
 export function num(v: unknown): number {
   return typeof v === 'number' ? v : Number.NaN;

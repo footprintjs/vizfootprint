@@ -58,7 +58,7 @@ export function VizBar(inputProps: VizBarProps | RawBarProps): JSX.Element {
   const voice = useHoverVoice(props.hover);
 
   const {
-    slots, bands, band, groupRead, unit, outside, grouped, slotRows, field, set, selection,
+    slots, bands, band, groupRead, unit, outside, grouped, slotRows, field, set, drawnSet, selection,
     width, bandNamed, span, countY, drawX, slanted, row, axisY, extentOf, data,
     top, categories, tickY, grouping, input, min, max, rejected, counted, height,
     linesAt, notesAt, topAt, namesAt, drawY, label, columns, hasOutside, barsDrawn, report,
@@ -207,7 +207,7 @@ export function VizBar(inputProps: VizBarProps | RawBarProps): JSX.Element {
     };
   };
   usePlotLocator(props.locate, svgRef, geometry);
-  useBarScreen(props.screen, svgRef, { viewId, field, grouped: grouping !== undefined, total: input.length, data, bands, slotRows, set, min, max, rejected, geometry });
+  useBarScreen(props.screen, svgRef, { viewId, field, grouped: grouping !== undefined, total: input.length, data, bands, slotRows, set: drawnSet, min, max, rejected, geometry });
   // A grouped bar has its own visible rectangle, distinct from the band's shared press target.
   const markRef = useMarkScreen(props.markScreen, svgRef, ['bar', viewId, field, props.groupField, props.measure?.field], input.length,
     props.markScreen && barMarkRefusal(categories, slotRows, counted, grouping !== undefined));
@@ -281,7 +281,7 @@ export function VizBar(inputProps: VizBarProps | RawBarProps): JSX.Element {
         {bands.map(({ category, datum: d }, i) => {
           const cx = bandStart(PAD.l, band, i);
           const { y: barY, height: h, visible } = extentOf(d?.count ?? 0);
-          const isSel = inSet(category, set);
+          const isSel = inSet(category, drawnSet);
           const tx = bandCentre(PAD.l, band, i);
           if (slots !== undefined) {
             const n = groupRead!.names.length;
@@ -297,7 +297,7 @@ export function VizBar(inputProps: VizBarProps | RawBarProps): JSX.Element {
                   extentOf={extentOf}
                   min={min}
                   max={max}
-                  selectedClass={markClass(category, set)}
+                  selectedClass={markClass(category, drawnSet)}
                   pressed={isSel && !set.exclude}
                   excluded={isSel && set.exclude}
                   showValues={showValues}
@@ -331,7 +331,7 @@ export function VizBar(inputProps: VizBarProps | RawBarProps): JSX.Element {
               {d === undefined ? null : <BarButton count={d.count}
                 recordRef={props.recordRef?.(d)}
                 mark={markRef && { bind: markRef, category, min, max }}
-                selectedClass={markClass(category, set)}
+                selectedClass={markClass(category, drawnSet)}
                 hovered={hovered}
                 share={share}
                 x={cx + band * 0.12}

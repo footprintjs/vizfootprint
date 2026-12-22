@@ -96,6 +96,17 @@ describe('the words of one commit (the commit log chip reads these)', () => {
     expect(commitWords(c({ kind: 'cell', fields: ['day', 'category'], value: [['2026-05-31', '2026-05-31'], 'Formal'] }))).toBe('day 2026-05-31 00:00 UTC and category = Formal');
   });
 
+  // Changed in this release: a `Date` was "a value these words cannot say" until the session was saved and read again.
+  it.each([
+    ['a point', { value: new Date(0) }, 'category = 1970-01-01T00:00:00.000Z'],
+    ['a match', { kind: 'match', value: { values: [new Date(0), 'none'] } }, 'category in {1970-01-01T00:00:00.000Z, none}'],
+    ['a cell side', { kind: 'cell', fields: ['day', 'category'], value: [new Date(0), 'Formal'] }, 'day = 1970-01-01T00:00:00.000Z and category = Formal'],
+  ] as const)('a date in %s reads as its ISO text, live and saved', (_, input, words) => {
+    expect(commitWords(c(input as Partial<CommitWordsInput>))).toBe(words);
+    expect(commitWords(c(JSON.parse(JSON.stringify(input)) as Partial<CommitWordsInput>))).toBe(words);
+    expect(commitValueWords({ kind: 'point', value: new Date(NaN) })).toBe('a value these words cannot say');
+  });
+
   // ONE END SAID BY ITSELF (a brush's thumb): the words the range's sentence uses for that end
   it.each([
     [[20, 30], 0, '20'],

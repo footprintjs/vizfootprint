@@ -8,11 +8,14 @@ import {
 } from './layout.js';
 import { selfSelectedNeighbourhood, type SelfSelectedNeighbourhood } from '../../contract/selection.js';
 import { useBrightPredicate, selectedSet, dimClass, inSet, markClass } from '../../primitives/useSelection.js';
+import { setAsDrawn } from '../../primitives/heldValues.js';
 import { useMarkScreen, markOutline } from '../markScreen.js';
 import { numberText } from '../../primitives/amount.js';
 import { useChartDescription } from '../../chartContext/useChartDescription.js';
-import { toggleInSetEmission, clickEmission, walkEmission, toggleWalkEmission } from '../../primitives/pointSelect.js';
+import { toggleInSetEmission, clickEmission, walkEmission } from '../../primitives/pointSelect.js';
 import { usePlotLocator, type MarkAnswer, drawnBox, circleBox, topmostAt, circleHolds } from '../locate/index.js';
+import { slotValue } from '../../primitives/slotValues.js';
+import { walkedNodes } from './walkedNodes.js';
 import { noValueNote } from '../../primitives/scales.js';
 import { MarginNotes } from '../frameWarnings/MarginNotes.js';
 
@@ -38,8 +41,9 @@ export function VizNetwork(props: VizNetworkProps): JSX.Element {
   // gesture recorded, so the ego net on screen is the one that walk found and
   // not the one today's rows would give (contract/selection.ts,
   // `selfSelectedNeighbourhood`).
-  const walked = selection === undefined ? null : selfSelectedNeighbourhood(selection);
-  const ego = useMemo(() => (walked === null ? null : new Set(walked.ids.map(String))), [walked]);
+  const walked = useMemo(() => (selection === undefined ? null : selfSelectedNeighbourhood(selection)), [selection]);
+  const walkedHere = useMemo(() => (walked === null ? null : walkedNodes(walked, props.nodes)), [walked, props.nodes]);
+  const ego = walkedHere?.reached ?? null;
 
   // WHY the walk is taken OUT of the row predicate: it is a clause over the
   // EDGES table — "both endpoints in the set" — and a node row carries no
@@ -53,6 +57,7 @@ export function VizNetwork(props: VizNetworkProps): JSX.Element {
   // judgement the edge rows can answer. `null` for a 1.7 host, and then no row is asked.
   const edgeBright = useBrightPredicate(edgeSelection);
   const set = selectedSet(undefined, selection);
+  const drawnSet = setAsDrawn(set, props.nodes.map(({ id, cell }) => ({ name: id, cell })));
 
   // The frame is render-INVARIANT — it depends on the rows and the box, never
   // on the hover — so it is derived once and not on every pointer crossing.
@@ -105,16 +110,11 @@ export function VizNetwork(props: VizNetworkProps): JSX.Element {
   const nodeIsBright = (node: NetworkNode): boolean => survivesById(node.id) && (near === null || near.has(node.id));
 
   /**
-   * The live walk's seed as the frame spells node ids, or `null` when no walk
-   * is in force — ONE owner of that reading, read by the focus below and by
-   * both alt-click gestures.
-   *
-   * WHY the null guard: `null` is the recorded sentinel for a walk whose seed
-   * is UNNAMED (a clause with no commit behind it — `vizfootprint/data`'s
-   * `NeighbourhoodValueBody.seed`), and without it a node whose key is the
-   * STRING "null" would wear that walk's focus.
+   * The live walk's seed as the frame spells node ids (`./walkedNodes`), or
+   * `null` when no walk is in force or its record names no seed. Read by the
+   * focus below and by both alt-click gestures.
    */
-  const liveSeed: string | null = walked === null || walked.seed === null ? null : String(walked.seed);
+  const liveSeed: string | null = walkedHere?.seed ?? null;
 
   /**
    * The live walk, when THIS node is the one it started from — `null` for every
@@ -132,10 +132,10 @@ export function VizNetwork(props: VizNetworkProps): JSX.Element {
   const edgeIsBright = (edge: NetworkEdge): boolean =>
     survivesById(edge.source) && survivesById(edge.target) && survivesOwnFold(edge) && (hovered === null || edge.source === hovered || edge.target === hovered);
 
-  const emit = (id: string, additive: boolean): void => {
+  const emit = (key: unknown, additive: boolean): void => {
     // the VizMap rule: a plain click selects (and clears on the selected one),
     // shift/⌘/ctrl toggles the node in this view's own SET (SET-1)
-    onEmit?.(additive ? toggleInSetEmission(keyField, id, set) : clickEmission(keyField, id, set));
+    onEmit?.(additive ? toggleInSetEmission(keyField, key, set) : clickEmission(keyField, key, set));
   };
 
   /**
@@ -197,11 +197,16 @@ export function VizNetwork(props: VizNetworkProps): JSX.Element {
     onTop: (name, at) => nodes[topmostAt(nodes, at, (n, p) => circleHolds(frame.x(n.x), frame.y(n.y), radius, p))]?.id === (name as { readonly id: string }).id,
   }));
 
-  const act = (id: string, mod: { readonly altKey: boolean; readonly shiftKey: boolean; readonly metaKey: boolean; readonly ctrlKey: boolean }): void => {
+  // WHAT IS SENT is a key and never its text: the node's own (`slotValue`, the one owner) for a press, and the
+  // same key as the edges hold it for a walk. The text id only names the node on this frame.
+  const act = (node: NetworkNode, mod: { readonly altKey: boolean; readonly shiftKey: boolean; readonly metaKey: boolean; readonly ctrlKey: boolean }): void => {
     if (mod.altKey && walk !== undefined) {
-      if (pathFrom !== null && pathFrom.label !== id) walk.emit(walkEmission(walk.field, pathFrom.seed, { derivation: 'path', to: id }));
-      else walk.emit(toggleWalkEmission(walk.field, id, liveSeed, askOf(question)));
-    } else emit(id, mod.shiftKey || mod.metaKey || mod.ctrlKey);
+      const key = walk.keyOf === undefined ? slotValue(node.id, node.cell) : walk.keyOf(node);
+      // the title's own test, so the click does what the title says, however `keyOf` spells the key
+      if (walkedFrom(node.id) !== null) walk.emit(walkEmission(walk.field, null));
+      else if (pathFrom !== null) walk.emit(walkEmission(walk.field, pathFrom.seed, { derivation: 'path', to: key }));
+      else walk.emit(walkEmission(walk.field, key, askOf(question)));
+    } else emit(slotValue(node.id, node.cell), mod.shiftKey || mod.metaKey || mod.ctrlKey);
   };
 
   return (
@@ -248,7 +253,7 @@ export function VizNetwork(props: VizNetworkProps): JSX.Element {
       </g>
       <g className="vzf-net-nodes">
         {nodes.map((n, i) => {
-          const isSel = inSet(n.id, set);
+          const isSel = inSet(n.id, drawnSet);
           const links = degree.get(n.id) ?? 0;
           const label = nodeLabel(n, links);
           const fill = props.colorOfNode?.(n);
@@ -263,7 +268,7 @@ export function VizNetwork(props: VizNetworkProps): JSX.Element {
                 address: [n.id], label: props.showNodeLabels ? n.label ?? n.id : n.id,
                 measure: links, outline: markOutline(isSel, set.exclude),
               }) : undefined}
-              className={`vzf-dot${markClass(n.id, set)}${dimClass(nodeIsBright(n))}`}
+              className={`vzf-dot${markClass(n.id, drawnSet)}${dimClass(nodeIsBright(n))}`}
               cx={cx}
               cy={cy}
               r={radius}
@@ -278,11 +283,11 @@ export function VizNetwork(props: VizNetworkProps): JSX.Element {
               onMouseLeave={() => setPointed(null)}
               onFocus={() => setFocused(n.id)}
               onBlur={() => setFocused(null)}
-              onClick={(e) => act(n.id, e)}
+              onClick={(e) => act(n, e)}
               onKeyDown={(e) => {
                 if (e.key !== 'Enter' && e.key !== ' ') return;
                 e.preventDefault();
-                act(n.id, e);
+                act(n, e);
               }}
             >
               <title>{`${label} · click to ${isSel ? 'clear' : 'select'}${walkTitle(n.id)}`}</title>

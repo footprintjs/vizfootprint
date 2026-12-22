@@ -31,6 +31,29 @@ describe('raw chart rows', () => {
   });
 });
 
+describe('date categories', () => {
+  const count = (cells: readonly unknown[]) => aggregateChartRows(cells.map((at, id) => ({ id, at })), { x: 'at' });
+
+  it('groups Date objects by their moment and keeps the label of a single date', () => {
+    const { data, omitted } = count([new Date(0), new Date(1000), new Date(0), new Date(NaN)]);
+    expect(omitted).toBe(1);
+    expect(data.map(d => [d.category, d.count, d.rowIds])).toEqual([
+      [String(new Date(0)), 2, ['0', '2']], [String(new Date(1000)), 1, ['1']],
+    ]);
+  });
+
+  it('writes dates in full when their short labels would be the same', () => {
+    expect(count([new Date(1), new Date(2), new Date(1), 'other']).data.map(d => [d.category, d.count])).toEqual([
+      ['1970-01-01T00:00:00.001Z', 2], ['1970-01-01T00:00:00.002Z', 1], ['other', 1],
+    ]);
+  });
+
+  it('still rejects a date beside text or numbers that print alike', () => {
+    expect(() => count([new Date(0), String(new Date(0)), new Date(0).toISOString()])).toThrow(/Ambiguous/);
+    expect(count([new Date(0), '0']).data).toHaveLength(2);
+  });
+});
+
 it('rejects overflows and counts unusable positions before grouping', () => {
   const data = [NaN, NaN, ' ', ' ', 0, false].map(x => ({ x }));
   expect(aggregateChartRows(data, { x: 'x' })).toMatchObject({
