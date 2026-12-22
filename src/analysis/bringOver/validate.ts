@@ -11,6 +11,18 @@ function listOf(names: readonly string[]): string {
   return names.length === 0 ? 'none' : names.join(', ');
 }
 
+/** The act was asked to run over another table than the one it writes. Every act that joins its own table to a second one says it in these words. */
+export const wrongTableProblem = (id: string, written: string, readTable: string): string =>
+  `analysis "${id}" writes onto table "${written}", but this act reads table "${readTable}" — declare it on "${written}"`;
+
+/** No relation points from `from` at `to`, so there is nothing to join them by. `does` is what the act would have done. */
+export const noRelationProblem = (id: string, does: string, from: string, to: string): string =>
+  `analysis "${id}" ${does}, but no declared relation points from "${from}" at "${to}" — declare the relation first`;
+
+/** The relation names a column its table does not hold. */
+export const noJoinColumnProblem = (id: string, column: string, table: string, held: readonly string[]): string =>
+  `analysis "${id}" follows column "${column}", which table "${table}" does not have — the columns are ${listOf(held)}`;
+
 /**
  * Judge a bringOver act against the table it is about to write, before a row
  * moves — the `judgeTable` hook `formulaAnalysis` established. Three things can
@@ -41,22 +53,19 @@ export function bringOverProblems(
 ): string[] {
   const problems: string[] = [];
   if (readTable !== written) {
-    problems.push(`analysis "${id}" writes onto table "${written}", but this act reads table "${readTable}" — declare it on "${written}"`);
+    problems.push(wrongTableProblem(id, written, readTable));
     // WHY stop: every sentence below quotes THIS table's columns, and quoting
     // the wrong table's columns at someone would send them to fix the wrong thing.
     return problems;
   }
   const held = new Set(tableColumns.map((c) => c.name));
   if (joins.length === 0) {
-    problems.push(
-      `analysis "${id}" brings ${listOf(columns)} over from "${from}", ` +
-        `but no declared relation points from "${written}" at "${from}" — declare the relation first`,
-    );
+    problems.push(noRelationProblem(id, `brings ${listOf(columns)} over from "${from}"`, written, from));
     return problems;
   }
   for (const join of joins) {
     if (!held.has(join.column)) {
-      problems.push(`analysis "${id}" follows column "${join.column}", which table "${written}" does not have — the columns are ${listOf([...held])}`);
+      problems.push(noJoinColumnProblem(id, join.column, written, [...held]));
     }
   }
   return problems;

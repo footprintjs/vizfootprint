@@ -21,6 +21,7 @@ The `profile-assertion.mjs` example also needs `npm install contextfootprint@0.1
 | [profile-assertion.mjs](profile-assertion.mjs) | Check a statistic against a claim with the optional ContextFootprint peer. |
 | [profile-data.mjs](profile-data.mjs) | Summarize observed request data without a database. |
 | [profile-semantics.mjs](profile-semantics.mjs) | Discover supported analyses and report their limits. |
+| [roll-up.mjs](roll-up.mjs) | Put on each book how many loans point at it, and how long they were, from another table. |
 | [selection-history.mjs](selection-history.mjs) | Read the effects of a selection from session history. |
 
 For the two-turn assistant, see the [agent example](../skills/vizfootprint/README.md).

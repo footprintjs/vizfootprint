@@ -70,7 +70,7 @@ afterEach(() => vi.useRealTimers());
 
 describe('the menu', () => {
   it('a port that does not ask for notes keeps the bytes it had', () => {
-    expect(digest(vizToolDescriptors())).toBe('94ce7134511d47d109c7dafb4462195edb5058308f8071b9a13ab373400d8b96');
+    expect(digest(vizToolDescriptors())).toBe('fb12f7244aefdee522a0fe68a3dacfb003dec8ef5d9a60d62cf61ecfe34c42d1');
     expect(vizToolDescriptors({ notes: false })).toEqual(vizToolDescriptors());
     expect(vizAsTools(fresh(), { notes: false }).tools()).toEqual(vizToolDescriptors());
   });
@@ -81,7 +81,7 @@ describe('the menu', () => {
     expect(vizToolDescriptors({ notes: true })).toEqual([...vizToolDescriptors(), expect.objectContaining({ name: 'viz.note' })]);
     expect(NOTE_DESCRIPTION).toContain('Write a finding down in the dashboard\'s notes, citing the steps it rests on; it changes no chart.');
     expect(vizAsTools(fresh(), { notes: { model: 'model-a' } }).tools()).toEqual(vizToolDescriptors({ notes: true }));
-    expect(digest(vizToolDescriptors({ notes: true }))).toMatchInlineSnapshot(`"39a3ef61a18534d2e17fcc0034bea5b8500a7c53165f9a8156882834549016fb"`);
+    expect(digest(vizToolDescriptors({ notes: true }))).toMatchInlineSnapshot(`"cba45bab74be8f02e8c46db7bad19a7631bb5ada60e6290071e1b57f9b8fdf3d"`);
   });
 
   it.each([

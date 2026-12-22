@@ -427,7 +427,7 @@ await session.dispatch({ verb: 'analyze', analysisId: 'revenue', cause: person('
 (await session.selectedRows()).map((row) => [row.units, row.revenue]); // → [[22, 132], [25, 150]]
 ```
 
-Eleven kinds of analysis can be declared by name. [`src/def/README.md`](src/def/README.md) lists them, from `groupBy` and `regression` to `formula` and `rank`. A `formula` is arithmetic a person types, such as `units * price`. A `derive` column is the same idea written as a tree of named operations. A tree can also hold comparisons, conditions, text and dates. A `keyedColumn` lands values a host computed (a score, a rank, a cluster) as a real column, joined on the table's declared key, and says how many rows got a value and which keys no row holds. A `derive` or `keyedColumn` record may carry a small receipt of how its values were made, which rides the commit and is served back unchanged.
+Twelve kinds of analysis can be declared by name. [`src/def/README.md`](src/def/README.md) lists them, from `groupBy` and `regression` to `formula` and `rank`. A `formula` is arithmetic a person types, such as `units * price`. A `derive` column is the same idea written as a tree of named operations. A tree can also hold comparisons, conditions, text and dates. A `keyedColumn` lands values a host computed (a score, a rank, a cluster) as a real column, joined on the table's declared key, and says how many rows got a value and which keys no row holds. A `rollup` puts a number from another table on each row, such as how many loans each book had. A `derive` or `keyedColumn` record may carry a small receipt of how its values were made, which rides the commit and is served back unchanged.
 
 Details: [`src/analysis/README.md`](src/analysis/README.md) (analyses and the formula), [`src/derive/README.md`](src/derive/README.md) (the operations) and [`src/encoding/README.md`](src/encoding/README.md) (which column fits which axis).
 
@@ -817,7 +817,7 @@ Date-order notes in a stack count occurrences read across its binding layers, no
 
 </details>
 
-**[Dashboard foundations](#dashboard-foundations)** · 114 released · 3 remaining for release <!-- foundations -->
+**[Dashboard foundations](#dashboard-foundations)** · 114 released · 4 remaining for release <!-- foundations -->
 
 ## Contributing and license
 
@@ -992,6 +992,7 @@ The first review tracked four context issues. The [6.4.0 release](https://github
 | F98 | Released | Reproducible timings | Clean source 6bf18e5a. Two mixed runs and the 9,792-query matrix matched scans. All 332 records include their clean source revision. 11.0.0. |
 | F99 | Released | Full integration | 32,285 library tests passed with one configured skip. Studio passed 872. Both reached 100% coverage. Four demos passed at three widths and both offline installs passed. 11.0.0. |
 | F111 | Testing | Draw your own network | [One short program](ui/src/binding/network/README.md) from two tables to a drawing you can press, walk and hear. [One browser test](https://github.com/footprintjs/vizfootprint/blob/v11.2.0/demo/network/README.md) puts React, D3 and a canvas through the same mouse, touch and keyboard gestures, on text and on number keys. The recorded steps and the words match after each one. |
+| F110 | Testing | Roll up across a relation | `rollup` puts measures of another table's rows on each row they point at, along one declared relation. [Loans on books](examples/roll-up.mjs). Generated tables check it against a loop over every pair of rows and against `aggregate`. A key held as two types is refused. |
 | F109 | Testing | Boxes inside boxes | A table declares [which columns say what a row is inside of](src/def/README.md#levels-what-a-row-is-inside-of), and an assistant opens a box with an ordinary select. Generated tables check every map, line and pick against a second, slower way. A definition without levels keeps the bytes of 11.2.0. No chart draws the boxes yet. |
 | F108 | Testing | Layouts by name | `layered` reads from top to bottom, `grid` in rows and columns, `stress` by distance. [One example of each](examples/network-layouts.mjs). Generated networks check that no two nodes overlap and that only an edge of a circle points up. The positions of `stress` keep the bytes of 11.1.0. A layout of your own can fill in the public type `NetworkLayout`. A dashboard cannot name it yet. |
 | F107 | Released | Direction of an edge | Relations declare which end is the source. [Two walks](src/session/README.md#upstream-and-downstream) follow the edges upstream and downstream. Generated maps check that the rows kept are the edges walked. The three earlier walks keep the bytes of 11.1.0. 11.2.0. |

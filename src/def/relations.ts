@@ -229,8 +229,8 @@ export function joinsTables(relations: readonly RelationEdge[], a: string, b: st
  * WHY directional where {@link joinsTables} is not: a permission to READ across
  * an edge runs both ways, but following one does not. `edges.source → nodes.id`
  * gives every edge row exactly one node, so a value can be carried back along
- * it; the other way round a node row names many edges, and there is nothing to
- * carry back without an aggregate this library has not been asked for. First
+ * it; the other way round a node row names many edges, and what comes back is a
+ * measure over them (the `rollup` builtin, which asks this same question). First
  * customer: the `bringOver` builtin, whose produced column names are PREFIXED
  * by these edges' `from.column`s (`source` + `x` → `source_x`, spelled once in
  * `broughtColumnName`).

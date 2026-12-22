@@ -119,7 +119,10 @@ describe('what a record says about its names and its table', () => {
     [{ builtin: 'clustering', column: 'a', k: 2 }, []],
     [{ builtin: 'layout', algo: 'stress', xColumn: 'px' }, [{ kind: 'column', name: 'px', table: 'nodes' }]],
     [{ builtin: 'aggregate', name: 'by_region', ops: 1, groupBy: ['region'], measures: [] }, [{ kind: 'table', name: 'by_region', table: 'by_region' }]],
+    [{ builtin: 'rollup', table: 'places', from: 'faults', measures: [{ as: 'faults' }, { as: '__proto__' }] }, [{ kind: 'column', name: 'faults', table: 'places' }, { kind: 'column', name: '__proto__', table: 'places' }]],
     [{ builtin: 'groupBy', by: 'region', measure: 'cases' }, []],
+    // a kind this version does not know, in a record read as JSON
+    [{ builtin: 'later', name: 'x' }, []],
   ] as const)('namesDeclaredBy %j', (record, names) => {
     expect(namesDeclaredBy(record as never)).toEqual(names);
   });

@@ -1,4 +1,4 @@
-import { isRejection, type ColumnInfo, type ResolvedColumn } from '../../../data/index.js';
+import { isRejection, type ColumnInfo, type NamedColumn, type ResolvedColumn } from '../../../data/index.js';
 import type { ReadRefusal } from '../../viewReadTypes.js';
 import type { LiveSession } from '../state.js';
 import { derivedAt, physicalTableOf, derivedSlotsOf } from './derived.js';
@@ -65,4 +65,20 @@ export async function effectiveColumnsOf(session: LiveSession, table: string, at
     if (derived !== undefined) out.push({ name: derived.name, type: c.type, ...(derived.landed !== undefined ? { landed: derived.landed } : {}) });
   }
   return out;
+}
+
+/**
+ * The columns of a table an analysis reads BESIDE its own, as its judge is told
+ * of them (`judgeRelated`). An engine that reads its columns off the rows shows
+ * none for a table without rows. What the definition declares of such a table,
+ * and what earlier acts landed on it, is known all the same, so the names stand
+ * in. No type does: a declared type is what a column means to a chart, and the
+ * rows may arrive as another. A table nobody declares columns for stays
+ * unknown, because its landed names alone would make every other look absent.
+ */
+export async function relatedColumnsOf(session: LiveSession, table: string): Promise<readonly NamedColumn[] | ReadRefusal> {
+  const shown = await effectiveColumnsOf(session, table);
+  const declared = session.runtime.def.data[table]?.columns;
+  if ('rejected' in shown || shown.length > 0 || declared === undefined) return shown;
+  return [...new Set([...Object.keys(declared), ...derivedAt(session, table).keys()])].map((name) => ({ name }));
 }

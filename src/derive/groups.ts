@@ -55,61 +55,13 @@
  *
  * The first customers are {@link ./analysis.ts} and {@link ./aggregate.ts},
  * whose columnar walks hand in one reader with a moving index; a caller
- * holding rows hands in {@link rowsOver} instead. Both are the same evaluation.
+ * holding rows hands in `rowsOver` instead ({@link ./rows.ts}). Both are the same evaluation.
  */
 
-import type { TableSilence } from '../data/silence.js';
-import { cellOf, nameRecord } from '../data/rowRecord.js';
-import type { Row } from '../data/types.js';
 import { opOf, wantAt, type Reduce, type Tally } from './ops.js';
+import type { Rows } from './rows.js';
 import type { Cell, CellReader, DerivedColumnDecl, Expr, OpExpr, Over } from './types.js';
-import { compile, holderOf, readerOver, type Compiled, type GroupAnswer, type Holds } from './walk.js';
-
-// ── the table, as this walk needs it ─────────────────────────────────────────
-
-/**
- * How many rows there are, and a reader pointed at one of them.
- *
- * `at` may answer the SAME reader every time — a walk over a million rows must
- * not allocate a million closures — which is why the cursor is the caller's and
- * not a row object handed over.
- */
-export interface Rows {
-  readonly count: number;
-  readonly at: (at: number) => CellReader;
-}
-
-/**
- * A list of rows as {@link Rows}, keeping the absence law.
- *
- * `silence` is the table's READING of its own silences, per column
- * (`../data/silence.ts` · `silenceOfDecl` / `silenceOfNothing`) — the same one
- * the walker takes, so the group fold and the arithmetic cannot disagree about
- * which cells the source reported. Omitted, nothing is governed.
- *
- * ONE reader over a moving row — the shape `deriveAnalysis` builds over its
- * columns (`./analysis.ts`) — and not a `readerFor` per row: the absence law's
- * reader decides each column's gate once per READER (`./walk.ts` ·
- * `readerOver`), so a reader per row decided every gate a million times and
- * allocated a million closures doing it. `bench/derive` measured that door at
- * twice the columnar one on a bare read; this is what `Rows.at` may hand back
- * the same reader for.
- *
- * ```ts
- * valuesOf(column, rowsOver(rows, silenceOfDecl(def.data.cells.absence)));
- * ```
- */
-export function rowsOver(rows: readonly Row[], silence?: TableSilence): Rows {
-  let row: Row = nameRecord();
-  const read = readerOver((column) => cellOf(row, column), silence);
-  return {
-    count: rows.length,
-    at: (at) => {
-      row = rows[at]!;
-      return read;
-    },
-  };
-}
+import { compile, holderOf, type Compiled, type GroupAnswer, type Holds } from './walk.js';
 
 /**
  * One group, as {@link groupRowsOf} answers it: the key values in `groupBy`
@@ -193,7 +145,7 @@ function keyOf(groupBy: readonly Compiled[], read: CellReader): Cell[] | null {
 const idOf = (key: readonly Cell[]): string => JSON.stringify(key);
 
 /** Does this row go into its group's tallies? A `where` that is not plainly `true` — absent included — leaves it out. */
-function foldsIn(where: Compiled | undefined, read: CellReader): boolean {
+export function foldsIn(where: Compiled | undefined, read: CellReader): boolean {
   return where === undefined || where(read) === true;
 }
 
@@ -210,6 +162,16 @@ function startedFor(foldings: readonly Folding[]): Tally[] {
   return foldings.map((folding) => folding.of.start());
 }
 
+/** One row into one group's tallies. */
+function stepInto(tallies: readonly Tally[], foldings: readonly Folding[], read: CellReader): void {
+  for (let which = 0; which < foldings.length; which += 1) {
+    const folding = foldings[which]!;
+    const cell = folding.arg(read);
+    // THE SKIP: absence and the wrong kind both add nothing, never a zero.
+    if (cell !== null && folding.holds(cell)) folding.of.step(tallies[which]!, cell);
+  }
+}
+
 /** PASS ONE: every row that is in a group and passes `where`, into that group's tallies. Groups in first-seen order. */
 function tallyOver(rows: Rows, groupBy: readonly Compiled[], where: Compiled | undefined, foldings: readonly Folding[]): Map<string, Group> {
   const groups = new Map<string, Group>();
@@ -223,12 +185,7 @@ function tallyOver(rows: Rows, groupBy: readonly Compiled[], where: Compiled | u
       group = { key, tallies: startedFor(foldings) };
       groups.set(id, group);
     }
-    for (let which = 0; which < foldings.length; which += 1) {
-      const folding = foldings[which]!;
-      const cell = folding.arg(read);
-      // THE SKIP: absence and the wrong kind both add nothing — never a zero.
-      if (cell !== null && folding.holds(cell)) folding.of.step(group.tallies[which]!, cell);
-    }
+    stepInto(group.tallies, foldings, read);
   }
   return groups;
 }
@@ -355,4 +312,41 @@ export function groupRowsOf(exprs: readonly Expr[], over: Over, rows: Rows): Gro
     out.push({ key: group.key, values: trees.map((tree) => tree(read, answer)) });
   }
   return out;
+}
+
+/**
+ * PASS ONE over groups the CALLER already told apart: `groupOf` says which of
+ * `groups` numbered groups a row is in, or `null` for a row in none. The answer
+ * is one lane per tree, one cell per group, in group order.
+ *
+ * Every group answers, also the one no row reached: its reducers say what an
+ * empty tally comes to (`0` for a count, absent for a sum). The rollup's door
+ * ({@link ./rollup.ts}), whose groups are the rows of ANOTHER table, so there is
+ * no key column here for {@link groupRowsOf} to read.
+ *
+ * ```ts
+ * groupLanesOf([{ op: 'count', args: [{ col: 'title' }] }], rowsOver([{ title: 'Ada' }]), () => 1, 2); // [[0, 1]]
+ * ```
+ */
+export function groupLanesOf(exprs: readonly Expr[], rows: Rows, groupOf: (at: number) => number | null, groups: number): Cell[][] {
+  const foldings = foldingsFor(exprs);
+  const tallies = new Map<number, Tally[]>();
+  for (let at = 0; at < rows.count; at += 1) {
+    const group = groupOf(at);
+    if (group === null) continue;
+    let own = tallies.get(group);
+    if (own === undefined) tallies.set(group, (own = startedFor(foldings)));
+    stepInto(own, foldings, rows.at(at));
+  }
+  const trees = exprs.map(compile);
+  const empty = startedFor(foldings);
+  const { answer, fill } = answeringOf(foldings);
+  // the judge let no column through outside a reducer, so a read that reaches here is a tree it never saw
+  const nothing: CellReader = () => null;
+  const lanes: Cell[][] = exprs.map(() => []);
+  for (let group = 0; group < groups; group += 1) {
+    fill(tallies.get(group) ?? empty);
+    trees.forEach((tree, which) => lanes[which]!.push(tree(nothing, answer)));
+  }
+  return lanes;
 }

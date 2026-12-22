@@ -58,15 +58,16 @@ import type { DataRow } from '../analysis/builtins.js';
 import type { AnalysisModule, InputBinding, OutputColumnType, TableOutput } from '../analysis/types.js';
 import type { ColumnInfo } from '../data/types.js';
 import { columnar, foldOnce } from '../data/fold.js';
-import { cellOf, rowFromEntries } from '../data/rowRecord.js';
+import { rowFromEntries } from '../data/rowRecord.js';
 import { silenceOfDecl, silenceOfNothing, type TableSilence } from '../data/silence.js';
 import type { AbsenceDecl } from '../def/types.js';
 import { absenceRefusal, chartKeys, OUTPUT_TYPE, readsOf } from './analysis.js';
-import { groupRowsOf, type Rows } from './groups.js';
-import { columnsHave, judgeDerivedColumn, judgeGroupFilter } from './judge.js';
-import { readerOver } from './walk.js';
+import { groupRowsOf } from './groups.js';
+import { rowsOverColumns } from './rows.js';
+import { columnsHave, judgeGroupFilter } from './judge.js';
+import { measureProblems, opsRefusal } from './measures.js';
 import { groupWords, wordsFor } from './words.js';
-import { OPS_VERSION, type Cell, type CellReader, type DeriveType, type Expr, type Measure, type Over } from './types.js';
+import { OPS_VERSION, type Cell, type DeriveType, type Expr, type Measure, type Over } from './types.js';
 
 // ── what the caller says ─────────────────────────────────────────────────────
 
@@ -134,9 +135,6 @@ function judgedOverOf(opts: AggregateOptions, columns: readonly ColumnInfo[]): O
 
 // ── the judge ────────────────────────────────────────────────────────────────
 
-/** The ACT's version sentence — one wording, said by the judge and thrown by the build. */
-const opsRefusal = (ops: number): string => `this aggregate is written against ops ${String(ops)}, and this build knows ops ${String(OPS_VERSION)}`;
-
 /**
  * The filter, judged ONCE against the parent — it picks the rows the whole act
  * folds in, so it is the act's and no measure's. Answers the sentence under the
@@ -165,39 +163,6 @@ function groupProblemsOf(opts: AggregateOptions, table: string, columns: readonl
     const type = types.get(name);
     if (type === undefined) problems.push(`this aggregate groups by "${name}", which table "${table}" does not have — ${columnsHave(columns)}`);
     else if (type === 'unknown') problems.push(`this aggregate groups by "${name}", which table "${table}" holds as unknown — a table groups by columns whose type is known`);
-  }
-  return problems;
-}
-
-/** A measure's name: a column of the derived table, so it may be neither empty, nor a group column, nor another measure's. */
-function nameProblemOf(measure: Measure, opts: AggregateOptions, named: Set<string>): string | undefined {
-  if (measure.as.length === 0) return 'a measure lands as a column, so it needs a name — and this one is ""';
-  if (opts.groupBy.includes(measure.as)) return `the measure "${measure.as}" takes the name of a group column — the derived table already has a column called that`;
-  if (named.has(measure.as)) return `two measures are called "${measure.as}", and the derived table can only hold one column of that name`;
-  named.add(measure.as);
-  return undefined;
-}
-
-/**
- * The measures, each judged by the ONE judge as an aggregate column over the
- * declared group — which is what refuses a measure that reads a non-group
- * column outside its reducers, a reducer inside a reducer, an op the grammar
- * lacks, and a column the table lacks, in the judge's own sentences. The
- * measure's name leads each sentence, so a person knows WHICH.
- */
-function measureProblemsOf(opts: AggregateOptions, table: string, columns: readonly ColumnInfo[], types: Map<string, DeriveType>): string[] {
-  if (opts.measures.length === 0) return ['an aggregate lands one column per measure, and this one declares none'];
-  const problems: string[] = [];
-  const named = new Set<string>();
-  const over = judgedOverOf(opts, columns);
-  for (const measure of opts.measures) {
-    const naming = nameProblemOf(measure, opts, named);
-    if (naming !== undefined) problems.push(naming);
-    // WHY this build's version and not the act's: `judgeTable` refused a mismatch before any measure
-    // was reached, so passing the act's here would only say the act's own fact once per measure.
-    const judged = judgeDerivedColumn({ ops: OPS_VERSION, kind: 'aggregate', expr: measure.expr, over }, table, columns);
-    if (judged.ok) types.set(measure.as, judged.type);
-    else problems.push(`measure "${measure.as}": ${judged.problem}`);
   }
   return problems;
 }
@@ -239,19 +204,7 @@ function buildAggregateChart(opts: AggregateOptions, silence: TableSilence): Flo
       'fold the groups',
       (scope) => {
         const input = scope.$getValue(held) as AggregateInput;
-        // ONE closure over a moving index under the absence law's reader — the same walk the
-        // derive act runs, so the two acts cannot hold two opinions about what a row is.
-        let at = 0;
-        // the reading law (../data/rowRecord.ts): the columns came back through the scope as a plain object, which inherits `constructor`
-        const cells: CellReader = (name) => (cellOf(input.columns, name) as readonly unknown[] | undefined)?.[at];
-        const read = readerOver(cells, silence);
-        const rows: Rows = {
-          count: input.rows,
-          at: (which) => {
-            at = which;
-            return read;
-          },
-        };
+        const rows = rowsOverColumns(input.columns, input.rows, silence);
         scope.$setValue(
           opts.name,
           groupRowsOf(exprs, over, rows).map((group) => rowOf(opts, group.key, group.values)),
@@ -315,13 +268,13 @@ export function aggregateAnalysis(opts: AggregateOptions): AnalysisModule<readon
       // FIRST and alone: `ops` belongs to the ACT, so it is said once in the aggregate's own words and
       // never blamed on a measure — and measures written against a vocabulary this build does not have
       // cannot be judged by its op table at all, so nothing below could say anything true about them.
-      if (opts.ops !== OPS_VERSION) return [opsRefusal(opts.ops)];
+      if (opts.ops !== OPS_VERSION) return [opsRefusal('this aggregate', opts.ops)];
       const types = new Map<string, DeriveType>();
       const filter = filterProblemOf(opts, readTable, columns);
       const problems = [
         ...groupProblemsOf(opts, readTable, columns),
         ...(filter === undefined ? [] : [filter]),
-        ...measureProblemsOf(opts, readTable, columns, types),
+        ...measureProblems(opts.measures, { act: 'an aggregate', holder: 'the derived table', over: judgedOverOf(opts, columns), groups: opts.groupBy }, readTable, columns, types),
       ];
       // Every missing state column earns its OWN sentence: a table missing one of three says which.
       for (const field of silence.stateColumns) if (!columns.some((known) => known.name === field)) problems.push(absenceRefusal('this aggregate', field, readTable, columns));
@@ -333,7 +286,7 @@ export function aggregateAnalysis(opts: AggregateOptions): AnalysisModule<readon
     },
     build: () => {
       // WHY here as well as in the judge: a replay re-performs without judging (the derive act's reason).
-      if (opts.ops !== OPS_VERSION) throw new Error(opsRefusal(opts.ops));
+      if (opts.ops !== OPS_VERSION) throw new Error(opsRefusal('this aggregate', opts.ops));
       return buildAggregateChart(opts, silence);
     },
     toRunInput: (rows) => ({

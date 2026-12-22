@@ -1,4 +1,4 @@
-import type { BringOverDecl } from './transforms.js';
+import type { BringOverDecl, RollupDecl } from './transforms.js';
 import type { LayoutDecl } from './analyses.js';
 import type { RelationEdge } from '../types.js';
 import {
@@ -20,13 +20,36 @@ import type { BuiltinAnalysisContext } from './context.js';
 import { validateBuiltinAnalysis, BuiltinAnalysisError } from './validate.js';
 import { deepFreeze } from '../../detach/deepFreeze.js';
 import { optionsOf } from './options.js';
-import { deriveAnalysis, aggregateAnalysis, keyedColumnAnalysis } from '../../derive/index.js';
+import { deriveAnalysis, aggregateAnalysis, keyedColumnAnalysis, rollupAnalysis } from '../../derive/index.js';
+import { relationFollowed } from '../../derive/rollup/relation.js';
 import { rankAnalysis } from '../../analysis/rank.js';
 import { cellOf } from '../../data/rowRecord.js';
 
 /** The ties a `bringOver` record follows: one per declared relation pointing from its table at the related one. */
 function joinsFor(decl: BringOverDecl, relations: readonly RelationEdge[]): BringOverJoin[] {
   return relationsFrom(relations, decl.table, decl.from).map((r) => ({ column: r.from.column, key: r.to.column }));
+}
+
+/** The ties a `rollup` record may follow: the same edges read from the other side, one per declared relation pointing at its table. */
+function tiesFor(decl: RollupDecl, relations: readonly RelationEdge[] = []): BringOverJoin[] {
+  return relationsFrom(relations, decl.from, decl.table).map((r) => ({ column: r.from.column, key: r.to.column }));
+}
+
+/**
+ * The record with what this dashboard settles for it written in: the relation a
+ * rollup follows, where it did not say and only one points at its table. The
+ * commit then says which was followed, so a session saved today replays the same
+ * after a second relation is declared. `by` only NAMES a declared relation: a
+ * replay finds it among the dashboard's own, or files a gap.
+ *
+ * `by` always goes last, whoever wrote it. Two records are one declaration when
+ * their text is the same (`../../session/runtime/analysis/declaration.ts`), so a
+ * definition that starts to say `by` still declares what its saved sessions ran.
+ */
+export function settledRecord(decl: BuiltinAnalysisDecl, context: BuiltinAnalysisContext): BuiltinAnalysisDecl {
+  if (decl.builtin !== 'rollup') return decl;
+  const { by = relationFollowed(undefined, tiesFor(decl, context.relations))?.column, ...said } = decl;
+  return by === undefined ? decl : { ...said, by };
 }
 
 /** The ends the relations of this layout's edges declare, when they declare them (law 8: both or neither). */
@@ -116,6 +139,11 @@ function buildJudged(decl: BuiltinAnalysisDecl, context: BuiltinAnalysisContext)
     // itself makes, in a sentence, when the act is declared.
     case 'bringOver':
       return bringOverAnalysis({ ...optionsOf(decl), joins: joinsFor(decl, context.relations ?? []) });
+    // …and its mirror, which also reads the other table's silences: the measures are over that table.
+    case 'rollup': {
+      const absence = context.absence?.[decl.from];
+      return rollupAnalysis({ ...optionsOf(decl), joins: tiesFor(decl, context.relations), ...(absence !== undefined ? { absence } : {}) });
+    }
     // The third: the join column is the def's declared key. A table that declares
     // none passes none, and the act refuses in a sentence when it is declared.
     case 'keyedColumn': {

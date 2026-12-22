@@ -22,6 +22,7 @@ analyses: {
   rate:      { builtin: 'formula',     expression: 'cases / population * 1000', name: 'rate' },
   map:       { builtin: 'layout',      algo: 'stress', table: 'nodes', edges: 'edges' },
   ends:      { builtin: 'bringOver',   table: 'edges', from: 'nodes', columns: ['x', 'y'] },
+  incoming:  { builtin: 'rollup',      table: 'nodes', from: 'edges', by: 'target', measures: [{ as: 'in', expr: { op: 'count', args: [{ col: 'target' }] } }] },
   per100k:   { builtin: 'derive',      table: 'cells', name: 'per100k',
                column: { ops: 1, kind: 'row', expr: { op: 'div', args: [{ col: 'cases' }, { col: 'population' }] } } },
   totals:    { builtin: 'aggregate',   table: 'cells', name: 'by_disease', ops: 1, groupBy: ['disease'],
@@ -42,6 +43,7 @@ The record's keys **are** the factory's own options, so there is one vocabulary 
 | `formula` | **an arithmetic expression over this table's number columns, as a new column** | `expression`, `name` |
 | `layout` | **a network laid out as `x` and `y` columns on the nodes table: `stress` by distance, `layered` from top to bottom, `grid` in rows and columns** | `algo` |
 | `bringOver` | **a related table's columns, fetched across the declared relations** | `table`, `from`, `columns` |
+| `rollup` | **measures over the related table's rows that point at each row here, as new columns** | `table`, `from`, `measures` |
 | `derive` | **a declared column: the closed op grammar, as a new column** | `name`, `column` |
 | `rank` | a bounded ranking receipt over existing numeric observations | `schema`, `plan`, `operationId`, `resultRef` |
 | `aggregate` | **a derived TABLE: one row per group, its measures the derive reducers** | `name`, `ops`, `groupBy`, `measures` |
@@ -213,7 +215,7 @@ Every refusal is a sentence naming the analysis and the problem:
 ```
 analyses["bins"].k must be a whole number of at least 1 (the "clustering" analysis needs it)
 analyses["a"].pValue is not an option of the "correlation" analysis — it takes x, y, id, branchId
-analyses["a"].builtin "kmeans" is not a builtin analysis — one of groupBy | correlation | regression | clustering | formula | layout | bringOver | derive | aggregate | rank | keyedColumn
+analyses["a"].builtin "kmeans" is not a builtin analysis — one of groupBy | correlation | regression | clustering | formula | layout | bringOver | derive | aggregate | rank | keyedColumn | rollup
 analyses["rate"].expression is not a formula: the formula has no rule for "%" at position 7
 analyses["map"].algo must name a layout algorithm — "stress" | "layered" | "grid" (the "layout" analysis needs it)
 analyses["map"].seed is an option of the layout "stress", and the layout "layered" takes width, height
@@ -222,9 +224,11 @@ analyses["ends"].columns must be a non-empty array of distinct, non-empty column
 
 `k: 0` is the one worth pointing at: `quantileBins` throws on it. Refusing it at declaration is the difference between a sentence and a stack trace.
 
-`layout` and `bringOver` are the two that read a SECOND table. `layout` is `algo` and nothing else that it must be given — the table names, the key and endpoint columns, the two columns written and the options of each layout all have defaults (`nodes` / `edges`, `id` / `source` / `target`, `x` / `y`; for `stress` seed 1 and 30 passes; for `layered` and `grid` a box of 128 by 48). When the relations declare which end is the source (law 8), they supply `from` and `to`. `algo` is required, because the act has to say what it did rather than leave a reader to infer it from whichever version of the library happened to run. The permission to read the edges is law 6 below: a declared relation between the two tables, or the act does not happen. What each layout computes, with an example of each, and why a position is data at all, is in [`../analysis/README.md`](../analysis/README.md).
+`layout`, `bringOver` and `rollup` are the three that read a SECOND table. `layout` is `algo` and nothing else that it must be given — the table names, the key and endpoint columns, the two columns written and the options of each layout all have defaults (`nodes` / `edges`, `id` / `source` / `target`, `x` / `y`; for `stress` seed 1 and 30 passes; for `layered` and `grid` a box of 128 by 48). When the relations declare which end is the source (law 8), they supply `from` and `to`. `algo` is required, because the act has to say what it did rather than leave a reader to infer it from whichever version of the library happened to run. The permission to read the edges is law 6 below: a declared relation between the two tables, or the act does not happen. What each layout computes, with an example of each, and why a position is data at all, is in [`../analysis/README.md`](../analysis/README.md).
 
 `bringOver` is the one whose OUTPUT the relations decide. The record names the two tables and WHAT to fetch; which columns it produces is read off the declared relations pointing from `table` at `from` — `edges.source → nodes.id` and `edges.target → nodes.id` give `source_x`, `source_y`, `target_x`, `target_y`. There is deliberately no `joins` option: a record that could name its own join could name one nobody declared, and the relation would stop being the permission. Declare none and the act does not happen (`analysis "ends" brings x, y over from "nodes", but no declared relation points from "edges" at "nodes" — declare the relation first`). It is a general door, not a network feature: a sales table brings its customer's `region` over the same way. The counters it keeps, and the rest of its refusals, are in [`../analysis/README.md`](../analysis/README.md).
+
+`rollup` is its mirror: the relation pointing from `from` at `table` is the join, and what lands is an aggregate's measures over the rows tied to each row of `table`, each under its own name. It has no `joins` option either, for the same reason. Where several relations point there, `by` names the column to follow, and it can only pick a declared one. Where one does, `by` may be left out, and the record on the commit carries it all the same. An example, the counters and every refusal are in [`../analysis/README.md`](../analysis/README.md#roll-another-tables-rows-up-onto-each-row).
 
 ## The parse door
 
@@ -1137,10 +1141,10 @@ Four of the library's one-owner rules ride this door for the UI, beside the defi
 | `validate.ts` | the firewall + the parse door; runs the build door once per layer against the layer's table |
 | `notes.ts` | the notes on a chart and their laws — `noteProblems` (one note) and `noteListProblems` (a list of at most `MAX_NOTES`), run by the def door and the frame's notes layer, `noteWords`, `validateNotes` (a view with layers, never a network) |
 | `pictures.ts` | the picture declaration and its laws — `pictureProblems` (one entry, run by the def door and the image renderer), `pictureFormatRefusal`, `validatePictures` (with the capability rule), `picturedViews`, `pictureSelectionRefusal` |
-| `relations.ts` | the relation laws as refusals, `relationEdgeId`, the default kind, the read-across permission (`joinsTables`, `judgeAnalysisReads`), the join a `bringOver` follows (`relationsFrom`), and the edge a neighbourhood is walked over (`neighbourhoodEndpoints`) |
+| `relations.ts` | the relation laws as refusals, `relationEdgeId`, the default kind, the read-across permission (`joinsTables`, `judgeAnalysisReads`), the join a `bringOver` and a `rollup` follow (`relationsFrom`), and the edge a neighbourhood is walked over (`neighbourhoodEndpoints`) |
 | `layerAddress.ts` | THE one owner of the layer marker — `LAYER_MARKER`, `layerAddress`, `splitLayerAddress`, `holdsLayerMarker` |
 | `layers.ts` | the layer laws as refusals; `layerSurfaceOf` / `layerSurfacesOf`, the surfaces the build door and `lint()` judge |
-| `builtinAnalyses.ts` | an analysis as data (the eleven records, their options, the judges past an option's shape, and the def context — relations, absence, keys — some need) |
+| `builtinAnalyses.ts` | an analysis as data (the twelve records, their options, the judges past an option's shape, and the def context — relations, absence, keys — some need) |
 | `receipt.ts` | a receipt: how a declaration's values were made, judged as data and bounded (`judgeReceipt`, `RECEIPT_MAX_BYTES`, `RECEIPT_MAX_DEPTH`), never interpreted |
 | `tableReach.ts` | `tableReachOf(def)` — the ONE reader of what this definition says about its tables reaching one another (the relations, and the columns of every table whose list is known), so the def door and the build door judge a link's reach off one reading (`../links/README.md`, "A default edge is a promise the engine can keep") |
 | `register.ts` | the one registry boundary |

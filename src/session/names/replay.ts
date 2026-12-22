@@ -46,6 +46,7 @@ function landsOf(record: BuiltinAnalysisDecl | undefined): readonly LandedName[]
     case 'derive':
     case 'keyedColumn':
     case 'aggregate':
+    case 'rollup':
       return namesDeclaredBy(record);
     case 'clustering':
       return record.outColumn === undefined ? 'unknown' : namesDeclaredBy(record);

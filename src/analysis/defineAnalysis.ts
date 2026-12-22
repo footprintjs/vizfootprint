@@ -63,6 +63,7 @@ const DEF_KEYS = new Set([
   'readOutput',
   'precheck',
   'judgeTable',
+  'judgeRelated',
   'refusalTaxonomy',
   'test',
   'honesty',
@@ -141,6 +142,7 @@ export function validateAnalysisDef(def: unknown): string[] {
   if (!isFn(d.readOutput)) problems.push('readOutput must be a function');
   if (d.precheck !== undefined && !isFn(d.precheck)) problems.push('precheck, if present, must be a function');
   if (d.judgeTable !== undefined && !isFn(d.judgeTable)) problems.push('judgeTable, if present, must be a function');
+  if (d.judgeRelated !== undefined && !isFn(d.judgeRelated)) problems.push('judgeRelated, if present, must be a function');
   // A taxonomy nobody can file is not one: the session would read the word off
   // the def and have no code to put on the ledger row.
   if (d.refusalTaxonomy !== undefined && !TAXONOMIES.has(d.refusalTaxonomy as string)) {

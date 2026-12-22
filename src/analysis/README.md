@@ -186,6 +186,14 @@ the formula "cases / deaths" reads "deaths", which table "data" does not have �
 the formula "cases / region" reads "region", which table "data" holds as string — a formula reads numbers
 ```
 
+Its twin is `AnalysisDef.judgeRelated`, for an analysis that `reads` other tables. It is asked at the same moment, once for each of them, with that table's name and columns, and it answers in the same way: one sentence per problem. A `rollup` judges its measures there.
+
+```ts
+judgeRelated: (table, columns) => (columns.length === 0 || columns.some(({ name }) => name === 'days') ? [] : [`table "${table}" has no column "days"`]),
+```
+
+A table without rows may show no columns. The names its definition declares then stand in, each without a `type`, and the list is empty when it declares none.
+
 The type rule is the ENGINE'S — `ColumnInfo.type`, the same `TypeTally` `describeTable` and the memory provider settle on — so a column this refuses is a column the dashboard also calls text. There is no second sniffer. The columns are the ones visible AT THE CURSOR, which is why a formula over a column an earlier act derived is judged against what that act actually left there, and is allowed.
 
 A refusal here is an ordinary `guard-failed` gap and **the act does not happen**: no commit, no column, no fold moved. That is law 1 of [`../session/README.md`](../session/README.md), and it is why the judge runs before the input is even read.
@@ -406,6 +414,77 @@ A row whose endpoint names nothing in the related table gets `null` — and is C
 A silent null is a lie about how many rows the answer really covers. An EMPTY related table is not a refusal but honest emptiness: every row skipped, nothing invented.
 
 **A key that names two rows names neither.** This is the door a derived column reaches a second table through — `../derive/` has no `lookup` op, and law 12 of [`../derive/README.md`](../derive/README.md) says why — so it owes the lookup's honesty. A repeated key is REFUSED at the door, before the commit, quoting the value that repeats: whichever row an engine returned first would be a number that is right by accident. (The pure fold `bringOverColumns` still breaks a tie first-row-wins, so a caller who assembled the work by hand gets a total function; the declared act cannot get there.) A related row whose key is ABSENT is not a repeat and is not refused — it names no identity, so it is honestly unreachable rather than ambiguous.
+
+## Roll another table's rows up onto each row
+
+The other way across a relation. Many loans point at one book, so what comes back to the book is a measure over them:
+
+```ts
+relations: [{ from: { table: 'loans', column: 'book' }, to: { table: 'books', column: 'id' } }],
+analyses: {
+  lent: {
+    builtin: 'rollup',
+    table: 'books',                                                             // gets the columns
+    from: 'loans',                                                              // holds the rows that point at it
+    measures: [
+      { as: 'loans', expr: { op: 'count', args: [{ col: 'book' }] } },
+      { as: 'days', expr: { op: 'sum', args: [{ col: 'days' }] } },
+    ],
+  },
+}
+```
+
+```ts
+await session.declareAnalysis('lent');
+// every book now holds `loans` and `days`; a book nobody took holds 0 and nothing
+```
+
+[Run it](../../examples/roll-up.mjs). The measures are written, judged and refused as an `aggregate`'s are ([law 13](../derive/README.md)). A `where` keeps some rows of `from`, also as in an aggregate, and `ops` may be left out while there is one version of it. A count is 0 where nothing points, and a sum, a mean, a smallest and a largest are then absent.
+
+**The names.** A column is called what its measure is called, always.
+
+**Which relation.** A rollup follows one. Where several point from `from` at `table`, `by` says which, by the column that points. Two rollups then give two answers, under the names you choose:
+
+```ts
+relations: [
+  { from: { table: 'edges', column: 'source' }, to: { table: 'nodes', column: 'id' } },
+  { from: { table: 'edges', column: 'target' }, to: { table: 'nodes', column: 'id' } },
+],
+analyses: {
+  out: { builtin: 'rollup', table: 'nodes', from: 'edges', by: 'source', measures: [{ as: 'out', expr: { op: 'count', args: [{ col: 'source' }] } }] },
+  in: { builtin: 'rollup', table: 'nodes', from: 'edges', by: 'target', measures: [{ as: 'in', expr: { op: 'count', args: [{ col: 'target' }] } }] },
+}
+```
+
+`by` picks a declared relation and never makes one. Where only one points there it may be left out, and the act's commit records it all the same. A session saved today therefore replays the same after somebody declares a second relation.
+
+**Which rows it reads.** Every row of `table`, and the rows of `from` that the filters on `from` leave. A filter on the loans changes the count, and `why()` names it. A filter on the books does not.
+
+**The counters.** The answer carries `tied`, in the shape `bringOver` counts in. `skipped` are the rows of `from` that name no row here:
+
+```ts
+{ total: 4, counted: 3, skipped: 1 }
+```
+
+When the other table is loaded again, the columns stay as they were counted, and the act's commit names the version it read. Run the act again to count the new rows.
+
+| the problem | the sentence |
+|---|---|
+| no relation joins the two tables | `analysis "lent" reads table "loans", which no declared relation joins to "books" — declare the relation first` |
+| the relation points the other way | `analysis "lent" rolls "books" up onto "loans", but no declared relation points from "books" at "loans" — declare the relation first` |
+| several relations, and no `by` | `analysis "lent" rolls "loans" up onto "books", and 2 declared relations point there; say which one to follow with by, one of "book", "next"` |
+| `by` names a column none points from | `analysis "lent" rolls "loans" up onto "books" by "day", but no declared relation points there from that column; by may be one of "book", "next"` |
+| a measure over a column `from` lacks | `measure "n": this column reads "pages", which table "loans" does not have — it has book, days` |
+| the key names two rows here | `analysis "lent" rolls "loans" up onto "books", but its key "id" is not unique: the text "atlas" names 2 rows there; a key that names two rows names neither, so keep one row per "id"` |
+| one key, two types | `analysis "lent" rolls "loans" up onto "books", but the two sides hold one key as two types: "loans.book" holds the text "1", and "books.id" holds the number 1; make the two columns one type` |
+
+All but two are judged before a row is read. The two about keys need the rows. They throw while the act runs, before anything lands, as `bringOver`'s repeated key does. The two acts differ on the last one: `bringOver` compares keys as text and matches `1` with `"1"`, where a rollup refuses.
+
+**A table without rows.** While `from` holds no rows, every count is 0. An op that does not exist, a wrong number of arguments and a reducer inside a reducer are refused all the same. A column name is too, where the definition declares `columns` for `from`. Where it does not, nobody can say what the columns are, so a misspelt name lands and is refused by the first act that finds a row. A column's type is judged only once there are rows. A table given as `rows: []` to DuckDB does not exist there, so the act is refused as a source that cannot be read (`derive-source-refused`).
+
+A name that a declared column of `table` already has is refused where that law lives, in the session's `writeColumns`.
+
+How it is built: [`../derive/rollup/README.md`](../derive/rollup/README.md).
 
 ## A column name is any text
 

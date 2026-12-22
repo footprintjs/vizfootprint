@@ -235,3 +235,10 @@ describe('what the rule says, case by case', () => {
     expect(decideTaking(w, taking({ declarer: AGENT, declares: false }), [column('Score')])).toEqual({ supersedes: [] });
   });
 });
+
+it('a rollup an agent brings is judged by the names of its measures, before it runs', () => {
+  const w = world([{ id: 'h', record: formula('faults'), declarer: { by: 'definition' } }]);
+  const record = (as: string) => ({ builtin: 'rollup', table: 'cells', from: 'faults', measures: [{ as, expr: { op: 'count', args: [{ col: 'day' }] } }] }) as never;
+  expect(refusal(decideTaking(w, taking({ record: record('Faults') }), []))).toContain('column "Faults" on table "cells", which reads like column "faults"');
+  expect(refusal(decideTaking(w, taking({ record: record('days') }), []))).toBeUndefined();
+});

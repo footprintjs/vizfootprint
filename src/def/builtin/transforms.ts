@@ -129,4 +129,27 @@ export interface AggregateDecl {
   readonly id?: string;
 }
 
+/**
+ * A ROLLUP: a number from another table on each row of this one
+ * (`../../derive/rollup/README.md`). The mirror of {@link BringOverDecl}: the
+ * declared relation pointing from `from` at `table` is the join.
+ */
+export interface RollupDecl {
+  readonly builtin: 'rollup';
+  /** The table WRITTEN: the one the relation points at. */
+  readonly table: string;
+  /** The table READ: the one whose rows point here. */
+  readonly from: string;
+  /** Which declared relation to follow, by the column of `from` that points here. Needed only when more than one does. */
+  readonly by?: string;
+  /** The measures an aggregate takes, each a column here under its own name. */
+  readonly measures: readonly Measure[];
+  /** Which rows of `from` count. Absent means every row the act reads. */
+  readonly where?: Expr;
+  /** The op-vocabulary version the trees are written against. Absent means 1. */
+  readonly ops?: number;
+  /** Default `rollup:<table>:<from>`. */
+  readonly id?: string;
+}
+
 export interface RankDecl extends RankAnalysisOptions { readonly builtin: 'rank' }

@@ -223,3 +223,75 @@ describe('why() names the selection that shaped the related table', () => {
     if (why.ok) expect(why.commits.filter((c) => c.kind === 'input-selection')).toEqual([]);
   });
 });
+
+describe('an analysis judges the columns of every table it reads', () => {
+  /** A library: loans and shelves both joined to the books, and an analysis on the books that reads the two. */
+  const def = (analysis: AnalysisModule<readonly Row[], ColumnsOutput>, shelves: Row[] = [{ book: 'atlas', floor: 2 }]): DashboardDef => ({
+    meta: { title: 'a library' },
+    data: { books: { rows: [{ id: 'atlas' }], key: 'id' }, loans: { rows: [{ book: 'atlas', days: 3 }] }, shelves: { rows: shelves, columns: { book: { type: 'string' }, floor: { type: 'number' } } } },
+    relations: ['loans', 'shelves'].map((table) => ({ from: { table, column: 'book' }, to: { table: 'books', column: 'id' } })),
+    actors: { desk: { actor: 'user', label: 'The desk' } },
+    defaultTable: 'books',
+    analyses: { reader: analysis },
+  });
+  /** Wants one column of each table it reads, and keeps the list on the definition itself, so its judge must be asked as a method. */
+  const reader = (wanted: Record<string, string>, asked: unknown[] = []) =>
+    defineAnalysis<readonly Row[], ColumnsOutput>({
+      ...pullAnalysis({ id: 'reader', weight: 'days', reads: ['loans', 'shelves'] }).def,
+      readOutput: () => ({ ok: true, output: { as: 'columns', table: 'books', columns: { pull: { type: 'int' } } } }),
+      judgeRelated(table, columns) {
+        asked.push([table, columns, this.id]);
+        return columns.some(({ name }) => name === wanted[table]) ? [] : [`${table} has no ${String(wanted[table])}`];
+      },
+    });
+
+  it('each by its name, in the order it is read, on the definition it belongs to', async () => {
+    const asked: unknown[] = [];
+    const out = await sessionOn(def(reader({ loans: 'days', shelves: 'room' }, asked))).declareAnalysis('reader');
+    expect(out).toMatchObject({ result: { ok: false }, gap: { code: 'guard-failed', detail: 'shelves has no room' } });
+    expect(out.commit).toBeUndefined();
+    expect(asked).toEqual([
+      ['loans', [{ name: 'book', type: 'string' }, { name: 'days', type: 'number' }], 'reader'],
+      ['shelves', [{ name: 'book', type: 'string' }, { name: 'floor', type: 'number' }], 'reader'],
+    ]);
+  });
+
+  it('the first with something to say ends it, and none does when every column is there', async () => {
+    const asked: unknown[] = [];
+    expect((await sessionOn(def(reader({ loans: 'fine', shelves: 'room' }, asked))).declareAnalysis('reader')).gap!.detail).toBe('loans has no fine');
+    expect(asked).toHaveLength(1);
+    expect((await sessionOn(def(reader({ loans: 'days', shelves: 'floor' }))).declareAnalysis('reader')).materialized).toEqual(['pull']);
+  });
+
+  it('a table without rows is told by the names its definition declares, without a type', async () => {
+    const asked: unknown[] = [];
+    await sessionOn(def(reader({ loans: 'days', shelves: 'floor' }, asked), [])).declareAnalysis('reader');
+    expect(asked[1]).toEqual(['shelves', [{ name: 'book' }, { name: 'floor' }], 'reader']);
+  });
+
+  it('…and by the columns acts landed on it, which the engine does not show either', async () => {
+    const asked: unknown[] = [];
+    const s = sessionOn(def(reader({ loans: 'days', shelves: 'two' }, asked), []));
+    const two = { builtin: 'formula', table: 'shelves', name: 'two', expression: '1 + 1' } as const; // it reads no column, so an empty table takes it
+    expect((await s.declareAnalysis('two', { table: 'shelves', def: two as never })).materialized).toEqual(['two']);
+    expect((await s.declareAnalysis('reader')).materialized).toEqual(['pull']);
+    expect(asked[1]).toEqual(['shelves', [{ name: 'book' }, { name: 'floor' }, { name: 'two' }], 'reader']);
+  });
+
+  it('its own table is judged on the definition too, and a judge written as null asks nothing', async () => {
+    const asked: unknown[] = [];
+    const { def: made, ...module } = reader({ loans: 'days', shelves: 'floor' });
+    const own = {
+      ...made,
+      judgeTable(table: string, columns: readonly { readonly name: string }[]) {
+        asked.push([table, columns.map(({ name }) => name), this.id]);
+        return ['not today'];
+      },
+    };
+    expect((await sessionOn(def({ ...module, def: own })).declareAnalysis('reader')).gap!.detail).toBe('not today');
+    expect(asked).toEqual([['books', ['id'], 'reader']]);
+    // the types never allowed null, and a module written by hand could hold it all the same
+    const none = { ...made, judgeTable: null, judgeRelated: null } as unknown as typeof made;
+    expect((await sessionOn(def({ ...module, def: none })).declareAnalysis('reader')).materialized).toEqual(['pull']);
+  });
+});

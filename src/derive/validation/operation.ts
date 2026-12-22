@@ -67,7 +67,7 @@ export function judgeCalendar(declared: unknown, op: Op, name: string, args: rea
  * refuse anything, so it takes the `null` and answers `unknown` — which is why
  * this function is total and exported rather than an assertion inside the walk.
  */
-export function yieldOf(op: Op, args: readonly unknown[], agreed: DeriveType | null): DeriveType | null {
+export function yieldOf<Agreed extends DeriveType | 'open'>(op: Op, args: readonly unknown[], agreed: Agreed | null): DeriveType | Agreed | null {
   if (op.yields === 'target') {
     // WHY re-checked here rather than trusted from judgeWord: the total reader never ran judgeWord,
     // so the one owner of the rule has to answer for a `cast` whose target is not a target word.
@@ -78,13 +78,16 @@ export function yieldOf(op: Op, args: readonly unknown[], agreed: DeriveType | n
   return agreed;
 }
 
-/** Every `same`/`ordered` position settles on ONE type. */
-export function agreedOn(op: Op, name: string, agreeing: readonly Agreeing[]): DeriveType {
+/** Every `same`/`ordered` position settles on ONE type, which is `open` when nothing beside the open ones says it. */
+export function agreedOn(op: Op, name: string, agreeing: readonly Agreeing[]): DeriveType | 'open' {
   let agreed: DeriveType | null = null;
   let first: unknown;
+  let open = false;
   for (const entry of agreeing) {
     if (entry.type === 'absent') continue;
-    if (agreed === null) {
+    if (entry.type === 'open') {
+      open = true;
+    } else if (agreed === null) {
       agreed = entry.type;
       first = entry.node;
     } else if (entry.type !== agreed) {
@@ -92,6 +95,7 @@ export function agreedOn(op: Op, name: string, agreeing: readonly Agreeing[]): D
       refuse(`the op "${name}" needs its arguments to be of ONE type, and ${sketchOf(entry.node)} is a ${entry.type} where ${sketchOf(first)} is a ${agreed}${door}`);
     }
   }
+  if (agreed === null && open) return 'open';
   if (agreed === null) refuse(`the op "${name}" was given nothing but absences, so nothing in it says what type the column would be`);
   if (op.wants.includes('ordered') && !ORDERED.includes(agreed)) {
     refuse(`the op "${name}" puts its arguments in an order, and a ${agreed} has none — the types that do are ${ORDERED.join(', ')}`);

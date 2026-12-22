@@ -23,8 +23,9 @@
  * A declaration that lands other names says them by the names ledger's own
  * rule (`../../names/rule.ts` · `namesDeclaredBy`, the names a declaration
  * says its act will land): a clustering's `outColumn` reads `added column
- * cluster`, a layout's `xColumn`/`yColumn` `added columns px, py`, an
- * aggregate's table `added table counts` ({@link declaredNamesWords}).
+ * cluster`, a layout's `xColumn`/`yColumn` `added columns px, py`, a rollup's
+ * measures `added column loans`, an aggregate's table `added table counts`
+ * ({@link declaredNamesWords}).
  *
  * A record that holds no such declaration (a module, a raw def, a group-by,
  * a declaration that names nothing it lands) is `undefined`: the caller says
@@ -100,6 +101,8 @@ export function addedColumnWords(value: unknown, text: Text, shown: unknown): st
 export function declaredNamesWords(value: unknown, text: Text, shown: unknown): string | undefined {
   const def = isRecord(value) ? value.def : undefined;
   if (!isRecord(def) || typeof def.builtin !== 'string') return undefined;
+  // a record read as JSON: a rollup's names stand in its measures, so a record without a list of them names nothing
+  if (def.builtin === 'rollup' && !(Array.isArray(def.measures) && def.measures.every(isRecord))) return undefined;
   // a record read as JSON: only a name that is text, and not empty, is said
   const names = namesDeclaredBy(def as unknown as BuiltinAnalysisDecl).filter((declared) => typeof declared.name === 'string' && declared.name !== '');
   const said = (kind: 'column' | 'table'): string | undefined => {

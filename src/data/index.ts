@@ -24,6 +24,7 @@ export type {
   ColumnBetter,
   ColumnFacet,
   ColumnInfo,
+  NamedColumn,
   ColumnMeaning,
   ColumnOrigin,
   ColumnRole,

@@ -1,5 +1,5 @@
 import type { DeriveType } from '../types.js';
-import type { ColumnType, ColumnInfo } from '../../data/types.js';
+import type { ColumnType, NamedColumn } from '../../data/types.js';
 
 /**
  * How deep a tree may nest.
@@ -48,8 +48,11 @@ export const COLUMN_KEYS: readonly string[] = Object.freeze(['ops', 'kind', 'exp
  * A judged node's type, or the absence a WRITTEN-DOWN `null` literal is. A
  * written-down absence has no type, so it may stand only where an op does not
  * pin one — inside `coalesce`, an `if` arm or a `case` fallback.
+ *
+ * `open` is a column nobody can type yet, because its table holds no rows. It
+ * stands wherever some column could: what cannot be judged is not refused.
  */
-export type Judged = DeriveType | 'absent';
+export type Judged = DeriveType | 'absent' | 'open';
 
 /** The one refusal channel. Caught at the doors below — it never escapes this module. */
 export class Refusal extends Error {}
@@ -94,7 +97,8 @@ export interface Ground {
    * filter judged on its own, whose declaration has no column in it.
    */
   readonly subject: string;
-  readonly types: ReadonlyMap<string, ColumnType>;
+  /** The table's columns, or `undefined` while nobody can say what they are. */
+  readonly types: ReadonlyMap<string, ColumnType | undefined> | undefined;
   /** What the table has, as a refusal lists it. */
   readonly has: string;
   /**
@@ -138,16 +142,22 @@ export const NO_GROUP = 'a reducer needs to say which rows it runs over — decl
  * column with it — one sentence-ending, so a person who has read one has read
  * them all.
  */
-export function columnsHave(columns: readonly ColumnInfo[]): string {
+export function columnsHave(columns: readonly NamedColumn[]): string {
   return columns.length === 0 ? 'that table has no columns' : `it has ${columns.map((column) => column.name).join(', ')}`;
 }
 
-export function groundOf(table: string, columns: readonly ColumnInfo[], noReduce: string | null, subject = 'this column'): Ground {
+/** What the ground says of one column: its type, `open` where nobody can say it yet, `undefined` where the table has no such column. */
+export function columnOn(ground: Ground, name: string): ColumnType | 'open' | undefined {
+  return ground.types === undefined || ground.types.has(name) ? (ground.types?.get(name) ?? 'open') : undefined;
+}
+
+/** `columns` is `undefined` while nobody can say what the table's columns are; every column read is then `open`. */
+export function groundOf(table: string, columns: readonly NamedColumn[] | undefined, noReduce: string | null, subject = 'this column'): Ground {
   return {
     table,
     subject,
-    types: new Map(columns.map((column) => [column.name, column.type] as const)),
-    has: columnsHave(columns),
+    types: columns === undefined ? undefined : new Map(columns.map((column) => [column.name, column.type] as const)),
+    has: columnsHave(columns ?? []),
     reads: [],
     noReduce,
     folded: false,

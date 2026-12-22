@@ -24,7 +24,7 @@ import { relationsAt } from '../read/providers.js';
 import { placementFor } from './placement.js';
 import { dataStampFor } from '../read/versions.js';
 import { nextId } from '../changes/id.js';
-import { effectiveColumnsOf } from '../read/columns.js';
+import { effectiveColumnsOf, relatedColumnsOf } from '../read/columns.js';
 import { relatedSelectionCommitIds } from '../read/selections.js';
 import { resolveAnalysisInput, resolveRelatedRows } from './rows.js';
 import { gapCodeFor } from './context.js';
@@ -108,14 +108,26 @@ export async function performGated(session: LiveSession,
   // over a column an earlier act derived is judged against what that act
   // actually left there (law 5). Almost every analysis declines this hook
   // and pays nothing for it.
-  if (analysis.def.judgeTable) {
-    const columns = await effectiveColumnsOf(session, table);
+  // …and one that reads a table BESIDE it may ask the same about each of those
+  // (`judgeRelated`): the relation permits the read, and says nothing of what the
+  // columns over there can be asked.
+  const { def } = analysis;
+  /** The answer that ends the act: the columns of `judged` could not be read, or its judge has something to say. */
+  const endedBy = <C>(judged: string, columns: readonly C[] | ReadRefusal, judge: (columns: readonly C[]) => readonly string[]): AnalysisCommit | undefined => {
     if ('rejected' in columns) {
-      return couldNotRead({ ...columns, rejected: `analysis "${id}" could not be judged against table "${table}": ${columns.rejected}` }, gapCodeFor(session, id, 'source', analysis));
+      return couldNotRead({ ...columns, rejected: `analysis "${id}" could not be judged against table "${judged}": ${columns.rejected}` }, gapCodeFor(session, id, 'source', analysis));
     }
-    const problems = analysis.def.judgeTable(table, columns);
-    if (problems.length > 0) {
-      return refused(session.gapLedger.file(gapCodeFor(session, id, 'invalid', analysis), 'declareAnalysis', problems.join('; '), id));
+    const problems = judge(columns);
+    return problems.length === 0 ? undefined : refused(session.gapLedger.file(gapCodeFor(session, id, 'invalid', analysis), 'declareAnalysis', problems.join('; '), id));
+  };
+  if (def.judgeTable) {
+    const ended = endedBy(table, await effectiveColumnsOf(session, table), (columns) => def.judgeTable!(table, columns));
+    if (ended !== undefined) return ended;
+  }
+  if (def.judgeRelated) {
+    for (const beside of reads) {
+      const ended = endedBy(beside, await relatedColumnsOf(session, beside), (columns) => def.judgeRelated!(beside, columns));
+      if (ended !== undefined) return ended;
     }
   }
   // Resolve input (R11 / the demo's own split: columns-channel over the full

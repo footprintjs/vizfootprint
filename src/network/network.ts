@@ -68,7 +68,7 @@ export function said(key: unknown): string {
 }
 
 /** What two keys share when only their type tells them apart: `1` and `"1"`, or a date and the text that names its moment. */
-const spelling = (key: unknown): unknown => dateTimeOf(key) ?? String(key);
+export const spelling = (key: unknown): unknown => dateTimeOf(key) ?? String(key);
 
 export const refuseObject = (column: string, key: unknown, what = 'key'): string =>
   `column "${column}" holds ${gotWhat(key)}, and a ${what} is a text, a number, true or false, or a date; name a column that holds one of those`;

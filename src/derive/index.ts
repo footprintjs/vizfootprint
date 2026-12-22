@@ -44,12 +44,18 @@ export type { DeriveOptions } from './analysis.js';
 export { deriveAnalysis, deriveWords } from './analysis.js';
 
 // The GROUP fold's second door: one row per group — what an aggregate table is made of.
-export type { GroupRow, Rows } from './groups.js';
-export { groupRowsOf, rowsOver, valuesOf } from './groups.js';
+export type { GroupRow } from './groups.js';
+export { groupRowsOf, valuesOf } from './groups.js';
+export type { Rows } from './rows.js';
+export { rowsOver } from './rows.js';
 
 // THE AGGREGATE — the derive act's twin: a derived TABLE of one row per group, landed through `analyze`.
 export type { AggregateOptions } from './aggregate.js';
 export { aggregateAnalysis, aggregateWords } from './aggregate.js';
+
+// THE ROLLUP: a number from another table on each row of mine: the measures of an aggregate, across a declared relation.
+export type { RollupOptions, RollupOutput } from './rollup.js';
+export { rollupAnalysis } from './rollup.js';
 
 // THE KEYED COLUMN — values a host computed, one per key, joined on the table's declared key in one walk.
 export type { KeyedColumnOptions, KeyedColumnOutput, KeyedJoin, KeyedKey, KeyedPair, KeyedValue } from './keyed.js';

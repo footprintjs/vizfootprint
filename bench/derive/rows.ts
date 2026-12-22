@@ -17,7 +17,7 @@
  * `Infinity → absent` arm is not what a size is measuring.
  */
 import type { ColumnInfo, Row } from '../../src/data/types.js';
-import type { Rows } from '../../src/derive/groups.js';
+import type { Rows } from '../../src/derive/rows.js';
 import type { CellReader } from '../../src/derive/types.js';
 import { readerOver } from '../../src/derive/walk.js';
 import type { AbsenceDecl } from '../../src/def/types.js';
