@@ -2,7 +2,7 @@ import type { RegisteredAnalysis } from '../../../def/types.js';
 import { recordById } from '../../../log/log.js';
 import { escapeQuote } from '../../../name/quote.js';
 import type { Taking } from '../../names/decide.js';
-import { fixedTableOf } from '../../names/rule.js';
+import { ownTableOf } from '../../names/rule.js';
 import { analysisActOf } from '../../namespaces.js';
 import { stampCause } from '../../stampCause.js';
 import type { DeclareAnalysisOptions } from '../../types.js';
@@ -25,7 +25,7 @@ export function adoptDeclaration(session: LiveSession, id: string, module: Regis
 }
 
 /** Is `module` the declaration already in force under `id` — the same record, brought again? */
-export function sameDeclaration(session: LiveSession, id: string, module: RegisteredAnalysis): boolean {
+export function sameDeclaration(session: LiveSession, id: string, module: Pick<RegisteredAnalysis, 'record'>): boolean {
   const inForce = session.analysis(id)?.record;
   return inForce !== undefined && JSON.stringify(inForce) === JSON.stringify(module.record);
 }
@@ -35,15 +35,20 @@ export function sameDeclaration(session: LiveSession, id: string, module: Regist
  *
  * An id says which analysis, not which record: a step that is run again on another path
  * (`../navigation/applyRecipe.ts`) runs what is declared under its id NOW, over the table
- * the step read. Where that is a later record for another table (`fixedTableOf`), its
- * values would be made of one table's rows and land beside the other's.
+ * the step read. Where that is a later record whose columns are for ANOTHER table, they
+ * would be made of the one's rows and land beside the other's.
+ *
+ * Asked of a record that lands columns, and of no other: a statistic and a summary are of
+ * the rows they read, and where the columns of a module land is known once it has run.
  */
 export function declaredForAnotherTable(session: LiveSession, id: string, commitId: string): string | undefined {
-  const ran = analysisActOf(recordById(session.log, commitId)!.value)?.def;
-  const now = session.analysis(id)?.record;
-  if (ran === undefined || now === undefined || fixedTableOf(ran) === fixedTableOf(now)) return undefined;
-  const on = (table: string | undefined): string => (table === undefined ? 'no table of its own' : `table ${escapeQuote(table)}`);
-  return `analysis ${escapeQuote(id)} was declared again since, for ${on(fixedTableOf(now))}; this step ran it for ${on(fixedTableOf(ran))}, so to run it now would not repeat the step — declare what the step ran again on this path, under another id to keep both`;
+  const step = analysisActOf(recordById(session.log, commitId)!.value);
+  const now = session.analysis(id);
+  if (step === undefined || now?.record === undefined || now.def.produces !== 'columns') return undefined;
+  const table = ownTableOf(now.record);
+  if (table === step.table || sameDeclaration(session, id, { record: step.def })) return undefined;
+  const [its, read] = [escapeQuote(table), escapeQuote(step.table)];
+  return `analysis ${escapeQuote(id)} was declared again since, for table ${its}, and this step read table ${read}: run now, it would put values made of the rows of ${read} beside the rows of ${its} — declare what the step ran again on this path, under another id to keep both`;
 }
 
 /**
