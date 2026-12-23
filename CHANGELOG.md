@@ -3,6 +3,8 @@
 ## Unreleased
 
 - Keep 11.x as the stable launch line. Existing import paths and prepared chart inputs remain supported. Only additions explicitly marked experimental may change outside the stable contract. See the [compatibility policy](CONTRIBUTING.md#compatibility).
+- Fixed: a session with an analysis over a table that another analysis cut, such as a formula over a summary, could be saved and not opened again: `replay` and a saved history refused it. It opens now, with its columns. Sessions saved with an earlier version do too.
+- Fixed: an analysis step brought over from another path (`bringOver`, `adoptPath`) ran the record declared last under its id, which need not be the one it ran there. It now runs its own, over the table it read, and declares nothing: what is in force under the id stays in force. Its commit says so with `declares: false` on the `AnalysisAct`, a new optional field that is absent otherwise. Open a session that holds such a step with this version or a later one: an earlier version takes the carried record for the one in force. A step is no longer refused because its id was declared again for another table. Two kinds are refused in words: one that an agent brings over where someone other than an agent declared the id last, and one that ran code, which no commit can carry, where an act declared a record under its id since. [How it works](src/session/README.md#a-step-carried-to-another-path-declares-nothing)
 
 ## 11.5.0 — 2026-12-23
 

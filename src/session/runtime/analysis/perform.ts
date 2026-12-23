@@ -271,6 +271,7 @@ export async function performGated(session: LiveSession,
   // carries none, because a function cannot ride. See {@link AnalysisAct}.
   const declaration = {
     ...(analysis.record !== undefined ? { def: analysis.record } : {}),
+    ...(admitted.declares ? {} : { declares: false as const }),
     ...(admitted.adopts ? { adopts: true as const } : {}),
     ...(admitted.supersedes.length > 0 ? { supersedes: admitted.supersedes } : {}),
   };

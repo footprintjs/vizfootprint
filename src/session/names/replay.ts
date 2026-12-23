@@ -33,7 +33,8 @@ export interface ReplayedAct {
   readonly actor: string;
   /** The record it carries, as this library built it (id injected), when it carries one. */
   readonly record: BuiltinAnalysisDecl | undefined;
-  /** The commit value's own `adopts` and `supersedes`, unread. */
+  /** The commit value's own `declares`, `adopts` and `supersedes`, unread. */
+  readonly declares: unknown;
   readonly adopts: unknown;
   readonly supersedes: unknown;
 }
@@ -94,7 +95,7 @@ export class ReplayNames {
         }
       }
     }
-    if (json !== undefined && (act.adopts === true || before?.json !== json)) this.inForce.set(act.analysisId, { json, agent: act.actor === 'agent' });
+    if (json !== undefined && act.declares !== false && (act.adopts === true || before?.json !== json)) this.inForce.set(act.analysisId, { json, agent: act.actor === 'agent' });
     this.commits.set(act.commitId, { parent: act.parent, analysisId: act.analysisId, lands: landsOf(act.record), agent: this.inForce.get(act.analysisId)?.agent ?? false });
     return undefined;
   }

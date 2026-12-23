@@ -51,7 +51,7 @@ Bringing a commit over to another lane, or undoing one, is expressed as a RECIPE
 planBringOver(records, 'c4', 'c9'); // { ok: true, recipe, conflicts: ['c7'] } — executable, and honest about c7
 ```
 
-An analysis is run again on the receiving lane; its numbers are never copied. It reads the table its step read. The commit names that table, and the recipe carries it: `{ apply: 'analysis', analysisId: 'cut', table: 'legs' }`. It runs what is declared under the id now. Where the id was declared again since, that is the later record, and not the one the step ran. Where the columns of the later record are for another table than the one the step read, the step is refused, because they would land beside rows they were not made of. (An analysis that the host wrote in code is not asked: where its columns land is known only once it has run.) Who may choose a table is the session's rule, and it judges this act as any other.
+An analysis is run again on the receiving lane; its numbers are never copied. It reads the table its step read. The commit names that table, and the recipe carries it: `{ apply: 'analysis', analysisId: 'cut', table: 'legs' }`. And it runs the record its step ran, which the session reads off the same commit. The id may have been declared again since. What is in force under it then stays in force: the carried step declares nothing, and its commit says so (`declares: false`). A commit cannot carry code, so for an analysis written in code, the code under the id now is run. Who may run what over which table is the session's rule ([who declared it](../session/README.md#a-step-carried-to-another-path-declares-nothing)), and it judges this act as any other.
 
 ## Law 5 — a reader never claims more than the log holds
 

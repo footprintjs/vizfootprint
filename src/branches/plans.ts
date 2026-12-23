@@ -95,11 +95,11 @@ function bringOverRecipe(rec: CommitRecord): PlanRecipe {
     };
   }
   if (rec.viewId.startsWith(ANALYSIS_VIEW_PREFIX)) {
-    // Bringing over an analysis RE-DECLARES it on the target path (it re-runs
-    // over that path's state and steps the FDR ledger again — p-values are
-    // never copied across branches). It reads the table the step READ, which its
-    // commit names: a run that is told none reads the session's default one, and
-    // would answer about other rows.
+    // Bringing over an analysis RUNS IT AGAIN on the target path (over that
+    // path's state, and it steps the FDR ledger again — p-values are never copied
+    // across branches). It reads the table the step READ, which its commit names:
+    // a run that is told none reads the session's default one, and would answer
+    // about other rows. The record it runs is on that commit too.
     const { table } = (rec.value ?? {}) as { readonly table?: unknown };
     return { apply: 'analysis', analysisId: rec.viewId.slice(ANALYSIS_VIEW_PREFIX.length), ...(typeof table === 'string' ? { table } : {}) };
   }

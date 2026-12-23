@@ -2644,13 +2644,15 @@ One rule adopts a carried declaration on replay (`adoptDeclaration`), and the
 live session follows it: a declaration a commit carries takes force and its
 commit is who declared it, unless it is the declaration already in force (the
 same record, carried again by a plain run or re-declared unchanged), whose
-declarer stands. One exception: a person, the system or the host declaring
-again the very record an agent's act declared ADOPTS it — from that act on the
-declaration is theirs (the host's `registerAnalysis` always was), and the act
-records it (`adopts: true`) so a replay adopts at the same commit. An agent
-declaring again the very record someone else declared brings the same
-declaration and changes nothing. So a plain run never changes who declared a
-name, and a definition's own analysis stays the definition's.
+declarer stands, or the commit says that it declares nothing, as that of a step
+[carried to another path](#a-step-carried-to-another-path-declares-nothing)
+does. One exception: a person, the system or the host declaring again the very
+record an agent's act declared ADOPTS it — from that act on the declaration is
+theirs (the host's `registerAnalysis` always was), and the act records it
+(`adopts: true`) so a replay adopts at the same commit. An agent declaring again
+the very record someone else declared brings the same declaration and changes
+nothing. So a plain run never changes who declared a name, and a definition's
+own analysis stays the definition's.
 
 **Who holds a name** (`./names/`, its own [README](names/README.md); the one
 deciding function is `./names/decide.ts` · `decideTaking`). Every name an
@@ -2966,6 +2968,28 @@ Pinned by `replay.test.ts` — "a test analysis that also writes columns is
 replayed like any other act": declared, run, serialized, replayed into a fresh
 session, and the ledger rebuild, the hypothesis answer and the column all agree
 on both sides.
+
+#### A step carried to another path declares nothing
+
+`bringOver` and `adoptPath` run an analysis again as its step ran it: the record
+on the step's commit, over the table it read
+([`carriedStep`](runtime/analysis/carriedStep.ts)). Its id may have been declared
+again since. That declaration stays in force and stays its declarer's, so an
+assistant whose path a person adopted can still correct its own analysis. The
+commit says so, and a replay reads it there:
+
+```ts
+brought.commit.value;
+// { id: 'rate', table: 'data', def: { builtin: 'formula', expression: 'cases / people', … },
+//   declares: false }   ← absent where the step ran what is in force
+```
+
+An agent carries such a step only where an agent declared the id last. Over
+anyone else's declaration the step is refused in words.
+
+A commit cannot carry code. For a step of an analysis written in code, the code
+under the id now is run, which is another analysis if it was changed since.
+Where an act has declared a record under the id since, the step is refused too.
 
 ### The tables an act read BESIDE its own
 

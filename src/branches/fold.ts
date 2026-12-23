@@ -273,11 +273,12 @@ function enc(v: unknown): string {
  * its act. The row is where the test stood in the error budget (position,
  * clock, budget) — a fact about the order tests were made in, held by the FDR
  * ledger, not a fact about the state. The same test with the same p-value on
- * two paths is the same state, and must not be reported as a change.
+ * two paths is the same state, and must not be reported as a change. Nor must a
+ * step beside the same step carried here, whose commit adds that it declares nothing.
  */
 function actOnly(value: unknown): unknown {
-  if (value === null || typeof value !== 'object' || Array.isArray(value) || !('ledgerRow' in value)) return value;
-  const { ledgerRow: _row, ...act } = value as Record<string, unknown>;
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return value;
+  const { ledgerRow: _row, declares: _declares, ...act } = value as Record<string, unknown>;
   return act;
 }
 

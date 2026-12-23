@@ -8,6 +8,7 @@ import { takeVouch } from '../../names/hostDoor.js';
 import type { DispatchAction, DispatchResult } from '../../types.js';
 import type { LiveSession } from '../state.js';
 import { reject } from '../changes/refusal.js';
+import { takeCarried } from '../analysis/carriedStep.js';
 import { broughtContext } from '../analysis/context.js';
 import { declareWith } from '../analysis/declare.js';
 
@@ -21,6 +22,8 @@ export async function doAnalyze(session: LiveSession,
   const { analysisId, input, def, table, cause, correlationId } = action;
   // a library door's vouch that it fixed this act's rows: membership of THIS object, spent here (`../../names/hostDoor.ts`)
   const rowsFixedByHostDoor = takeVouch(action);
+  // a step carried from another path runs the record it ran there, never a caller's word (`../analysis/carriedStep.ts`)
+  const carried = takeCarried(cause);
   // An act may bring its own declaration — `declareAnalysis(id, def)` as a
   // dispatch, which is what lets a person add a formula column from a screen.
   // Building it is the FIRST thing, and it is built ONCE: a record that cannot
@@ -47,7 +50,7 @@ export async function doAnalyze(session: LiveSession,
     cause,
     ...(as !== undefined ? { as } : {}),
     ...(correlationId !== undefined ? { correlationId } : {}),
-  }, built, rowsFixedByHostDoor, approved);
+  }, built, rowsFixedByHostDoor, approved, carried);
   // An act that landed NO commit and filed a gap did not happen, and a
   // dispatch that answered `ok` for it would tell the caller the opposite of
   // the truth — the one thing law 1 is about. The gap is already on the

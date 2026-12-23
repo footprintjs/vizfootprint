@@ -92,13 +92,14 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
     }
     cuts.step(rec.id, rec.parent, act?.aggregate?.name);
     if (rec.viewId.startsWith(ANALYSIS_VIEW_PREFIX)) {
-      const value = rec.value as { readonly adopts?: unknown; readonly supersedes?: unknown } | null | undefined;
+      const value = rec.value as { readonly declares?: unknown; readonly adopts?: unknown; readonly supersedes?: unknown } | null | undefined;
       const named = replayNames.step({
         commitId: rec.id,
         parent: rec.parent,
         analysisId: rec.viewId.slice(ANALYSIS_VIEW_PREFIX.length),
         actor: rec.cause.requestedBy,
         record: act?.module?.record,
+        declares: value?.declares,
         adopts: value?.adopts,
         supersedes: value?.supersedes,
       });
@@ -113,8 +114,10 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
     if (act.table !== undefined) acts.set(rec.id, { table: act.table, ...(act.module !== undefined ? { module: act.module } : {}), ...(act.aggregate !== undefined ? { aggregate: act.aggregate } : {}) });
     // A later act declaring the same id supersedes an earlier one AT THE TIP,
     // exactly as a re-registration does on a walk — the log is read in order,
-    // so the last word is the last word for what this session declares.
-    if (act.module !== undefined) declared.push({ module: act.module, commitId: rec.id, adopts: analysisActOf(rec.value)?.adopts === true });
+    // so the last word is the last word for what this session declares. The step of
+    // another path, carried here with the record it ran there, declares nothing.
+    const said = analysisActOf(rec.value);
+    if (act.module !== undefined && said?.declares !== false) declared.push({ module: act.module, commitId: rec.id, adopts: said?.adopts === true });
   }
   const gapsBefore = session.gapLedger.size;
 
@@ -170,7 +173,8 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
     for (const rec of records) {
       if (!rec.viewId.startsWith(ANALYSIS_VIEW_PREFIX)) continue;
       const analysisId = rec.viewId.slice(ANALYSIS_VIEW_PREFIX.length);
-      const analysis = session.analysis(analysisId);
+      const act = acts.get(rec.id);
+      const analysis = act?.module ?? session.analysis(analysisId);
       if (analysis === undefined) {
         // Honest, not silent: a column this act made is simply not here, so a
         // later read answers `needs-column` — and this line is why.
@@ -185,12 +189,11 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
       // and is not re-run. (No `sink` is passed either: a re-performance is not
       // a new test. The budget each test spent was carried from the log above,
       // once; stepping again here would charge for it twice.)
-      const act = acts.get(rec.id);
       if (act === undefined) continue;
       // …and with the declaration ITS OWN commit carried, when it carried one:
       // the registered module is the tip's word, and this act may predate it. Where its
       // record names no table, it keeps the absence vocabulary of the rows it read, as on the walk.
-      const performing = analysisOver(session, act.module ?? analysis, act.table);
+      const performing = analysisOver(session, analysis, act.table);
       // The act is re-performed AT ITS OWN POSITION: which `risk` an analysis
       // could read is a question about the cursor (law 5), and running them all
       // at the tip would answer it with columns the act never saw.
