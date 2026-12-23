@@ -29,6 +29,20 @@ export interface ColumnsLanding {
   readonly takenAsAgent: boolean;
   /** The act's commit. Absent before there is one, and what depends on it is then judged only as it is written. */
   readonly commitId?: string;
+  /** The table the act read. Absent once the act is on the log: its record cannot be written again ({@link unnamedClause}). */
+  readonly reads?: string;
+}
+
+/**
+ * What the refusal of an act adds over a table nobody provides, where its record never named
+ * that table: the columns are for its kind's own (`data` for a formula), which a dashboard
+ * need not have. It says which table the act read, because the same act lands once the record
+ * names that one. Empty for a record that names a table, and for a module.
+ */
+function unnamedClause({ analysisId, out, analysis, reads }: ColumnsLanding): string {
+  const record = analysis?.record as { readonly table?: string } | undefined;
+  if (reads === undefined || record === undefined || record.table !== undefined) return '';
+  return ` — the record of analysis "${analysisId}" names no table, so its columns are for "${out.table}"; this act read "${reads}": name that table in the record`;
 }
 
 /**
@@ -40,7 +54,7 @@ function landsOnto(session: LiveSession, landing: ColumnsLanding, provider: Data
   // a source refusal in the analysis's own taxonomy: no view is involved, and a declared column's
   // agent must be able to tell a source it cannot reach from a tree it can repair
   const source = (detail: string) => ({ refusal: { code: gapCodeFor(session, analysisId, 'source', analysis), detail, target: out.table } });
-  if (!provider) return source(`no provider for table "${out.table}"`);
+  if (!provider) return source(`no provider for table "${out.table}"${unnamedClause(landing)}`);
   // an id a replayed log brought in, carrying the slot grammar's own reserved marker: two
   // acts could not be told apart in the store, so nothing is written (`../../../data/derivedColumns.ts`)
   if (commitId !== undefined && !canNameSlot(commitId)) {
@@ -80,6 +94,7 @@ function columnRefusal(session: LiveSession, landing: ColumnsLanding, name: stri
 
 /**
  * The refusal of every column, when NOT ONE of them may be written; `[]` when one may.
+ * An answer that holds no column at all is one more way to land none.
  * Asked before the act's commit (`./landing.ts`) of the judges the writer asks after it,
  * so the two can never disagree.
  */
@@ -87,6 +102,7 @@ export function noColumnLands(session: LiveSession, landing: ColumnsLanding, own
   const onto = landsOnto(session, landing, providerOf(session, landing.out.table), own);
   if ('refusal' in onto) return [onto.refusal];
   const names = Object.keys(landing.out.columns);
+  if (names.length === 0) return [{ code: 'guard-failed', detail: `analysis "${landing.analysisId}" answered with no column, so there is nothing to land`, target: landing.analysisId }];
   const refusals = names.flatMap((name) => columnRefusal(session, landing, name, onto.own) ?? []);
   return refusals.length === names.length ? refusals : [];
 }

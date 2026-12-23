@@ -14,19 +14,24 @@ Run `../builtinAnalyses.test.ts` for the public declarations.
 
 ## A record that names no table
 
-A formula, a clustering, a derived column and an aggregate may leave `table` out. The record is then about the table `data`. On a dashboard that declares no table of that name, it is about the table its act reads: the session's default table, or the one the act names.
+A formula, a clustering and a derived column may leave `table` out. The column is then for the table `data`. A dashboard need not have a table of that name, and what happens then depends on where the record comes from.
+
+- **An act brings it**: `declareAnalysis(id, { def })`, a form that adds a column, an assistant's call. The record is given the table the act reads: the one the act names, else the session's default. The commit carries the record with that table in it, so a replay lands the column on the same one.
+- **The definition declares it, or the host registers it.** It is taken as it is written, because nothing says which table was meant. The act is refused, and the reason says which table the act read: name that one in the record. A step of a saved session is taken as it is written too, so the session replays to what it was.
 
 ```ts
 const dashboard = buildDashboard({
   data: { stops: { rows } },
   actors: { sheet: { actor: 'user', label: 'The stops' } },
   defaultTable: 'stops',
-  analyses: { late: { builtin: 'formula', expression: 'minutes * 60', name: 'seconds' } },
 });
-const { commit } = await dashboard.createSession().declareAnalysis('late');
+const late = { builtin: 'formula', expression: 'minutes * 60', name: 'seconds' } as const;
+const { commit } = await dashboard.createSession().declareAnalysis('late', { def: late });
 // the column is on stops, and the commit carries the record with table: 'stops'
 ```
 
-[factory.ts](factory.ts) · `settledRecord` writes that table into the record where it is registered, so the commit says which one it was and a replay lands the column on the same table. A record saved without one is about the table its commit says the values landed on, else the one the act read. Where `data` is declared, nothing is written and the record is the bytes it always was.
+Where the dashboard declares a table `data`, no record is given a table.
 
-Run `../../session/runtime/analysis/landing.test.ts` for both dashboards.
+An aggregate makes a table of its own, so its record is never given one. An aggregate or a derived column that names no table leaves out the cells that the table of its rows calls missing (`absence`). One that names a table keeps that table's words.
+
+[context.ts](context.ts) holds both rules, `unnamedTable` and `absenceRead`. Run `../../session/runtime/analysis/landing.test.ts` for every case above.

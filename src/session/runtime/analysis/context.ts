@@ -1,5 +1,6 @@
 import { recordById } from '../../../log/log.js';
-import { absenceByTable, keysByTable, unnamedTable, type BuiltinAnalysisContext } from '../../../def/builtinAnalyses.js';
+import { absenceByTable, absenceRead, keysByTable, unnamedTable, type BuiltinAnalysisContext } from '../../../def/builtinAnalyses.js';
+import { registerAnalysisSlot } from '../../../def/register.js';
 import type { RegisteredAnalysis } from '../../../def/types.js';
 import type { NameWorld } from '../../names/decide.js';
 import { ANALYSIS_VIEW_PREFIX } from '../../../branches/index.js';
@@ -18,13 +19,38 @@ import { derivedAt, derivedTablesAt, filledTablesAt } from '../read/derived.js';
  * BESIDE the record rather than into it because both facts are the def's to
  * declare: a log that carried them could replay a join this dashboard never
  * permitted, or read a silence it never declared.
- *
- * `reads` is the table the act reads, which a record that names none is about
- * where the dashboard declares no table `data` (`unnamedTable`): the session's
- * default table, unless the act named another.
  */
-export function builtinContext(session: LiveSession, reads: string = session.defaultTable): BuiltinAnalysisContext {
-  return { relations: session.runtime.relations, absence: absenceByTable(session.runtime.def.data), keys: keysByTable(session.runtime.def.data), ...unnamedTable(session.runtime.tables, reads) };
+export function builtinContext(session: LiveSession): BuiltinAnalysisContext {
+  return { relations: session.runtime.relations, absence: absenceByTable(session.runtime.def.data), keys: keysByTable(session.runtime.def.data) };
+}
+
+/**
+ * {@link builtinContext} for a record an ACT brings, which reads `table`: a record that
+ * names none is given that one, where the dashboard declares no table `data`
+ * (`unnamedTable`). The act says which table it means, and its commit then says it too.
+ *
+ * Only for that door. A record the definition declares, the host registers or a log
+ * carries is taken as it is written: nothing there says which table was meant, and a
+ * saved session must replay to what it was.
+ */
+export function broughtContext(session: LiveSession, table: string = session.defaultTable): BuiltinAnalysisContext {
+  return { ...builtinContext(session), ...unnamedTable(session.runtime.tables, table) };
+}
+
+/**
+ * `analysis` as it runs over `table`: itself, or — for a derived column or an aggregate
+ * whose record names no table — built again where these rows keep another absence
+ * vocabulary than the one it was registered with (`absenceRead`). The record is the same
+ * one, so the commit carries the same bytes and the declaration in force does not move.
+ *
+ * Asked by both doors that run an analysis, the walk's and the replay's.
+ */
+export function analysisOver(session: LiveSession, analysis: RegisteredAnalysis, table: string): RegisteredAnalysis {
+  const { record } = analysis;
+  if (record?.builtin !== 'derive' && record?.builtin !== 'aggregate') return analysis;
+  const context = builtinContext(session);
+  const over = { ...context, reads: table };
+  return absenceRead(record, context) === absenceRead(record, over) ? analysis : registerAnalysisSlot(analysis.id, record, over);
 }
 
 /**

@@ -11,7 +11,7 @@ import { stampCause } from '../../stampCause.js';
 import type { AnalysisCommit, DeclareAnalysisOptions } from '../../types.js';
 import type { LiveSession } from '../state.js';
 import { type Declaring, unknownAnalysis } from './contract.js';
-import { builtinContext, nameWorld } from './context.js';
+import { broughtContext, nameWorld } from './context.js';
 import { firstLandedDeclarer } from './registry.js';
 import { sameDeclaration, declarationOf, actorStated } from './declaration.js';
 import { performAnalysis } from './perform.js';
@@ -55,7 +55,7 @@ export function otherAct(session: LiveSession, id: string, opts: DeclareAnalysis
   let how: Declaring | 'run' = 'run';
   let module: RegisteredAnalysis | undefined;
   if (opts.def) {
-    module = built ?? registerAnalysisSlot(id, opts.def, builtinContext(session, opts.table));
+    module = built ?? registerAnalysisSlot(id, opts.def, broughtContext(session, opts.table));
     how = declaringHow(session, id, module, false);
     // the same record again changes nothing; a new one is nobody's act until its commit lands; an adopted one stays its agent's until then
     if (how !== 'same') session.localAnalyses.set(id, module);
@@ -111,7 +111,7 @@ export function agentAct(session: LiveSession, id: string, opts: DeclareAnalysis
   });
   let module: RegisteredAnalysis | undefined;
   if (opts.def !== undefined) {
-    module = built ?? registerAnalysisSlot(id, opts.def, builtinContext(session, opts.table));
+    module = built ?? registerAnalysisSlot(id, opts.def, broughtContext(session, opts.table));
     const tooLarge = module.record === undefined ? undefined : declarationSizeRefusal(id, module.record);
     if (tooLarge !== undefined) return Promise.resolve(refuse(module.kind, refusalFor(tooLarge, stated)));
   }

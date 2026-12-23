@@ -101,7 +101,7 @@ are the writer's own, asked first (`runtime/analysis/landing.ts`), so the
 refusal is the sentence the write would have been refused in: a source column's
 name, a declared table's name, a table nothing provides, an engine that takes no
 new column (`canMaterialize: false`), a name the run's state cannot hold, rows
-that are not the declared table's.
+that are not the declared table's, an answer with no column in it.
 
 ```ts
 const out = await s.declareAnalysis('double', { def: { builtin: 'formula', expression: 'price * 2', name: 'price' }, cause });
@@ -110,13 +110,17 @@ out.commit;        // undefined, and the log is as it was
 out.gap.detail;    // 'analysis "double" would write column "price" over the declared source column "price" of table "data" — …'
 ```
 
-Three things stay an act, with the gap beside its commit:
+Four things stay an act, with the gap beside its commit:
 
 - **An act that lands some of its columns.** Each of the others is a gap.
 - **A test that reported its result.** The result is what it leaves behind, and
   its error budget is spent on it (a `hypothesis` on the analysis).
 - **A write the engine turns down.** Nobody can know that before it is tried,
   and by then the act has happened: rule 3 below.
+- **A name the engine took after the library last read its columns.** The check
+  asks the columns on record, so that an act which may land is not kept waiting;
+  the write asks the engine, and finds the name taken. Before an act is refused,
+  the engine is always asked.
 
 A log written before this rule can hold a step that landed nothing. A replay
 keeps it: the step stands, and the gap is filed again. Pinned by
@@ -2661,9 +2665,8 @@ whoever ran it.
 - A name is RESERVED where a declaration in force that no agent made says its
   act will land it (`namesDeclaredBy`: a formula's, derive's or keyed column's
   `name`; a clustering's `outColumn` and a layout's `xColumn`/`yColumn` when
-  the record names them — each on the table the record lands its columns on:
-  its own `table`, the builtin's default, or the table it is about when it
-  names none ([`../def/builtin/README.md`](../def/builtin/README.md)); an aggregate's table `name`; and
+  the record names them — each on the table the record lands its columns on,
+  its own `table` or the builtin's default; an aggregate's table `name`; and
   each measure of a rollup, by its own name). An
   agent's declaration that has not landed reserves nothing against anyone.
 - An act whose actor is not an agent is never refused by the rule. An agent's

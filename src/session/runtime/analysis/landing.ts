@@ -12,6 +12,8 @@ export interface Computed {
   readonly analysis: RegisteredAnalysis;
   readonly output: AnalysisOutput;
   readonly snapshot: RuntimeSnapshot | undefined;
+  /** The table the act read. */
+  readonly reads: string;
   readonly takenAsAgent: boolean;
   /** The act cuts a derived table from its own record (`./tables.ts` · `aggregateOf`). */
   readonly cuts: boolean;
@@ -36,9 +38,9 @@ export interface Computed {
  * refused, its engine is asked: a refusal is never given on a remembered list.
  */
 export function nothingLands(session: LiveSession, computed: Computed): readonly LandingRefusal[] | Promise<readonly LandingRefusal[]> {
-  const { analysisId, analysis, output, snapshot, takenAsAgent, cuts, fills } = computed;
+  const { analysisId, analysis, output, snapshot, reads, takenAsAgent, cuts, fills } = computed;
   if (output.as === 'columns') {
-    const landing: ColumnsLanding = { analysisId, out: output, snapshot, analysis, takenAsAgent };
+    const landing: ColumnsLanding = { analysisId, out: output, snapshot, analysis, takenAsAgent, reads };
     const known = ownColumnsOf(session, output.table);
     if (known !== undefined && noColumnLands(session, landing, known).length === 0) return [];
     return declaredColumnsOf(session, output.table).then((own) => noColumnLands(session, landing, own));
