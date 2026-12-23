@@ -23,6 +23,7 @@ import { foldEveryLanding } from '../relations/fold.js';
 import { resolveAnalysisInput } from '../analysis/rows.js';
 import { writeColumns } from '../analysis/columns.js';
 import { writeTable, writeFilledTable } from '../analysis/tables.js';
+import { analysisOver } from '../analysis/context.js';
 import { adoptDeclaration } from '../analysis/declaration.js';
 import { noteAnalysisProvenance } from '../analysis/provenance.js';
 
@@ -184,8 +185,9 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
       const act = acts.get(rec.id);
       if (act === undefined) continue;
       // …and with the declaration ITS OWN commit carried, when it carried one:
-      // the registered module is the tip's word, and this act may predate it.
-      const performing = act.module ?? analysis;
+      // the registered module is the tip's word, and this act may predate it. Where its
+      // record names no table, it keeps the absence vocabulary of the rows it read, as on the walk.
+      const performing = analysisOver(session, act.module ?? analysis, act.table);
       // The act is re-performed AT ITS OWN POSITION: which `risk` an analysis
       // could read is a question about the cursor (law 5), and running them all
       // at the tip would answer it with columns the act never saw.

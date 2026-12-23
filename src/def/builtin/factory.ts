@@ -16,7 +16,7 @@ import {
 } from '../../analysis/index.js';
 import { declaredEnds, relationsFrom } from '../relations.js';
 import type { BuiltinAnalysisDecl } from './names.js';
-import type { BuiltinAnalysisContext } from './context.js';
+import { absenceOf, absenceRead, type BuiltinAnalysisContext } from './context.js';
 import { validateBuiltinAnalysis, BuiltinAnalysisError } from './validate.js';
 import { deepFreeze } from '../../detach/deepFreeze.js';
 import { optionsOf } from './options.js';
@@ -42,9 +42,9 @@ function tiesFor(decl: RollupDecl, relations: readonly RelationEdge[] = []): Bri
  * - The relation a rollup follows, where it did not say and only one points at its
  *   table. `by` only NAMES a declared relation: a replay finds it among the
  *   dashboard's own, or files a gap.
- * - The table a record is about, where it named none and the dashboard declares no
- *   table `data` (`./context.ts` · `unnamedTable`). Where `data` is declared nothing is
- *   written, and the record is the bytes it always was.
+ * - The table its column is written into, where an ACT brings the record, it names none
+ *   and the dashboard declares no table `data` (`./context.ts` · `unnamedTable`). No other
+ *   record is given one: it is the bytes it always was.
  *
  * What is written goes last, and `by` whoever wrote it. Two records are one declaration
  * when their text is the same (`../../session/runtime/analysis/declaration.ts`), so a
@@ -58,12 +58,11 @@ export function settledRecord(decl: BuiltinAnalysisDecl, context: BuiltinAnalysi
     }
     case 'formula':
     case 'clustering':
-    case 'derive':
-    case 'aggregate': {
+    case 'derive': {
       const { table = context.table, ...said } = decl;
       return decl.table !== undefined || table === undefined ? decl : { ...said, table };
     }
-    // every other kind names its table, has a default of its own (a layout's `nodes`), or is about none
+    // every other kind names its table, has a default of its own (a layout's `nodes`), or lands no column
     default:
       return decl;
   }
@@ -139,13 +138,13 @@ function buildJudged(decl: BuiltinAnalysisDecl, context: BuiltinAnalysisContext)
     // declares none passes none, and the walker's law is then the first half of
     // itself — `null` is absent, and nothing else is.
     case 'derive': {
-      const absence = context.absence?.[decl.table ?? 'data'];
+      const absence = absenceRead(decl, context);
       return deriveAnalysis({ ...optionsOf(decl), ...(absence !== undefined ? { absence } : {}) });
     }
     case 'rank':
       return rankAnalysis(optionsOf(decl));
     case 'aggregate': {
-      const absence = context.absence?.[decl.table ?? 'data'];
+      const absence = absenceRead(decl, context);
       return aggregateAnalysis({ ...optionsOf(decl), ...(absence !== undefined ? { absence } : {}) });
     }
     case 'layout':
@@ -157,7 +156,7 @@ function buildJudged(decl: BuiltinAnalysisDecl, context: BuiltinAnalysisContext)
       return bringOverAnalysis({ ...optionsOf(decl), joins: joinsFor(decl, context.relations ?? []) });
     // …and its mirror, which also reads the other table's silences: the measures are over that table.
     case 'rollup': {
-      const absence = context.absence?.[decl.from];
+      const absence = absenceOf(context, decl.from);
       return rollupAnalysis({ ...optionsOf(decl), joins: tiesFor(decl, context.relations), ...(absence !== undefined ? { absence } : {}) });
     }
     // The third: the join column is the def's declared key. A table that declares

@@ -29,6 +29,15 @@ const personSession = (): InteractionSession => buildDashboard(DEF).createSessio
 
 const detail = (res: Record<string, unknown>): string => String((res['gap'] as { detail?: unknown } | undefined)?.detail ?? res['detail']);
 
+/** A column of a table, in the table's order, or the sentence that says it is not there. */
+async function column(s: InteractionSession, table: string, name: string): Promise<unknown> {
+  const rows = await s.viewQuery({ table, columns: [name], limit: 10 });
+  return rows.ok ? rows.rows.map((row) => row[name]) : rows.rejected;
+}
+
+/** A calculated column as an assistant asks for it: its record names no table, and this dashboard has none called `data`. */
+const double = (name: string) => ({ builtin: 'formula', expression: 'cases * 2', name });
+
 type Call = (tool: string, args: Record<string, unknown>) => Promise<Record<string, unknown>>;
 
 const throughPort = (session: InteractionSession, as?: 'user' | 'system'): Call => {
@@ -93,10 +102,33 @@ describe.each(DOORS)('%s — an agent\'s door on a session opened for a person',
     expect(s.log.records).toEqual([]);
   });
 
+  it('says ok to a calculated column only when it is there: on the table the call reads, whether or not it names one', async () => {
+    const s = personSession();
+    const call = await open(s);
+    expect(await call('viz.declare_analysis', { analysisId: 'mine', def: double('twice') })).toMatchObject({ ok: true });
+    expect(await column(s, 'cells', 'twice')).toEqual([2, 4]);
+    expect(await call('viz.declare_analysis', { analysisId: 'theirs', def: double('twice'), table: 'other' })).toMatchObject({ ok: true });
+    expect(await column(s, 'other', 'twice')).toEqual([10]);
+    // a name the source has: nothing could land, so the answer is no, and no step stands for it
+    const refused = await call('viz.declare_analysis', { analysisId: 'over', def: double('region') });
+    expect(refused).toMatchObject({ ok: false });
+    expect(detail(refused)).toContain('over the declared source column "region" of table "cells"');
+    expect(s.log.records).toHaveLength(2);
+  });
+
   it('acts for another principal only when the host states it on the port', async () => {
     const s = buildDashboard(DEF).createSession();
     const call = await open(s, 'user');
     expect(await call('viz.declare_analysis', { analysisId: 'hosted', def: { builtin: 'keyedColumn', table: 'cells', name: 'mine', values: [['a', 9]] } })).toMatchObject({ ok: true });
     expect((s.log.records.at(-1)!.cause as { requestedBy: string }).requestedBy).toBe('user');
   });
+});
+
+it('a calculated column held for a person\'s yes lands on the table the call read', async () => {
+  const s = personSession();
+  const held = await vizAsTools(s).prepare('viz.declare_analysis', { analysisId: 'mine', def: double('twice') }, { toolCallId: 'call-1' });
+  if (held.status !== 'ready') throw new Error(`expected a held call, got ${JSON.stringify(held)}`);
+  expect(s.log.records).toEqual([]);
+  expect(await held.land({ approval: { by: 'user' } })).toMatchObject({ ok: true });
+  expect(await column(s, 'cells', 'twice')).toEqual([2, 4]);
 });

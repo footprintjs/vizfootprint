@@ -27,7 +27,7 @@ import { nextId } from '../changes/id.js';
 import { effectiveColumnsOf, relatedColumnsOf } from '../read/columns.js';
 import { relatedSelectionCommitIds } from '../read/selections.js';
 import { resolveAnalysisInput, resolveRelatedRows } from './rows.js';
-import { gapCodeFor } from './context.js';
+import { analysisOver, gapCodeFor } from './context.js';
 import { writeColumns } from './columns.js';
 import { nothingLands } from './landing.js';
 import { writeTable, writeFilledTable, aggregateOf } from './tables.js';
@@ -64,13 +64,15 @@ export async function performGated(session: LiveSession,
   agentCall: AgentCallIdentity | undefined,
   approved: Approved | undefined,
   publication: PublicationScope,
-  analysis: RegisteredAnalysis | undefined,
+  declared: RegisteredAnalysis | undefined,
   gate: ActGate,
   releases: (() => void)[],
 ): Promise<AnalysisCommit> {
-  if (!analysis) throw unknownAnalysis(id);
+  if (!declared) throw unknownAnalysis(id);
 
   const table = opts.table ?? session.defaultTable;
+  // the same record; where it names no table, it keeps the absence vocabulary of the rows it is about to read
+  const analysis = analysisOver(session, declared, table);
   /** Nothing happened, and here is the sentence — the shape every refusal below answers with. */
   const refused = (gap: GapRow): AnalysisCommit => ({
     analysisId: id,
@@ -229,7 +231,7 @@ export async function performGated(session: LiveSession,
           : [];
   // MAY NOTHING IT COMPUTED LAND (`./landing.ts`)? Asked here, where the engine can still be asked, and answered below, once
   // everything that could refuse the act before it has spoken. A test that reported its result left that behind: it stays an act
-  const asked = hypothesis === undefined ? nothingLands(session, { analysisId: id, analysis, output, snapshot: run.snapshot, takenAsAgent: gate.agent, cuts: aggregate !== undefined, fills }) : [];
+  const asked = hypothesis === undefined ? nothingLands(session, { analysisId: id, analysis, output, snapshot: run.snapshot, reads: table, takenAsAgent: gate.agent, cuts: aggregate !== undefined, fills }) : [];
   const barred = asked instanceof Promise ? await asked : asked;
   // an approval's position is judged again here, with nothing awaited before the commit and before the budget is
   // spent: the reads and the run above may have let another act land (`positionGuard` says the same of every door)

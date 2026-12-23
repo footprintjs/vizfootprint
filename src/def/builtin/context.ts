@@ -1,5 +1,5 @@
 import type { RelationEdge, AbsenceDecl } from '../types.js';
-import { nameRecord, setCell } from '../../data/rowRecord.js';
+import { cellOf, nameRecord, setCell } from '../../data/rowRecord.js';
 
 /**
  * What the DASHBOARD knows that a record does not say — everything a builtin
@@ -36,9 +36,15 @@ export interface BuiltinAnalysisContext {
    */
   readonly keys?: Readonly<Record<string, string>>;
   /**
-   * The table a record that names none is about, on a dashboard that declares no
-   * table `data` ({@link unnamedTable}): the one its act reads. Absent where `data`
-   * is declared, and for a caller with no dashboard: the default is then `data`.
+   * The table whose rows an act reads: a derived column or an aggregate whose record
+   * names no table keeps that one's absence vocabulary ({@link absenceRead}). Absent
+   * where no act is running.
+   */
+  readonly reads?: string;
+  /**
+   * The table a record that an ACT brings is given where it names none
+   * ({@link unnamedTable}). Absent for every other record: what the definition declares,
+   * the host registers or a log carries is taken as it is written.
    */
   readonly table?: string;
 }
@@ -61,27 +67,47 @@ export interface BuiltinAnalysisContext {
  * absenceByTable({ cells: { absence: { field: 'report_state', states: ['present', 'unknown'] } }, pop: {} });
  * // { cells: { field: 'report_state', states: [...] } }
  * ```
+ *
+ * A map with no prototype (`nameRecord`), so a table of any name is a key.
  */
 export function absenceByTable(data: Readonly<Record<string, { readonly absence?: AbsenceDecl | readonly AbsenceDecl[] }>>): Record<string, AbsenceDecl | readonly AbsenceDecl[]> {
-  const out: Record<string, AbsenceDecl | readonly AbsenceDecl[]> = {};
+  const out = nameRecord<AbsenceDecl | readonly AbsenceDecl[]>();
   for (const [table, decl] of Object.entries(data)) {
-    if (decl.absence !== undefined) out[table] = decl.absence;
+    if (decl.absence !== undefined) setCell(out, table, decl.absence);
   }
   return out;
 }
 
-/** The table a formula, a clustering, a derived column and an aggregate are about when their record names none. */
+/** The table a formula, a clustering and a derived column are written into when their record names none. */
 const DEFAULT_TABLE = 'data';
 
+/** One table's declared absence vocabulary, or nothing where it declares none. */
+export function absenceOf({ absence = {} }: BuiltinAnalysisContext, table: string): AbsenceDecl | readonly AbsenceDecl[] | undefined {
+  return cellOf(absence, table) as AbsenceDecl | readonly AbsenceDecl[] | undefined;
+}
+
 /**
- * The table a record that names none is about — the context field
- * {@link BuiltinAnalysisContext.table} wants, from the tables the dashboard declares
- * and the table the act reads.
+ * The absence vocabulary a derived column or an aggregate keeps: that of the table its
+ * record names, else of the table the act reads.
  *
- * Nothing makes a dashboard call a table `data`. On one that does not, the default
- * named a table nobody declared: a formula ran and its column landed nowhere, and an
- * aggregate looked up the absence vocabulary of no table and counted the cells its
- * own table calls absent.
+ * WHY the act is asked: a record that names no table was taken to be about a table
+ * `data`, also where its rows came from another. Its vocabulary was then of a table the
+ * rows are not from, or of none, and a cell that says "not reported" was counted as a
+ * number.
+ */
+export function absenceRead(decl: { readonly table?: string }, context: BuiltinAnalysisContext): AbsenceDecl | readonly AbsenceDecl[] | undefined {
+  return absenceOf(context, decl.table ?? context.reads ?? DEFAULT_TABLE);
+}
+
+/**
+ * The table a record that an act brings is given where it names none — the context field
+ * {@link BuiltinAnalysisContext.table} wants, from the tables the dashboard declares and
+ * the table the act reads.
+ *
+ * The column of such a record is for the table `data`, and nothing makes a dashboard call
+ * a table that. Where there is none the column would land nowhere, and the act that brings
+ * the record says which table it is about: the one it reads. Where `data` is declared
+ * nothing is given, and the record stays as it was written.
  *
  * ```ts
  * unnamedTable(['data', 'stops'], 'stops'); // {}

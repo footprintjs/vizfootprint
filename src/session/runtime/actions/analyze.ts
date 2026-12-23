@@ -8,7 +8,7 @@ import { takeVouch } from '../../names/hostDoor.js';
 import type { DispatchAction, DispatchResult } from '../../types.js';
 import type { LiveSession } from '../state.js';
 import { reject } from '../changes/refusal.js';
-import { builtinContext } from '../analysis/context.js';
+import { broughtContext } from '../analysis/context.js';
 import { declareWith } from '../analysis/declare.js';
 
 export async function doAnalyze(session: LiveSession,
@@ -31,7 +31,7 @@ export async function doAnalyze(session: LiveSession,
   let built: RegisteredAnalysis | undefined;
   if (def !== undefined) {
     try {
-      built = registerAnalysisSlot(analysisId, def, builtinContext(session, table));
+      built = registerAnalysisSlot(analysisId, def, broughtContext(session, table));
     } catch (error) {
       return reject(session, 'analyze', intent, session.gapLedger.file('guard-failed', 'analyze', `analysis "${analysisId}" could not be declared: ${messageOf(error)}`, analysisId), as);
     }
