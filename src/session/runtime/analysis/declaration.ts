@@ -1,7 +1,8 @@
-import type { BuiltinAnalysisDecl } from '../../../def/builtinAnalyses.js';
 import type { RegisteredAnalysis } from '../../../def/types.js';
 import { recordById } from '../../../log/log.js';
+import { escapeQuote } from '../../../name/quote.js';
 import type { Taking } from '../../names/decide.js';
+import { fixedTableOf } from '../../names/rule.js';
 import { analysisActOf } from '../../namespaces.js';
 import { stampCause } from '../../stampCause.js';
 import type { DeclareAnalysisOptions } from '../../types.js';
@@ -24,24 +25,25 @@ export function adoptDeclaration(session: LiveSession, id: string, module: Regis
 }
 
 /** Is `module` the declaration already in force under `id` — the same record, brought again? */
-export function sameDeclaration(session: LiveSession, id: string, module: Pick<RegisteredAnalysis, 'record'>): boolean {
+export function sameDeclaration(session: LiveSession, id: string, module: RegisteredAnalysis): boolean {
   const inForce = session.analysis(id)?.record;
   return inForce !== undefined && JSON.stringify(inForce) === JSON.stringify(module.record);
 }
 
 /**
- * The record a step ran, for an act that performs that step AGAIN on another path
- * (`../navigation/applyRecipe.ts`) — or nothing where the act need not bring it: it is
- * the one in force under `id`, or the step's commit carries none (a module cannot ride).
+ * Why the step `commitId` is not run again under `id`, or nothing.
  *
- * An id says which analysis, not which record: the same id may be declared again, with
- * another formula or for another table, and what runs under it is the last of them. The
- * step's own commit holds the record it ran, so the act brings that one, and is judged
- * like any act that brings a record.
+ * An id says which analysis, not which record: a step that is run again on another path
+ * (`../navigation/applyRecipe.ts`) runs what is declared under its id NOW, over the table
+ * the step read. Where that is a later record for another table (`fixedTableOf`), its
+ * values would be made of one table's rows and land beside the other's.
  */
-export function recordOfStep(session: LiveSession, id: string, commitId: string): BuiltinAnalysisDecl | undefined {
-  const record = analysisActOf(recordById(session.log, commitId)!.value)?.def;
-  return record === undefined || sameDeclaration(session, id, { record }) ? undefined : record;
+export function declaredForAnotherTable(session: LiveSession, id: string, commitId: string): string | undefined {
+  const ran = analysisActOf(recordById(session.log, commitId)!.value)?.def;
+  const now = session.analysis(id)?.record;
+  if (ran === undefined || now === undefined || fixedTableOf(ran) === fixedTableOf(now)) return undefined;
+  const on = (table: string | undefined): string => (table === undefined ? 'no table of its own' : `table ${escapeQuote(table)}`);
+  return `analysis ${escapeQuote(id)} was declared again since, for ${on(fixedTableOf(now))}; this step ran it for ${on(fixedTableOf(ran))}, so to run it now would not repeat the step — declare what the step ran again on this path, under another id to keep both`;
 }
 
 /**

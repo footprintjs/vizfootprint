@@ -51,7 +51,7 @@ Bringing a commit over to another lane, or undoing one, is expressed as a RECIPE
 planBringOver(records, 'c4', 'c9'); // { ok: true, recipe, conflicts: ['c7'] } — executable, and honest about c7
 ```
 
-An analysis is run again on the receiving lane; its numbers are never copied. It reads the table its step read. The commit names that table, and the recipe carries it: `{ apply: 'analysis', analysisId: 'cut', table: 'legs' }`. It runs the record its step ran, which the session reads off the commit: the same id may have been declared again since, with another formula or for another table. That record is in force under the id from the commit on, and a step that is refused leaves in force what was. Who may choose a table, or declare under an id, is the session's rule, and it judges this act as any other.
+An analysis is run again on the receiving lane; its numbers are never copied. It reads the table its step read. The commit names that table, and the recipe carries it: `{ apply: 'analysis', analysisId: 'cut', table: 'legs' }`. It runs what is declared under the id now. Where the id was declared again since, that is the later record, and not the one the step ran; where the later record is for another table, the step is refused, because its values would land beside rows they were not made of. Who may choose a table is the session's rule, and it judges this act as any other.
 
 ## Law 5 — a reader never claims more than the log holds
 

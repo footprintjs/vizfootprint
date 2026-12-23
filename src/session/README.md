@@ -2611,10 +2611,7 @@ act, no commit and no declarer, live or after a replay.
 **An act no agent made is performed as it always was.** A declaration it
 brings is registered at once, before the act runs, where every other act can
 see it, and stays registered however the act ends — refused, thrown or
-aborted. One exception: the record of a step carried from another path
-(`bringOver`, `adoptPath`). Nobody declares it here, so it takes force with its
-commit, and a carry that is refused leaves in force what was. Nothing holds an
-id or a name for an act no agent made, and nothing refuses, delays or
+aborted. Nothing holds an id or a name for it, and nothing refuses, delays or
 changes it by name: two overlapping runs of one analysis, or two analyses
 landing one column at once, are judged only by the position each read (the
 first to commit lands; the other is refused as moved, as every act is — see
