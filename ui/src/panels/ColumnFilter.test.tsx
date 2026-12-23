@@ -164,6 +164,21 @@ describe('one act per press', () => {
     expect(screen.getByRole('status').textContent).toBe('');
   });
 
+  it('a door that rejects, or throws: not known whether the condition landed, said in the status line, and the error goes to the host', async () => {
+    const reported: unknown[] = [];
+    vi.stubGlobal('reportError', (error: unknown) => reported.push(error));
+    const lost = new Error('the server went away');
+    const onEmit = vi.fn().mockRejectedValueOnce(lost).mockImplementationOnce(() => { throw 'closed'; });
+    render(<ColumnFilter columns={COLUMNS} onEmit={onEmit} />);
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '5' } });
+    await press();
+    expect(screen.getByRole('status').textContent).toBe('the session did not answer: the server went away — it is not known whether this was recorded, so check before trying again');
+    await press();
+    expect(screen.getByRole('status').textContent).toBe('the session did not answer: closed — it is not known whether this was recorded, so check before trying again');
+    expect(reported).toEqual([lost, 'closed']);
+    vi.unstubAllGlobals();
+  });
+
   it('the session’s own refusal is said', async () => {
     render(<ColumnFilter columns={COLUMNS} onEmit={async () => ({ ok: false, sentence: 'no declared view "x"' })} />);
     fireEvent.change(screen.getByRole('textbox', { name: 'value for Price (USD)' }), { target: { value: '3' } });

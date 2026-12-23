@@ -34,6 +34,7 @@ export class PublicationScope {
 
   get hasRecords(): boolean { return this.#records.length > 0; }
   get lastRecord(): CommitRecord | undefined { return this.#records.at(-1); }
+  get recordIds(): readonly string[] { return this.#records.map((record) => record.id); }
 
   commit(input: CommitInput, afterPublication?: (landed: Landed) => void): Landed {
     if (this.#closed) throw new Error('vizfootprint: a closed publication scope cannot land another record');

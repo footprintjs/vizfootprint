@@ -283,6 +283,15 @@ describe('CompareModal', () => {
     expect(container.querySelector('[data-side="a"]')?.textContent).toContain('axes');
   });
 
+  it('a compare that rejects is said in the modal, as a read: nothing is left "comparing…", and nothing is in doubt', async () => {
+    const onCompare = vi.fn().mockRejectedValueOnce(new Error('the server went away')).mockRejectedValueOnce('gone');
+    const { container } = render(<CompareModal open onClose={() => {}} paths={TWO_PATHS} onCompare={onCompare} />);
+    await act(async () => {});
+    expect(container.querySelector('.vzf-gap-detail')?.textContent).toBe('the comparison could not be read: the server went away');
+    await act(async () => void fireEvent.change(container.querySelector('[data-vzf="compare-a"]')!, { target: { value: 'main' } }));
+    expect(container.querySelector('.vzf-gap-detail')?.textContent).toBe('the comparison could not be read: gone');
+  });
+
   it('an empty diff is the honest "identical since #ancestor"', async () => {
     const onCompare = vi.fn(async (): Promise<CompareView> => ({ ...DIFF_OK, changed: [], onlyA: [], onlyB: [] }));
     const { container } = render(<CompareModal open onClose={() => {}} paths={TWO_PATHS} onCompare={onCompare} />);

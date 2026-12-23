@@ -83,7 +83,7 @@ describe('the saved-picture doors over a poll source', () => {
     }) as unknown as typeof fetch;
     const view = createSessionView(pollingSource({ fetchImpl: impl }));
     await view.refresh();
-    expect(await view.applySaved('p1')).toEqual({ ok: false, sentence: 'the saved-selection door answered 503' });
+    expect(await view.applySaved('p1')).toEqual({ ok: false, status: 'unknown', sentence: 'the saved-selection door answered 503 — it is not known whether this was recorded, so check before trying again' });
     view.dispose();
   });
 
@@ -99,9 +99,9 @@ describe('the saved-picture doors over a poll source', () => {
     view.dispose();
   });
 
-  it('a door that cannot be REACHED at all says so too — a throw is not a refusal with no words', async () => {
-    // The 503 above is the door answering. This is the door not being there:
-    // the network itself throws, so there is no status to quote. A fabricated
+  it('a door that does not ANSWER at all says so too — a throw is not a refusal with no words', async () => {
+    // The 503 above is a status without an answer. Here the network itself throws,
+    // before the request or after it, so there is no status to quote. A fabricated
     // "refused" would be worse than either, because it would name a decision
     // nobody made.
     const impl = vi.fn(async (_url: string, init?: RequestInit) => {
@@ -110,8 +110,9 @@ describe('the saved-picture doors over a poll source', () => {
     }) as unknown as typeof fetch;
     const view = createSessionView(pollingSource({ fetchImpl: impl }));
     await view.refresh();
-    expect(await view.applySaved('p1')).toEqual({ ok: false, sentence: 'could not reach the saved-selection door' });
-    expect(await view.saveSelection('coastal')).toEqual({ ok: false, sentence: 'could not reach the saved-selection door' });
+    const unheard = { ok: false, status: 'unknown', sentence: 'the saved-selection door did not answer — it is not known whether this was recorded, so check before trying again' };
+    expect(await view.applySaved('p1')).toEqual(unheard);
+    expect(await view.saveSelection('coastal')).toEqual(unheard);
     view.dispose();
   });
 

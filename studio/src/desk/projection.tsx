@@ -39,6 +39,7 @@ import {
 import { layerAddress } from 'vizfootprint/def';
 import { ProseLines, type ProseAnchors } from './prose.js';
 import type { DeskProjection } from './types.js';
+import { unconfirmed } from './unconfirmed.js';
 
 /** The two acts the desk's own chrome owns and a cell may ask for. */
 export interface DeskActs {
@@ -135,13 +136,13 @@ export function useDeskProjection(input: {
         if (!r.ok) return setNotice(r.sentence);
         setNotice(r.refused.length === 0 ? null : `"${r.name}" came back without ${r.refused.map((c) => `${label(c.viewId)} (${c.rejected})`).join('; ')}`);
       })
-      .catch((e: unknown) => setNotice(`the picture was not applied: ${e instanceof Error ? e.message : String(e)}`));
+      .catch((e: unknown) => setNotice(unconfirmed('the picture may not have been applied', e)));
   };
   const savePicture = (name: string, what?: { readonly viewId: string }): void => {
     void view
       .saveSelection(name, what ?? { live: 'all' })
       .then((r) => setNotice(r.ok ? null : r.sentence))
-      .catch((e: unknown) => setNotice(`the picture was not saved: ${e instanceof Error ? e.message : String(e)}`));
+      .catch((e: unknown) => setNotice(unconfirmed('the picture may not have been saved', e)));
   };
 
   const anchors: ProseAnchors = { describeCommit, onSeek: view.seek, onBookmark: seekBookmark, onSaved: applyPicture };

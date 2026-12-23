@@ -181,6 +181,45 @@ describe('escaped provider failures and replay finalization', () => {
     expect(s.gaps()).toMatchObject([{ code: 'effect-failed', op: 'replay' }]);
   });
 
+  it.each([false, true])('an adopted step that lands and then throws is reported as landed, and the run goes on from it (approved: %s)', async (approved) => {
+    const s = fresh();
+    const debug = s as TestSession;
+    await s.dispatch(pick);
+    const root = s.head!;
+    await s.dispatch({ ...pick, value: 'Party' });
+    await s.dispatch({ verb: 'annotate', target: 'scatter', note: 'after it', cause });
+    s.newPathAt(root, 'mine');
+    const land = debug.landed.bind(s);
+    vi.spyOn(debug, 'landed').mockImplementationOnce((record) => { land(record); throw new Error('post-land failure'); });
+    const adopted = await s.adoptPath('main', approved ? { approval: { by: 'user', asOf: (await s.overview()).asOf } } : {});
+    const [pickAgain, noteAgain] = s.log.records.slice(-2).map((r) => r.id);
+    expect(adopted).toMatchObject({ ok: true, applied: 2, skipped: 0, steps: [{ applied: true, landedAs: pickAgain }, { applied: true, landedAs: noteAgain }] });
+    expect(adopted.ok && adopted.steps.some((step) => 'skippedReason' in step)).toBe(false);
+    expect(s.log.records).toHaveLength(5);
+    // the throw is still on the record, once, on the commit that landed
+    expect(s.gaps()).toEqual([expect.objectContaining({ code: 'effect-failed', target: pickAgain })]);
+  });
+
+  it('an adopted step that throws the very error an earlier step threw after landing is not reported as landed', async () => {
+    const s = fresh();
+    const debug = s as TestSession;
+    await s.dispatch(pick);
+    const root = s.head!;
+    await s.dispatch({ ...pick, value: 'Party' });
+    await s.dispatch({ verb: 'annotate', target: 'scatter', note: 'after it', cause });
+    s.newPathAt(root, 'mine');
+    const reused = new Error('the source is closed');
+    const land = debug.landed.bind(s);
+    vi.spyOn(debug, 'landed').mockImplementationOnce((record) => {
+      land(record);
+      s.log.stampData = () => { throw reused; }; // from here on every act is refused before it lands
+      throw reused;
+    });
+    const adopted = await s.adoptPath('main');
+    expect(adopted).toMatchObject({ applied: 1, skipped: 1, steps: [{ applied: true }, { applied: false, skippedReason: 'replaying this step threw: the source is closed' }] });
+    expect(s.log.records).toHaveLength(4);
+  });
+
   it('a reentrant listener action survives replay cleanup instead of being rewound after publication', async () => {
     const source = fresh();
     await source.dispatch(pick);

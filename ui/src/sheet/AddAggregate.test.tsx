@@ -152,7 +152,7 @@ describe('AddAggregate — the door beside the grid, one level out', () => {
       />,
     );
     cut(container, 'by_region', 'region', { as: 'total', op: 'sum', of: 'cases' });
-    await waitFor(() => expect(said(container)).toBe('the session did not answer: the socket closed'));
+    await waitFor(() => expect(said(container)).toBe('the session did not answer: the socket closed — it is not known whether this was recorded, so check before trying again'));
   });
 
   it('says so even when what was thrown was not an Error', async () => {
@@ -166,7 +166,7 @@ describe('AddAggregate — the door beside the grid, one level out', () => {
       />,
     );
     cut(container, 'by_region', 'region', { as: 'total', op: 'sum', of: 'cases' });
-    await waitFor(() => expect(said(container)).toBe('the session did not answer: the socket closed'));
+    await waitFor(() => expect(said(container)).toBe('the session did not answer: the socket closed — it is not known whether this was recorded, so check before trying again'));
   });
 
   it('an act in flight cannot be sent twice, and the button says it is working', async () => {

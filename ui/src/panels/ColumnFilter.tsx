@@ -46,6 +46,7 @@ import type { JSX, FormEvent } from 'react';
 import type { ChartEmission } from 'vizfootprint/selection';
 import type { WordsOptions } from 'vizfootprint/session';
 import type { ColumnView, SelectionView } from '../adapter/types.js';
+import { heardWrite } from '../primitives/unknownWrite.js';
 import { commitWords } from './format.js';
 import { conditionColumnName, conditionEmission, conditionsFor, conditionWords, type ConditionOperator } from './columnCondition.js';
 
@@ -165,7 +166,7 @@ export function ColumnFilter({ columns, onEmit, selection, labels, onClear, labe
       return;
     }
     setSaid('');
-    void Promise.resolve(onEmit?.(answer.emission)).then((outcome) => {
+    void heardWrite(() => onEmit?.(answer.emission)).then((outcome) => {
       if (outcome !== undefined && !outcome.ok) setSaid(outcome.sentence);
     });
   };

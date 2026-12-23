@@ -68,9 +68,12 @@ export function CompareModal(props: CompareModalProps): JSX.Element | null {
   useEffect(() => {
     if (!open || a === '' || b === '') return;
     let cancelled = false;
-    void onCompare(a, b).then((v) => {
+    const show = (v: CompareView): void => {
       if (!cancelled) setResult(v);
-    });
+    };
+    void onCompare(a, b).then(show, (error: unknown) =>
+      show({ ok: false, reason: `the comparison could not be read: ${error instanceof Error ? error.message : String(error)}` }),
+    );
     return () => {
       cancelled = true;
     };

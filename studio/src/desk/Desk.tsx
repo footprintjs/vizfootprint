@@ -47,6 +47,7 @@ import { SilencesPanel } from './panels/SilencesPanel.js';
 import { StoryPanel, useStoryPost } from './panels/StoryPanel.js';
 import { deskTokenStyle, T } from './tokens.js';
 import type { DeskProps } from './types.js';
+import { unconfirmed } from './unconfirmed.js';
 
 /** The editor tab is the desk's own and is always last — a host's tabs come first, as its menu items come after. */
 const EDIT_TAB = 'edit';
@@ -194,7 +195,7 @@ function DeskBody(props: DeskProps): ReactNode {
         notes.clear(); // the unsaved notes were opened against a log that no longer exists
         return view.refresh(); // show the empty log now, not at the next poll
       })
-      .catch((e: unknown) => desk.say(`the reset did not run: ${e instanceof Error ? e.message : String(e)}`));
+      .catch((e: unknown) => desk.say(unconfirmed('the reset may not have run', e)));
   };
 
   // ── what is in force: the live clauses, and the cleared ones an edge keeps ──
@@ -219,7 +220,7 @@ function DeskBody(props: DeskProps): ReactNode {
   const post = useStoryPost(state, story ?? {});
   const ownReports: CockpitReport[] = [
     ...(props.silences === undefined ? [] : [{ id: 'silences', title: 'The silences', icon: '🔇', badge: props.silences.groups.reduce((n, s) => n + s.total, 0), content: <SilencesPanel silences={props.silences} /> }]),
-    ...(props.proposals === undefined ? [] : [{ id: 'proposals', title: 'Agent proposals', icon: '⚖️', badge: props.proposals.rows.length, content: <ProposalsPanel proposals={props.proposals} readOnly={readOnly} onDone={() => void view.refresh()} /> }]),
+    ...(props.proposals === undefined ? [] : [{ id: 'proposals', title: 'Agent proposals', icon: '⚖️', badge: props.proposals.rows.length, content: <ProposalsPanel proposals={props.proposals} readOnly={readOnly} onDone={() => void view.refresh()} onFail={(e) => desk.say(unconfirmed('the charts may not have been proposed', e))} /> }]),
     { id: 'commits', title: 'Commit log', icon: '🧾', badge: state.commits.length, content: <CommitLog commits={state.commits} onSeek={view.seek} /> },
     { id: 'branches', title: 'Paths', icon: '⎇', badge: state.paths.list.length, content: <PathsPanel state={state} view={view} readOnly={readOnly} /> },
     { id: 'saved', title: 'Saved selections', icon: '💾', badge: state.saved.length, content: <SavedSelections saved={state.saved} selections={state.selections} labels={labels} readOnly={readOnly} onApply={desk.applyPicture} /> },

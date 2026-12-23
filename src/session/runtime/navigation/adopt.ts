@@ -3,6 +3,7 @@ import type { AgentCallIdentity, StatedApproval } from '../../../log/index.js';
 import { parseAgentCall } from '../../../log/agentCall.js';
 import { readApproved } from '../../approvedAct.js';
 import { messageOf } from '../../gapLedger.js';
+import { landedBefore } from '../../landedThrow.js';
 import { movedWhileRunning, offerStampOf } from '../../offers.js';
 import { stepsSinceAncestor } from '../../branchPath.js';
 import { CHART_VIEW_PREFIX, planBringOver } from '../../../branches/index.js';
@@ -85,18 +86,24 @@ export async function adoptPath(session: LiveSession, name: string, opts: { as?:
     // report it produced was a LIE: the step's commit had already landed, and
     // the run reported it `applied: false`. Adapter notification is outbound
     // now (see `notifyAdapter`), so a throwing renderer leaves an applied
-    // step and an `effect-failed` gap — which is what actually happened.
-    let landed: BringOverResult;
+    // step and an `effect-failed` gap — which is what actually happened. A step
+    // that lands and then throws is the same case: applied, with its gap filed.
+    let landed: BringOverResult | { readonly ok: true; readonly commit: { readonly id: string } };
+    const filedBefore = session.gapLedger.size;
     try {
       landed = await executePlan(session, plan, { replayedFrom: step.id }, 'adoptPath', opts.as, {
         ...opts,
         ...(approved !== undefined ? { approval: { ...approved.approval, ...(expected !== undefined ? { asOf: expected } : {}) } } : {}),
       });
     } catch (error) {
-      const detail = `replaying this step threw: ${messageOf(error)}`; // ONE spelling of "what did it say" — see messageOf
-      session.gapLedger.file('guard-failed', 'adoptPath', detail, step.id);
-      report.push({ commitId: step.id, applied: false, conflicts: plan.conflicts, skippedReason: detail });
-      continue;
+      const id = landedBefore(session.gapLedger.rows().slice(filedBefore), error).at(-1);
+      if (id === undefined) {
+        const detail = `replaying this step threw: ${messageOf(error)}`; // ONE spelling of "what did it say" — see messageOf
+        session.gapLedger.file('guard-failed', 'adoptPath', detail, step.id);
+        report.push({ commitId: step.id, applied: false, conflicts: plan.conflicts, skippedReason: detail });
+        continue;
+      }
+      landed = { ok: true, commit: { id } };
     }
     if (!landed.ok) {
       report.push({ commitId: step.id, applied: false, conflicts: plan.conflicts, skippedReason: landed.gap.detail });

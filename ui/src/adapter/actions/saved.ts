@@ -1,4 +1,5 @@
 import type { SessionView } from '../session/contract.js';
+import type { RefusedOutcome } from '../session/outcomes.js';
 import type { ActionContext } from './context.js';
 
 /**
@@ -17,15 +18,17 @@ import type { ActionContext } from './context.js';
 interface SavedAnswer {
   readonly ok?: boolean;
   readonly rejected?: string;
+  readonly status?: 'unknown';
   readonly name?: string;
   readonly applied?: readonly unknown[];
   readonly cleared?: readonly unknown[];
   readonly refused?: readonly { readonly viewId: string; readonly rejected: string }[];
 }
 
-/** The sentence a refused saved-picture door gave. A refusal with no words is reported AS one — never dressed up as an explanation the session did not give. */
-function refusalOf(r: SavedAnswer, door: string): string {
-  return typeof r.rejected === 'string' && r.rejected.length > 0 ? r.rejected : `the ${door} was refused and the session gave no reason`;
+/** What a saved-picture door that did not say yes gave. A refusal with no words is reported AS one — never dressed up as an explanation the session did not give. */
+function refusalOf({ rejected, status }: SavedAnswer, door: string): RefusedOutcome {
+  const sentence = typeof rejected === 'string' && rejected.length > 0 ? rejected : `the ${door} was refused and the session gave no reason`;
+  return { ok: false, sentence, ...(status === 'unknown' && { status }) };
 }
 
 /** A picture the state does not hold: forgotten, or on a dashboard this cockpit has moved off. */
@@ -44,7 +47,7 @@ export function savedActions(context: ActionContext): SavedActions {
       if (trimmed.length === 0) return { ok: false, sentence: 'a saved selection needs a name' };
       const r: SavedAnswer = source.kind === 'session' ? source.session.saveSelection(trimmed, what, as) : ((await postSaved({ action: 'save', name: trimmed, source: what })) as SavedAnswer);
       await afterAction();
-      return r.ok === true ? { ok: true } : { ok: false, sentence: refusalOf(r, 'save') };
+      return r.ok === true ? { ok: true } : refusalOf(r, 'save');
     },
 
     async renameSaved(savedId, to) {
@@ -54,7 +57,7 @@ export function savedActions(context: ActionContext): SavedActions {
       if (next.length === 0) return { ok: false, sentence: 'a saved selection needs a name' };
       const r: SavedAnswer = source.kind === 'session' ? source.session.renameSaved(picture.name, next, as) : ((await postSaved({ action: 'rename', from: picture.name, to: next })) as SavedAnswer);
       await afterAction();
-      return r.ok === true ? { ok: true } : { ok: false, sentence: refusalOf(r, 'rename') };
+      return r.ok === true ? { ok: true } : refusalOf(r, 'rename');
     },
 
     async applySaved(savedId, opts = {}) {
@@ -67,7 +70,7 @@ export function savedActions(context: ActionContext): SavedActions {
           ? await Promise.resolve(source.session.applySaved(picture.name, cause(), { mode, as }))
           : ((await postSaved({ action: 'apply', name: picture.name, mode })) as SavedAnswer);
       await afterAction();
-      if (r.ok !== true) return { ok: false, sentence: refusalOf(r, 'apply') };
+      if (r.ok !== true) return refusalOf(r, 'apply');
       return { ok: true, name: r.name ?? picture.name, applied: (r.applied ?? []).length, cleared: (r.cleared ?? []).length, refused: r.refused ?? [] };
     },
   };

@@ -196,7 +196,7 @@ describe('the ☰ menu, its doors', () => {
     expect(onReset).not.toHaveBeenCalled();
   });
 
-  it('Start fresh runs the host’s door, and says so in the notice line when the door refuses', async () => {
+  it('Start fresh runs the host’s door, and says so in the notice line when the door throws: the log may be empty by then', async () => {
     const { view } = openLibrary();
     await view.refresh();
     vi.spyOn(window, 'confirm').mockReturnValue(true);
@@ -206,7 +206,7 @@ describe('the ☰ menu, its doors', () => {
 
     rerender(<Desk view={view} charts={twoCells} onReset={() => Promise.reject(new Error('the server said no'))} />);
     fireEvent.click(menu().get('reset')!);
-    expect(await screen.findByText(/the reset did not run: the server said no/)).toBeTruthy();
+    expect(await screen.findByText(/the reset may not have run: the server said no — it is not known whether this was recorded, so check before trying again/)).toBeTruthy();
   });
 
   it('the Text tool opens a note that is not committed until it is saved', async () => {
@@ -327,12 +327,12 @@ describe('the notice line', () => {
     await act(async () => {
       fireEvent.click(applyItem);
     });
-    expect(await screen.findByText(/the picture was not applied: the wire is down/)).toBeTruthy();
+    expect(await screen.findByText(/the picture may not have been applied: the wire is down — it is not known whether this was recorded, so check before trying again/)).toBeTruthy();
     const keepItem = menu().get('keep')!;
     await act(async () => {
       fireEvent.click(keepItem);
     });
-    expect(await screen.findByText(/the picture was not saved: not even an Error/)).toBeTruthy();
+    expect(await screen.findByText(/the picture may not have been saved: not even an Error — it is not known whether this was recorded, so check before trying again/)).toBeTruthy();
   });
 
   it('a picture that lands only half of itself says which half did not come', async () => {

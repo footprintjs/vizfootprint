@@ -18,6 +18,7 @@
  * and the last thing the session said.
  */
 import { useId, useState, type FormEvent, type JSX } from 'react';
+import { unansweredSentence } from '../primitives/unknownWrite.js';
 
 /** What landing an act answered with: it happened, or here is the session's own sentence. */
 export type AddColumnOutcome = { readonly ok: true } | { readonly ok: false; readonly sentence: string };
@@ -69,7 +70,7 @@ export function AddColumn({ columns, onAdd, readOnly = false, className }: AddCo
         setSaid({ refused: true, words: outcome.sentence });
       }
     } catch (error: unknown) {
-      setSaid({ refused: true, words: `the session did not answer: ${error instanceof Error ? error.message : String(error)}` });
+      setSaid({ refused: true, words: unansweredSentence(error) });
     } finally {
       setBusy(false);
     }

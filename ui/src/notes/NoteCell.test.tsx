@@ -4,7 +4,7 @@
  * picking a mention, refuses a link that resolves to nothing, saves as a
  * describe with refs, and can be taken off the dashboard.
  */
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { render, fireEvent, cleanup, waitFor, act } from '@testing-library/react';
 import { NoteCell, linkablesOf, mentionWorldOf, noteRecord, bracketSafe } from './index.js';
 import { mentionsToRefs } from 'vizfootprint/prose';
@@ -173,6 +173,63 @@ describe('NoteCell', () => {
     fireEvent.submit(container.querySelector('form')!);
     await waitFor(() => expect(container.querySelector('[role="alert"]')!.textContent).toBe('the words were saved; the title was not — no'));
     expect(container.querySelector('form')).not.toBeNull();
+  });
+
+  describe('a door that rejects: whether the words landed is not known, and the cell says so', () => {
+    const NOT_KNOWN = 'it is not known whether this was recorded, so check before trying again';
+    const lost = new Error('the server went away');
+    const reported: unknown[] = [];
+    beforeEach(() => {
+      reported.length = 0;
+      vi.stubGlobal('reportError', (error: unknown) => reported.push(error));
+    });
+    afterEach(() => vi.unstubAllGlobals());
+    const alert = (container: HTMLElement): string | null | undefined => container.querySelector('[role="alert"]')?.textContent;
+    const write = (container: HTMLElement, words: string, title: string): void => {
+      fireEvent.change(container.querySelector('textarea')!, { target: { value: words } });
+      fireEvent.change(container.querySelector('input.vzf-note-title-input')!, { target: { value: title } });
+    };
+    const submit = (container: HTMLElement) => act(async () => void fireEvent.submit(container.querySelector('form')!));
+
+    it('Save: the editor stays open with the words, can be used again, and the error goes to the host', async () => {
+      const onDescribe = vi.fn().mockRejectedValueOnce(lost).mockImplementationOnce(() => { throw 'closed'; }).mockResolvedValue({ ok: true });
+      const { container } = render(<NoteCell note={NOTE} world={world} linkables={linkables} onDescribe={onDescribe} />);
+      fireEvent.click(container.querySelector('[aria-label="edit note n1"]')!);
+      write(container, 'my careful words', 'Formal wear');
+      await submit(container);
+      expect(alert(container)).toBe(`the session did not answer: the server went away — ${NOT_KNOWN}`);
+      expect(container.querySelector('textarea')!.value).toBe('my careful words');
+      expect(container.querySelector('.vzf-note-save')!.textContent).toBe('Save');
+      await submit(container); // a door that throws at once, and not even an Error
+      expect(alert(container)).toBe(`the session did not answer: closed — ${NOT_KNOWN}`);
+      expect(reported).toEqual([lost, 'closed']);
+      await submit(container);
+      expect(container.querySelector('form')).toBeNull();
+    });
+
+    it.each<[string, () => Promise<NoteSaveOutcome>, string]>([
+      ['rejects', () => Promise.reject(lost), 'the session did not answer: the server went away'],
+      ['answers that nobody knows', async () => ({ ok: false, status: 'unknown', sentence: `the session answered 504 — ${NOT_KNOWN}` }), 'the session answered 504'],
+    ])('a title that %s, after the words landed: the words are said to be saved, the title is not said to be lost', async (_what, title, said) => {
+      const onDescribe = vi.fn((_id: string, slot: string) => (slot === 'title' ? title() : Promise.resolve({ ok: true as const })));
+      const { container } = render(<NoteCell note={NOTE} world={world} linkables={linkables} onDescribe={onDescribe} />);
+      fireEvent.click(container.querySelector('[aria-label="edit note n1"]')!);
+      write(container, 'my careful words', 'New title');
+      await submit(container);
+      expect(alert(container)).toBe(`the words were saved; the title may not have been — ${said} — ${NOT_KNOWN}`);
+      expect(container.querySelector('form')).not.toBeNull();
+    });
+
+    it('Remove: said while reading, the slots after it are not sent, and the button comes back', async () => {
+      const onDescribe = vi.fn().mockRejectedValue(lost);
+      const { container } = render(<NoteCell note={NOTE} world={world} linkables={linkables} onDescribe={onDescribe} />);
+      const button = container.querySelector('[aria-label="remove note n1"]') as HTMLButtonElement;
+      await act(async () => void fireEvent.click(button));
+      expect(alert(container)).toBe(`the session did not answer: the server went away — ${NOT_KNOWN}`);
+      expect(onDescribe).toHaveBeenCalledTimes(1);
+      expect(button.disabled).toBe(false);
+      expect(reported).toEqual([lost]);
+    });
   });
 
   it('one save at a time: a second submit while the first is on its way is not a second describe', async () => {

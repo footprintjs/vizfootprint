@@ -20,7 +20,8 @@ import type { LinkEdit, DescribeOutcome, ApplySavedOutcome } from './outcomes.js
  * (`../README.md`, law 3: a door that discards its own answer is a door
  * that has not been finished). `applySaved` is the single exception and the
  * type says why: an apply is honest PER CONDITION, so its true arm carries the
- * half that did not land.
+ * half that did not land. An answer that was lost on the way says so
+ * (`status: 'unknown'`): it is neither a landing nor a refusal.
  *
  * The doors that still answer `void` are the ones the session gives no answer
  * for, and each says so beside itself: `refresh` is a read, and `bookmark` and
