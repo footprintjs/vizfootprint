@@ -3,7 +3,7 @@ import { numberText } from '../primitives/amount.js';
 import type { RecordedAct } from './recordedAct.js';
 import { fieldName, rowWords, type FieldWording } from './fieldWording.js';
 import { recordWords } from './recordWords.js';
-import { columnLookWords, lookWords, viewLookWords } from './words.js';
+import { columnLookWords, lookWords, viewLookWords, walkWords } from './words.js';
 
 export interface StepCount { readonly current: number; readonly total: number }
 export interface StepCaption {
@@ -37,6 +37,7 @@ export function stepWords(act: RecordedAct, wording?: FieldWording): string {
     if (rows) return 'Selecting ' + rows;
     return recordWords('select', act.viewId, act.field, act.value, wording) ?? 'Changing the selection on ' + quote(fieldName(act.field, wording));
   }
+  if (act.verb === 'select' && 'seed' in act && act.seed !== null) return 'Asking for ' + walkWords(act.seed, act.walk);
   if (act.verb === 'reencode' && 'field' in act) return 'Changing ' + quote(act.channel) + ' to ' + quote(fieldName(act.field, wording));
   if (act.verb === 'select' && 'field' in act && 'values' in act) {
     if (act.values === null) return 'Clearing the selection on ' + quote(fieldName(act.field, wording));

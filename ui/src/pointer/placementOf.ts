@@ -25,6 +25,7 @@ import { madeOnPanel, type ConditionPanelLookup } from './conditionPlace.js';
 import type { Placement } from './types.js';
 import { lookWords, withArticle } from './words.js';
 import { changePlace, sortPlace } from './actPlaces/controls.js';
+import { walkPlace } from './actPlaces/walk.js';
 import { looksAtPlace } from './columnLook.js';
 
 import type { LookAct, RecordedAct } from './recordedAct.js';
@@ -74,6 +75,12 @@ export interface ViewOnScreen {
   readonly fieldControls?: readonly string[];
   /** Columns with a live sort control, excluding read-only or refused columns. */
   readonly sortableHeaders?: readonly string[];
+  /**
+   * Experimental. For the view of a network's edges: the view that draws the nodes they join, and the field its nodes
+   * are named by there. A walk is recorded on the edges and asked for on a node, so its place is where a `select` of
+   * that node would be pressed on that view. Absent = a walk has no place.
+   */
+  readonly nodes?: { readonly viewId: string; readonly field: string };
 }
 
 /** The host's lookup from a view id to the view on screen; `undefined` = no such view is drawn. */
@@ -205,7 +212,7 @@ function cellOf(act: CellAct, values: readonly [unknown, unknown], views: ViewLo
 function select(act: SelectAct, views: ViewLookup): PlacementAnswer {
   if ('clear' in act) return clearAllOf(act.clear);
   if ('fields' in act) return act.values === null ? clearOf(act.viewId) : cellOf(act, act.values, views);
-  if ('seed' in act) return act.seed === null ? clearOf(act.viewId) : noPlaceKnown('a walk from a node');
+  if ('seed' in act) return act.seed === null ? clearOf(act.viewId) : walkPlace(act, views, pick) ?? noPlaceKnown('a walk from a node');
   if ('values' in act) {
     if (act.values === null) return clearOf(act.viewId);
     if (act.exclude !== true && act.values.length > 1) {

@@ -5,7 +5,7 @@
  */
 import { questionWords } from '../contract/locate.js';
 import { quote } from 'vizfootprint/def';
-import type { ConditionOperator } from 'vizfootprint/session';
+import type { ConditionOperator, WalkAsk } from 'vizfootprint/session';
 import type { PlayStatus, PointerTarget } from './types.js';
 
 /** The target in words: `the x range 1 to 2 of "price"`, the name a control is given (`the step back button`, `the axis title of "price"`), or, for a control a host names nothing, its selector (`the control "#save"`). */
@@ -55,9 +55,26 @@ const COMPARISON_WORDS: Readonly<Record<ConditionOperator, string>> = {
   'one-of': 'one of',
 };
 
+/** A value in a sentence: a text quoted by the library's rule, anything else as written. */
+const valueWords = (value: unknown): string => (typeof value === 'string' ? quote(value) : String(value));
+
 /** The words a look at a mark shows beside the arrow: `pointing at "Party" on "category"`. */
 export function lookWords(field: string, value: unknown): string {
-  return `pointing at ${typeof value === 'string' ? quote(value) : String(value)} on ${quote(field)}`;
+  return `pointing at ${valueWords(value)} on ${quote(field)}`;
+}
+
+/** What a walk asks for, as the network chart's own titles say it, with the node named: `everything that leads to "bread"`. */
+export function walkWords(seed: unknown, walk: WalkAsk | undefined): string {
+  const node = valueWords(seed);
+  switch (walk?.derivation ?? 'ego') {
+    case 'ego': return `the neighbourhood of ${node}${walk?.hops === 2 ? ' two hops out' : ''}`;
+    case 'component': return `everything ${node} connects to`;
+    case 'upstream': return `everything that leads to ${node}`;
+    case 'downstream': return `everything ${node} leads to`;
+    case 'path': return `the path from ${node} to ${valueWords(walk!.to)}`;
+    // a walk of a later version: the words claim nothing about what it answers
+    default: return `a walk from ${node}`;
+  }
 }
 
 /** The words a look at a whole column shows beside the arrow: `pointing at the column "price"`. */

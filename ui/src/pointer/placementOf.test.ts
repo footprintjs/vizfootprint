@@ -13,6 +13,10 @@
  * `weight` on y, coloured by `team` with a legend a press acts on. `gone` is
  * not on screen.
  *
+ * For a walk: `ties` is the view of the edges between the nodes of `net`, and
+ * `roads` between the regions of `map`. `lost` names nodes on a view that is
+ * not on screen, and `wrong` a field that `net` does not show.
+ *
  * For a view's window: `plot` is a scatter that can draw a window on x and y
  * and shows none; `zoomed` is the same and shows one on both; `trend` is a
  * line (a window on x only) showing one on its run of days; `half` can draw
@@ -41,6 +45,10 @@ const VIEWS: Readonly<Record<string, ViewOnScreen>> = {
   grid: { locate: locatePort(), element: '#grid', shows: { x: 'shop', y: 'region' }, bands: ['x', 'y'] },
   map: { locate: locatePort(), element: '#map', shows: {}, categoryField: 'state' },
   net: { locate: locatePort(), element: '#net', shows: {}, rowField: 'name' },
+  ties: { locate: locatePort(), element: '#net', shows: {}, rowField: 'tie', nodes: { viewId: 'net', field: 'name' } },
+  roads: { locate: locatePort(), element: '#map', shows: {}, nodes: { viewId: 'map', field: 'state' } },
+  lost: { locate: locatePort(), element: '#net', shows: {}, nodes: { viewId: 'gone', field: 'name' } },
+  wrong: { locate: locatePort(), element: '#net', shows: {}, nodes: { viewId: 'net', field: 'title' } },
   dots: { locate: locatePort(), element: '#dots', shows: { x: 'price', y: 'weight' }, colorField: 'team' },
   plot: { locate: locatePort(), element: '#plot', shows: { x: 'price', y: 'weight' }, zooms: NUMBERS },
   zoomed: { locate: locatePort(), element: '#zoomed', shows: { x: 'price', y: 'weight' }, zooms: NUMBERS, window: { x: [10, 20], y: [1, 2] } },
@@ -57,6 +65,13 @@ const onChart = (view: string, question: LocateQuestion, gesture: 'press' | 'dra
 const press = (selector: string, name: string): PlacementAnswer => ({ placed: true, placement: { target: { on: 'element', selector, name }, gesture: 'press' } });
 const chip = (view: string): PlacementAnswer => press(`[data-vzf="selection-chips"] [data-view="${view}"] [data-vzf="selection-clear"]`, `the clear button for the selection on "${view}"`);
 const cell = (x: LocateValue | readonly [LocateValue, LocateValue], y: LocateValue | readonly [LocateValue, LocateValue], xField: string, yField: string): LocateQuestion => ({ kind: 'mark', mark: { by: 'cell', x, y, xField, yField } });
+/** The press on a node, as a pick of it on the view that draws it, with the words that say which walk. */
+const node = (view: string, id: string): PlacementAnswer => onChart(view, { kind: 'mark', mark: { by: 'row', id } }, 'press');
+const asks = (answer: PlacementAnswer, words: string): PlacementAnswer => {
+  if (!answer.placed) throw new Error('expected a place');
+  return { placed: true, placement: { ...answer.placement, words } };
+};
+const walk = (viewId: string, seed: unknown, asked?: object): DispatchAction => act({ verb: 'select', viewId, field: 'source', seed, ...(asked && { walk: asked }) });
 const none = (reason: NoPlacementReason, because: string): PlacementAnswer => ({ placed: false, reason, words: `No placement: ${because}.` });
 /** A window the chart's axis refuses to draw: no drag is offered, and the reason is the chart's own. */
 const refused = (view: string, channel: 'x' | 'y', why: string): PlacementAnswer => none('no-place-known', `view "${view}" draws no window on ${channel} between these bounds, because ${why}; it shows its whole range, so there is no place to drag`);
@@ -198,8 +213,24 @@ const CASES: readonly (readonly [string, RecordedAct, PlacementAnswer])[] = [
   ['a look at a row by a number', { look: { viewId: 'table', field: 'id', value: 7 } }, { placed: true, placement: { ...(onChart('table', { kind: 'mark', mark: { by: 'row', id: '7' } }, 'press') as { placement: object }).placement, gesture: 'point', words: 'pointing at 7 on "id"' } } as PlacementAnswer],
   ['a look on a view not on screen', { look: { viewId: 'gone', field: 'region', value: 'East' } }, none('unknown-view', 'no view "gone" is on screen')],
   ['a look at a row by a value no chart places', { look: { viewId: 'table', field: 'id', value: true } }, none('not-a-value', 'the value picked on "id" is not a number or a text, so no chart places it')],
+  // a walk: recorded on the edges, pressed on a node of the view that draws the nodes; a path on the node it goes to
+  ['a walk of one hop', walk('ties', 'n1'), asks(node('net', 'n1'), 'Ask for the neighbourhood of "n1".')],
+  ['a walk of two hops', walk('ties', 'n1', { derivation: 'ego', hops: 2 }), asks(node('net', 'n1'), 'Ask for the neighbourhood of "n1" two hops out.')],
+  ['a walk to all it is joined to', walk('ties', 'n1', { derivation: 'component' }), asks(node('net', 'n1'), 'Ask for everything "n1" connects to.')],
+  ['a walk to all that led to it, on a number key', walk('ties', 7, { derivation: 'upstream' }), asks(node('net', '7'), 'Ask for everything that leads to 7.')],
+  ['a walk to all it leads to', walk('ties', 'n1', { derivation: 'downstream' }), asks(node('net', 'n1'), 'Ask for everything "n1" leads to.')],
+  ['a path', walk('ties', 'n1', { derivation: 'path', to: 9 }), asks(node('net', '9'), 'Ask for the path from "n1" to 9.')],
+  ['a path to where it starts', walk('ties', 'n1', { derivation: 'path', to: 'n1' }), asks(node('net', 'n1'), 'Ask for the path from "n1" to "n1".')],
+  ['a walk of a later version', walk('ties', 'n1', { derivation: 'cycle' }), asks(node('net', 'n1'), 'Ask for a walk from "n1".')],
+  ['a walk between the regions of a map', walk('roads', 'Ohio'), asks(onChart('map', { kind: 'mark', mark: { by: 'category', category: 'Ohio', field: 'state' } }, 'press'), 'Ask for the neighbourhood of "Ohio".')],
+  ['a walk whose nodes are not on screen', walk('lost', 'n1'), none('unknown-view', 'no view "gone" is on screen')],
+  ['a walk whose nodes are named by a field not shown', walk('wrong', 'n1'), none('field-not-shown', 'view "net" shows "title" on no channel now, so the act has no true place there')],
+  ['a walk from a value that names no node', walk('ties', true), none('not-a-value', 'the value picked on "name" is not a number or a text, so no chart places it')],
+  ['a path from a value that names no node', walk('ties', { a: 1 }, { derivation: 'path', to: 'n1' }), none('not-a-value', 'the value picked on "name" is not a number or a text, so no chart places it')],
+  ['a path that names no end', walk('ties', 'n1', { derivation: 'path' }), none('not-a-value', 'the value picked on "name" is not a number or a text, so no chart places it')],
   // the acts the library knows no place for
-  ['a walk from a node', act({ verb: 'select', viewId: 'net', field: 'source', seed: 'n1' }), none('no-place-known', 'the library knows no place on screen where a walk from a node is made')],
+  ['a walk on a view that does not say where its nodes are', walk('net', 'n1'), none('no-place-known', 'the library knows no place on screen where a walk from a node is made')],
+  ['a walk on a view not on screen', walk('gone', 'n1'), none('no-place-known', 'the library knows no place on screen where a walk from a node is made')],
   // a clear of several selections in one act: the chips' clear-all button for every one; a list of one is that chip
   ['a clear of every selection', act({ verb: 'select', viewId: 'selections:clear', clear: 'all' }), press('[data-vzf="selection-chips"] [data-vzf="selection-clear-all"]', 'the clear all button')],
   ['a clear of the selection on one named view', act({ verb: 'select', viewId: 'selections:clear', clear: ['scatter'] }), chip('scatter')],
