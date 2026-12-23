@@ -127,7 +127,7 @@ export async function actionForRecipe(session: LiveSession, recipe: PlanRecipe, 
       return { verb: 'reencode', viewId: recipe.viewId, bindings, cause };
     }
     case 'analysis':
-      return { verb: 'analyze', analysisId: recipe.analysisId, cause };
+      return { verb: 'analyze', analysisId: recipe.analysisId, ...(recipe.table !== undefined ? { table: recipe.table } : {}), cause };
     case 'annotation':
       return { verb: 'annotate', target: recipe.target, note: recipe.note, cause };
     case 'prose':

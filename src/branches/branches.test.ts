@@ -430,9 +430,13 @@ describe('planBringOver — cherry-pick as a PLAN: {recipe, conflicts}, never an
       rec('e1', 'c1', { viewId: `${ENCODING_VIEW_PREFIX}scatter`, field: 'x', value: 'rating' }),
       rec('t1', 'e1', { viewId: `${ANALYSIS_VIEW_PREFIX}correlation`, field: 'pValue', value: 0.03 }),
       rec('n1', 't1', { viewId: `${ANNOTATION_VIEW_PREFIX}user`, field: '__annotation__', value: 'note!' }),
+      rec('t2', 't1', { viewId: `${ANALYSIS_VIEW_PREFIX}counts`, field: '__analysis__', value: { id: 'counts', table: 'cells' } }),
+      rec('t3', 't2', { viewId: `${ANALYSIS_VIEW_PREFIX}counts`, field: '__analysis__', value: null }),
     ];
     expect(planBringOver(log, 'e1', 'c1')).toMatchObject({ ok: true, recipe: { apply: 'encoding', viewId: 'scatter', channel: 'x', field: 'rating' } });
-    expect(planBringOver(log, 't1', 'c1')).toMatchObject({ ok: true, recipe: { apply: 'analysis', analysisId: 'correlation' } });
+    // an analysis is run again over the table its commit names; a commit that names none says so by leaving it out
+    const recipeOf = (id: string) => { const plan = planBringOver(log, id, 'c1'); return plan.ok ? plan.recipe : plan; };
+    expect(['t1', 't2', 't3'].map(recipeOf)).toEqual([{ apply: 'analysis', analysisId: 'correlation' }, { apply: 'analysis', analysisId: 'counts', table: 'cells' }, { apply: 'analysis', analysisId: 'counts' }]);
     expect(planBringOver(log, 'n1', 'c1')).toMatchObject({ ok: true, recipe: { apply: 'annotation', target: '', note: 'note!' }, conflicts: [] }); // a loose note (the plain field) re-notes loosely; a note on a commit carries that commit id
   });
 

@@ -275,7 +275,7 @@ describe('BR-1 — bringOver(): plan via branches/, execute via NORMAL dispatch,
     const res = await s.bringOver(t1.commit!.id);
     expect(res.ok).toBe(true);
     if (!res.ok) return;
-    expect(res.recipe).toEqual({ apply: 'analysis', analysisId: 'correlation' });
+    expect(res.recipe).toEqual({ apply: 'analysis', analysisId: 'correlation', table: 'data' });
     expect(res.commit?.cause.replayedFrom).toBe(t1.commit!.id);
     expect((await s.overview()).fdr.tests).toBe(2); // re-ran and stepped the ledger — no copy
   });
