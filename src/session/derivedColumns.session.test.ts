@@ -185,15 +185,14 @@ describe('two branches computing the same column name do not see each other’s 
 });
 
 describe('a derived column may not take a declared source column’s name', () => {
-  it('the write is refused before it happens, and the source column survives', async () => {
+  it('the act is refused before its commit, and the source column survives', async () => {
     const dash = buildDashboard(defWith({ overwrite: columnAnalysis({ id: 'overwrite', from: 'rating', k: 4, out: 'price' }) }));
     const s = dash.createSession();
     const priceBefore = SAMPLE_ROWS.slice(0, 5).map((r) => r['price']);
 
     const out = await s.declareAnalysis('overwrite');
 
-    expect(out.commit).toBeDefined(); // the analysis RAN; the refusal is about the write
-    expect(out.materialized).toEqual([]); // and honestly claims nothing landed
+    expect([out.result.ok, out.commit, s.log.records.length]).toEqual([false, undefined, 0]); // nothing would be left behind, so no step stands for it
     expect(out.gap).toMatchObject({ code: 'guard-failed', op: 'declareAnalysis', target: 'price' });
     expect(out.gap!.detail).toContain('may not take a source column');
 
@@ -246,7 +245,7 @@ describe('a derived column may not take a declared source column’s name', () =
     provider.columns = async () => reject('memory', 'columns', 'no-backend-connection', 'the catalogue is unreachable');
 
     const out = await s.declareAnalysis('mk');
-    expect(out.commit).toBeDefined(); // the analysis still RAN
+    expect(out.commit).toBeDefined(); // the columns on record let the act through; the engine, asked at the write, could not answer
     expect(out.materialized).toEqual([]);
     expect(out.gap).toMatchObject({ code: 'needs-backend-data', op: 'declareAnalysis', target: 'data' });
     expect(out.gap!.detail).toContain('could not say which columns are its own');

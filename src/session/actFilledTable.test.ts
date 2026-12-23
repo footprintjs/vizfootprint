@@ -408,10 +408,10 @@ describe('the rows are never on the record, and a replay rebuilds them', () => {
 });
 
 describe('the arrived columns are judged at the landing, and a moved parent takes the rows away', () => {
-  it('an answer carrying NONE of the declared columns is not this table: a gap with both lists, and nothing landed', async () => {
+  it('an answer carrying NONE of the declared columns is not this table: refused with both lists, and no step stands for it', async () => {
     const s = fresh({}, { buildEdges: edgeBuilder({ rows: [{ ref: 'a', year: 2011 }] }) });
     const made = await s.declareAnalysis('buildEdges', { cause });
-    expect(made.result.ok).toBe(true); // the act really ran — what is refused is the LANDING
+    expect([made.result.ok, made.commit, s.log.records.length]).toEqual([false, undefined, 0]);
     expect(made.gap!.detail).toBe(
       'data["edges"]: the act "buildEdges" landed 1 rows and none of the columns this table declares — declared "source", "target", "weight", arrived "ref", "year". ' +
         'A computed table is never the declared table by accident, so these rows are not landed: "edges" stays unlanded and every read of it is refused in the words that name the act. ' +

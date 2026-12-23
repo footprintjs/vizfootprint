@@ -46,7 +46,8 @@ export function replayRefusal(session: LiveSession, detail: string): { ok: false
 export function actToReperform(session: LiveSession, record: CommitRecord): { readonly table?: string; readonly module?: RegisteredAnalysis; readonly aggregate?: AggregateDecl } | { readonly unperformable: string } | undefined {
   if (!record.viewId.startsWith(ANALYSIS_VIEW_PREFIX)) return undefined;
   const analysisId = record.viewId.slice(ANALYSIS_VIEW_PREFIX.length);
-  const carried = analysisActOf(record.value)?.def;
+  const act = analysisActOf(record.value);
+  const carried = act?.def;
   // AN ACT MAY BRING ITS OWN DECLARATION. A builtin record is data, so it
   // rides on the commit and the analysis can be rebuilt from the log alone —
   // which is what makes a formula somebody typed into the desk, or a whole
@@ -63,7 +64,9 @@ export function actToReperform(session: LiveSession, record: CommitRecord): { re
       // joins the session it is landing in permits — and follows none where
       // none are declared — and a replayed derived column keeps the silence
       // this dashboard declares rather than one a log could have carried in.
-      module = registerAnalysisSlot(analysisId, carried, builtinContext(session));
+      // A declaration that names no table is about the one the commit says its
+      // values landed on, else the one it says the act read.
+      module = registerAnalysisSlot(analysisId, carried, builtinContext(session, act?.landsOn ?? act?.table));
     } catch (error) {
       return { unperformable: `analysis "${analysisId}" carries a declaration this library cannot build: ${messageOf(error)}` };
     }
@@ -75,7 +78,6 @@ export function actToReperform(session: LiveSession, record: CommitRecord): { re
   // Two channels leave something outside: a COLUMN on the table it read, and a TABLE beside it. The
   // rest — a statistic, a fit, a geometry — are wholly in their own answer.
   if (analysis === undefined || !landsOutsideTheLog(session, analysis)) return module !== undefined ? { module } : undefined;
-  const act = analysisActOf(record.value);
   if (act === undefined) {
     // Both lanes carry the act now — the `__analysis__` one and the `pValue`
     // one — so this is reached only by a record this library did not write:

@@ -16,7 +16,7 @@ export interface GuardRefusalResult {
 /** Fields shared by executed analyses and pre-execution invocation refusals. */
 interface AnalysisCommitFields {
   readonly analysisId: string;
-  /** The cause-tagged L1 record landed for this invocation (absent when degenerate — nothing lands). */
+  /** The cause-tagged L1 record landed for this invocation. Absent when nothing landed: a degenerate run, and a refusal, which `gap` names. */
   readonly commit?: CommitRecord;
   /** kind:'test' only — the emitted HypothesisRecord (absent for transforms / degenerate). */
   readonly hypothesis?: HypothesisRecord;
@@ -31,7 +31,11 @@ interface AnalysisCommitFields {
    * written ({@link RowPlacement}). Absent when it landed on the table it read.
    */
   readonly placement?: RowPlacement;
-  /** A materialize/backend rejection filed as a gap (R14) instead of silently dropped. */
+  /**
+   * What did not land and why, filed as a gap (R14) instead of silently dropped. Beside a
+   * `commit`, the act happened and this is the part of it that did not land. Without one,
+   * this is why the act was refused: an act that can leave nothing behind leaves no step.
+   */
   readonly gap?: GapRow;
 }
 

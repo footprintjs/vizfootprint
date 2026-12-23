@@ -432,8 +432,8 @@ Gaps by card: L2 0, L3 16, L4 0, new 31.
 
 **`add-column`** Add a computed column
 
-- recorded: yes. 1 commit by user, with the reason; gap needs-backend-data; opt-in journal: analyze by user
-- reaches the agent: yes. acts page: analyze by user; recent acts: analyze by user; selection changes: none; since: analyses, gaps, time, paths moved
+- recorded: yes. 1 commit by user, with the reason; opt-in journal: analyze by user
+- reaches the agent: yes. acts page: analyze by user; recent acts: analyze by user; selection changes: none; since: views, analyses, columns, time, paths moved
 - the agent can do it: **no**, gap new. the call viz.dispatch analyze is refused: viz.dispatch does not take the argument "def". It takes only: verb, viewId, field, value, seed, walk, value...
 - shows on screen: **no**, gap new. the tool call is refused, so there is nothing to show
 

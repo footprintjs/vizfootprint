@@ -31,7 +31,7 @@ export async function doAnalyze(session: LiveSession,
   let built: RegisteredAnalysis | undefined;
   if (def !== undefined) {
     try {
-      built = registerAnalysisSlot(analysisId, def, builtinContext(session));
+      built = registerAnalysisSlot(analysisId, def, builtinContext(session, table));
     } catch (error) {
       return reject(session, 'analyze', intent, session.gapLedger.file('guard-failed', 'analyze', `analysis "${analysisId}" could not be declared: ${messageOf(error)}`, analysisId), as);
     }

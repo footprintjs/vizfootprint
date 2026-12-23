@@ -74,7 +74,7 @@ function columnAnalysis(id: string): AnalysisModule<readonly DataRow[], ColumnsO
     kind: 'transform',
     produces: 'columns',
     inputs: [{ column: 'cases', role: 'value' }],
-    build: () => flowChart<Record<string, unknown>>('count', (scope) => { scope.$setValue('n', scope.$getArgs<{ rows: number }>().rows); }, 'load').build(),
+    build: () => flowChart<Record<string, unknown>>('count', (scope) => { const { rows } = scope.$getArgs<{ rows: number }>(); scope.$setValue('n', Array.from({ length: rows }, () => rows)); }, 'load').build(),
     toRunInput: (rows) => ({ rows: rows.length }),
     readOutput: () => ({ ok: true, output: { as: 'columns', table: 'cells', columns: { n: { type: 'int' } } } }),
   });
@@ -408,12 +408,13 @@ describe('the three outcomes stay distinct', () => {
     expect(nowhere.result).toEqual({ ok: false, reason: 'degenerate-fit', n: 0, fitDegenerate: true });
     expect(nowhere.gap!.detail).toContain('no provider for table "ghost"');
 
-    // …and a name the MAP already holds is refused where the write happens, after the act really ran
+    // …and so is a name the MAP already holds: the table is all the act would leave behind, so no step stands for it
     const shadow = await s.declareAnalysis('shadow', { cause });
-    expect(shadow.result.ok).toBe(true);
+    expect([shadow.result.ok, shadow.commit]).toEqual([false, undefined]);
     expect(shadow.gap!.code).toBe('derive-invalid');
     expect(shadow.gap!.detail).toContain('a computed table may not take a declared table\'s name');
     expect(s.tablesAt()).toEqual(['cells']);
+    expect(s.log.records).toHaveLength(0);
   });
 });
 
@@ -453,7 +454,7 @@ describe('what a replay could not cut, it says', () => {
   it('an act that declares columns and answers with a table is named, not guessed at', async () => {
     const def = defWith({ shifty: columnAnalysis('shifty') });
     const source = buildDashboard(def).createSession();
-    await source.declareAnalysis('shifty', { cause });
+    expect((await source.declareAnalysis('shifty', { cause })).materialized).toEqual(['n']);
 
     const fresh = buildDashboard(def).createSession();
     // the same id, re-registered to answer on the OTHER channel — the shape a module can take

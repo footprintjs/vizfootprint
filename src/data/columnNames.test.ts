@@ -245,7 +245,7 @@ describe('a derive that reads a hostile column, and one that adds a column', () 
     const table = generate(9);
     const session = buildDashboard({ ...defOf({ csv: csvOf(table).replaceAll(name, `${name}_source`) }), analyses: { d: { builtin: 'derive', table: 't', name, column: twice('toString') } } } as DashboardDef).createSession();
     const made = await session.declareAnalysis('d', { cause });
-    expect(made.materialized).toEqual([]);
+    expect([made.result.ok, made.commit]).toEqual([false, undefined]);
     expect(made.gap?.detail).toBe(
       `analysis "d" lands column "${name}" on table "t", a name the run's state cannot hold as a key ("__proto__", "constructor" and "prototype" are refused there), so this column was not written. Give the column another name.`,
     );

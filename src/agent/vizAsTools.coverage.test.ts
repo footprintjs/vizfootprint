@@ -13,6 +13,7 @@ import { describe, it, expect } from 'vitest';
 import { buildDashboard, vizAsTools } from './index.js';
 import { layerAddress } from '../def/index.js';
 import type { DashboardDef } from '../def/index.js';
+import { memoryProvider } from '../data/index.js';
 import { makeDashboardDef, noSqlConnection, SAMPLE_ROWS } from '../session/dashboard.fixture.js';
 import type { VizToolResult } from './index.js';
 
@@ -498,19 +499,28 @@ describe('viz.declare_analysis — projectAnalysis omits absent commit/gap field
     expect('gap' in analysis).toBe(false);
   });
 
-  it('an analysis that RAN and could not write its column carries BOTH the commit and the gap', async () => {
-    // the source-column law: the act happened, the write did not
-    const base = makeDashboardDef();
-    const session = buildDashboard({
-      ...base,
-      analyses: { ...base.analyses, overPrice: { builtin: 'formula', expression: 'price * 2', name: 'price' } },
-    }).createSession();
-    const res = await vizAsTools(session).call('viz.declare_analysis', { analysisId: 'overPrice' });
+  it('an analysis whose engine turned the write down carries BOTH the commit and the gap', async () => {
+    // nobody can know that before it is tried: the act happened, the write did not
+    const provider = memoryProvider([...SAMPLE_ROWS], { tableName: 'data' });
+    provider.materializeColumn = async () => { throw new Error('the engine went away'); };
+    const session = buildDashboard(makeDashboardDef(), { providers: { data: provider } }).createSession();
+    const res = await vizAsTools(session).call('viz.declare_analysis', { analysisId: 'clustering' });
     expect(get(res, 'ok')).toBe(true);
     const analysis = get(res, 'analysis') as VizToolResult;
     expect('commit' in analysis).toBe(true);
     expect(get(analysis, 'materialized')).toEqual([]);
-    expect(get(analysis, 'gap')).toMatchObject({ code: 'guard-failed', target: 'price' });
+    expect(get(analysis, 'gap')).toMatchObject({ code: 'effect-failed', target: 'cluster_id' });
+  });
+
+  it('an analysis that can leave nothing behind is answered no, with the reason, and no step stands for it', async () => {
+    const base = makeDashboardDef();
+    const session = buildDashboard({ ...base, analyses: { ...base.analyses, overPrice: { builtin: 'formula', expression: 'price * 2', name: 'price' } } }).createSession();
+    const res = await vizAsTools(session).call('viz.declare_analysis', { analysisId: 'overPrice' });
+    expect([get(res, 'ok'), 'analysis' in res]).toEqual([false, false]);
+    expect(get(res, 'gap')).toMatchObject({ code: 'guard-failed', target: 'price', detail: expect.stringContaining('a computed column may not take a source column\'s name') });
+    expect(session.log.records).toHaveLength(0);
+    // on the ledger once, where the refusal happened
+    expect(session.gaps().map((gap) => gap.op)).toEqual(['declareAnalysis']);
   });
 });
 

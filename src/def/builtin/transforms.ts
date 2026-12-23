@@ -51,7 +51,7 @@ export interface DeriveDecl {
    * total or a deviation from a group's mean is one record like any other.
    */
   readonly column: DerivedColumnDecl;
-  /** The table the column is written into. Default `data`. */
+  /** The table the column is written into. Default `data`; where the dashboard declares no such table, the table the act reads. */
   readonly table?: string;
   /** Default `derive:<table>:<name>` — TABLE-SCOPED, so two tables deriving `rate` are two acts and not one. */
   readonly id?: string;
@@ -115,7 +115,7 @@ export interface AggregateDecl {
   readonly builtin: 'aggregate';
   /** The derived table it lands. It may never take a declared table's name — the session judges that. */
   readonly name: string;
-  /** The parent table it reads. Default `data`. */
+  /** The parent table it reads. Default `data`; where the dashboard declares no such table, the table the act reads. */
   readonly table?: string;
   /** The op-vocabulary version the measures and the filter are written against. */
   readonly ops: number;

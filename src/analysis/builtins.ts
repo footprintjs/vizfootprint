@@ -37,13 +37,18 @@ export type DataRow = Record<string, number | string>;
 // Channel 1 — COLUMN: deterministic quantile-bin clustering → a new int column.
 // ─────────────────────────────────────────────────────────────────────────────
 
-function buildClusteringChart(): FlowChart {
+/**
+ * The bins are committed under the COLUMN'S name, which is the key the column's
+ * values are read back off. The one input key is derived from that name, so no
+ * column name collides with it (`./formula/analysis.ts` does the same).
+ */
+function clusteringChart(outColumn: string, arg: string): FlowChart {
   return flowChart<Record<string, unknown>>(
     'load values',
     (scope) => {
-      const args = scope.$getArgs<{ values: number[]; k: number }>();
-      scope.$setValue('amountVals', args.values);
-      scope.$setValue('binCount', args.k);
+      const { values, k } = scope.$getArgs<Record<string, { values: number[]; k: number }>>()[arg]!;
+      scope.$setValue('amountVals', values);
+      scope.$setValue('binCount', k);
     },
     'load',
   )
@@ -52,7 +57,7 @@ function buildClusteringChart(): FlowChart {
       (scope) => {
         const values = scope.$getValue('amountVals') as number[];
         const k = scope.$getValue('binCount') as number;
-        scope.$setValue('cluster_id', quantileBins(values, k));
+        scope.$setValue(outColumn, quantileBins(values, k));
       },
       'cluster',
     )
@@ -68,13 +73,19 @@ export function clusteringAnalysis(opts: {
 }): AnalysisModule<readonly DataRow[], ColumnsOutput> {
   const outColumn = opts.outColumn ?? 'cluster_id';
   const table = opts.table ?? 'data';
+  const arg = `${outColumn} input`;
+  // the name stays: a definition's revision reads a function by its name (`../def/revision.ts`),
+  // so a session saved on a dashboard that holds this module would not be restored under another
+  function buildClusteringChart(): FlowChart {
+    return clusteringChart(outColumn, arg);
+  }
   return defineAnalysis<readonly DataRow[], ColumnsOutput>({
     id: opts.id ?? `cluster:${opts.column}:k${opts.k}`,
     kind: 'transform',
     produces: 'columns',
     inputs: [{ column: opts.column, role: 'value' }],
     build: buildClusteringChart,
-    toRunInput: (rows) => ({ values: foldOnce(rows, { v: numbers(opts.column) }).v.values, k: opts.k }),
+    toRunInput: (rows) => ({ [arg]: { values: foldOnce(rows, { v: numbers(opts.column) }).v.values, k: opts.k } }),
     readOutput: () => ({
       ok: true,
       output: { as: 'columns', table, columns: { [outColumn]: { type: 'int' } } },

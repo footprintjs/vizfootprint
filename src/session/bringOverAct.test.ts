@@ -173,9 +173,9 @@ describe('the refusals — a bringOver that cannot be honest does not happen', (
   it('a name that would land on a DECLARED source column is refused by the session\u2019s own law', async () => {
     // `edges` already holds a column called `source_tag`, which is exactly the
     // name `source` × `tag` would produce — source data is the map, and a
-    // computed column may not take its name. The sentence is `writeColumns`'
-    // own: it is the only judge that can tell a declared column from one an
-    // earlier act derived, which is why `bringOverProblems` does not try.
+    // computed column may not take its name. The sentence is the landing
+    // judge's own: it is the only one that can tell a declared column from one
+    // an earlier act derived, which is why `bringOverProblems` does not try.
     const s = sessionOn({
       meta: { title: 'a collision' },
       data: {
@@ -188,7 +188,7 @@ describe('the refusals — a bringOver that cannot be honest does not happen', (
       analyses: { clash: { builtin: 'bringOver', table: 'edges', from: 'nodes', columns: ['tag'] } },
     });
     const out = await s.declareAnalysis('clash', { table: 'edges' });
-    expect(out.materialized).toEqual([]);
+    expect([out.result.ok, out.commit, s.log.records.length]).toEqual([false, undefined, 0]);
     expect(out.gap!.detail).toBe(
       `analysis "clash" would write column "source_tag" over the declared source column "source_tag" of table "edges" — a computed column may not take a source column's name`,
     );

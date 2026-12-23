@@ -1,17 +1,95 @@
 import type { Placing } from '../../rowPlacement.js';
 import type { ColumnsOutput } from '../../../analysis/index.js';
-import { canNameSlot, derivedColumnName, isRejection, cellOf } from '../../../data/index.js';
+import { canNameSlot, derivedColumnName, isRejection, cellOf, type DataProvider } from '../../../data/index.js';
 import type { RegisteredAnalysis } from '../../../def/types.js';
 import { landedColumnProblems, landedMeaning } from '../../../encoding/index.js';
 import { messageOf } from '../../gapLedger.js';
 import { judgeSource } from '../../names/decide.js';
 import type { RuntimeSnapshot } from 'footprintjs';
-import type { GapRow } from '../../types.js';
+import type { GapCode, GapRow } from '../../types.js';
 import type { LiveSession } from '../state.js';
 import { physicalTableOf } from '../read/derived.js';
 import { providerOf } from '../read/providers.js';
 import { declaredColumnsOf } from '../read/columns.js';
 import { gapCodeFor } from './context.js';
+
+/** Why something an act computed may not land, as the gap it is filed as. */
+export interface LandingRefusal {
+  readonly code: GapCode;
+  readonly detail: string;
+  readonly target: string;
+}
+
+/** The columns an act would write and whose act it is: what the two judges below read. */
+export interface ColumnsLanding {
+  readonly analysisId: string;
+  readonly out: ColumnsOutput;
+  readonly snapshot: RuntimeSnapshot | undefined;
+  readonly analysis: RegisteredAnalysis | undefined;
+  readonly takenAsAgent: boolean;
+  /** The act's commit. Absent before there is one, and what depends on it is then judged only as it is written. */
+  readonly commitId?: string;
+}
+
+/**
+ * Who answers for the table the columns land on: its engine, and the names that are
+ * the table's OWN — or why NOT ONE of the columns may be written.
+ */
+function landsOnto(session: LiveSession, landing: ColumnsLanding, provider: DataProvider | undefined, own: ReadonlySet<string> | { readonly rejected: string }): { readonly provider: DataProvider; readonly own: ReadonlySet<string> } | { readonly refusal: LandingRefusal } {
+  const { analysisId, out, analysis, commitId } = landing;
+  // a source refusal in the analysis's own taxonomy: no view is involved, and a declared column's
+  // agent must be able to tell a source it cannot reach from a tree it can repair
+  const source = (detail: string) => ({ refusal: { code: gapCodeFor(session, analysisId, 'source', analysis), detail, target: out.table } });
+  if (!provider) return source(`no provider for table "${out.table}"`);
+  // an id a replayed log brought in, carrying the slot grammar's own reserved marker: two
+  // acts could not be told apart in the store, so nothing is written (`../../../data/derivedColumns.ts`)
+  if (commitId !== undefined && !canNameSlot(commitId)) {
+    return { refusal: { code: 'guard-failed', detail: `analysis "${analysisId}" ran at commit "${commitId}", whose id cannot name a column slot — its columns were not written`, target: out.table } };
+  }
+  // the engine could not say which columns are the map's, so nothing may
+  // be written over them — refusing is the only honest direction
+  if ('rejected' in own) return source(`analysis "${analysisId}" produced columns, but table "${out.table}" could not say which columns are its own: ${own.rejected}`);
+  // an engine that DECLARES it takes no new column is believed, not tried: read after its answer
+  // above, because one that is still starting declares nothing it will stand by (`../../../def/wasmStartup.ts`)
+  if (provider.capabilities.canMaterialize === false) return source(`analysis "${analysisId}" produced columns, but the engine of table "${out.table}" (${provider.engine}) takes no new column (canMaterialize: false). Declare engine "memory" for "${out.table}", or bring the column with its data.`);
+  return { provider, own };
+}
+
+/** Why ONE of the columns may not be written, or `undefined` where it may: judged before a value moves. */
+function columnRefusal(session: LiveSession, landing: ColumnsLanding, name: string, own: ReadonlySet<string>): LandingRefusal | undefined {
+  const { analysisId, out, snapshot, analysis, takenAsAgent, commitId } = landing;
+  // THE ACT'S OWN DECLARATION — the vocabulary it used, and whether the def also claims this
+  // column. One owner per column and the act owns the one it lands (`../../../encoding/facets.ts` ·
+  // `meaningOf`), so two speakers is refused exactly as the collision below is: named, filed, and
+  // this column alone does not land. The def says nothing of a table with no `columns` map, nor of
+  // a derived one (there is no def entry to contradict).
+  const defColumns = session.runtime.def.data[out.table]?.columns;
+  const problems = landedColumnProblems(out.columns[name], `analysis "${analysisId}" lands column "${name}" on table "${out.table}"`, name, defColumns === undefined ? undefined : (cellOf(defColumns, name) as (typeof defColumns)[string] | undefined));
+  const invalid = (detail: string): LandingRefusal => ({ code: gapCodeFor(session, analysisId, 'invalid', analysis), detail, target: name });
+  if (problems.length > 0) return invalid(problems.join(' '));
+  if (!Array.isArray(snapshot?.sharedState[name])) return { code: 'guard-failed', detail: `analysis "${analysisId}" produced no values for column "${name}"`, target: name };
+  // A DERIVED column may never take a DECLARED column's name. Source data is the map: it is not
+  // the trace's to edit, and overwriting it would destroy real values for every branch and every
+  // session on this dashboard, with no commit recording the destruction. A refusal, not a merge.
+  const slot = commitId === undefined ? undefined : derivedColumnName(name, commitId);
+  const collision = own.has(name) ? name : slot !== undefined && own.has(slot) ? slot : undefined;
+  // THE SOURCE LAW, decided by the name rule's one function (`../../names/decide.ts` · `judgeSource`)
+  const refused = judgeSource(analysisId, { kind: 'column', name, table: out.table }, collision, own, takenAsAgent);
+  return refused === undefined ? undefined : invalid(refused);
+}
+
+/**
+ * The refusal of every column, when NOT ONE of them may be written; `[]` when one may.
+ * Asked before the act's commit (`./landing.ts`) of the judges the writer asks after it,
+ * so the two can never disagree.
+ */
+export function noColumnLands(session: LiveSession, landing: ColumnsLanding, own: ReadonlySet<string> | { readonly rejected: string }): readonly LandingRefusal[] {
+  const onto = landsOnto(session, landing, providerOf(session, landing.out.table), own);
+  if ('refusal' in onto) return [onto.refusal];
+  const names = Object.keys(landing.out.columns);
+  const refusals = names.flatMap((name) => columnRefusal(session, landing, name, onto.own) ?? []);
+  return refusals.length === names.length ? refusals : [];
+}
 
 /**
  * THE ONE OWNER of the derived-column write: judge which names this table's
@@ -43,57 +121,25 @@ export async function writeColumns(session: LiveSession,
   const materialized: string[] = [];
   const slots = new Map<string, string>();
   let gap: GapRow | undefined;
+  const refuse = ({ code, detail, target }: LandingRefusal): GapRow => session.gapLedger.file(code, op, detail, target);
+  const landing: ColumnsLanding = { analysisId, out, snapshot, analysis, takenAsAgent, commitId };
   const provider = providerOf(session, out.table);
   // JUDGE FIRST (../../../session/README.md): which names on this table are the
   // MAP's — declared source data — decides, before a single value moves,
   // which of this analysis's columns are allowed to land at all. A store
   // column the derived registry does not know is declared.
-  const declared = await declaredColumnsOf(session, out.table);
-  if (!provider) {
-    // a source refusal in the analysis's own taxonomy: no view is involved, and a declared column's
-    // agent must be able to tell a source it cannot reach from a tree it can repair
-    gap = session.gapLedger.file(gapCodeFor(session, analysisId, 'source', analysis), op, `no provider for table "${out.table}"`, out.table);
-  } else if (!canNameSlot(commitId)) {
-    // an id a replayed log brought in, carrying the slot grammar's own reserved marker: two
-    // acts could not be told apart in the store, so nothing is written (`../../../data/derivedColumns.ts`)
-    gap = session.gapLedger.file('guard-failed', op, `analysis "${analysisId}" ran at commit "${commitId}", whose id cannot name a column slot — its columns were not written`, out.table);
-  } else if ('rejected' in declared) {
-    // the engine could not say which columns are the map's, so nothing may
-    // be written over them — refusing is the only honest direction
-    gap = session.gapLedger.file(gapCodeFor(session, analysisId, 'source', analysis), op, `analysis "${analysisId}" produced columns, but table "${out.table}" could not say which columns are its own: ${declared.rejected}`, out.table);
+  const onto = landsOnto(session, landing, provider, await declaredColumnsOf(session, out.table));
+  if ('refusal' in onto) {
+    gap = refuse(onto.refusal);
   } else {
-    // What the def says about the columns of the table being landed on — the OTHER speaker, read
-    // once for the whole output. Undefined for a table with no `columns` map, and for a derived
-    // table (there is no def entry to contradict).
-    const defColumns = session.runtime.def.data[out.table]?.columns;
     for (const name of Object.keys(out.columns)) {
-      // THE ACT'S OWN DECLARATION, judged before a value moves — the vocabulary it used, and
-      // whether the def also claims this column. One owner per column and the act owns the one
-      // it lands (`../../../encoding/facets.ts` · `meaningOf`), so two speakers is refused exactly as
-      // the collision below is: named, filed, and this column alone does not land.
-      const problems = landedColumnProblems(out.columns[name], `analysis "${analysisId}" lands column "${name}" on table "${out.table}"`, name, defColumns === undefined ? undefined : (cellOf(defColumns, name) as (typeof defColumns)[string] | undefined));
-      if (problems.length > 0) {
-        gap = session.gapLedger.file(gapCodeFor(session, analysisId, 'invalid', analysis), op, problems.join(' '), name);
+      const refused = columnRefusal(session, landing, name, onto.own);
+      if (refused !== undefined) {
+        gap = refuse(refused);
         continue;
       }
-      const values = snapshot?.sharedState[name];
-      if (!Array.isArray(values)) {
-        gap = session.gapLedger.file('guard-failed', op, `analysis "${analysisId}" produced no values for column "${name}"`, name);
-        continue;
-      }
-      // A DERIVED column may never take a DECLARED column's name. Source
-      // data is the map: it is not the trace's to edit, and overwriting it
-      // would destroy real values for every branch and every session on this
-      // dashboard, with no commit recording the destruction. A refusal, not
-      // a merge — and judged here, before anything is written.
       const slot = derivedColumnName(name, commitId);
-      // THE SOURCE LAW, decided by the name rule's one function (`../../names/decide.ts` · `judgeSource`)
-      const collision = declared.has(name) ? name : declared.has(slot) ? slot : undefined;
-      const sourceRefused = judgeSource(analysisId, { kind: 'column', name, table: out.table }, collision, declared, takenAsAgent);
-      if (sourceRefused !== undefined) {
-        gap = session.gapLedger.file(gapCodeFor(session, analysisId, 'invalid', analysis), op, sourceRefused, name);
-        continue;
-      }
+      const values = snapshot!.sharedState[name] as readonly unknown[]; // an array: `columnRefusal` refuses a column with no values
       // OUTBOUND, and after the declaring commit already landed: writing a
       // column back into the data space reaches a provider (a wasm engine,
       // an HTTP backend), which may reject — handled below — or THROW. A
@@ -102,10 +148,10 @@ export async function writeColumns(session: LiveSession,
       // holding an exception for an analysis that had really happened. It
       // is a typed gap now, and the run's other columns still get their
       // turn: the answer says exactly which column did not land.
-      let landed: Awaited<ReturnType<typeof provider.materializeColumn>>;
+      let landed: Awaited<ReturnType<DataProvider['materializeColumn']>>;
       try {
         // run over ANOTHER table: each value goes to the row with its key, never to the row at its position (`../../rowPlacement.ts`)
-        landed = await provider.materializeColumn(physicalTableOf(session, out.table), slot, placing === undefined ? values : placing.place(values));
+        landed = await onto.provider.materializeColumn(physicalTableOf(session, out.table), slot, placing === undefined ? values : placing.place(values));
       } catch (error) {
         gap = session.gapLedger.file('effect-failed', op, `analysis "${analysisId}" ran, but writing column "${name}" back into table "${out.table}" threw: ${messageOf(error)}`, name);
         continue;

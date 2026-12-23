@@ -64,6 +64,13 @@ describe('COLUMN channel — cluster_id materializes, slices minimally (R9), re-
     expect(new Set(clusterIds)).toEqual(new Set([0, 1, 2]));
   });
 
+  it.each(['bin', 'price band', 'values', 'k', 'amountVals', 'binCount', 'amount'])('leaves the bins under the name it was given: "%s"', async (outColumn) => {
+    const { result, snapshot } = await clusteringAnalysis({ column: 'amount', k: 3, outColumn }).run(DATASET);
+    expect(result.ok && result.output.columns).toEqual({ [outColumn]: { type: 'int' } });
+    const { snapshot: plain } = await clusteringAnalysis({ column: 'amount', k: 3 }).run(DATASET);
+    expect(snapshot!.sharedState[outColumn]).toEqual(plain!.sharedState['cluster_id']);
+  });
+
   it('the materialized column is sliceable to EXACTLY {cluster, load} (R9)', async () => {
     const { snapshot } = await clusteringAnalysis({ column: 'amount', k: 3 }).run(DATASET);
     const slice = sliceForKey(

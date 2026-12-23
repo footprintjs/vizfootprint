@@ -3,6 +3,7 @@ import { buildDashboard, vizAsTools, whatLanded, type DashboardDef, type VizTool
 import { analysisResultProjector } from './compactAnalysis.js';
 import type { AnalysisOutput } from '../analysis/index.js';
 import { rankAnalysis } from '../analysis/index.js';
+import { memoryProvider } from '../data/index.js';
 import { makeDashboardDef, SAMPLE_ROWS } from '../session/dashboard.fixture.js';
 import type { DispatchResult } from '../session/index.js';
 import type { RankDecl } from '../def/index.js';
@@ -18,8 +19,8 @@ const def: DashboardDef = { data: { nodes: { key: 'node', rows: Array.from({ len
   columns: { node: { type: 'string' }, latency: { type: 'number', role: 'measure', unit: 'us' } } } },
   defaultTable: 'nodes', actors: { filter: { actor: 'user' } }, analyses: { rank } };
 const compact = (extra = {}): VizToolsOptions => ({ analysisResults: { mode: 'compact', ...extra } } as VizToolsOptions);
-const sessionFor = (definition: DashboardDef = def) => {
-  const session = buildDashboard(definition).createSession({ as: 'agent' });
+const sessionFor = (definition: DashboardDef = def, options?: Parameters<typeof buildDashboard>[1]) => {
+  const session = buildDashboard(definition, options).createSession({ as: 'agent' });
   const dispatch = session.dispatch.bind(session);
   const observed: DispatchResult[] = [];
   vi.spyOn(session, 'dispatch').mockImplementation(async (...args) => { const result = await dispatch(...args); observed.push(result); return result; });
@@ -124,15 +125,23 @@ describe('opt-in compact analysis tool results', () => {
 
   it('preserves a test’s hypothesis/FDR and a transform’s materialization gap when output summaries are unsupported', async () => {
     const base = makeDashboardDef();
-    const { session, observed } = sessionFor({ ...base, analyses: { ...base.analyses, overPrice: { builtin: 'formula', expression: 'price * 2', name: 'price' } } });
+    // an engine that turns one column's write down: the act happened, so its commit and its gap both ride
+    const provider = memoryProvider([...SAMPLE_ROWS], { tableName: 'data' });
+    const write = provider.materializeColumn.bind(provider);
+    provider.materializeColumn = async (table, name, values) => {
+      if (name.startsWith('twice')) throw new Error('the engine went away');
+      return write(table, name, values);
+    };
+    const { session, observed } = sessionFor({ ...base, analyses: { ...base.analyses, twice: { builtin: 'formula', expression: 'price * 2', name: 'twice' } } }, { providers: { data: provider } });
     const port = vizAsTools(session, compact());
-    for (const analysisId of ['correlation', 'overPrice']) {
+    for (const analysisId of ['correlation', 'twice']) {
       const result = await port.call('viz.declare_analysis', { analysisId });
       const native = observed.at(-1)!;
       if (!native.ok || !native.analysis) throw new Error('Fixture did not run');
       const { result: _output, ...receipt } = analysisOf(result); void _output;
       const { result: _nativeOutput, ...expected } = native.analysis; void _nativeOutput;
       expect(receipt).toEqual(expected);
+      expect(receipt.gap?.code).toBe(analysisId === 'twice' ? 'effect-failed' : undefined);
       expect(analysisOf(result).result.projection).toMatchObject({ status: 'omitted', reason: 'unsupported-analysis' });
     }
     expect(session.ledger()).toHaveLength(1);

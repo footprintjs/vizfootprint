@@ -284,7 +284,7 @@ A declared column's refusals land on the gap ledger under the derive taxonomy ra
 | code | when |
 |---|---|
 | `derive-invalid` | the declaration is not a legal column: every sentence in Law 6's table, plus a name the base store already holds (`a computed column may not take a source column's name`) |
-| `derive-source-refused` | the rows behind it could not be read — the table refused, was never opened (`no provider for table "…"`), or could not say which columns are its own. All three file under this code, the write-back arms included |
+| `derive-source-refused` | the table cannot serve it — it refused the rows, was never opened (`no provider for table "…"`), could not say which columns are its own, or its engine takes no new column. All four file under this code, whether the act is refused or its write is |
 
 **Six of the design's ten codes are deliberately NOT minted**, because a code nothing can file is a promise the library cannot keep. Each is named here with the packet that owns it:
 

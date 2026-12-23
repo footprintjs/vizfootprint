@@ -36,20 +36,37 @@ function tiesFor(decl: RollupDecl, relations: readonly RelationEdge[] = []): Bri
 }
 
 /**
- * The record with what this dashboard settles for it written in: the relation a
- * rollup follows, where it did not say and only one points at its table. The
- * commit then says which was followed, so a session saved today replays the same
- * after a second relation is declared. `by` only NAMES a declared relation: a
- * replay finds it among the dashboard's own, or files a gap.
+ * The record with what this dashboard settles for it written in, so the commit says it
+ * and a session saved today replays the same.
  *
- * `by` always goes last, whoever wrote it. Two records are one declaration when
- * their text is the same (`../../session/runtime/analysis/declaration.ts`), so a
+ * - The relation a rollup follows, where it did not say and only one points at its
+ *   table. `by` only NAMES a declared relation: a replay finds it among the
+ *   dashboard's own, or files a gap.
+ * - The table a record is about, where it named none and the dashboard declares no
+ *   table `data` (`./context.ts` · `unnamedTable`). Where `data` is declared nothing is
+ *   written, and the record is the bytes it always was.
+ *
+ * What is written goes last, and `by` whoever wrote it. Two records are one declaration
+ * when their text is the same (`../../session/runtime/analysis/declaration.ts`), so a
  * definition that starts to say `by` still declares what its saved sessions ran.
  */
 export function settledRecord(decl: BuiltinAnalysisDecl, context: BuiltinAnalysisContext): BuiltinAnalysisDecl {
-  if (decl.builtin !== 'rollup') return decl;
-  const { by = relationFollowed(undefined, tiesFor(decl, context.relations))?.column, ...said } = decl;
-  return by === undefined ? decl : { ...said, by };
+  switch (decl.builtin) {
+    case 'rollup': {
+      const { by = relationFollowed(undefined, tiesFor(decl, context.relations))?.column, ...said } = decl;
+      return by === undefined ? decl : { ...said, by };
+    }
+    case 'formula':
+    case 'clustering':
+    case 'derive':
+    case 'aggregate': {
+      const { table = context.table, ...said } = decl;
+      return decl.table !== undefined || table === undefined ? decl : { ...said, table };
+    }
+    // every other kind names its table, has a default of its own (a layout's `nodes`), or is about none
+    default:
+      return decl;
+  }
 }
 
 /** The ends the relations of this layout's edges declare, when they declare them (law 8: both or neither). */

@@ -257,7 +257,7 @@ describe('what is refused, and the way out each sentence names', () => {
   it('a name the table already declares: the session\'s own law, and another name lands', async () => {
     const named = (as: string) => library({ analyses: { lent: { ...LENT, measures: [{ ...LENT.measures[0], as }] } } });
     const out = await sessionOn(named('shelf')).declareAnalysis('lent');
-    expect(out.materialized).toEqual([]);
+    expect([out.result.ok, out.commit]).toEqual([false, undefined]);
     expect(out.gap!.detail).toBe('analysis "lent" would write column "shelf" over the declared source column "shelf" of table "books" — a computed column may not take a source column\'s name');
     expect((await sessionOn(named('lent')).declareAnalysis('lent')).gap).toBeUndefined();
   });

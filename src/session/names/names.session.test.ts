@@ -125,8 +125,8 @@ function worldOf(channel: string, held: string, reserved: string): World {
       case 'nothing / a rollup the definition declares, the name reading like it': return { ...rolls, act: declare('taker', keyed(alike, 7)), name: alike };
       case 'the same analysis / nothing': return { ...base, subject: 'h', before: (s, taker) => declare('h', record(name))(s, taker), act: declare('h', isColumn ? keyed(name, 7) : agg(name, 'sum')) };
       case "an analysis an agent's act declared / nothing": return { ...base, before: declare('h', record(name), asAgent) };
-      // declared on no table: it lands on `data` (no provider here), and on `cells` it holds and reserves nothing
-      case "nothing / nothing, an agent's declaration not landed there": return { ...base, before: declare('h', formula(name), asAgent) };
+      // declared on no table and run over `other`: it lands there, and on `cells` it holds and reserves nothing
+      case "nothing / nothing, an agent's declaration not landed there": return { ...base, before: (s) => s.declareAnalysis('h', { def: formula(name) as never, table: 'other', cause: asAgent }) };
       case "an analysis an agent's act declared, adopted by a person / that analysis":
         return { ...base, before: async (s) => (await declare('h', record(name), asAgent)(s, asAgent), declare('h', record(name), cause)(s, cause)) };
       // run by an agent, as declared: a plain run never changes who holds the name
@@ -181,13 +181,17 @@ describe('who holds a name — every row of the README\'s table', () => {
             expect(s.analysisDeclaredBy(world.subject)).toEqual(declarerBefore);
             return;
           }
-          expect(res.commit).toBeDefined();
-          const act = s.log.records.at(-1)!.value as { supersedes?: unknown; adopts?: unknown };
           if (outcome.startsWith('not landed')) {
+            // the one thing the act would have left behind cannot land, so no step stands for it
+            expect([res.result.ok, res.commit, s.log.records.length]).toEqual([false, undefined, records]);
             expect(res.gap?.detail).toMatch(outcome === 'not landed' ? /may not take a (source column|declared table)'s name/ : /reads like the source column/);
             expect(res.gap?.detail).toContain(`"${world.name}"`);
+            // an agent's declaration was private to the act; a person's is in force from the moment its act begins
+            expect(s.analysisDeclaredBy(world.subject)).toEqual(taker === asAgent ? undefined : { by: 'unlanded', actor: 'user', ended: true });
             return;
           }
+          expect(res.commit).toBeDefined();
+          const act = s.log.records.at(-1)!.value as { supersedes?: unknown; adopts?: unknown };
           expect(res.gap).toBeUndefined();
           if (world.kind === 'column') expect(res.materialized).toEqual([world.name]);
           if (world.kind === 'table') expect(s.tablesAt()).toContain(channel === 'filled table' ? 'stats' : world.name);
@@ -880,10 +884,10 @@ describe('the cases a review proved, each by name', () => {
   it('R9 — a person\'s re-run records no supersession that did not happen', async () => {
     const s = buildDashboard(DEF).createSession();
     await s.declareAnalysis('p', { def: formula('c', 'cells'), cause });
-    // the agent's formula names no table: it lands on `data`, which this dashboard does not have
+    // the agent's formula names no table: it lands on the one its act reads, so on `cells` it displaced nothing
     const x = await s.declareAnalysis('x', { def: formula('c'), table: 'other', cause: asAgent });
     expect(x.commit).toBeDefined();
-    expect(x.materialized).toEqual([]);
+    expect(x.materialized).toEqual(['c']);
     await s.declareAnalysis('p', { cause });
     expect((s.log.records.at(-1)!.value as { supersedes?: unknown }).supersedes).toBeUndefined();
     expect(await column(s, 'c')).toEqual([240, 60, 90]);
@@ -983,16 +987,18 @@ describe('the table itself and the state-name law refuse every actor', () => {
     for (const actor of [cause, asAgent]) {
       const s = buildDashboard(DEF).createSession();
       const res = await s.declareAnalysis('ctor', { def: keyed('constructor', 7), cause: actor });
-      expect(res.materialized).toEqual([]);
+      expect([res.result.ok, res.commit]).toEqual([false, undefined]);
       expect(res.gap?.detail).toContain('"constructor"');
+      expect(s.log.records).toHaveLength(0);
     }
   });
 
-  it('a column a table already carries is refused for every actor: the act commits and the column does not land', async () => {
+  it('a column a table already carries is refused for every actor, and no step stands for an act that brings no other', async () => {
     for (const actor of [cause, asAgent]) {
       const s = buildDashboard(DEF).createSession();
       const res = await s.declareAnalysis('over', { def: keyed('region', 7), cause: actor });
-      expect(res.materialized).toEqual([]);
+      expect([res.result.ok, res.commit]).toEqual([false, undefined]);
+      expect(s.log.records).toHaveLength(0);
       expect(res.gap?.detail).toBe('analysis "over" would write column "region" over the declared source column "region" of table "cells" — a computed column may not take a source column\'s name');
       expect(await column(s, 'region')).toEqual(['north', 'north', 'south']);
     }

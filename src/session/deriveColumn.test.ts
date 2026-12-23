@@ -295,11 +295,10 @@ describe('judged before anything moves, in the derive taxonomy', () => {
     expect(s.log.records).toHaveLength(0);
   });
 
-  it('refuses to write over a declared source column — the act ran, the write did not', async () => {
+  it('refuses to write over a declared source column, and no step stands for the act', async () => {
     const s = buildDashboard(defWith({ over: { builtin: 'derive', table: 'cells', name: 'cases', column: tree({ op: 'mul', args: [{ col: 'cases' }, { lit: 2 }] }) } })).createSession();
     const made = await s.declareAnalysis('over', { cause });
-    expect(made.commit).toBeDefined();
-    expect(made.materialized).toEqual([]);
+    expect([made.result.ok, made.commit, s.log.records.length]).toEqual([false, undefined, 0]);
     expect(made.gap).toMatchObject({ code: 'derive-invalid', op: 'declareAnalysis', target: 'cases' });
     expect(made.gap?.detail).toContain('a computed column may not take a source column\'s name');
     expect(await read(s, 'cases')).toEqual([120, 0, 30, 45]);

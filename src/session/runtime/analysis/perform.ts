@@ -29,6 +29,7 @@ import { relatedSelectionCommitIds } from '../read/selections.js';
 import { resolveAnalysisInput, resolveRelatedRows } from './rows.js';
 import { gapCodeFor } from './context.js';
 import { writeColumns } from './columns.js';
+import { nothingLands } from './landing.js';
 import { writeTable, writeFilledTable, aggregateOf } from './tables.js';
 import { noteAnalysisProvenance } from './provenance.js';
 
@@ -226,6 +227,10 @@ export async function performGated(session: LiveSession,
         : output.as === 'table' && fills !== undefined
           ? [{ kind: 'table', name: fills, table: fills }]
           : [];
+  // MAY NOTHING IT COMPUTED LAND (`./landing.ts`)? Asked here, where the engine can still be asked, and answered below, once
+  // everything that could refuse the act before it has spoken. A test that reported its result left that behind: it stays an act
+  const asked = hypothesis === undefined ? nothingLands(session, { analysisId: id, analysis, output, snapshot: run.snapshot, takenAsAgent: gate.agent, cuts: aggregate !== undefined, fills }) : [];
+  const barred = asked instanceof Promise ? await asked : asked;
   // an approval's position is judged again here, with nothing awaited before the commit and before the budget is
   // spent: the reads and the run above may have let another act land (`positionGuard` says the same of every door)
   const shownAt = approved?.asOf;
@@ -238,6 +243,8 @@ export async function performGated(session: LiveSession,
   // THE NAME RULE'S LAST WORD, with no await between it and the commit (`../../names/decide.ts`)
   const admitted = gate.admit(lands);
   if ('refusal' in admitted) return refused(session.gapLedger.file('guard-failed', 'declareAnalysis', admitted.refusal, id));
+  // an act that would leave nothing behind is refused, in the sentence of each thing it could not leave: no step stands for it
+  if (barred.length > 0) return refused(barred.map(({ code, detail, target }) => session.gapLedger.file(code, 'declareAnalysis', detail, target)).at(-1)!);
 
   // the test produced a result and nothing refused it: spend the budget now, exactly once
   if (hypothesis !== undefined) {
