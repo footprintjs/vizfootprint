@@ -14,6 +14,12 @@ import { NAMED, runDeclarationRuns } from './declaration-runs.twins.mjs';
 // overlap, the first to commit lands and every other one, having read the session before that commit, lands
 // nothing and answers `stale-offer`. The sequential runs and two named cases are unchanged; in the interleavings
 // every changed answer is such a refusal or a commit id moved down by the refusals before it.
+// Re-recorded a third time for a third deliberate change: an act that can leave nothing behind is refused before
+// its commit. The sequential runs and three named cases are unchanged. In the interleavings the refusal changes
+// only the runs that hold such an act (the column over the table's own "region": seeds 2, 12, 15, 17, 25, 33, 34,
+// 35). An act may also ask its engine for the table's columns before it commits, here where the scheduler still
+// holds the answer the build asked for; asking changes no answer but which of the overlapping acts commits first
+// (seeds 2, 12, 16, 17, 21, 25, 28, 29, 30, 33, 34, 35, and one order of the first named case).
 const before = JSON.parse(readFileSync(new URL('./declaration-runs.before.json', import.meta.url), 'utf8'));
 
 describe('for every sequence of acts, overlapping ones included, in which no act has an agent actor, this build answers as the build before the name rule did', async () => {

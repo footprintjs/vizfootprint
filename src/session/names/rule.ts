@@ -193,9 +193,11 @@ export function fixedTableOf(record: BuiltinAnalysisDecl): string | undefined {
 /**
  * The table a builtin record's act lands its columns on: the table it fixes
  * ({@link fixedTableOf}), else `data`, the builtins' own landing table for a
- * record that fixes none (`../../def/builtinAnalyses.ts`). The table a run
- * READS may differ (`DeclareAnalysisOptions.table`); where the record's names
- * LAND does not move with it.
+ * record that fixes none. A dashboard that declares no table `data` writes the
+ * table such a record is about into it where it is registered
+ * (`../../def/builtin/factory.ts` · `settledRecord`), so there it always fixes one.
+ * The table a run READS may differ (`DeclareAnalysisOptions.table`); where the
+ * record's names LAND does not move with it.
  */
 export function ownTableOf(record: BuiltinAnalysisDecl): string {
   return fixedTableOf(record) ?? 'data';

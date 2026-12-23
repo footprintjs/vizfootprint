@@ -1,5 +1,5 @@
 import type { TableOutput } from '../../../analysis/index.js';
-import { canNameSlot, mintDerivedTable, mintFilledTable } from '../../../data/index.js';
+import { canNameSlot, mintDerivedTable, mintFilledTable, type Row } from '../../../data/index.js';
 import type { AggregateDecl } from '../../../def/builtinAnalyses.js';
 import { notTheDeclaredTable } from '../../../def/declaredTable.js';
 import type { RegisteredAnalysis } from '../../../def/types.js';
@@ -7,7 +7,34 @@ import { judgeSource } from '../../names/decide.js';
 import type { GapRow } from '../../types.js';
 import type { LiveSession } from '../state.js';
 import { dataVersionOf } from '../read/versions.js';
+import type { LandingRefusal } from './columns.js';
 import { gapCodeFor } from './context.js';
+
+/**
+ * Why a DERIVED table may not land under this name, or `undefined` where it may: it may
+ * never take a DECLARED table's name — the law the columns' judge keeps for a column
+ * (`./columns.ts`), said one level out. Both lists are asked: `tables` is what resolved
+ * a provider, `data` is what the def declared, and a name in either is the map's.
+ *
+ * Asked before the act's commit (`./landing.ts`) and again by {@link writeTable}.
+ */
+export function derivedTableRefusal(session: LiveSession, analysisId: string, name: string, analysis: RegisteredAnalysis | undefined, takenAsAgent: boolean): LandingRefusal | undefined {
+  const declared = [...new Set([...session.runtime.tables, ...Object.keys(session.runtime.def.data)])];
+  const exact = session.runtime.tables.includes(name) || Object.prototype.hasOwnProperty.call(session.runtime.def.data, name) ? name : undefined;
+  const detail = judgeSource(analysisId, { kind: 'table', name, table: name }, exact, declared, takenAsAgent);
+  return detail === undefined ? undefined : { code: gapCodeFor(session, analysisId, 'invalid', analysis), detail, target: name };
+}
+
+/**
+ * Why these rows may not land in the DECLARED table the act fills, or `undefined` where
+ * they may: with no declared column among them they are not that table's.
+ *
+ * Asked before the act's commit (`./landing.ts`) and again by {@link writeFilledTable}.
+ */
+export function filledTableRefusal(session: LiveSession, analysisId: string, name: string, rows: readonly Row[], analysis: RegisteredAnalysis | undefined): LandingRefusal | undefined {
+  const notThisTable = notTheDeclaredTable(name, session.runtime.def.data[name]!, rows);
+  return notThisTable === undefined ? undefined : { code: gapCodeFor(session, analysisId, 'invalid', analysis), detail: `data["${name}"]: ${notThisTable}`, target: name };
+}
 
 /**
  * THE ONE OWNER of the derived-table write: judge the name the act would
@@ -38,14 +65,8 @@ export function writeTable(session: LiveSession,
   analysis: RegisteredAnalysis | undefined = session.analysis(analysisId),
   takenAsAgent = false,
 ): GapRow | undefined {
-  // A DERIVED table may never take a DECLARED table's name — the law
-  // `writeColumns` keeps for a column, said one level out. Both lists are
-  // asked: `tables` is what resolved a provider, `data` is what the def
-  // declared, and a name in either is the map's.
-  const declaredTables = [...new Set([...session.runtime.tables, ...Object.keys(session.runtime.def.data)])];
-  const exact = session.runtime.tables.includes(out.name) || Object.prototype.hasOwnProperty.call(session.runtime.def.data, out.name) ? out.name : undefined;
-  const sourceRefused = judgeSource(analysisId, { kind: 'table', name: out.name, table: out.name }, exact, declaredTables, takenAsAgent);
-  if (sourceRefused !== undefined) return session.gapLedger.file(gapCodeFor(session, analysisId, 'invalid', analysis), op, sourceRefused, out.name);
+  const refused = derivedTableRefusal(session, analysisId, out.name, analysis, takenAsAgent);
+  if (refused !== undefined) return session.gapLedger.file(refused.code, op, refused.detail, refused.target);
   if (!canNameSlot(commitId)) {
     // the slot grammar's own reserved marker, arriving on a replayed id: two acts'
     // tables could not be told apart in the providers map, so nothing is landed
@@ -101,10 +122,8 @@ export function writeFilledTable(session: LiveSession, analysisId: string, out: 
   if (!canNameSlot(commitId)) {
     return session.gapLedger.file('guard-failed', op, `analysis "${analysisId}" ran at commit "${commitId}", whose id cannot name a table slot — its rows were not landed`, name);
   }
-  const notThisTable = notTheDeclaredTable(name, session.runtime.def.data[name]!, out.rows);
-  if (notThisTable !== undefined) {
-    return session.gapLedger.file(gapCodeFor(session, analysisId, 'invalid', analysis), op, `data["${name}"]: ${notThisTable}`, name);
-  }
+  const refused = filledTableRefusal(session, analysisId, name, out.rows, analysis);
+  if (refused !== undefined) return session.gapLedger.file(refused.code, op, refused.detail, refused.target);
   const version = dataVersionOf(session, parent);
   session.runtime.landFilledTable(mintFilledTable({ name, analysisId, commitId, of: parent, ...(version === undefined ? {} : { dataVersion: version }) }), out.rows);
   return undefined;

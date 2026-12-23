@@ -92,6 +92,36 @@ judges every condition first, because a `replace` clears the live filters to
 make room — and clearing to make room for something that then cannot land would
 be a change to the dashboard nobody asked for.
 
+#### An act that can leave nothing behind is refused
+
+An analysis that makes columns or a table is judged once more when it has run,
+before its commit: may anything it computed land? When nothing may, the answer
+is `ok: false` with the reason as a gap, and no step stands for it. The judges
+are the writer's own, asked first (`runtime/analysis/landing.ts`), so the
+refusal is the sentence the write would have been refused in: a source column's
+name, a declared table's name, a table nothing provides, an engine that takes no
+new column (`canMaterialize: false`), a name the run's state cannot hold, rows
+that are not the declared table's.
+
+```ts
+const out = await s.declareAnalysis('double', { def: { builtin: 'formula', expression: 'price * 2', name: 'price' }, cause });
+out.result.ok;     // false
+out.commit;        // undefined, and the log is as it was
+out.gap.detail;    // 'analysis "double" would write column "price" over the declared source column "price" of table "data" — …'
+```
+
+Three things stay an act, with the gap beside its commit:
+
+- **An act that lands some of its columns.** Each of the others is a gap.
+- **A test that reported its result.** The result is what it leaves behind, and
+  its error budget is spent on it (a `hypothesis` on the analysis).
+- **A write the engine turns down.** Nobody can know that before it is tried,
+  and by then the act has happened: rule 3 below.
+
+A log written before this rule can hold a step that landed nothing. A replay
+keeps it: the step stands, and the gap is filed again. Pinned by
+`runtime/analysis/landing.test.ts`.
+
 #### A refusal for a name that does not exist names the closest real ones
 
 A `needs-view` or `needs-column` refusal for a name nothing answers to is
@@ -329,7 +359,8 @@ out.materialized;           // []  — honestly claims nothing was written
 out.gap;                    // { code: 'effect-failed', op: 'declareAnalysis', target: 'cluster_id', … }
 ```
 
-That write has a JUDGE in front of it, and the judge is rule 1 above: a computed
+That write has a JUDGE in front of it, and the judge is rule 1 above, asked
+before the commit and again at the write: a computed
 column may never take a declared source column's name, refused before a single
 value moves (`guard-failed` — or `derive-invalid` where the analysis is a
 DECLARED column, which claims the derive taxonomy in one inert word,
@@ -2588,7 +2619,8 @@ unless an agent's analysis is involved — `adopts` and `supersedes`, below. A
 differential test performs the same acts, overlapping ones included, on this
 build and on the build before the name rule, and compares the answers, the
 commits, the tables, the rows and the analyses registered
-(`../../test/declaration-runs.test.mjs`).
+(`../../test/declaration-runs.test.mjs`). One answer differs since, for every
+actor: an act that can leave nothing behind is refused before its commit (law 1).
 
 **An agent's act yields.** A declaration an agent's act brings is PRIVATE to
 the act until its commit: the act runs the module it was handed, and nothing
@@ -2629,8 +2661,9 @@ whoever ran it.
 - A name is RESERVED where a declaration in force that no agent made says its
   act will land it (`namesDeclaredBy`: a formula's, derive's or keyed column's
   `name`; a clustering's `outColumn` and a layout's `xColumn`/`yColumn` when
-  the record names them — each on the table the record lands its columns on,
-  its own `table` or the builtin's default; an aggregate's table `name`; and
+  the record names them — each on the table the record lands its columns on:
+  its own `table`, the builtin's default, or the table it is about when it
+  names none ([`../def/builtin/README.md`](../def/builtin/README.md)); an aggregate's table `name`; and
   each measure of a rollup, by its own name). An
   agent's declaration that has not landed reserves nothing against anyone.
 - An act whose actor is not an agent is never refused by the rule. An agent's
@@ -2652,10 +2685,12 @@ whoever ran it.
   name it reads like and who holds it. Acts no agent made are not newly
   refused.
 - The table itself — a source column, a table the definition declares — is no
-  act's to take, whoever its actor: the act commits and that column or table
-  does not land (the source law, decided by `judgeSource` where it is
-  written). A name an agent's act brought that reads like one of them does not
-  land either.
+  act's to take, whoever its actor: that column or table does not land (the
+  source law, decided by `judgeSource`). A name an agent's act brought that
+  reads like one of them does not land either. An act that would land nothing
+  else is refused before its commit; one that lands its other columns is an act,
+  with a gap for the one it could not ("An act that can leave nothing behind is
+  refused").
 
 **Who chose the rows.** An agent's act that runs an analysis no agent
 declared runs it as declared, or not at all. A table is the act's CHOICE
@@ -2801,9 +2836,10 @@ nothing here changes (the differential test).
 *refused*: nothing is committed, and the gap (`guard-failed`) names the name
 and the analysis that holds it, or — for a run — the analysis and that an
 agent runs it as declared or not at all. *refused, reads alike*: the same,
-naming the name it reads like. *not landed*: the act commits, and the gap
-names the source column or the declared table it would have covered (for a
-person, the source law; *reads alike* only for an agent's). *the same
+naming the name it reads like. *not landed*: the gap names the source column
+or the declared table the act would have covered (for a person, the source law;
+*reads alike* only for an agent's), and the act, which brings nothing else here,
+is refused before its commit. *the same
 analysis*: re-landing its own name. *as the same declaration*: the act runs
 the declaration in force, whose declarer stands. *adopting it*: the act's
 actor declares it from now on (`adopts: true` on its act). *filled table*: the
@@ -3024,8 +3060,8 @@ made.commit.value;   // { id: 'ratio', table: 'fields', landsOn: 'plots', missin
   write the landing door refuses (a source column of that name, say) is a gap,
   and only a gap.
 
-A table that is not a table here is not joined to: nothing can land there, and
-the landing door says so as it always did.
+A table that is not a table here is not joined to: nothing can land there, so
+the act is refused in the landing door's words (law 1).
 
 ### A commit may only mean what JSON can carry — so cleared is spelled `null`, once
 

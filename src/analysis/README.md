@@ -103,7 +103,7 @@ lands, so this column was not written. Delete the definition's entry for "hotspo
 the declaration off the act.
 ```
 
-That column alone does not land; the act's other columns still get their turn, and the gap carries the analysis's own taxonomy (`derive-invalid` for a declared column, `guard-failed` otherwise). A declaration the vocabulary does not admit is refused at the same door and in the same shape:
+That column alone does not land; the act's other columns still get their turn (an act with no other column is refused, and leaves no step), and the gap carries the analysis's own taxonomy (`derive-invalid` for a declared column, `guard-failed` otherwise). A declaration the vocabulary does not admit is refused at the same door and in the same shape:
 
 ```
 analysis "hotspots" lands column "hotspot_rank" on table "residues" declares scale "ordinal" — a
@@ -198,7 +198,7 @@ The type rule is the ENGINE'S — `ColumnInfo.type`, the same `TypeTally` `descr
 
 A refusal here is an ordinary `guard-failed` gap and **the act does not happen**: no commit, no column, no fold moved. That is law 1 of [`../session/README.md`](../session/README.md), and it is why the judge runs before the input is even read.
 
-**At the write** — the output name against the table's DECLARED columns. Nothing new: this is the existing law in [`../data/README.md`](../data/README.md), unchanged. A formula whose column is called `price` on a table that declares `price` lands its commit (the analysis really ran) and refuses the write, with `materialized: []` and the sentence *"a computed column may not take a source column's name"*.
+**After the run, before the commit** — the output name against the table's DECLARED columns. Nothing new: this is the existing law in [`../data/README.md`](../data/README.md). A formula whose column is called `price` on a table that declares `price` has nothing else to leave behind, so the act is refused: no commit, and the sentence *"a computed column may not take a source column's name"*.
 
 **Over another table** — a formula declared on `plots` and run with `{ table: 'fields' }` lands on `plots` by row KEY, never by position: each value goes to the row with the key it was computed for, and a table with no key (or a key on two rows) refuses the act before it lands. This is the session's law for every columns analysis, not the formula's ([`../session/README.md`](../session/README.md), "A column computed over one table lands on another only by row key").
 

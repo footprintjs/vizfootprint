@@ -102,7 +102,7 @@ answers the same after a replay and on any branch — never by whoever ran it.
 | held by an analysis an agent's act declared | takes it, superseding it (recorded once, on the commit that displaced it) |
 | held or reserved by an analysis the definition declares, the host registered, or a person's act declared | refused |
 | reads like one of those (the same once folded: NFKC, case, characters nobody sees) | refused, reads alike |
-| the table itself (a source column, a declared table) | not landed, for every actor (the source law) |
+| the table itself (a source column, a declared table) | not landed, for every actor (the source law); a declaration that would land nothing else is refused |
 
 A name an agent introduces — an id, a column, a measure, a table — is 1 to 128
 characters with at least one a reader can see. It holds no control, format or

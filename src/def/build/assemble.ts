@@ -22,7 +22,7 @@ import type { ResourceRefreshOutcome, RefreshOutcome, RefreshResult } from '../r
 import type { WasmBackend } from '../wasmBackend.js';
 import { DEFAULT_RELATION_KIND } from '../relations.js';
 import { registerAnalysisSlot } from '../register.js';
-import { absenceByTable, keysByTable } from '../builtinAnalyses.js';
+import { absenceByTable, keysByTable, unnamedTable } from '../builtinAnalyses.js';
 import { withFacetBinding } from '../facet.js';
 import { voiceOf, materializeLinks } from '../../links/index.js';
 import { ownRowsOf, layerLinkViewOf } from '../layers.js';
@@ -98,8 +98,9 @@ export function assemble(input: Assembly): Dashboard {
   for (const [id, slot] of Object.entries(def.analyses ?? {})) {
     // the def's relations ride along: a `bringOver` record reads its joins off
     // them (law 6), and a `derive` record reads its table's absence vocabulary
-    // off the same context for the same reason
-    analyses.set(id, registerAnalysisSlot(id, slot, { relations, absence: absenceByTable(def.data), keys: keysByTable(def.data) }));
+    // off the same context for the same reason; a record that names no table is
+    // about the one its act reads, and a declared analysis reads the default one
+    analyses.set(id, registerAnalysisSlot(id, slot, { relations, absence: absenceByTable(def.data), keys: keysByTable(def.data), ...unnamedTable(tables, defaultTable) }));
   }
 
   // ── declared views + capability envelope + encoding surface ──

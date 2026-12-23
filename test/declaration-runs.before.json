@@ -2676,9 +2676,9 @@
     [
      "a person declares a column over the table's own \"region\"",
      {
-      "ok": true,
-      "commit": "s2",
-      "materialized": [],
+      "ok": false,
+      "commit": null,
+      "materialized": null,
       "gap": {
        "code": "derive-invalid",
        "detail": "analysis \"src\" would write column \"region\" over the declared source column \"region\" of table \"cells\" — a computed column may not take a source column's name"
@@ -2730,50 +2730,6 @@
       "computedBy": "system",
       "intent": "a twin"
      }
-    },
-    {
-     "id": "s2",
-     "parent": "s1",
-     "viewId": "analysis:src",
-     "actorMeta": {
-      "actor": "system"
-     },
-     "kind": "point",
-     "field": "__analysis__",
-     "value": {
-      "id": "src",
-      "table": "cells",
-      "def": {
-       "builtin": "derive",
-       "table": "cells",
-       "name": "region",
-       "column": {
-        "ops": 1,
-        "kind": "row",
-        "expr": {
-         "op": "div",
-         "args": [
-          {
-           "col": "cases"
-          },
-          {
-           "col": "population"
-          }
-         ]
-        }
-       },
-       "id": "src"
-      }
-     },
-     "clientViewIds": [
-      "analysis:src"
-     ],
-     "predicateSQL": "(\"__analysis__\" IN ([object Object]))",
-     "cause": {
-      "requestedBy": "user",
-      "computedBy": "system",
-      "intent": "a twin"
-     }
     }
    ],
    "tables": [
@@ -2802,7 +2758,7 @@
      "rate",
      {
       "ok": true,
-      "commit": "s3",
+      "commit": "s2",
       "materialized": [
        "rate"
       ],
@@ -2838,7 +2794,7 @@
      "agg",
      {
       "ok": true,
-      "commit": "s4",
+      "commit": "s3",
       "materialized": null,
       "gap": null
      },
@@ -2874,7 +2830,7 @@
      "clus",
      {
       "ok": true,
-      "commit": "s5",
+      "commit": "s4",
       "materialized": [
        "cluster_id"
       ],
@@ -2896,7 +2852,7 @@
      "fill",
      {
       "ok": true,
-      "commit": "s6",
+      "commit": "s5",
       "materialized": null,
       "gap": null
      },
@@ -2915,7 +2871,7 @@
      "kv",
      {
       "ok": true,
-      "commit": "s7",
+      "commit": "s6",
       "materialized": [
        "kv"
       ],
@@ -2951,7 +2907,7 @@
      "mine",
      {
       "ok": true,
-      "commit": "s8",
+      "commit": "s7",
       "materialized": [
        "hostMine"
       ],
@@ -2987,7 +2943,7 @@
      "hosted",
      {
       "ok": true,
-      "commit": "s9",
+      "commit": "s8",
       "materialized": [
        "hostRate"
       ],
@@ -3022,21 +2978,21 @@
     [
      "src",
      {
-      "ok": true,
-      "commit": "s10",
-      "materialized": [],
+      "ok": false,
+      "commit": null,
+      "materialized": null,
       "gap": {
        "code": "derive-invalid",
        "detail": "analysis \"src\" would write column \"region\" over the declared source column \"region\" of table \"cells\" — a computed column may not take a source column's name"
       }
      },
      {
-      "id": "src",
+      "id": "hosted",
       "table": "cells",
       "def": {
        "builtin": "derive",
        "table": "cells",
-       "name": "region",
+       "name": "hostRate",
        "column": {
         "ops": 1,
         "kind": "row",
@@ -3052,7 +3008,7 @@
          ]
         }
        },
-       "id": "src"
+       "id": "hosted"
       }
      }
     ]
@@ -6181,7 +6137,19 @@
       "materialized": null,
       "gap": {
        "code": "stale-offer",
-       "detail": "the history moved while this act ran: it read the session at o-s1, and the session now stands at o-s2, so nothing landed — run it again"
+       "detail": "the history moved while this act ran: it read the session at o-root, and the session now stands at o-s1, so nothing landed — run it again"
+      }
+     }
+    ],
+    [
+     "a person runs the derive with rows the act hands it",
+     {
+      "ok": false,
+      "commit": null,
+      "materialized": null,
+      "gap": {
+       "code": "stale-offer",
+       "detail": "the history moved while this act ran: it read the session at o-root, and the session now stands at o-s2, so nothing landed — run it again"
       }
      }
     ],
@@ -6194,18 +6162,6 @@
        "rate"
       ],
       "gap": null
-     }
-    ],
-    [
-     "a person runs the derive with rows the act hands it",
-     {
-      "ok": false,
-      "commit": null,
-      "materialized": null,
-      "gap": {
-       "code": "stale-offer",
-       "detail": "the history moved while this act ran: it read the session at o-s1, and the session now stands at o-s2, so nothing landed — run it again"
-      }
      }
     ],
     [
@@ -6484,21 +6440,21 @@
     [
      "src",
      {
-      "ok": true,
-      "commit": "s8",
-      "materialized": [],
+      "ok": false,
+      "commit": null,
+      "materialized": null,
       "gap": {
        "code": "derive-invalid",
        "detail": "analysis \"src\" would write column \"region\" over the declared source column \"region\" of table \"cells\" — a computed column may not take a source column's name"
       }
      },
      {
-      "id": "src",
+      "id": "mine",
       "table": "cells",
       "def": {
        "builtin": "derive",
        "table": "cells",
-       "name": "region",
+       "name": "score",
        "column": {
         "ops": 1,
         "kind": "row",
@@ -6514,7 +6470,7 @@
          ]
         }
        },
-       "id": "src"
+       "id": "mine"
       }
      }
     ],
@@ -6522,7 +6478,7 @@
      "mine2",
      {
       "ok": true,
-      "commit": "s9",
+      "commit": "s8",
       "materialized": [
        "score"
       ],
@@ -7644,21 +7600,21 @@
     [
      "src",
      {
-      "ok": true,
-      "commit": "s10",
-      "materialized": [],
+      "ok": false,
+      "commit": null,
+      "materialized": null,
       "gap": {
        "code": "derive-invalid",
        "detail": "analysis \"src\" would write column \"region\" over the declared source column \"region\" of table \"cells\" — a computed column may not take a source column's name"
       }
      },
      {
-      "id": "src",
+      "id": "kv",
       "table": "cells",
       "def": {
        "builtin": "derive",
        "table": "cells",
-       "name": "region",
+       "name": "kv",
        "column": {
         "ops": 1,
         "kind": "row",
@@ -7666,15 +7622,15 @@
          "op": "div",
          "args": [
           {
-           "col": "cases"
+           "col": "population"
           },
           {
-           "col": "population"
+           "col": "cases"
           }
          ]
         }
        },
-       "id": "src"
+       "id": "kv"
       }
      }
     ]
@@ -7691,7 +7647,7 @@
       "materialized": null,
       "gap": {
        "code": "stale-offer",
-       "detail": "the history moved while this act ran: it read the session at o-root, and the session now stands at o-s2, so nothing landed — run it again"
+       "detail": "the history moved while this act ran: it read the session at o-root, and the session now stands at o-s1, so nothing landed — run it again"
       }
      }
     ],
@@ -7726,21 +7682,12 @@
       "materialized": null,
       "gap": {
        "code": "stale-offer",
-       "detail": "the history moved while this act ran: it read the session at o-s1, and the session now stands at o-s2, so nothing landed — run it again"
+       "detail": "the history moved while this act ran: it read the session at o-root, and the session now stands at o-s1, so nothing landed — run it again"
       }
      }
     ],
     [
      "a person declares \"mine\" as an aggregate",
-     {
-      "ok": true,
-      "commit": "s2",
-      "materialized": null,
-      "gap": null
-     }
-    ],
-    [
-     "the system runs the clustering on a table the run chose",
      {
       "ok": false,
       "commit": null,
@@ -7749,6 +7696,17 @@
        "code": "stale-offer",
        "detail": "the history moved while this act ran: it read the session at o-s1, and the session now stands at o-s2, so nothing landed — run it again"
       }
+     }
+    ],
+    [
+     "the system runs the clustering on a table the run chose",
+     {
+      "ok": true,
+      "commit": "s2",
+      "materialized": [
+       "cluster_id"
+      ],
+      "gap": null
      }
     ]
    ],
@@ -7800,45 +7758,32 @@
     {
      "id": "s2",
      "parent": "s1",
-     "viewId": "analysis:mine",
+     "viewId": "analysis:clus",
      "actorMeta": {
       "actor": "system"
      },
      "kind": "point",
      "field": "__analysis__",
      "value": {
-      "id": "mine",
-      "table": "cells",
+      "id": "clus",
+      "table": "other",
+      "landsOn": "cells",
+      "missing": 3,
+      "unplaced": 3,
       "def": {
-       "builtin": "aggregate",
+       "builtin": "clustering",
+       "column": "cases",
+       "k": 2,
        "table": "cells",
-       "name": "mine_table",
-       "ops": 1,
-       "groupBy": [
-        "region"
-       ],
-       "measures": [
-        {
-         "as": "total",
-         "expr": {
-          "op": "sum",
-          "args": [
-           {
-            "col": "cases"
-           }
-          ]
-         }
-        }
-       ],
-       "id": "mine"
+       "id": "clus"
       }
      },
      "clientViewIds": [
-      "analysis:mine"
+      "analysis:clus"
      ],
      "predicateSQL": "(\"__analysis__\" IN ([object Object]))",
      "cause": {
-      "requestedBy": "user",
+      "requestedBy": "system",
       "computedBy": "system",
       "intent": "a twin"
      }
@@ -7847,8 +7792,7 @@
    "tables": [
     "cells",
     "other",
-    "stats",
-    "mine_table"
+    "stats"
    ],
    "rows": {
     "ok": false,
@@ -8058,12 +8002,12 @@
     [
      "a person declares a column over the table's own \"region\"",
      {
-      "ok": true,
-      "commit": "s1",
-      "materialized": [],
+      "ok": false,
+      "commit": null,
+      "materialized": null,
       "gap": {
-       "code": "derive-invalid",
-       "detail": "analysis \"src\" would write column \"region\" over the declared source column \"region\" of table \"cells\" — a computed column may not take a source column's name"
+       "code": "stale-offer",
+       "detail": "the history moved while this act ran: it read the session at o-root, and the session now stands at o-s1, so nothing landed — run it again"
       }
      }
     ],
@@ -8081,7 +8025,7 @@
       "materialized": null,
       "gap": {
        "code": "stale-offer",
-       "detail": "the history moved while this act ran: it read the session at o-root, and the session now stands at o-s3, so nothing landed — run it again"
+       "detail": "the history moved while this act ran: it read the session at o-root, and the session now stands at o-s2, so nothing landed — run it again"
       }
      }
     ],
@@ -8089,7 +8033,7 @@
      "a person runs the aggregate on a table the run chose",
      {
       "ok": true,
-      "commit": "s2",
+      "commit": "s1",
       "materialized": null,
       "gap": null
      }
@@ -8102,7 +8046,7 @@
       "materialized": null,
       "gap": {
        "code": "stale-offer",
-       "detail": "the history moved while this act ran: it read the session at o-s1, and the session now stands at o-s3, so nothing landed — run it again"
+       "detail": "the history moved while this act ran: it read the session at o-root, and the session now stands at o-s2, so nothing landed — run it again"
       }
      }
     ],
@@ -8110,7 +8054,7 @@
      "a person declares \"mine\" as an aggregate",
      {
       "ok": true,
-      "commit": "s3",
+      "commit": "s2",
       "materialized": null,
       "gap": null
      }
@@ -8120,50 +8064,6 @@
     {
      "id": "s1",
      "parent": null,
-     "viewId": "analysis:src",
-     "actorMeta": {
-      "actor": "system"
-     },
-     "kind": "point",
-     "field": "__analysis__",
-     "value": {
-      "id": "src",
-      "table": "cells",
-      "def": {
-       "builtin": "derive",
-       "table": "cells",
-       "name": "region",
-       "column": {
-        "ops": 1,
-        "kind": "row",
-        "expr": {
-         "op": "div",
-         "args": [
-          {
-           "col": "cases"
-          },
-          {
-           "col": "population"
-          }
-         ]
-        }
-       },
-       "id": "src"
-      }
-     },
-     "clientViewIds": [
-      "analysis:src"
-     ],
-     "predicateSQL": "(\"__analysis__\" IN ([object Object]))",
-     "cause": {
-      "requestedBy": "user",
-      "computedBy": "system",
-      "intent": "a twin"
-     }
-    },
-    {
-     "id": "s2",
-     "parent": "s1",
      "viewId": "analysis:agg",
      "actorMeta": {
       "actor": "system"
@@ -8208,8 +8108,8 @@
      }
     },
     {
-     "id": "s3",
-     "parent": "s2",
+     "id": "s2",
+     "parent": "s1",
      "viewId": "analysis:mine",
      "actorMeta": {
       "actor": "system"
@@ -8280,7 +8180,7 @@
      "rate",
      {
       "ok": true,
-      "commit": "s4",
+      "commit": "s3",
       "materialized": [
        "rate"
       ],
@@ -8316,7 +8216,7 @@
      "agg",
      {
       "ok": true,
-      "commit": "s5",
+      "commit": "s4",
       "materialized": null,
       "gap": null
      },
@@ -8352,7 +8252,7 @@
      "clus",
      {
       "ok": true,
-      "commit": "s6",
+      "commit": "s5",
       "materialized": [
        "cluster_id"
       ],
@@ -8374,7 +8274,7 @@
      "fill",
      {
       "ok": true,
-      "commit": "s7",
+      "commit": "s6",
       "materialized": null,
       "gap": null
      },
@@ -8392,37 +8292,22 @@
     [
      "src",
      {
-      "ok": true,
-      "commit": "s8",
-      "materialized": [],
+      "ok": false,
+      "commit": null,
+      "materialized": null,
       "gap": {
        "code": "derive-invalid",
        "detail": "analysis \"src\" would write column \"region\" over the declared source column \"region\" of table \"cells\" — a computed column may not take a source column's name"
       }
      },
      {
-      "id": "src",
+      "id": "fill",
       "table": "cells",
       "def": {
-       "builtin": "derive",
-       "table": "cells",
-       "name": "region",
-       "column": {
-        "ops": 1,
-        "kind": "row",
-        "expr": {
-         "op": "div",
-         "args": [
-          {
-           "col": "cases"
-          },
-          {
-           "col": "population"
-          }
-         ]
-        }
-       },
-       "id": "src"
+       "builtin": "groupBy",
+       "by": "region",
+       "measure": "cases",
+       "id": "fill"
       }
      }
     ],
@@ -8430,7 +8315,7 @@
      "mine",
      {
       "ok": true,
-      "commit": "s9",
+      "commit": "s7",
       "materialized": null,
       "gap": null
      },
@@ -9531,13 +9416,12 @@
     [
      "the system runs the clustering on a table the run chose",
      {
-      "ok": false,
-      "commit": null,
-      "materialized": null,
-      "gap": {
-       "code": "stale-offer",
-       "detail": "the history moved while this act ran: it read the session at o-root, and the session now stands at o-s1, so nothing landed — run it again"
-      }
+      "ok": true,
+      "commit": "s1",
+      "materialized": [
+       "cluster_id"
+      ],
+      "gap": null
      }
     ],
     [
@@ -9554,7 +9438,7 @@
       "materialized": null,
       "gap": {
        "code": "stale-offer",
-       "detail": "the history moved while this act ran: it read the session at o-root, and the session now stands at o-s2, so nothing landed — run it again"
+       "detail": "the history moved while this act ran: it read the session at o-root, and the session now stands at o-s1, so nothing landed — run it again"
       }
      }
     ],
@@ -9573,23 +9457,25 @@
     [
      "the system runs the clustering on a table the run chose",
      {
-      "ok": true,
-      "commit": "s1",
-      "materialized": [
-       "cluster_id"
-      ],
-      "gap": null
+      "ok": false,
+      "commit": null,
+      "materialized": null,
+      "gap": {
+       "code": "stale-offer",
+       "detail": "the history moved while this act ran: it read the session at o-root, and the session now stands at o-s1, so nothing landed — run it again"
+      }
      }
     ],
     [
      "a person runs the derive with rows the act hands it",
      {
-      "ok": true,
-      "commit": "s2",
-      "materialized": [
-       "rate"
-      ],
-      "gap": null
+      "ok": false,
+      "commit": null,
+      "materialized": null,
+      "gap": {
+       "code": "stale-offer",
+       "detail": "the history moved while this act ran: it read the session at o-root, and the session now stands at o-s1, so nothing landed — run it again"
+      }
      }
     ]
    ],
@@ -9626,50 +9512,6 @@
       "computedBy": "system",
       "intent": "a twin"
      }
-    },
-    {
-     "id": "s2",
-     "parent": "s1",
-     "viewId": "analysis:rate",
-     "actorMeta": {
-      "actor": "system"
-     },
-     "kind": "point",
-     "field": "__analysis__",
-     "value": {
-      "id": "rate",
-      "table": "cells",
-      "def": {
-       "builtin": "derive",
-       "table": "cells",
-       "name": "rate",
-       "column": {
-        "ops": 1,
-        "kind": "row",
-        "expr": {
-         "op": "div",
-         "args": [
-          {
-           "col": "cases"
-          },
-          {
-           "col": "population"
-          }
-         ]
-        }
-       },
-       "id": "rate"
-      }
-     },
-     "clientViewIds": [
-      "analysis:rate"
-     ],
-     "predicateSQL": "(\"__analysis__\" IN ([object Object]))",
-     "cause": {
-      "requestedBy": "user",
-      "computedBy": "system",
-      "intent": "a twin"
-     }
     }
    ],
    "tables": [
@@ -9681,7 +9523,7 @@
     "ok": false,
     "reason": "engine",
     "engineReason": "unknown-column",
-    "rejected": "table \"cells\" has no column \"hostRate\" to return"
+    "rejected": "table \"cells\" has no column \"rate\" to return"
    },
    "analyses": [
     "rate",
@@ -9695,7 +9537,7 @@
      "rate",
      {
       "ok": true,
-      "commit": "s3",
+      "commit": "s2",
       "materialized": [
        "rate"
       ],
@@ -9731,7 +9573,7 @@
      "agg",
      {
       "ok": true,
-      "commit": "s4",
+      "commit": "s3",
       "materialized": null,
       "gap": null
      },
@@ -9767,7 +9609,7 @@
      "clus",
      {
       "ok": true,
-      "commit": "s5",
+      "commit": "s4",
       "materialized": [
        "cluster_id"
       ],
@@ -9789,7 +9631,7 @@
      "fill",
      {
       "ok": true,
-      "commit": "s6",
+      "commit": "s5",
       "materialized": null,
       "gap": null
      },
@@ -9808,7 +9650,7 @@
      "kv",
      {
       "ok": true,
-      "commit": "s7",
+      "commit": "s6",
       "materialized": [
        "kv"
       ],
@@ -10796,8 +10638,8 @@
       "commit": null,
       "materialized": null,
       "gap": {
-       "code": "stale-offer",
-       "detail": "the history moved while this act ran: it read the session at o-root, and the session now stands at o-s2, so nothing landed — run it again"
+       "code": "derive-invalid",
+       "detail": "analysis \"src\" would write column \"region\" over the declared source column \"region\" of table \"cells\" — a computed column may not take a source column's name"
       }
      }
     ],
@@ -10840,12 +10682,13 @@
     [
      "the system declares \"mine\" writing \"score\" the other way",
      {
-      "ok": true,
-      "commit": "s2",
-      "materialized": [
-       "score"
-      ],
-      "gap": null
+      "ok": false,
+      "commit": null,
+      "materialized": null,
+      "gap": {
+       "code": "stale-offer",
+       "detail": "the history moved while this act ran: it read the session at o-root, and the session now stands at o-s1, so nothing landed — run it again"
+      }
      }
     ]
    ],
@@ -10893,50 +10736,6 @@
       "computedBy": "system",
       "intent": "a twin"
      }
-    },
-    {
-     "id": "s2",
-     "parent": "s1",
-     "viewId": "analysis:mine",
-     "actorMeta": {
-      "actor": "system"
-     },
-     "kind": "point",
-     "field": "__analysis__",
-     "value": {
-      "id": "mine",
-      "table": "cells",
-      "def": {
-       "builtin": "derive",
-       "table": "cells",
-       "name": "score",
-       "column": {
-        "ops": 1,
-        "kind": "row",
-        "expr": {
-         "op": "div",
-         "args": [
-          {
-           "col": "population"
-          },
-          {
-           "col": "cases"
-          }
-         ]
-        }
-       },
-       "id": "mine"
-      }
-     },
-     "clientViewIds": [
-      "analysis:mine"
-     ],
-     "predicateSQL": "(\"__analysis__\" IN ([object Object]))",
-     "cause": {
-      "requestedBy": "system",
-      "computedBy": "system",
-      "intent": "a twin"
-     }
     }
    ],
    "tables": [
@@ -10965,7 +10764,7 @@
      "rate",
      {
       "ok": true,
-      "commit": "s3",
+      "commit": "s2",
       "materialized": [
        "rate"
       ],
@@ -11001,7 +10800,7 @@
      "agg",
      {
       "ok": true,
-      "commit": "s4",
+      "commit": "s3",
       "materialized": null,
       "gap": null
      },
@@ -11037,7 +10836,7 @@
      "clus",
      {
       "ok": true,
-      "commit": "s5",
+      "commit": "s4",
       "materialized": [
        "cluster_id"
       ],
@@ -11059,7 +10858,7 @@
      "fill",
      {
       "ok": true,
-      "commit": "s6",
+      "commit": "s5",
       "materialized": null,
       "gap": null
      },
@@ -11078,7 +10877,7 @@
      "mine2",
      {
       "ok": true,
-      "commit": "s7",
+      "commit": "s6",
       "materialized": [
        "score"
       ],
@@ -11113,21 +10912,21 @@
     [
      "src",
      {
-      "ok": true,
-      "commit": "s8",
-      "materialized": [],
+      "ok": false,
+      "commit": null,
+      "materialized": null,
       "gap": {
        "code": "derive-invalid",
        "detail": "analysis \"src\" would write column \"region\" over the declared source column \"region\" of table \"cells\" — a computed column may not take a source column's name"
       }
      },
      {
-      "id": "src",
+      "id": "mine2",
       "table": "cells",
       "def": {
        "builtin": "derive",
        "table": "cells",
-       "name": "region",
+       "name": "score",
        "column": {
         "ops": 1,
         "kind": "row",
@@ -11135,15 +10934,15 @@
          "op": "div",
          "args": [
           {
-           "col": "cases"
+           "col": "population"
           },
           {
-           "col": "population"
+           "col": "cases"
           }
          ]
         }
        },
-       "id": "src"
+       "id": "mine2"
       }
      }
     ],
@@ -11151,7 +10950,7 @@
      "over",
      {
       "ok": true,
-      "commit": "s9",
+      "commit": "s7",
       "materialized": [
        "rate"
       ],
@@ -11187,7 +10986,7 @@
      "mine",
      {
       "ok": true,
-      "commit": "s10",
+      "commit": "s8",
       "materialized": [
        "score"
       ],
@@ -11939,7 +11738,7 @@
       "materialized": null,
       "gap": {
        "code": "stale-offer",
-       "detail": "the history moved while this act ran: it read the session at o-root, and the session now stands at o-s2, so nothing landed — run it again"
+       "detail": "the history moved while this act ran: it read the session at o-root, and the session now stands at o-s1, so nothing landed — run it again"
       }
      }
     ],
@@ -11969,12 +11768,13 @@
     [
      "the system declares the derive \"kv\" anew",
      {
-      "ok": true,
-      "commit": "s2",
-      "materialized": [
-       "kv"
-      ],
-      "gap": null
+      "ok": false,
+      "commit": null,
+      "materialized": null,
+      "gap": {
+       "code": "stale-offer",
+       "detail": "the history moved while this act ran: it read the session at o-root, and the session now stands at o-s1, so nothing landed — run it again"
+      }
      }
     ],
     [
@@ -12037,50 +11837,6 @@
       "computedBy": "system",
       "intent": "a twin"
      }
-    },
-    {
-     "id": "s2",
-     "parent": "s1",
-     "viewId": "analysis:kv",
-     "actorMeta": {
-      "actor": "system"
-     },
-     "kind": "point",
-     "field": "__analysis__",
-     "value": {
-      "id": "kv",
-      "table": "cells",
-      "def": {
-       "builtin": "derive",
-       "table": "cells",
-       "name": "kv",
-       "column": {
-        "ops": 1,
-        "kind": "row",
-        "expr": {
-         "op": "div",
-         "args": [
-          {
-           "col": "population"
-          },
-          {
-           "col": "cases"
-          }
-         ]
-        }
-       },
-       "id": "kv"
-      }
-     },
-     "clientViewIds": [
-      "analysis:kv"
-     ],
-     "predicateSQL": "(\"__analysis__\" IN ([object Object]))",
-     "cause": {
-      "requestedBy": "system",
-      "computedBy": "system",
-      "intent": "a twin"
-     }
     }
    ],
    "tables": [
@@ -12109,7 +11865,7 @@
      "rate",
      {
       "ok": true,
-      "commit": "s3",
+      "commit": "s2",
       "materialized": [
        "rate"
       ],
@@ -12145,7 +11901,7 @@
      "agg",
      {
       "ok": true,
-      "commit": "s4",
+      "commit": "s3",
       "materialized": null,
       "gap": null
      },
@@ -12181,7 +11937,7 @@
      "clus",
      {
       "ok": true,
-      "commit": "s5",
+      "commit": "s4",
       "materialized": [
        "cluster_id"
       ],
@@ -12203,7 +11959,7 @@
      "fill",
      {
       "ok": true,
-      "commit": "s6",
+      "commit": "s5",
       "materialized": null,
       "gap": null
      },
@@ -12222,7 +11978,7 @@
      "mine",
      {
       "ok": true,
-      "commit": "s7",
+      "commit": "s6",
       "materialized": [
        "score"
       ],
@@ -12258,7 +12014,7 @@
      "kv",
      {
       "ok": true,
-      "commit": "s8",
+      "commit": "s7",
       "materialized": [
        "kv"
       ],
@@ -12294,7 +12050,7 @@
      "hosted",
      {
       "ok": true,
-      "commit": "s9",
+      "commit": "s8",
       "materialized": [
        "hostRate"
       ],
@@ -12330,7 +12086,7 @@
      "bad",
      {
       "ok": true,
-      "commit": "s10",
+      "commit": "s9",
       "materialized": null,
       "gap": null
      },
@@ -12393,7 +12149,7 @@
       "materialized": null,
       "gap": {
        "code": "stale-offer",
-       "detail": "the history moved while this act ran: it read the session at o-s1, and the session now stands at o-s2, so nothing landed — run it again"
+       "detail": "the history moved while this act ran: it read the session at o-root, and the session now stands at o-s2, so nothing landed — run it again"
       }
      }
     ],
@@ -12761,6 +12517,15 @@
     [
      "a person runs the aggregate",
      {
+      "ok": true,
+      "commit": "s2",
+      "materialized": null,
+      "gap": null
+     }
+    ],
+    [
+     "a person declares a derive \"kv\"",
+     {
       "ok": false,
       "commit": null,
       "materialized": null,
@@ -12768,17 +12533,6 @@
        "code": "stale-offer",
        "detail": "the history moved while this act ran: it read the session at o-s1, and the session now stands at o-s2, so nothing landed — run it again"
       }
-     }
-    ],
-    [
-     "a person declares a derive \"kv\"",
-     {
-      "ok": true,
-      "commit": "s2",
-      "materialized": [
-       "kv"
-      ],
-      "gap": null
      }
     ],
     [
@@ -12854,39 +12608,41 @@
     {
      "id": "s2",
      "parent": "s1",
-     "viewId": "analysis:kv",
+     "viewId": "analysis:agg",
      "actorMeta": {
       "actor": "system"
      },
      "kind": "point",
      "field": "__analysis__",
      "value": {
-      "id": "kv",
+      "id": "agg",
       "table": "cells",
       "def": {
-       "builtin": "derive",
+       "builtin": "aggregate",
        "table": "cells",
-       "name": "kv",
-       "column": {
-        "ops": 1,
-        "kind": "row",
-        "expr": {
-         "op": "div",
-         "args": [
-          {
-           "col": "cases"
-          },
-          {
-           "col": "population"
-          }
-         ]
+       "name": "by_region",
+       "ops": 1,
+       "groupBy": [
+        "region"
+       ],
+       "measures": [
+        {
+         "as": "total",
+         "expr": {
+          "op": "sum",
+          "args": [
+           {
+            "col": "cases"
+           }
+          ]
+         }
         }
-       },
-       "id": "kv"
+       ],
+       "id": "agg"
       }
      },
      "clientViewIds": [
-      "analysis:kv"
+      "analysis:agg"
      ],
      "predicateSQL": "(\"__analysis__\" IN ([object Object]))",
      "cause": {
@@ -12899,7 +12655,8 @@
    "tables": [
     "cells",
     "other",
-    "stats"
+    "stats",
+    "by_region"
    ],
    "rows": {
     "ok": false,
@@ -13970,12 +13727,13 @@
     [
      "a person declares a derive over the definition's column name",
      {
-      "ok": true,
-      "commit": "s1",
-      "materialized": [
-       "rate"
-      ],
-      "gap": null
+      "ok": false,
+      "commit": null,
+      "materialized": null,
+      "gap": {
+       "code": "stale-offer",
+       "detail": "the history moved while this act ran: it read the session at o-root, and the session now stands at o-s1, so nothing landed — run it again"
+      }
      }
     ],
     [
@@ -13986,7 +13744,7 @@
       "materialized": null,
       "gap": {
        "code": "stale-offer",
-       "detail": "the history moved while this act ran: it read the session at o-root, and the session now stands at o-s2, so nothing landed — run it again"
+       "detail": "the history moved while this act ran: it read the session at o-root, and the session now stands at o-s1, so nothing landed — run it again"
       }
      }
     ],
@@ -13998,7 +13756,7 @@
       "materialized": null,
       "gap": {
        "code": "stale-offer",
-       "detail": "the history moved while this act ran: it read the session at o-root, and the session now stands at o-s2, so nothing landed — run it again"
+       "detail": "the history moved while this act ran: it read the session at o-root, and the session now stands at o-s1, so nothing landed — run it again"
       }
      }
     ],
@@ -14006,7 +13764,7 @@
      "a person declares \"mine\" as an aggregate",
      {
       "ok": true,
-      "commit": "s2",
+      "commit": "s1",
       "materialized": null,
       "gap": null
      }
@@ -14019,7 +13777,7 @@
       "materialized": null,
       "gap": {
        "code": "stale-offer",
-       "detail": "the history moved while this act ran: it read the session at o-s1, and the session now stands at o-s2, so nothing landed — run it again"
+       "detail": "the history moved while this act ran: it read the session at o-root, and the session now stands at o-s1, so nothing landed — run it again"
       }
      }
     ],
@@ -14031,7 +13789,7 @@
       "materialized": null,
       "gap": {
        "code": "stale-offer",
-       "detail": "the history moved while this act ran: it read the session at o-s1, and the session now stands at o-s2, so nothing landed — run it again"
+       "detail": "the history moved while this act ran: it read the session at o-root, and the session now stands at o-s1, so nothing landed — run it again"
       }
      }
     ]
@@ -14040,50 +13798,6 @@
     {
      "id": "s1",
      "parent": null,
-     "viewId": "analysis:over",
-     "actorMeta": {
-      "actor": "system"
-     },
-     "kind": "point",
-     "field": "__analysis__",
-     "value": {
-      "id": "over",
-      "table": "cells",
-      "def": {
-       "builtin": "derive",
-       "table": "cells",
-       "name": "rate",
-       "column": {
-        "ops": 1,
-        "kind": "row",
-        "expr": {
-         "op": "div",
-         "args": [
-          {
-           "col": "cases"
-          },
-          {
-           "col": "population"
-          }
-         ]
-        }
-       },
-       "id": "over"
-      }
-     },
-     "clientViewIds": [
-      "analysis:over"
-     ],
-     "predicateSQL": "(\"__analysis__\" IN ([object Object]))",
-     "cause": {
-      "requestedBy": "user",
-      "computedBy": "system",
-      "intent": "a twin"
-     }
-    },
-    {
-     "id": "s2",
-     "parent": "s1",
      "viewId": "analysis:mine",
      "actorMeta": {
       "actor": "system"
@@ -14138,7 +13852,7 @@
     "ok": false,
     "reason": "engine",
     "engineReason": "unknown-column",
-    "rejected": "table \"cells\" has no column \"cluster_id\" to return"
+    "rejected": "table \"cells\" has no column \"rate\" to return"
    },
    "analyses": [
     "rate",
@@ -14154,7 +13868,7 @@
      "rate",
      {
       "ok": true,
-      "commit": "s3",
+      "commit": "s2",
       "materialized": [
        "rate"
       ],
@@ -14190,7 +13904,7 @@
      "agg",
      {
       "ok": true,
-      "commit": "s4",
+      "commit": "s3",
       "materialized": null,
       "gap": null
      },
@@ -14226,7 +13940,7 @@
      "clus",
      {
       "ok": true,
-      "commit": "s5",
+      "commit": "s4",
       "materialized": [
        "cluster_id"
       ],
@@ -14248,7 +13962,7 @@
      "fill",
      {
       "ok": true,
-      "commit": "s6",
+      "commit": "s5",
       "materialized": null,
       "gap": null
      },
@@ -14267,7 +13981,7 @@
      "over",
      {
       "ok": true,
-      "commit": "s7",
+      "commit": "s6",
       "materialized": [
        "rate"
       ],
@@ -14303,7 +14017,7 @@
      "mine",
      {
       "ok": true,
-      "commit": "s8",
+      "commit": "s7",
       "materialized": null,
       "gap": null
      },
@@ -14338,37 +14052,39 @@
     [
      "src",
      {
-      "ok": true,
-      "commit": "s9",
-      "materialized": [],
+      "ok": false,
+      "commit": null,
+      "materialized": null,
       "gap": {
        "code": "derive-invalid",
        "detail": "analysis \"src\" would write column \"region\" over the declared source column \"region\" of table \"cells\" — a computed column may not take a source column's name"
       }
      },
      {
-      "id": "src",
+      "id": "mine",
       "table": "cells",
       "def": {
-       "builtin": "derive",
+       "builtin": "aggregate",
        "table": "cells",
-       "name": "region",
-       "column": {
-        "ops": 1,
-        "kind": "row",
-        "expr": {
-         "op": "div",
-         "args": [
-          {
-           "col": "cases"
-          },
-          {
-           "col": "population"
-          }
-         ]
+       "name": "mine_table",
+       "ops": 1,
+       "groupBy": [
+        "region"
+       ],
+       "measures": [
+        {
+         "as": "total",
+         "expr": {
+          "op": "sum",
+          "args": [
+           {
+            "col": "cases"
+           }
+          ]
+         }
         }
-       },
-       "id": "src"
+       ],
+       "id": "mine"
       }
      }
     ]
@@ -14380,9 +14096,9 @@
     [
      "a person declares a column over the table's own \"region\"",
      {
-      "ok": true,
-      "commit": "s1",
-      "materialized": [],
+      "ok": false,
+      "commit": null,
+      "materialized": null,
       "gap": {
        "code": "derive-invalid",
        "detail": "analysis \"src\" would write column \"region\" over the declared source column \"region\" of table \"cells\" — a computed column may not take a source column's name"
@@ -14403,7 +14119,7 @@
       "materialized": null,
       "gap": {
        "code": "stale-offer",
-       "detail": "the history moved while this act ran: it read the session at o-s1, and the session now stands at o-s2, so nothing landed — run it again"
+       "detail": "the history moved while this act ran: it read the session at o-root, and the session now stands at o-s2, so nothing landed — run it again"
       }
      }
     ],
@@ -14411,7 +14127,7 @@
      "a person declares \"mine\" as an aggregate",
      {
       "ok": true,
-      "commit": "s2",
+      "commit": "s1",
       "materialized": null,
       "gap": null
      }
@@ -14420,7 +14136,7 @@
      "the system declares \"mine\" writing \"score\" the other way",
      {
       "ok": true,
-      "commit": "s3",
+      "commit": "s2",
       "materialized": [
        "score"
       ],
@@ -14435,7 +14151,7 @@
       "materialized": null,
       "gap": {
        "code": "stale-offer",
-       "detail": "the history moved while this act ran: it read the session at o-s2, and the session now stands at o-s3, so nothing landed — run it again"
+       "detail": "the history moved while this act ran: it read the session at o-s1, and the session now stands at o-s2, so nothing landed — run it again"
       }
      }
     ]
@@ -14444,50 +14160,6 @@
     {
      "id": "s1",
      "parent": null,
-     "viewId": "analysis:src",
-     "actorMeta": {
-      "actor": "system"
-     },
-     "kind": "point",
-     "field": "__analysis__",
-     "value": {
-      "id": "src",
-      "table": "cells",
-      "def": {
-       "builtin": "derive",
-       "table": "cells",
-       "name": "region",
-       "column": {
-        "ops": 1,
-        "kind": "row",
-        "expr": {
-         "op": "div",
-         "args": [
-          {
-           "col": "cases"
-          },
-          {
-           "col": "population"
-          }
-         ]
-        }
-       },
-       "id": "src"
-      }
-     },
-     "clientViewIds": [
-      "analysis:src"
-     ],
-     "predicateSQL": "(\"__analysis__\" IN ([object Object]))",
-     "cause": {
-      "requestedBy": "user",
-      "computedBy": "system",
-      "intent": "a twin"
-     }
-    },
-    {
-     "id": "s2",
-     "parent": "s1",
      "viewId": "analysis:mine",
      "actorMeta": {
       "actor": "system"
@@ -14532,8 +14204,8 @@
      }
     },
     {
-     "id": "s3",
-     "parent": "s2",
+     "id": "s2",
+     "parent": "s1",
      "viewId": "analysis:mine",
      "actorMeta": {
       "actor": "system"
@@ -14602,7 +14274,7 @@
      "rate",
      {
       "ok": true,
-      "commit": "s4",
+      "commit": "s3",
       "materialized": [
        "rate"
       ],
@@ -14638,7 +14310,7 @@
      "agg",
      {
       "ok": true,
-      "commit": "s5",
+      "commit": "s4",
       "materialized": null,
       "gap": null
      },
@@ -14674,7 +14346,7 @@
      "clus",
      {
       "ok": true,
-      "commit": "s6",
+      "commit": "s5",
       "materialized": [
        "cluster_id"
       ],
@@ -14696,7 +14368,7 @@
      "fill",
      {
       "ok": true,
-      "commit": "s7",
+      "commit": "s6",
       "materialized": null,
       "gap": null
      },
@@ -14714,37 +14386,22 @@
     [
      "src",
      {
-      "ok": true,
-      "commit": "s8",
-      "materialized": [],
+      "ok": false,
+      "commit": null,
+      "materialized": null,
       "gap": {
        "code": "derive-invalid",
        "detail": "analysis \"src\" would write column \"region\" over the declared source column \"region\" of table \"cells\" — a computed column may not take a source column's name"
       }
      },
      {
-      "id": "src",
+      "id": "fill",
       "table": "cells",
       "def": {
-       "builtin": "derive",
-       "table": "cells",
-       "name": "region",
-       "column": {
-        "ops": 1,
-        "kind": "row",
-        "expr": {
-         "op": "div",
-         "args": [
-          {
-           "col": "cases"
-          },
-          {
-           "col": "population"
-          }
-         ]
-        }
-       },
-       "id": "src"
+       "builtin": "groupBy",
+       "by": "region",
+       "measure": "cases",
+       "id": "fill"
       }
      }
     ],
@@ -14752,7 +14409,7 @@
      "mine",
      {
       "ok": true,
-      "commit": "s9",
+      "commit": "s7",
       "materialized": [
        "score"
       ],
@@ -14788,7 +14445,7 @@
      "kv",
      {
       "ok": true,
-      "commit": "s10",
+      "commit": "s8",
       "materialized": [
        "kv"
       ],
@@ -14860,6 +14517,17 @@
     [
      "a person declares \"mine2\" writing \"score\" too",
      {
+      "ok": true,
+      "commit": "s2",
+      "materialized": [
+       "score"
+      ],
+      "gap": null
+     }
+    ],
+    [
+     "a person declares a column over the table's own \"region\"",
+     {
       "ok": false,
       "commit": null,
       "materialized": null,
@@ -14870,26 +14538,15 @@
      }
     ],
     [
-     "a person declares a column over the table's own \"region\"",
-     {
-      "ok": true,
-      "commit": "s2",
-      "materialized": [],
-      "gap": {
-       "code": "derive-invalid",
-       "detail": "analysis \"src\" would write column \"region\" over the declared source column \"region\" of table \"cells\" — a computed column may not take a source column's name"
-      }
-     }
-    ],
-    [
      "a person declares a derive \"kv\"",
      {
-      "ok": true,
-      "commit": "s3",
-      "materialized": [
-       "kv"
-      ],
-      "gap": null
+      "ok": false,
+      "commit": null,
+      "materialized": null,
+      "gap": {
+       "code": "stale-offer",
+       "detail": "the history moved while this act ran: it read the session at o-s1, and the session now stands at o-s2, so nothing landed — run it again"
+      }
      }
     ]
    ],
@@ -14941,19 +14598,19 @@
     {
      "id": "s2",
      "parent": "s1",
-     "viewId": "analysis:src",
+     "viewId": "analysis:mine2",
      "actorMeta": {
       "actor": "system"
      },
      "kind": "point",
      "field": "__analysis__",
      "value": {
-      "id": "src",
+      "id": "mine2",
       "table": "cells",
       "def": {
        "builtin": "derive",
        "table": "cells",
-       "name": "region",
+       "name": "score",
        "column": {
         "ops": 1,
         "kind": "row",
@@ -14961,63 +14618,19 @@
          "op": "div",
          "args": [
           {
-           "col": "cases"
+           "col": "population"
           },
           {
-           "col": "population"
+           "col": "cases"
           }
          ]
         }
        },
-       "id": "src"
+       "id": "mine2"
       }
      },
      "clientViewIds": [
-      "analysis:src"
-     ],
-     "predicateSQL": "(\"__analysis__\" IN ([object Object]))",
-     "cause": {
-      "requestedBy": "user",
-      "computedBy": "system",
-      "intent": "a twin"
-     }
-    },
-    {
-     "id": "s3",
-     "parent": "s2",
-     "viewId": "analysis:kv",
-     "actorMeta": {
-      "actor": "system"
-     },
-     "kind": "point",
-     "field": "__analysis__",
-     "value": {
-      "id": "kv",
-      "table": "cells",
-      "def": {
-       "builtin": "derive",
-       "table": "cells",
-       "name": "kv",
-       "column": {
-        "ops": 1,
-        "kind": "row",
-        "expr": {
-         "op": "div",
-         "args": [
-          {
-           "col": "cases"
-          },
-          {
-           "col": "population"
-          }
-         ]
-        }
-       },
-       "id": "kv"
-      }
-     },
-     "clientViewIds": [
-      "analysis:kv"
+      "analysis:mine2"
      ],
      "predicateSQL": "(\"__analysis__\" IN ([object Object]))",
      "cause": {
@@ -15053,7 +14666,7 @@
      "rate",
      {
       "ok": true,
-      "commit": "s4",
+      "commit": "s3",
       "materialized": [
        "rate"
       ],
@@ -15089,7 +14702,7 @@
      "agg",
      {
       "ok": true,
-      "commit": "s5",
+      "commit": "s4",
       "materialized": null,
       "gap": null
      },
@@ -15125,7 +14738,7 @@
      "clus",
      {
       "ok": true,
-      "commit": "s6",
+      "commit": "s5",
       "materialized": [
        "cluster_id"
       ],
@@ -15147,7 +14760,7 @@
      "fill",
      {
       "ok": true,
-      "commit": "s7",
+      "commit": "s6",
       "materialized": null,
       "gap": null
      },
@@ -15166,7 +14779,7 @@
      "bad",
      {
       "ok": true,
-      "commit": "s8",
+      "commit": "s7",
       "materialized": null,
       "gap": null
      },
@@ -15197,7 +14810,7 @@
      "mine2",
      {
       "ok": true,
-      "commit": "s9",
+      "commit": "s8",
       "materialized": [
        "score"
       ],
@@ -15232,21 +14845,21 @@
     [
      "src",
      {
-      "ok": true,
-      "commit": "s10",
-      "materialized": [],
+      "ok": false,
+      "commit": null,
+      "materialized": null,
       "gap": {
        "code": "derive-invalid",
        "detail": "analysis \"src\" would write column \"region\" over the declared source column \"region\" of table \"cells\" — a computed column may not take a source column's name"
       }
      },
      {
-      "id": "src",
+      "id": "mine2",
       "table": "cells",
       "def": {
        "builtin": "derive",
        "table": "cells",
-       "name": "region",
+       "name": "score",
        "column": {
         "ops": 1,
         "kind": "row",
@@ -15254,15 +14867,15 @@
          "op": "div",
          "args": [
           {
-           "col": "cases"
+           "col": "population"
           },
           {
-           "col": "population"
+           "col": "cases"
           }
          ]
         }
        },
-       "id": "src"
+       "id": "mine2"
       }
      }
     ],
@@ -15270,7 +14883,7 @@
      "kv",
      {
       "ok": true,
-      "commit": "s11",
+      "commit": "s9",
       "materialized": [
        "kv"
       ],
@@ -17270,17 +16883,6 @@
      [
       "the system declares the same record",
       {
-       "ok": true,
-       "commit": "s1",
-       "materialized": [
-        "kv"
-       ],
-       "gap": null
-      }
-     ],
-     [
-      "a person runs it",
-      {
        "ok": false,
        "commit": null,
        "materialized": null,
@@ -17288,6 +16890,17 @@
         "code": "stale-offer",
         "detail": "the history moved while this act ran: it read the session at o-root, and the session now stands at o-s1, so nothing landed — run it again"
        }
+      }
+     ],
+     [
+      "a person runs it",
+      {
+       "ok": true,
+       "commit": "s1",
+       "materialized": [
+        "kv"
+       ],
+       "gap": null
       }
      ]
     ],
@@ -17331,7 +16944,7 @@
       ],
       "predicateSQL": "(\"__analysis__\" IN ([object Object]))",
       "cause": {
-       "requestedBy": "system",
+       "requestedBy": "user",
        "computedBy": "system",
        "intent": "a twin"
       }

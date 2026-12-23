@@ -133,7 +133,8 @@ function mintedBy(analysisId: string, slot: unknown, def: Record<string, unknown
   if (typeof name !== 'string' || name.length === 0) return undefined;
   const groupBy = Array.isArray(decl['groupBy']) ? decl['groupBy'].filter(isNonEmpty) : [];
   const measures = Array.isArray(decl['measures']) ? decl['measures'] : [];
-  // the parent the act reads — `AggregateDecl.table`, default `data`, the same default the factory keeps
+  // the parent the record names, else `data`. A record that names none on a dashboard without a `data` table is
+  // about the table its act reads (`./context.ts` · `unnamedTable`); its measures stay `unknown` here, and nothing is judged by them
   const parent = isNonEmpty(decl['table']) ? decl['table'] : 'data';
   const types = declaredTypesOf(def, parent);
   const landed: ColumnInfo[] = [];

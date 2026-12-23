@@ -152,13 +152,12 @@ describe('judged before anything moves', () => {
     expect(s.log.records).toHaveLength(0);
   });
 
-  it('refuses to write over a declared source column — the existing law, unchanged', async () => {
+  it('refuses to write over a declared source column, and no step stands for the act', async () => {
     const s = buildDashboard(defWith({ over: { builtin: 'formula', expression: 'cases * 2', name: 'cases' } })).createSession();
     const made = await s.declareAnalysis('over', { cause });
 
-    // the analysis RAN — the refusal is about the WRITE, so the commit stands
-    expect(made.commit).toBeDefined();
-    expect(made.materialized).toEqual([]);
+    // the column is all the act would leave behind
+    expect([made.result.ok, made.commit, s.log.records.length]).toEqual([false, undefined, 0]);
     expect(made.gap).toMatchObject({ code: 'guard-failed', op: 'declareAnalysis', target: 'cases' });
     expect(made.gap?.detail).toContain('a computed column may not take a source column\'s name');
     // and the real numbers are untouched

@@ -1,5 +1,5 @@
 import { recordById } from '../../../log/log.js';
-import { absenceByTable, keysByTable, type BuiltinAnalysisContext } from '../../../def/builtinAnalyses.js';
+import { absenceByTable, keysByTable, unnamedTable, type BuiltinAnalysisContext } from '../../../def/builtinAnalyses.js';
 import type { RegisteredAnalysis } from '../../../def/types.js';
 import type { NameWorld } from '../../names/decide.js';
 import { ANALYSIS_VIEW_PREFIX } from '../../../branches/index.js';
@@ -18,9 +18,13 @@ import { derivedAt, derivedTablesAt, filledTablesAt } from '../read/derived.js';
  * BESIDE the record rather than into it because both facts are the def's to
  * declare: a log that carried them could replay a join this dashboard never
  * permitted, or read a silence it never declared.
+ *
+ * `reads` is the table the act reads, which a record that names none is about
+ * where the dashboard declares no table `data` (`unnamedTable`): the session's
+ * default table, unless the act named another.
  */
-export function builtinContext(session: LiveSession): BuiltinAnalysisContext {
-  return { relations: session.runtime.relations, absence: absenceByTable(session.runtime.def.data), keys: keysByTable(session.runtime.def.data) };
+export function builtinContext(session: LiveSession, reads: string = session.defaultTable): BuiltinAnalysisContext {
+  return { relations: session.runtime.relations, absence: absenceByTable(session.runtime.def.data), keys: keysByTable(session.runtime.def.data), ...unnamedTable(session.runtime.tables, reads) };
 }
 
 /**

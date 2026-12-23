@@ -52,7 +52,7 @@ export interface ClusteringDecl {
   readonly column: string;
   /** How many bins. A whole number of at least 1. */
   readonly k: number;
-  /** The table the column is written into. Default `data`. */
+  /** The table the column is written into. Default `data`; where the dashboard declares no such table, the table the act reads. */
   readonly table?: string;
   /** The column written. Default `cluster_id`. */
   readonly outColumn?: string;
@@ -76,7 +76,7 @@ export interface FormulaDecl {
   readonly expression: string;
   /** The column it writes. */
   readonly name: string;
-  /** The table the column is written into. Default `data`. */
+  /** The table the column is written into. Default `data`; where the dashboard declares no such table, the table the act reads. */
   readonly table?: string;
   /** What the column is declared as — `int` or `float`. Default `float`. */
   readonly type?: 'int' | 'float';

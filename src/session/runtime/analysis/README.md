@@ -4,9 +4,13 @@
 
 [Declaration](declare.ts) checks [authority](authority.ts) and the registered
 analysis. [Inputs](rows.ts) determine which rows may contribute. [Execution](perform.ts)
-passes those rows to the analysis and [records](record.ts) its result.
+passes those rows to the analysis and [records](record.ts) its result. Before the
+record, [landing](landing.ts) asks whether anything the analysis computed may land,
+of the judges that [columns](columns.ts) and [tables](tables.ts) ask again when they
+write: an act that can leave nothing behind is refused, and no step stands for it.
 
 Check [provenance](provenance.ts) when a derived field cannot be explained.
 A rank result can refer to rows without registering another data table.
 
-Run `npm test -- src/session/runtime/analysis/rank.test.ts` to check rank inputs, authority and result references.
+Run `npm test -- src/session/runtime/analysis/rank.test.ts` to check rank inputs, authority and result references, and
+`npm test -- src/session/runtime/analysis/landing.test.ts` to check what may land and which table an unnamed record is about.

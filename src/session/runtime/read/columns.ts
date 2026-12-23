@@ -1,7 +1,7 @@
 import { isRejection, type ColumnInfo, type NamedColumn, type ResolvedColumn } from '../../../data/index.js';
 import type { ReadRefusal } from '../../viewReadTypes.js';
 import type { LiveSession } from '../state.js';
-import { derivedAt, physicalTableOf, derivedSlotsOf } from './derived.js';
+import { derivedAt, derivedTablesAt, physicalTableOf, derivedSlotsOf } from './derived.js';
 import { providerOf } from './providers.js';
 
 export async function columnsOf(session: LiveSession, table: string, at?: string): Promise<readonly ColumnInfo[] | ReadRefusal> {
@@ -27,6 +27,19 @@ export async function declaredColumnsOf(session: LiveSession, table: string): Pr
   if ('rejected' in cols) return cols;
   const slots = derivedSlotsOf(session, table);
   return new Set(cols.map((c) => c.name).filter((name) => !slots.has(name)));
+}
+
+/**
+ * The same names, known WITHOUT asking the engine: the columns an act cut a derived table
+ * with, or the ones the build or a refresh landed (`runtime.landedColumns`). `undefined`
+ * where neither is on record. For a judge that must answer at once; a caller about to
+ * refuse on them asks {@link declaredColumnsOf} first, because a record is not the engine.
+ */
+export function ownColumnsOf(session: LiveSession, table: string): ReadonlySet<string> | undefined {
+  const cut = derivedTablesAt(session).get(table);
+  if (cut !== undefined) return new Set([...cut.groupBy, ...cut.measures.map((measure) => measure.as)]);
+  const landed = session.runtime.landedColumns.get(table);
+  return landed === undefined ? undefined : new Set(landed.columns.map((column) => column.name));
 }
 
 /**

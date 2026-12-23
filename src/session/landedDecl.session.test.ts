@@ -168,7 +168,7 @@ describe('one column, one owner — a definition that also declares it is refuse
     ).createSession();
     const landed = await s.declareAnalysis('ranker');
 
-    expect(landed.materialized).toEqual([]);
+    expect([landed.result.ok, landed.commit, s.log.records.length]).toEqual([false, undefined, 0]);
     expect(landed.gap?.detail).toBe(
       `analysis "ranker" lands column "${RANK}" on table "data" declares what it lands, and the definition declares "${RANK}" too — a column has ONE owner and the act owns the one it lands, so this column was not written. Delete the definition's entry for "${RANK}", or take the declaration off the act.`,
     );
@@ -190,18 +190,18 @@ describe('one column, one owner — a definition that also declares it is refuse
 });
 
 describe('a declaration the vocabulary does not admit is refused at the door that judges the act', () => {
-  it('a scale nobody can read refuses in the vocabulary’s own words, and the column does not land', async () => {
+  it('a scale nobody can read refuses in the vocabulary’s own words, and no step stands for the act', async () => {
     const s = buildDashboard(defWithRank({ type: 'int', scale: 'ordinal' as never })).createSession();
     const landed = await s.declareAnalysis('ranker');
 
-    expect(landed.materialized).toEqual([]);
+    expect([landed.result.ok, landed.commit, s.log.records.length]).toEqual([false, undefined, 0]);
     expect(landed.gap?.detail).toBe(`analysis "ranker" lands column "${RANK}" on table "data" declares scale "ordinal" — a scale is one of discrete, continuous`);
   });
 
   it('a role nobody can read refuses the same way', async () => {
     const s = buildDashboard(defWithRank({ type: 'int', role: 'rank' as never })).createSession();
     const landed = await s.declareAnalysis('ranker');
-    expect(landed.materialized).toEqual([]);
+    expect([landed.result.ok, landed.commit]).toEqual([false, undefined]);
     expect(landed.gap?.detail).toBe(
       `analysis "ranker" lands column "${RANK}" on table "data" declares role "rank" — a role is one of identifier, dimension, measure, absence, note`,
     );
@@ -233,5 +233,6 @@ describe('a declaration the vocabulary does not admit is refused at the door tha
     const s = buildDashboard({ ...base, analyses: { ...base.analyses, two } }).createSession();
     const landed = await s.declareAnalysis('two');
     expect(landed.materialized).toEqual(['band']);
+    expect([landed.result.ok, s.log.records.length, landed.gap?.target]).toEqual([true, 1, RANK]);
   });
 });

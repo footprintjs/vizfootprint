@@ -402,7 +402,7 @@ describe('declareAnalysis — the columns-materialize branches (needs-view / gua
   const flow = (setup: (scope: { $setValue(k: string, v: unknown): void }) => void) =>
     flowChart<Record<string, unknown>>('seed', setup, 'seed').build();
 
-  it('a columns output naming a table with NO provider is a needs-backend-data gap — no view is involved; nothing materializes', async () => {
+  it('a columns output naming a table with NO provider is refused as needs-backend-data — no view is involved, and no step stands for it', async () => {
     const s = freshSession();
     const ghostOut: AnalysisDef<readonly DataRow[], ColumnsOutput> = {
       id: 'ghost-out',
@@ -414,7 +414,7 @@ describe('declareAnalysis — the columns-materialize branches (needs-view / gua
       readOutput: () => ({ ok: true, output: { as: 'columns', table: 'no-such-table', columns: { foo: { type: 'int' } } } }),
     };
     const res = await s.declareAnalysis('ghost-out', { def: ghostOut });
-    expect(res.materialized).toEqual([]);
+    expect([res.result.ok, res.commit, s.log.records.length]).toEqual([false, undefined, 0]);
     expect(res.gap?.code).toBe('needs-backend-data');
     expect(res.gap?.detail).toBe('no provider for table "no-such-table"');
   });

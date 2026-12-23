@@ -35,6 +35,12 @@ export interface BuiltinAnalysisContext {
    * refused at the door in a sentence.
    */
   readonly keys?: Readonly<Record<string, string>>;
+  /**
+   * The table a record that names none is about, on a dashboard that declares no
+   * table `data` ({@link unnamedTable}): the one its act reads. Absent where `data`
+   * is declared, and for a caller with no dashboard: the default is then `data`.
+   */
+  readonly table?: string;
 }
 
 /**
@@ -62,6 +68,28 @@ export function absenceByTable(data: Readonly<Record<string, { readonly absence?
     if (decl.absence !== undefined) out[table] = decl.absence;
   }
   return out;
+}
+
+/** The table a formula, a clustering, a derived column and an aggregate are about when their record names none. */
+const DEFAULT_TABLE = 'data';
+
+/**
+ * The table a record that names none is about — the context field
+ * {@link BuiltinAnalysisContext.table} wants, from the tables the dashboard declares
+ * and the table the act reads.
+ *
+ * Nothing makes a dashboard call a table `data`. On one that does not, the default
+ * named a table nobody declared: a formula ran and its column landed nowhere, and an
+ * aggregate looked up the absence vocabulary of no table and counted the cells its
+ * own table calls absent.
+ *
+ * ```ts
+ * unnamedTable(['data', 'stops'], 'stops'); // {}
+ * unnamedTable(['stops', 'legs'], 'legs');  // { table: 'legs' }
+ * ```
+ */
+export function unnamedTable(tables: readonly string[], reads: string): Pick<BuiltinAnalysisContext, 'table'> {
+  return tables.includes(DEFAULT_TABLE) ? {} : { table: reads };
 }
 
 /**
