@@ -322,8 +322,11 @@
   display: block;
   visibility: hidden;
 }
-/* In a narrow row a longer question would add a line, so each of them has the room of the longest. */
+/* In a narrow row a longer question would add a line, so each of them has the room of the longest. What is left of it stands at the end. */
 @media (max-width: 640px) {
+  .exhibit-agent button {
+    text-align: start;
+  }
   .one-of {
     display: inline-grid;
   }
@@ -380,7 +383,6 @@
 /* What it says now has the room first. What it said before takes what is left, and never adds a line. */
 .reads dd {
   display: flex;
-  gap: 9px;
   min-width: 0;
 }
 .reads dd span {
@@ -399,6 +401,7 @@
   min-width: 0;
   overflow: hidden;
   color: #8f8d9b;
+  text-indent: 9px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
