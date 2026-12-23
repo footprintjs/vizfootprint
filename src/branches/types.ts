@@ -208,7 +208,8 @@ export type PlanRecipe =
   | { readonly apply: 'clear-encoding'; readonly viewId: string; readonly channel: string }
   /** Encoding plane: re-land a binding SET in one act; a null field means "the view's declared initial" for that channel. */
   | { readonly apply: 'encoding-set'; readonly viewId: string; readonly bindings: Readonly<Record<string, string | null>> }
-  | { readonly apply: 'analysis'; readonly analysisId: string }
+  /** Run an analysis again. `table` is the table the step read, as its commit says it; absent on a commit that names none, and the run then reads the session's default. */
+  | { readonly apply: 'analysis'; readonly analysisId: string; readonly table?: string }
   | { readonly apply: 'annotation'; readonly target: string; readonly note: string }
   /** LY-1: re-land a cockpit-layout prop (`navigate` verb, `layout:${scope}` identity). */
   | { readonly apply: 'layout'; readonly scope: string; readonly prop: string; readonly value: string }
