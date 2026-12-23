@@ -21,6 +21,13 @@ export function replayRefusal(session: LiveSession, detail: string): { ok: false
   return { ok: false, gap };
 }
 
+/** An act to perform again: the analysis it ran, the table it read, and the declaration of the table it cut. */
+export interface ToPerform {
+  readonly table: string;
+  readonly analysis: RegisteredAnalysis;
+  readonly aggregate?: AggregateDecl;
+}
+
 /**
  * What a {@link replay} must RE-PERFORM for one record, judged before
  * anything moves: the table its act read, or the sentence saying why the act
@@ -45,9 +52,15 @@ export function replayRefusal(session: LiveSession, detail: string): { ok: false
  * exactly like a correct answer.
  *
  * Its table is one the dashboard declares, or one that an earlier step of its
- * path cut (`cuts`): the replay cuts that one again before it gets here.
+ * path cut (`cuts`): the replay cuts that one again before it performs this act. (Where
+ * the dashboard has come to declare that name too, the cut is a gap and its rows are read.)
+ *
+ * `analysis` is what the act ran: `module`, the record its commit carries, or — as a
+ * commit cannot carry code — this session's own under its id. Asked while the log's own
+ * declarations are not in force yet, so that a record one of them declares there is
+ * never taken for the code.
  */
-export function actToReperform(session: LiveSession, record: CommitRecord, cuts: CutTables): { readonly table?: string; readonly module?: RegisteredAnalysis; readonly aggregate?: AggregateDecl } | { readonly unperformable: string } | undefined {
+export function actToReperform(session: LiveSession, record: CommitRecord, cuts: CutTables): { readonly module?: RegisteredAnalysis; readonly performs?: ToPerform } | { readonly unperformable: string } | undefined {
   if (!record.viewId.startsWith(ANALYSIS_VIEW_PREFIX)) return undefined;
   const analysisId = record.viewId.slice(ANALYSIS_VIEW_PREFIX.length);
   const carried = analysisActOf(record.value)?.def;
@@ -94,7 +107,7 @@ export function actToReperform(session: LiveSession, record: CommitRecord, cuts:
     }
   }
   const aggregate = aggregateOf(session, analysis);
-  return { table: act.table, ...(module !== undefined ? { module } : {}), ...(aggregate !== undefined ? { aggregate } : {}) };
+  return { ...(module !== undefined ? { module } : {}), performs: { table: act.table, analysis, ...(aggregate !== undefined ? { aggregate } : {}) } };
 }
 
 /**

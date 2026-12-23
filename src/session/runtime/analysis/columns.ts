@@ -130,7 +130,7 @@ export async function writeColumns(session: LiveSession,
   snapshot: RuntimeSnapshot | undefined,
   commitId: string,
   op: 'declareAnalysis' | 'replay',
-  analysis: RegisteredAnalysis | undefined = session.analysis(analysisId),
+  analysis: RegisteredAnalysis,
   takenAsAgent = false,
   placing?: Placing,
 ): Promise<{ materialized: string[]; slots: ReadonlyMap<string, string>; gap?: GapRow }> {

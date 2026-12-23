@@ -51,6 +51,12 @@ export abstract class SessionState {
    * module in force is still the one that act brought.
    */
   readonly broughtBy = new Map<string, { readonly module: RegisteredAnalysis; readonly actor: Actor; ended: boolean }>();
+  /**
+   * commit id → the analysis its act ran, for each act whose commit carries no record of
+   * it: a commit cannot carry code. What a step ran is read off the step, never off its id,
+   * and this is the half that the log does not hold (`analysis/carriedStep.ts`).
+   */
+  readonly ranCode = new Map<string, RegisteredAnalysis>();
   /** Did the host state the session's actor (`createSession({ as })`)? The name rule's refusals say how to when nothing did. */
   readonly actorStatedBySession: boolean;
   /** The names committed acts are still writing (`../names/ledger.ts`) — bookkeeping only an agent's judgement reads. */

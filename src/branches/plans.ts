@@ -99,7 +99,7 @@ function bringOverRecipe(rec: CommitRecord): PlanRecipe {
     // path's state, and it steps the FDR ledger again — p-values are never copied
     // across branches). It reads the table the step READ, which its commit names:
     // a run that is told none reads the session's default one, and would answer
-    // about other rows. The record it runs is on that commit too.
+    // about other rows. What it runs, the session knows from the step.
     const { table } = (rec.value ?? {}) as { readonly table?: unknown };
     return { apply: 'analysis', analysisId: rec.viewId.slice(ANALYSIS_VIEW_PREFIX.length), ...(typeof table === 'string' ? { table } : {}) };
   }

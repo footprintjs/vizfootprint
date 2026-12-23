@@ -2,7 +2,6 @@ import { COMMIT_ID_PREFIX, raiseMinted } from '../../../def/recordIds.js';
 import { CauseSelectionSession, parseCommitLog, type CommitRecord } from '../../../log/index.js';
 import { placementDisagreement, rewrittenPlacement, type RewrittenPlacement } from '../../rowPlacement.js';
 import { replayInput } from '../../../log/log.js';
-import type { AggregateDecl } from '../../../def/builtinAnalyses.js';
 import { tableFilledBy } from '../../../def/actFilled.js';
 import type { RegisteredAnalysis } from '../../../def/types.js';
 import { messageOf } from '../../gapLedger.js';
@@ -15,7 +14,7 @@ import type { LiveSession } from '../state.js';
 import { type WhyProvenance, EMPTY_SLOTS } from '../analysis/record.js';
 import { withPublication } from '../changes/publication.js';
 import { seekTo } from '../navigation/move.js';
-import { replayRefusal, actToReperform } from './intent.js';
+import { replayRefusal, actToReperform, type ToPerform } from './intent.js';
 import { CutTables } from './cutTables.js';
 import { carryErrorBudget } from './errorBudget.js';
 import { placementFor } from '../analysis/placement.js';
@@ -67,10 +66,12 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
   // verdict per spec (the shared judge, pinned by the adapter's parity tests), and a dry run
   // must never touch the live engine
   const scratch = new CauseSelectionSession();
-  /** commit id → the table its act read, and the module ITS commit declared, for exactly the acts this replay must re-perform. */
-  const acts = new Map<string, { readonly table: string; readonly module?: RegisteredAnalysis; readonly aggregate?: AggregateDecl }>();
-  /** analysis id → the module its own commit declared, for the acts that brought one. */
-  const declared: { readonly module: RegisteredAnalysis; readonly commitId: string; readonly adopts: boolean }[] = [];
+  /** commit id → what to perform again, for exactly the acts this replay must re-perform. */
+  const acts = new Map<string, ToPerform>();
+  /** The record each act's own commit carries, built, and what that commit says of it. */
+  const declared: { readonly module: RegisteredAnalysis; readonly commitId: string; readonly adopts: boolean; readonly declares: boolean }[] = [];
+  /** commit id → this session's own analysis, or that it has none, for each act whose commit carries no record. */
+  const own = new Map<string, RegisteredAnalysis | undefined>();
   const cuts = new CutTables();
   // WHAT THE LOG SAYS ABOUT NAMES is read from the log, not judged again (`../../names/replay.ts`): only
   // an `adopts` or a `supersedes` the log itself contradicts refuses the replay
@@ -90,13 +91,15 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
     if (act !== undefined && 'unperformable' in act) {
       return replayRefusal(session, `commit #${index} "${rec.id}" cannot be re-performed: ${act.unperformable}`);
     }
-    cuts.step(rec.id, rec.parent, act?.aggregate?.name);
+    cuts.step(rec.id, rec.parent, act?.performs?.aggregate?.name);
     if (rec.viewId.startsWith(ANALYSIS_VIEW_PREFIX)) {
+      const analysisId = rec.viewId.slice(ANALYSIS_VIEW_PREFIX.length);
+      if (act?.module === undefined) own.set(rec.id, session.analysis(analysisId));
       const value = rec.value as { readonly declares?: unknown; readonly adopts?: unknown; readonly supersedes?: unknown } | null | undefined;
       const named = replayNames.step({
         commitId: rec.id,
         parent: rec.parent,
-        analysisId: rec.viewId.slice(ANALYSIS_VIEW_PREFIX.length),
+        analysisId,
         actor: rec.cause.requestedBy,
         record: act?.module?.record,
         declares: value?.declares,
@@ -111,13 +114,12 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
     // a re-performance that read the tip's registration would rebuild the
     // earlier act's column from the later formula, under the earlier
     // provenance, and look exactly like a correct answer.
-    if (act.table !== undefined) acts.set(rec.id, { table: act.table, ...(act.module !== undefined ? { module: act.module } : {}), ...(act.aggregate !== undefined ? { aggregate: act.aggregate } : {}) });
+    if (act.performs !== undefined) acts.set(rec.id, act.performs);
     // A later act declaring the same id supersedes an earlier one AT THE TIP,
     // exactly as a re-registration does on a walk — the log is read in order,
-    // so the last word is the last word for what this session declares. The step of
-    // another path, carried here with the record it ran there, declares nothing.
+    // so the last word is the last word for what this session declares.
     const said = analysisActOf(rec.value);
-    if (act.module !== undefined && said?.declares !== false) declared.push({ module: act.module, commitId: rec.id, adopts: said?.adopts === true });
+    if (act.module !== undefined) declared.push({ module: act.module, commitId: rec.id, adopts: said?.adopts === true, declares: said?.declares !== false });
   }
   const gapsBefore = session.gapLedger.size;
 
@@ -149,7 +151,9 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
     // on this session first; one holding module-declared ones still does, and
     // says so in the gap below.
     // in log order, by the same rule a live act's commit follows (`adoptDeclaration`)
-    for (const { module, commitId, adopts } of declared) adoptDeclaration(session, module.id, module, commitId, adopts);
+    for (const { module, commitId, ...said } of declared) adoptDeclaration(session, module.id, module, commitId, said);
+    // …and what each act without a record ran, for whoever carries its step on (`../analysis/carriedStep.ts`)
+    for (const [commitId, analysis] of own) if (analysis !== undefined) session.ranCode.set(commitId, analysis);
     // THE ERROR BUDGET COMES WITH THE LOG. Every test the log holds was made,
     // and each one spent budget where it was made. No test is run again here
     // and nothing new is spent: the recorded results are fed through this
@@ -173,9 +177,7 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
     for (const rec of records) {
       if (!rec.viewId.startsWith(ANALYSIS_VIEW_PREFIX)) continue;
       const analysisId = rec.viewId.slice(ANALYSIS_VIEW_PREFIX.length);
-      const act = acts.get(rec.id);
-      const analysis = act?.module ?? session.analysis(analysisId);
-      if (analysis === undefined) {
+      if (own.has(rec.id) && own.get(rec.id) === undefined) {
         // Honest, not silent: a column this act made is simply not here, so a
         // later read answers `needs-column` — and this line is why.
         session.gapLedger.file('needs-analysis-kind', 'replay', `commit ${rec.id} ran analysis "${analysisId}", which this session does not declare — any column it wrote could not be rebuilt; declare it and replay again`, analysisId);
@@ -189,11 +191,12 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
       // and is not re-run. (No `sink` is passed either: a re-performance is not
       // a new test. The budget each test spent was carried from the log above,
       // once; stepping again here would charge for it twice.)
+      const act = acts.get(rec.id);
       if (act === undefined) continue;
-      // …and with the declaration ITS OWN commit carried, when it carried one:
-      // the registered module is the tip's word, and this act may predate it. Where its
-      // record names no table, it keeps the absence vocabulary of the rows it read, as on the walk.
-      const performing = analysisOver(session, analysis, act.table);
+      // …and with what THIS ACT ran, never with what is in force under its id: that is the
+      // tip's word, and this act may predate it. Where its record names no table, it keeps
+      // the absence vocabulary of the rows it read, as on the walk.
+      const performing = analysisOver(session, act.analysis, act.table);
       // The act is re-performed AT ITS OWN POSITION: which `risk` an analysis
       // could read is a question about the cursor (law 5), and running them all
       // at the tip would answer it with columns the act never saw.
@@ -243,21 +246,21 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
           session.gapLedger.file('guard-failed', 'replay', `commit ${rec.id} ran analysis "${analysisId}", but its values could not be placed again: ${'refusal' in placing ? placing.refusal : placing.rejected}`, analysisId);
           continue;
         }
-        const written = await writeColumns(session, analysisId, output, run.snapshot, rec.id, 'replay', undefined, false, placing);
+        const written = await writeColumns(session, analysisId, output, run.snapshot, rec.id, 'replay', performing, false, placing);
         slots = written.slots;
         // a placement the record did not say (a log written before the record said one), or one whose counts moved, is reported
         // beside the answer (`ReplayResult.placements`) only once its values HAVE landed — a refused write is a gap, and only a gap
         const differs = placing === undefined || written.materialized.length === 0 ? undefined : rewrittenPlacement(rec.id, analysisId, act.table, recorded, placing.placement);
         if (differs !== undefined) rewritten.push(differs);
       } else if (output.as === 'table' && act.aggregate !== undefined) {
-        writeTable(session, analysisId, output, act.aggregate, act.table, rec.id, 'replay');
+        writeTable(session, analysisId, output, act.aggregate, act.table, rec.id, 'replay', performing);
       } else if (output.as === 'table' && tableFilledBy(session.runtime.def, analysisId) !== undefined) {
         // …and the other door's table goes back into the DECLARED table the def says this act
         // fills, at the replayed commit's own id — so the fill lands in the slot it had. The
         // declaration is read from THIS dashboard's def and never from the log, for the reason a
         // replayed `bringOver` follows this session's relations: which table an act fills is
         // declared, not recorded.
-        writeFilledTable(session, analysisId, output, tableFilledBy(session.runtime.def, analysisId)!, act.table, rec.id, 'replay');
+        writeFilledTable(session, analysisId, output, tableFilledBy(session.runtime.def, analysisId)!, act.table, rec.id, 'replay', performing);
       } else {
         // The act was accepted as one that lands something, and it landed something
         // else — a module whose declared channel and its answer disagree. Named, not

@@ -7,49 +7,50 @@ import { isAgentDeclarer, whose } from '../../names/rule.js';
 import { analysisActOf } from '../../namespaces.js';
 import type { LiveSession } from '../state.js';
 import { builtinContext } from './context.js';
-import { sameDeclaration } from './declaration.js';
 
 /**
  * A STEP CARRIED TO ANOTHER PATH IS THE STEP IT WAS (`bringOver`, `adoptPath`):
- * the record it ran, over the table it read.
+ * what it ran, over the table it read.
  *
- * An id says which analysis, not which record, and it may have been declared again
- * since. So the record is read off the step's own commit and run as it is written
- * there, as a replay runs it. The act DECLARES NOTHING: what is in force under the id
- * stays in force, and stays its declarer's, so an assistant whose path a person adopted
- * can still correct its own analysis. Its commit says so (`AnalysisAct.declares`).
- *
- * A step that ran what is in force now is a plain run of it, and says nothing of the kind.
+ * An id says which analysis, not which declaration of it, and it may have been declared
+ * again since, in the same turn too. So what a step ran is read off the step, never off
+ * what is in force: the record on its commit or, as a commit cannot carry code, the code
+ * this session ran it with (`SessionState.ranCode`). The act DECLARES NOTHING: what is in
+ * force under the id stays in force, and stays its declarer's, so an assistant whose path
+ * a person adopted can still correct its own analysis. Where that is another record than
+ * the step's, the commit says so (`AnalysisAct.declares`).
  */
 
 /**
- * The module such an act runs, by the cause that was made for it. Private to the library
- * and used once: a `replayedFrom` is a caller's to write, and decides nothing.
+ * What such an act runs, by the cause that was made for it. Private to the library and
+ * used once: a `replayedFrom` is a caller's to write, and decides nothing. (So a host that
+ * wraps `dispatch` hands on the cause it was given: the act of a copy is a plain run.)
  */
 const carried = new WeakMap<Cause, RegisteredAnalysis>();
 
-/** Have the act of `cause` run the record of the step that it carries — or say why that step is not run again. */
-export function carryRecord(session: LiveSession, id: string, cause: Cause): string | undefined {
-  const record = analysisActOf(recordById(session.log, cause.replayedFrom!)!.value)?.def;
-  const declarer = session.analysisDeclaredBy(id);
-  if (record === undefined) {
-    // the code under the id, or what the host or the definition has there, is taken for what ran, as a replay takes it
-    const byAnAct = declarer?.by === 'act' || declarer?.by === 'unlanded';
-    if (!byAnAct || session.analysis(id)!.record === undefined) return undefined;
-    return `this step ran an analysis ${escapeQuote(id)} that its commit does not carry, as a commit cannot carry code, and the one in force now is a later one, ${whose(declarer)}: run now, it would be that one — declare what the step ran on this path, under another id to keep both`;
-  }
-  const module = registerAnalysisSlot(id, record, builtinContext(session));
-  if (sameDeclaration(session, id, module)) return undefined;
-  if (cause.requestedBy === 'agent' && !isAgentDeclarer(declarer)) {
-    return `this step ran another record of analysis ${escapeQuote(id)} than the one in force, ${whose(declarer)}: an agent runs that analysis as it is declared now, or not at all — a person may bring the step over, or its record may be declared under another id`;
+/** Have the act of `cause` run what the step it carries ran — or say why nobody here knows what that was. */
+export function carryStep(session: LiveSession, id: string, cause: Cause): string | undefined {
+  const from = cause.replayedFrom!;
+  const record = analysisActOf(recordById(session.log, from)!.value)?.def;
+  const module = record === undefined ? session.ranCode.get(from) : registerAnalysisSlot(id, record, builtinContext(session));
+  if (module === undefined) {
+    return `commit ${from} does not say what it ran under analysis ${escapeQuote(id)}, as a commit cannot carry code, and this session declared nothing there when it replayed the log — declare it and replay again`;
   }
   carried.set(cause, module);
   return undefined;
 }
 
-/** The module the act of `cause` runs in place of the one in force under its id, once. */
+/** What the act of `cause` runs in place of what is in force under its id, once. */
 export function takeCarried(cause: Cause): RegisteredAnalysis | undefined {
   const module = carried.get(cause);
   carried.delete(cause);
   return module;
+}
+
+/** Why an agent does not carry a step that ran another analysis than the one in force under `id`: no agent declared that one. */
+export function barredToAgents(session: LiveSession, id: string): string | undefined {
+  const declarer = session.analysisDeclaredBy(id);
+  return isAgentDeclarer(declarer)
+    ? undefined
+    : `this step ran another analysis than the one in force under ${escapeQuote(id)}, ${whose(declarer)}: an agent runs an analysis as it is declared now, or not at all — a person may bring the step over, or what it ran may be declared under another id`;
 }

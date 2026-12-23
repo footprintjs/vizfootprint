@@ -25,6 +25,25 @@ describe('adopts', () => {
     const names = new ReplayNames([{ id: 'x', record: formula('c'), agent: true }]);
     expect(names.step(act({ commitId: 's1', ...over }))).toMatch(/^says it adopts analysis "x", but /);
   });
+  it('an act that declares nothing adopts nothing: a commit that says both is refused', () => {
+    const names = new ReplayNames([{ id: 'x', record: formula('c'), agent: true }]);
+    expect(names.step(act({ commitId: 's1', record: formula('c'), declares: false, adopts: true }))).toBe('says it adopts analysis "x", and that it declares nothing');
+  });
+  it('an act that declares nothing leaves what is in force, and is all there is where nothing is', () => {
+    const agents = { actor: 'agent', record: formula('c'), declares: false } as const;
+    const adopts = (names: ReplayNames) => names.step(act({ commitId: 's2', parent: 's1', record: formula('c'), adopts: true }));
+    const alone = new ReplayNames([]);
+    expect(alone.step(act({ commitId: 's1', ...agents }))).toBeUndefined();
+    expect(adopts(alone)).toBeUndefined();
+    const beside = new ReplayNames([{ id: 'x', record: formula('c', 3), agent: true }]);
+    expect(beside.step(act({ commitId: 's1', ...agents }))).toBeUndefined();
+    expect(adopts(beside)).toContain('adopts only');
+  });
+  it.each([true, null, 'no', 0])('only `false` says that an act declares nothing: %s does not', (declares) => {
+    const names = new ReplayNames([{ id: 'x', record: formula('c', 3), agent: false }]);
+    names.step(act({ commitId: 's1', actor: 'agent', record: formula('c'), declares }));
+    expect(names.step(act({ commitId: 's2', parent: 's1', record: formula('c'), adopts: true }))).toBeUndefined();
+  });
   it('a definition the replaying session holds counts as in force', () => {
     expect(new ReplayNames([{ id: 'x', record: formula('c'), agent: false }]).step(act({ commitId: 's1', record: formula('c'), adopts: true }))).toContain('adopts only');
   });

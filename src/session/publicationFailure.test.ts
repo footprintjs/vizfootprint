@@ -171,7 +171,7 @@ describe('escaped provider failures and replay finalization', () => {
     const failure = new Error('re-performance unavailable');
     vi.spyOn(debug, 'analysis').mockImplementation(id => {
       const known = analysis(id);
-      return known !== undefined && id === 'clustering' && s.log.records.length > 0 ? { ...known, run: async () => { throw failure; } } : known;
+      return known !== undefined && id === 'clustering' ? { ...known, run: async () => { throw failure; } } : known;
     });
     const seen: string[] = [];
     s.log.port.listen(() => seen.push(s.cursor()!));

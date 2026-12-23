@@ -3,7 +3,7 @@
 [Session operations](../README.md) · [Argument and result types](../../types/README.md)
 
 [Restore](restore.ts) checks a log before replaying it into a fresh session.
-[Intent](intent.ts) identifies acts that need to run again.
+[Intent](intent.ts) identifies acts that need to run again, and what each of them ran.
 [Cut tables](cutTables.ts) says which tables the earlier steps of a path cut, so
 that a step over a summary comes back with its log.
 
