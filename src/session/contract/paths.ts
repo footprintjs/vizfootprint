@@ -129,6 +129,9 @@ export interface SessionPaths {
    * path since the common ancestor, named by the overriding commit id — the
    * plan still executes), then land it through NORMAL dispatch as an ordinary
    * commit whose cause carries `replayedFrom` (+ `conflicts` when any).
+   *
+   * An analysis runs again here: the record that step ran, over the table it
+   * read. It declares nothing (`AnalysisAct.declares`).
    */
   bringOver(commitId: string, opts?: { as?: Actor }): Promise<BringOverResult>;
 

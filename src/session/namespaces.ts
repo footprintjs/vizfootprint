@@ -101,6 +101,12 @@ export interface AnalysisAct {
    */
   readonly def?: BuiltinAnalysisDecl;
   /**
+   * `false` when `def` is not the declaration in force under the id, and leaves
+   * that one in force: a step brought over from another path runs the record it
+   * ran there (`./runtime/analysis/carriedStep.ts`). Present only then.
+   */
+  readonly declares?: false;
+  /**
    * The names this act took from an analysis an agent declared — present only
    * when it took one, so every act that took none is the bytes it always was.
    * A declaration that is not an agent's may take a name an agent's holds
@@ -127,7 +133,7 @@ export interface AnalysisAct {
  */
 export function analysisActOf(value: unknown): AnalysisAct | undefined {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined;
-  const { id, table, landsOn, missing, unplaced, def, supersedes, adopts } = value as { id?: unknown; table?: unknown; landsOn?: unknown; missing?: unknown; unplaced?: unknown; def?: unknown; supersedes?: unknown; adopts?: unknown };
+  const { id, table, landsOn, missing, unplaced, def, declares, supersedes, adopts } = value as { id?: unknown; table?: unknown; landsOn?: unknown; missing?: unknown; unplaced?: unknown; def?: unknown; declares?: unknown; supersedes?: unknown; adopts?: unknown };
   if (typeof id !== 'string' || id.length === 0) return undefined;
   if (typeof table !== 'string' || table.length === 0) return undefined;
   // The declaration is read back as SHAPE only — an object, or nothing. What it
@@ -142,6 +148,7 @@ export function analysisActOf(value: unknown): AnalysisAct | undefined {
     ...(placed && isCount(missing) ? { missing } : {}),
     ...(placed && isCount(unplaced) ? { unplaced } : {}),
     ...(declared ? { def: def as BuiltinAnalysisDecl } : {}),
+    ...(declares === false ? { declares } : {}),
     ...(Array.isArray(supersedes) ? { supersedes: supersedes as readonly SupersededName[] } : {}),
     ...(adopts === true ? { adopts } : {}),
   };

@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { ReplayNames, type ReplayedAct } from './replay.js';
 
 const formula = (name: string, value = 2) => ({ builtin: 'formula', expression: `cases * ${String(value)}`, name, table: 'cells', id: 'x' }) as never;
-const act = (over: Partial<ReplayedAct> & Pick<ReplayedAct, 'commitId'>): ReplayedAct => ({ parent: null, analysisId: 'x', actor: 'user', record: undefined, adopts: undefined, supersedes: undefined, ...over });
+const act = (over: Partial<ReplayedAct> & Pick<ReplayedAct, 'commitId'>): ReplayedAct => ({ parent: null, analysisId: 'x', actor: 'user', record: undefined, declares: undefined, adopts: undefined, supersedes: undefined, ...over });
 
 describe('adopts', () => {
   it('only a non-agent act, carrying the very record an agent declared', () => {

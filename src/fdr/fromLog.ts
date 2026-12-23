@@ -90,6 +90,8 @@ export interface TestAct {
    * this lane used to carry.
    */
   readonly def?: unknown;
+  /** `false` when the act leaves another declaration in force — the `AnalysisAct` field of the same name, `unknown` here for the reason `def` is. */
+  readonly declares?: unknown;
   /** The names the act took from an analysis an agent declared — the `AnalysisAct` field of the same name, `unknown` here for the reason `def` is. */
   readonly supersedes?: unknown;
   /** That the act adopted an agent's declaration as its actor's — the `AnalysisAct` field of the same name. */

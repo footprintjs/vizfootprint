@@ -4,6 +4,13 @@ import type { LandedName, SupersededName } from '../../names/rule.js';
 /** How a declaring act stands to the declaration in force under its id (`declaringHow`). */
 export type Declaring = 'new' | 'same' | 'adopts';
 
+/** What an act's commit records of the declaration it ran, beside the record itself (`AnalysisAct`): `declares` is false for the record of a carried step, where another one is in force. */
+export interface Admitted {
+  readonly supersedes: readonly SupersededName[];
+  readonly adopts: boolean;
+  readonly declares: boolean;
+}
+
 /**
  * The name rule's part of one act (`performAnalysis`): `rowsRead` once its rows
  * are read, `admit` synchronously before its commit — the refusal, or what the
@@ -14,7 +21,7 @@ export type Declaring = 'new' | 'same' | 'adopts';
 export interface ActGate {
   readonly agent: boolean;
   readonly rowsRead?: (rows: readonly Row[]) => string | undefined;
-  readonly admit: (lands: readonly LandedName[]) => { readonly refusal: string } | { readonly supersedes: readonly SupersededName[]; readonly adopts: boolean };
+  readonly admit: (lands: readonly LandedName[]) => { readonly refusal: string } | Admitted;
   readonly confirm: (commitId: string) => void;
   /** Called once when the act ends, however it ends. */
   readonly ended?: () => void;

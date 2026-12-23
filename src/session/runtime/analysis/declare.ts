@@ -13,10 +13,11 @@ export async function declareAnalysis(session: LiveSession, id: string, opts: De
 /**
  * `declareAnalysis`, with the module `dispatch` already built from the act's
  * `def` (`built`), so a declaration that came through `dispatch` is built
- * once, and whether a library door vouched that it fixed the act's rows
- * (`../../names/hostDoor.ts` — never a caller's option).
+ * once, whether a library door vouched that it fixed the act's rows
+ * (`../../names/hostDoor.ts` — never a caller's option), and the module of the
+ * step the act carries to this path (`./carriedStep.ts`).
  */
-export function declareWith(session: LiveSession, id: string, opts: DeclareAnalysisOptions, built: RegisteredAnalysis | undefined, rowsFixedByHostDoor: boolean, approved?: Approved): Promise<AnalysisCommit> {
+export function declareWith(session: LiveSession, id: string, opts: DeclareAnalysisOptions, built: RegisteredAnalysis | undefined, rowsFixedByHostDoor: boolean, approved?: Approved, carried?: RegisteredAnalysis): Promise<AnalysisCommit> {
   return withPublication(session, 'declareAnalysis', async (publication): Promise<AnalysisCommit> => {
     const identity = parseAgentCall(opts.agentCall, { optional: true });
     if (!identity.ok) {
@@ -28,7 +29,7 @@ export function declareWith(session: LiveSession, id: string, opts: DeclareAnaly
     // THE ACTOR DECIDES THE PATH. An act no agent made is performed exactly as
     // it always was; an agent's act is judged by the name rule (`../../names/`)
     return isAgentAct(session, opts)
-      ? agentAct(session, id, opts, agentCall, approved, publication, built, rowsFixedByHostDoor)
-      : otherAct(session, id, opts, agentCall, approved, publication, built);
+      ? agentAct(session, id, opts, agentCall, approved, publication, built, rowsFixedByHostDoor, carried)
+      : otherAct(session, id, opts, agentCall, approved, publication, built, carried);
   });
 }
