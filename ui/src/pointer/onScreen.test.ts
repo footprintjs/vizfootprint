@@ -30,11 +30,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { afterEach } from 'vitest';
 import { buildDashboard, vizAsTools, type DashboardDef, type VizLandOptions, type VizPrepare, type VizPrepared, type VizToolCallContext, type VizToolResult, type VizToolsPort } from 'vizfootprint/agent';
-import { openHistoryReader, openOrderedHistory, type InteractionSession, type ReaderState, type ReaderStore } from 'vizfootprint/session';
+import { openHistoryReader, openOrderedHistory, type DispatchAction, type InteractionSession, type ReaderState, type ReaderStore } from 'vizfootprint/session';
 import { locatePort, type ScreenBox, type ScreenPoint } from '../contract/locate.js';
 import { handFrames, recordingStage, runFrames, scriptedWhere, type HandFrames } from './fakes.coverage.helpers.js';
 import { notLandedDetail, said } from './words.js';
-import { createPointer, LANDS_ON, onScreen, placementOf, type LandingStatus, type OnScreenOptions, type Placement, type PlayStatus, type Pointer, type Spot, type ViewOnScreen } from './index.js';
+import { createPointer, LANDS_ON, onScreen, placementOf, type LandingStatus, type OnScreenOptions, type Placement, type PlayStatus, type Pointer, type Spot, type ViewLookup, type ViewOnScreen } from './index.js';
 
 type Port = VizToolsPort & VizPrepare;
 
@@ -327,6 +327,27 @@ describe('reveal', () => {
     const r = rig({ reveal });
     expect(await r.port.call('viz.dispatch', BRUSH)).toMatchObject({ ok: true, shown: { status: 'shown' } });
     expect(r.log).toContain('where first');
+  });
+
+  it('brings the view that draws the nodes on screen for a walk, because the arrow goes there', async () => {
+    const NODES: ViewOnScreen = { locate: locatePort(), element: '#items', shows: {}, rowField: 'item' };
+    const TIES: ViewOnScreen = { locate: locatePort(), element: '#items', shows: {}, nodes: { viewId: 'items', field: 'item' } };
+    const WALK = { verb: 'select', viewId: 'ties', field: 'uses', seed: 'bread', cause: { requestedBy: 'agent', computedBy: 'agent' } } as unknown as DispatchAction;
+    const asked = async (act: DispatchAction, lookup: ViewLookup, shows: boolean) => {
+      const seen: string[] = [];
+      const ready: VizPrepared = { status: 'ready', tool: 'viz.dispatch', ...(shows ? { shows: [{ kind: 'act', act }, { kind: 'act', act }] } : { act }), land: async () => ({ ok: true }) } as unknown as VizPrepared;
+      const port = onScreen({ tools: () => [], prepare: async () => ready, call: async () => ({ ok: true }) }, {
+        pointer: createPointer({ stage: recordingStage(), where: scriptedWhere([], () => FOUND), frames: null }), views: lookup, reveal: (viewId) => { seen.push(viewId); },
+      });
+      expect(await port.call('viz.dispatch', {})).toMatchObject({ ok: true });
+      return seen;
+    };
+    const both: ViewLookup = (id) => ({ items: NODES, ties: TIES })[id];
+    expect(await asked(WALK, both, false)).toEqual(['items']);
+    expect(await asked(WALK, both, true)).toEqual(['items', 'items']);
+    // a clear is made on the chip of the edges' own view, and a view the lookup does not know yet is asked for itself
+    expect(await asked({ ...WALK, seed: null } as DispatchAction, both, false)).toEqual(['ties']);
+    expect(await asked(WALK, () => undefined, false)).toEqual(['ties']);
   });
 
   it('is not asked for an act that names no view', async () => {

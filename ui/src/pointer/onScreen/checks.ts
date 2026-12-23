@@ -2,7 +2,8 @@ import type { VizPrepared, VizHeldRefusal, VizShowing, VizToolResult } from 'viz
 import { ASKED_DETAIL, said, notLandedDetail } from '../words.js';
 import type { DispatchAction } from 'vizfootprint/session';
 import type { PointerTarget } from '../types.js';
-import type { RecordedAct } from '../placementOf.js';
+import type { RecordedAct, ViewLookup } from '../placementOf.js';
+import { nodesOfWalk } from '../actPlaces/walk.js';
 import type { Unplaced, ShownOnScreen, AtAnEnd } from './contract.js';
 
 /** How long a reveal is awaited by default, in ms. */
@@ -37,10 +38,10 @@ export const WRAPPED_ELSEWHERE: VizPrepared = Object.freeze({ status: 'refused',
 export const isHeld = (first: unknown): first is VizPrepared =>
   first !== null && typeof first === 'object' && ((first as { readonly status?: unknown }).status === 'ready' || (first as { readonly status?: unknown }).status === 'refused');
 
-/** The view an act names, if it names one. */
-export function viewOf(act: DispatchAction): string | undefined {
+/** The view an act is shown on, if it names one: for a walk the view that draws its nodes, where the edges' view says which. */
+export function viewOf(act: DispatchAction, views: ViewLookup): string | undefined {
   const viewId = (act as { readonly viewId?: unknown }).viewId;
-  return typeof viewId === 'string' ? viewId : undefined;
+  return typeof viewId === 'string' ? nodesOfWalk(act, views)?.viewId ?? viewId : undefined;
 }
 
 /** How a look's play ended, in a look's own words where the pointer's sentence names an act that lands; any other sentence (a dispose, no place) is already true of a look. */
@@ -50,11 +51,11 @@ export function lookSays(says: string, target: PointerTarget): string {
   return says;
 }
 
-/** The view a shown item brings on screen: the view an act or a look names (for the focus note of an arrangement, the view it brings to the front); none for a step. */
-export function viewToReveal(item: VizShowing): string | undefined {
+/** The view a shown item brings on screen: the view an act is shown on or a look names (for the focus note of an arrangement, the view it brings to the front); none for a step. */
+export function viewToReveal(item: VizShowing, views: ViewLookup): string | undefined {
   if (item.kind === 'look') return item.viewId;
   if (item.kind === 'step') return undefined;
-  const viewId = viewOf(item.act);
+  const viewId = viewOf(item.act, views);
   if (viewId === undefined || !viewId.startsWith('layout:')) return viewId;
   const note = item.act as { readonly field?: unknown; readonly value?: unknown };
   return note.field === 'focus' && typeof note.value === 'string' ? note.value : undefined;

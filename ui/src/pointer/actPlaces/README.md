@@ -1,4 +1,4 @@
-# Field changes, sorts and row picks
+# Field changes, sorts, row picks and walks
 
 Pass the mounted view or layer to the pointer’s view lookup. In its `fieldControls`, list the channels with an interactive field picker (for example, `x` on a scatter; a bar's is the channel its slots are bound on, `category` or `x`). A host’s own control is found the same way: a `<button data-axis-channel="x">`, or any element with `role="button"` and that attribute, inside the view. A control that is off (`disabled`, or `aria-disabled="true"` on it or around it) has no place, since nobody can press it, and the play says that it is switched off. Where the view holds a control several times, as a page with a closed menu does, the arrow asks each copy that is drawn: it takes one that is in view already, else the first that can be brought into view. In `sortableHeaders`, list columns with a live sort control. The pointer checks the actual element inside the view and uses the new field or sort direction in its words. One binding or one sort key has one control. A hidden header or read-only table cannot receive a press.
 
@@ -8,4 +8,6 @@ With no glide (reduced motion, or no frames) a visit is only a highlight, and th
 
 A sort that is not one `{ field, dir }` with `dir` `asc` or `desc` has no place: `placementOf` answers `no-place-known` for an act a host did not prepare.
 
-Start in `controls.ts` for element locators and `rows.ts` for the row sequence. The pointer’s usual play owns each gesture and the lifetime of the whole act.
+A walk on a network is shown on its node, where the edges’ view names its `nodes`: see [a walk is shown on its node](../README.md#a-walk-is-shown-on-its-node).
+
+Start in `controls.ts` for element locators, `rows.ts` for the row sequence and `walk.ts` for a walk. The pointer’s usual play owns each gesture and the lifetime of the whole act.

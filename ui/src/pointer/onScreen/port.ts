@@ -234,7 +234,7 @@ export function screenPort(port: VizToolsPort & VizPrepare, options: OnScreenOpt
     };
     for (const item of shows.slice(0, -1)) {
       if (!signal?.aborted) captions.start(recordedOf(item));
-      const viewId = viewToReveal(item);
+      const viewId = viewToReveal(item, views);
       if (await revealed(viewId, signal)) {
         const stopped: AtAnEnd = { status: 'stopped', says: said.stoppedRevealing(viewId!) };
         items.push(stopped);
@@ -265,7 +265,7 @@ export function screenPort(port: VizToolsPort & VizPrepare, options: OnScreenOpt
       result = asked !== undefined ? await askThenLand(ready, { placed: false, words: said.notLit() }, asked, signal, true) : await unplaced(ready, { status: 'no-place', says: said.notLit() }, true);
     } else {
       if (rows === undefined) unlight();
-      result = await show(ready, recordedOf(last), viewToReveal(last), signal, last.kind === 'look', asked);
+      result = await show(ready, recordedOf(last), viewToReveal(last, views), signal, last.kind === 'look', asked);
     }
     items.push(result['shown'] as ShownOnScreen);
     return each(result);
@@ -294,7 +294,7 @@ export function screenPort(port: VizToolsPort & VizPrepare, options: OnScreenOpt
   }
   async function perform(ready: Ready, act: DispatchAction | undefined, shows: readonly VizShowing[] | undefined, looksAt: VizLooksAt | undefined): Promise<VizToolResult> {
     const asked: Asked | undefined = isAsked(ready, act, shows) ? { tool: ready.tool, ...(act !== undefined ? { act } : {}), ...(act === undefined && shows !== undefined ? { shows } : {}) } : undefined;
-    if (act !== undefined) return show(ready, act, viewOf(act), options.signal?.(), false, asked);
+    if (act !== undefined) return show(ready, act, viewOf(act, views), options.signal?.(), false, asked);
     if (looksAt !== undefined && (shows === undefined || shows.length === 0)) {
       // a look at a whole view or column names no row: the rows a look at a mark lit go dark, as when a hover ends
       unlight();

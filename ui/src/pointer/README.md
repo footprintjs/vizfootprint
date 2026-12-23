@@ -544,7 +544,7 @@ called again, and the stage is cleared; if it never settles, neither does
 
 `placementOf(act, views)` is pure (no DOM): it turns an act of the session's
 own vocabulary into a placement, given the host's lookup from a view id to the
-view on screen (`{ locate, element, shows, bands?, rowField?, categoryField?, colorField?, zooms?, window?, headers? }`;
+view on screen (`{ locate, element, shows, bands?, rowField?, categoryField?, colorField?, zooms?, window?, headers?, nodes? }`;
 `shows` names the field on each channel now, `bands` the channels drawn as a
 band of categories, `rowField` the field its rows or nodes are named by, and
 `categoryField` the field its marks are named by when no channel shows it, a
@@ -556,9 +556,10 @@ values now, `{ kind: 'numbers' | 'dates', transform?: 'linear' | 'log' }` (a
 scatter: `{ x: { kind: 'numbers' }, y: { kind: 'numbers' } }`, with
 `transform: 'log'` on an axis drawn so; a line over dates: `{ x: { kind:
 'dates' } }`), `window` the window it shows now, `views[].window` as the
-session serves it, and `headers` the columns a table draws a header for, in
-order). With it a
-host shows any recorded step, whoever made it.
+session serves it, `headers` the columns a table draws a header for, in
+order, and `nodes`, for the view of a network's edges, where the nodes are
+that they join: [a walk is shown on its node](#a-walk-is-shown-on-its-node)).
+With it a host shows any recorded step, whoever made it.
 
 | act | placement |
 |---|---|
@@ -571,6 +572,7 @@ host shows any recorded step, whoever made it.
 | `select` of one value of any kind on a channel drawn as a band (`bands`, a bar's `x`) | a `press` on the category the band draws it under, by the band's own rule (`slotName`, the cell as text: `true` under `"true"`, `false` under `"false"`, the number `2` and the text `"2"` both under `"2"`), with its `field`. A `value: null` is the act's word for a clear, so it is the chip's press below; a match of `[null]` is the null cell, drawn under `"null"` |
 | `select` of one text value on a shown field | a `press` on the category's mark, with its `field` |
 | `select` of one number on a shown field | a `press` at the value on that channel, with its `field` |
+| `select` with a `seed`, a walk on a network, where the edges' view names its `nodes` | a `press` on the node the walk starts from, or, for a path, on the node it goes to, with the words `Ask for everything that leads to "bread".` See [a walk is shown on its node](#a-walk-is-shown-on-its-node) |
 | a clear (`range`, `value`, `values`, a cell's `values` or a walk's `seed` set to `null`) | a `press` on the remove button of the view's selection chip |
 | a clear of several selections in one act (`select` with `clear`) | `clear: 'all'`: a `press` on the chips' clear-all button (`[data-vzf="selection-clear-all"]`); a list of one view: that chip's remove button; a list of several: the same clear-all button, which lands one clear naming each view the chips show — the act an agent's `clear_all` shows |
 | `{ step: 'back' }` / `{ step: 'forward' }` | a `press` on the time-travel bar's step button |
@@ -644,6 +646,44 @@ the play says so (`no-place`). A lookup that answers an empty selector names
 no panel. `:has()` is read by every current browser.
 Without `panels` (or with none for the view) every answer is as before.
 
+### A walk is shown on its node
+
+**Experimental.** A walk ("what led to this?") is recorded on the view of the
+edges, and a person asks for it on a node, which another view draws. So the
+edges' view says where its nodes are: `nodes`, the view that draws them and
+the field they are named by there.
+
+```ts
+const views = (viewId: string): ViewOnScreen | undefined => ({
+  'recipe~items': { locate: itemsPort, element: '#recipe', shows: {}, rowField: 'item' },
+  'recipe~steps': { locate: stepsPort, element: '#recipe', shows: {}, rowField: 'step', nodes: { viewId: 'recipe~items', field: 'item' } },
+})[viewId];
+```
+
+- The place is where a `select` of that node would be pressed on that view, so
+  a table or a map that shows the nodes works as the network chart does. Its
+  misses are the select's.
+- A path is pressed on the node it goes to. On the chart that press is the one
+  that lands it.
+- A walk on a view with no `nodes` stays `no-place-known`.
+
+The words beside the arrow say which walk, because a press on a node with no
+words would picture a pick of it:
+
+| the walk | the words |
+|---|---|
+| one hop | `Ask for the neighbourhood of "bread".` |
+| two hops | `Ask for the neighbourhood of "bread" two hops out.` |
+| `component` | `Ask for everything "bread" connects to.` |
+| `upstream` | `Ask for everything that leads to "bread".` |
+| `downstream` | `Ask for everything "bread" leads to.` |
+| `path` | `Ask for the path from "flour" to "bread".` |
+
+`walkOnScreen.test.tsx` asks for each walk through an agent's port on the real
+chart, then alt-presses where the arrow pressed: both land the same record.
+
+### When there is no placement
+
 A range open at one end is never drawn as a drag on a chart, to the axis's
 drawn end or anywhere: a person's drag there records a closed range, ended at
 whatever the axis draws now, so it would picture another act than the one
@@ -653,7 +693,7 @@ No placement, with a reason and a sentence: `unknown-view` (not on screen),
 `field-not-shown` (the view shows the field on no channel now), `open-range`
 (no second edge to drag to), `many-values` (several non-key values, an empty list, or all but some),
 `not-a-value` (not a number or a text, on a channel that is not a band), `no-place-known` (a cell on one field
-twice, a walk, any other arrangement note or one whose value is not a text, a `navigate` on any other view with no `window`, and every verb not made at a place on screen). A cell with a side open at one end is `open-range`.
+twice, a walk on a view that does not name its `nodes`, any other arrangement note or one whose value is not a text, a `navigate` on any other view with no `window`, and every verb not made at a place on screen). A cell with a side open at one end is `open-range`.
 
 A view's window adds no reason. A window on a channel the view does not
 `zooms` is `no-place-known` (a bar, a line's `y`), and so is a reset while the
@@ -695,7 +735,7 @@ const { createPointer, onScreen } = await import('vizfootprint/ui/pointer');
 
 const session = buildDashboard(def).createSession();
 const pointer = createPointer({ announce: (text) => (liveRegion.textContent = text) });
-const views = (viewId: string) => onScreenNow.get(viewId); // the host's ViewLookup: { locate, element, shows, bands?, rowField?, zooms?, window?, headers? }
+const views = (viewId: string) => onScreenNow.get(viewId); // the host's ViewLookup: { locate, element, shows, bands?, rowField?, zooms?, window?, headers?, nodes? }
 const stop = new AbortController();
 const port = onScreen(vizAsTools(session), {
   pointer,
@@ -882,7 +922,9 @@ it is awaited before the place is asked, but never longer than `revealWithin`
 ms (default 5000; `Infinity` waits for it; past 2^31 − 1 ms is waited with no
 timer, and NaN or less than 0 is no wait): then it is released and the place is
 asked anyway. A throw or a rejection from it is let go the same way (the play
-then says what it found). It is raced against the call's stop: a stop while it
+then says what it found). For a walk it is asked for the view that draws the
+nodes, where the edges' view names one, because the arrow goes there. It is
+raced against the call's stop: a stop while it
 runs ends the call `stopped`, nothing lands, and the line goes on. It must not
 wait on the port `onScreen` returns: a call there waits for this call's turn, so
 it runs only after the reveal is released. **`signal()`** is asked once per
@@ -1009,7 +1051,7 @@ While `onScreen` shows an act, the default stage puts its words beside the arrow
 
 One polite status region announces each step once, even as the arrow moves. It is mounted, empty, at the first step and kept until the stage is removed; only its text changes. While the stage shows a caption, the pointer does not also call its `announce`, so a screen reader hears one message per step.
 
-A plain select or filter (numbers, or plain text) is said in the record's own words, as the commit chip says it. The pointer reads the session as types only, so that rule is written in `recordWords.ts`, and a generated test holds it equal to `actWords`. Any other act of those verbs is said in general words ("Changing the filter on …").
+A plain select or filter (numbers, or plain text) is said in the record's own words, as the commit chip says it. The pointer reads the session as types only, so that rule is written in `recordWords.ts`, and a generated test holds it equal to `actWords`. A walk is said as what it asks for, in the words of the network chart: `Asking for everything that leads to "bread"`. Any other act of those verbs is said in general words ("Changing the filter on …").
 
 Use `stepCount: () => ({ current: 2, total: 4 })` when the host knows the position in the task. Without a valid count, only the act's words appear. A land or stop clears the caption. A refusal replaces it with the tool's sentence for 1,400 ms. A new step takes its place immediately.
 

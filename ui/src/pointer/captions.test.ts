@@ -1,5 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
+import type { WalkAsk } from 'vizfootprint/session';
+import type { NetworkWalkQuestion } from '../charts/VizNetwork.js';
+import { walkWords as chartWords } from '../charts/VizNetwork/layout.js';
 import { createCaptions, stepWords } from './captions.js';
 import { captionStage } from './captionStage.js';
 import { domStage } from './domStage.js';
@@ -70,6 +73,18 @@ it('uses act and pointer words without claiming an unfinished action landed', ()
   // beyond the record's plain words, general words: never words that could differ from the record's
   expect(stepWords({verb:'filter',viewId:'plot',field:'day',range:['2026-01-05',null],cause})).toBe('Changing the filter on "day"');
   expect(stepWords({verb:'select',viewId:'plot',field:'n',value:null,cause})).toBe('Changing the selection on "n"');
+});
+
+it('says which walk is asked for, in the words of the chart it is asked on', () => {
+  const cause = {requestedBy:'agent',computedBy:'agent'} as const;
+  const caption = (seed: unknown, walk?: WalkAsk) => stepWords({verb:'select',viewId:'ties',field:'source',seed,...(walk && { walk }),cause});
+  const asked: readonly (NetworkWalkQuestion | undefined)[] = [undefined, { derivation:'ego', hops:1 }, { derivation:'ego', hops:2 }, { derivation:'component' }, { derivation:'upstream' }, { derivation:'downstream' }];
+  // the chart's titles say "it" and "its" where the caption names the node
+  const named = (words: string) => words.replace(/^its neighbourhood/, 'the neighbourhood of "bread"').replace(/\bit\b/, '"bread"');
+  for (const walk of asked) expect(caption('bread', walk)).toBe('Asking for ' + named(chartWords(walk)));
+  expect(caption('bread', { derivation:'upstream' })).toBe('Asking for everything that leads to "bread"');
+  expect(caption('flour', { derivation:'path', to:7 })).toBe('Asking for the path from "flour" to 7');
+  expect(caption(null)).toBe('Changing the selection');
 });
 
 it('clears stopped and overtaken steps, and invalid counts do not claim a total', () => {

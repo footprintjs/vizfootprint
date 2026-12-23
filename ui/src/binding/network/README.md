@@ -326,6 +326,8 @@ No count carries a name. The names in a selection are values, so `createDashboar
 
 Pass `locate: { nodes, edges }`, one `locatePort()` of `vizfootprint/ui` for each layer, and a node or an edge is found on screen by the text of its key. A node answers with its box and an edge with its middle. A mark that another one covers there answers `not-answered`, and an edge with no key cannot be asked for.
 
+To show an assistant's step there, hand the ports to the arrow's lookup ([from a recorded act to a placement](../../pointer/README.md#from-a-recorded-act-to-a-placement)). A walk is recorded on the edges and pressed on a node, so the edges' view also says where the nodes are: `nodes: { viewId: 'items', field: 'item' }`.
+
 ## The files
 
 | File | Its one job |
