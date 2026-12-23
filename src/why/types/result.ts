@@ -30,13 +30,16 @@ export interface KernelSliceLimits {
   readonly uncertainEdges: number;
   /**
    * Reads that found nothing, keyed by their native commit: the step's LAST read of each key returned no value, so
-   * what the step used instead is not in the chain. Absent when none was reported; a reader before Foottrace 4.3.1
+   * what the step used instead is not in the chain. Absent when none was reported; a reader before Foottrace 4.3.0
    * reports none.
    */
   readonly absentReads?: readonly {
     readonly commitId: string;
     readonly keys: readonly string[];
-    /** The same name at a longer path, which held a value the step did not read, and the step that last wrote it. */
+    /**
+     * The same name at a longer path, which held a value the step did not read, and the step that last wrote it.
+     * `path` is the reader's own text: its parts are joined by U+001F, and `pathSegments` of `foottrace/paths` splits it.
+     */
     readonly elsewhere?: readonly { readonly key: string; readonly path: string; readonly writer: string }[];
     /** Keys that may be at such a path, or at more of them, where the reader did not look. */
     readonly moreElsewhere?: readonly string[];

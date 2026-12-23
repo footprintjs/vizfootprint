@@ -666,6 +666,9 @@ const views = (viewId: string): ViewOnScreen | undefined => ({
 - A path is pressed on the node it goes to. On the chart that press is the one
   that lands it.
 - A walk on a view with no `nodes` stays `no-place-known`.
+- The node is found by the one reading of a row id, as a pick's is (`rowIdText`): for the text `"4"` the arrow
+  presses node `4`. The record keeps what was asked for, and a text matches nothing in a column of numbers. The
+  words show which it was: a text stands in quotes, a number does not.
 
 The words beside the arrow say which walk, because a press on a node with no
 words would picture a pick of it:

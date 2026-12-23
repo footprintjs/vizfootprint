@@ -572,7 +572,7 @@ The cross-sheet article, comparison and saved chart APIs from the 9.5 preview no
 
 Keep one physical copy of VizFootprint, FootPrintJS and Foottrace across the app. Check for duplicates with `npm ls vizfootprint footprintjs foottrace --all`.
 
-Core supports FootPrintJS 14, 15 and 16. Use a Foottrace that your engine accepts; the one tested with FootPrintJS 16.0.0 is 4.6.2. For an existing project, keep your compatible React and React DOM versions together.
+Core supports FootPrintJS 14, 15 and 16. Use a Foottrace that your engine accepts; the one tested with FootPrintJS 16.0.0 is 4.6.2. AgentFootprint 22.1.2 does not accept FootPrintJS 16: keep 15 with that version. For an existing project, keep your compatible React and React DOM versions together.
 
 To build locally, run these commands in a checkout of your chosen tag.
 
@@ -664,6 +664,7 @@ Viz accepts stable FootPrintJS `^14.0.0 || ^15.0.0 || ^16.0.0` and reads records
 `foottrace ^2.1.0 || ^3.1.0 || ^4.0.0`. Match the reader to the engine’s peer range.
 For example, use FootPrintJS 16.0.0 with Foottrace 4.6.2, 15.3.0 with 4.2.0,
 or 15.0.0 with 3.3.1. Install one copy of each across the chart and host.
+AgentFootprint 22.1.2 does not accept FootPrintJS 16, so keep 15 with that version.
 
 Studio’s `desk`, `make` and `story` entries require a compatible StoryDeck.
 With FootPrintJS 15.3.0 and Foottrace 4, use StoryDeck 0.44.0.

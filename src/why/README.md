@@ -146,7 +146,7 @@ if (answer.ok && answer.kernel) {
 | `readsKind`, `readsCoverage` | how the reads behind the edges were known, and how many steps had any. `null` coverage, or zero steps with reads, means reads were not recorded: dependencies are then unknowable, not absent |
 | `untracked` | a commit took input the run did not track (`args`, `env`, `silent`); what came in through it is not in the chain |
 | `preRun` | a commit read, or built on, a key that no commit in the chain wrote: its value came from before the run, or it had none |
-| `absentReads` (optional) | per commit, the keys whose last read found nothing, so what the step used instead is not in the chain. `elsewhere` names a longer path that did hold the name, and the step that wrote it. Needs Foottrace 4.3.1 or later; an older reader reports none |
+| `absentReads` (optional) | per commit, the keys whose last read found nothing, so what the step used instead is not in the chain. `elsewhere` names a longer path that did hold the name, and the step that wrote it. The path is the reader's own text, its parts joined by U+001F: `pathSegments` from `foottrace/paths` splits it. Needs Foottrace 4.3.0 or later; an older reader reports none |
 | `uncertainEdges` | edges that are not certain: a possible source, or one resting on nested rows; the commits they reach are possible sources, not proven ones |
 | `outsideInputs` (optional) | per-commit declared input names and actual started calls, preserving targets and incomplete evidence. A started call with no targets still counts; declared input is not a failed action |
 | `outsideInputGaps` (optional) | per-commit original evidence refusal: `invalid-data` or `node-limit`. The value record may remain usable |
