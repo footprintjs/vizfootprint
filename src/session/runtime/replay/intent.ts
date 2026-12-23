@@ -11,6 +11,7 @@ import type { GapRow } from '../../types.js';
 import type { LiveSession } from '../state.js';
 import { builtinContext } from '../analysis/context.js';
 import { aggregateOf } from '../analysis/tables.js';
+import type { CutTables } from './cutTables.js';
 
 /** One refusal shape for every arm of {@link replay}'s judge — filed, then handed back. */
 export function replayRefusal(session: LiveSession, detail: string): { ok: false; gap: GapRow } {
@@ -42,8 +43,11 @@ export function replayRefusal(session: LiveSession, detail: string): { ok: false
  * is visible. An act that WOULD be attempted, over rows nobody can name, is
  * the opposite: it would land real numbers under real provenance and look
  * exactly like a correct answer.
+ *
+ * Its table is one the dashboard declares, or one that an earlier step of its
+ * path cut (`cuts`): the replay cuts that one again before it gets here.
  */
-export function actToReperform(session: LiveSession, record: CommitRecord): { readonly table?: string; readonly module?: RegisteredAnalysis; readonly aggregate?: AggregateDecl } | { readonly unperformable: string } | undefined {
+export function actToReperform(session: LiveSession, record: CommitRecord, cuts: CutTables): { readonly table?: string; readonly module?: RegisteredAnalysis; readonly aggregate?: AggregateDecl } | { readonly unperformable: string } | undefined {
   if (!record.viewId.startsWith(ANALYSIS_VIEW_PREFIX)) return undefined;
   const analysisId = record.viewId.slice(ANALYSIS_VIEW_PREFIX.length);
   const carried = analysisActOf(record.value)?.def;
@@ -84,7 +88,10 @@ export function actToReperform(session: LiveSession, record: CommitRecord): { re
     return { unperformable: `analysis "${analysisId}" writes ${analysis.def.produces === 'columns' ? 'columns' : 'a table'}, and the record does not say which table it read` };
   }
   if (!session.runtime.tables.includes(act.table)) {
-    return { unperformable: `analysis "${analysisId}" read table "${act.table}", which this dashboard does not declare — the tables are ${session.runtime.tables.join(', ')}` };
+    const cut = cuts.at(record.parent);
+    if (!cut.has(act.table)) {
+      return { unperformable: `analysis "${analysisId}" read table "${act.table}", which this dashboard does not declare and no earlier step of its path cut — the tables there are ${[...session.runtime.tables, ...cut].join(', ')}` };
+    }
   }
   const aggregate = aggregateOf(session, analysis);
   return { table: act.table, ...(module !== undefined ? { module } : {}), ...(aggregate !== undefined ? { aggregate } : {}) };

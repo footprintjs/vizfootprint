@@ -16,6 +16,7 @@ import { type WhyProvenance, EMPTY_SLOTS } from '../analysis/record.js';
 import { withPublication } from '../changes/publication.js';
 import { seekTo } from '../navigation/move.js';
 import { replayRefusal, actToReperform } from './intent.js';
+import { CutTables } from './cutTables.js';
 import { carryErrorBudget } from './errorBudget.js';
 import { placementFor } from '../analysis/placement.js';
 import { relatedSelectionCommitIds } from '../read/selections.js';
@@ -70,6 +71,7 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
   const acts = new Map<string, { readonly table: string; readonly module?: RegisteredAnalysis; readonly aggregate?: AggregateDecl }>();
   /** analysis id → the module its own commit declared, for the acts that brought one. */
   const declared: { readonly module: RegisteredAnalysis; readonly commitId: string; readonly adopts: boolean }[] = [];
+  const cuts = new CutTables();
   // WHAT THE LOG SAYS ABOUT NAMES is read from the log, not judged again (`../../names/replay.ts`): only
   // an `adopts` or a `supersedes` the log itself contradicts refuses the replay
   const replayNames = new ReplayNames(session.analysisIds().map((id) => ({ id, record: session.analysis(id)!.record, agent: isAgentDeclarer(session.analysisDeclaredBy(id)) })));
@@ -84,10 +86,11 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
     // judged here with the rest of the judge and never after landing. A gap
     // would be too late: the session would be left holding an act it could
     // not do — which is the shape of defect this door exists to remove.
-    const act = actToReperform(session, rec);
+    const act = actToReperform(session, rec, cuts);
     if (act !== undefined && 'unperformable' in act) {
       return replayRefusal(session, `commit #${index} "${rec.id}" cannot be re-performed: ${act.unperformable}`);
     }
+    cuts.step(rec.id, rec.parent, act?.aggregate?.name);
     if (rec.viewId.startsWith(ANALYSIS_VIEW_PREFIX)) {
       const value = rec.value as { readonly adopts?: unknown; readonly supersedes?: unknown } | null | undefined;
       const named = replayNames.step({
