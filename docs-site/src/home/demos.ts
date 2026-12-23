@@ -50,6 +50,12 @@ export const SUBJECTS: readonly Subject[] = [
     picture: { file: 'space', w: 1300, h: 754, alt: 'Two published radii of one planet, each with its range of uncertainty.' },
   },
   {
+    id: 'travel', subject: 'Air travel', h: 'Why was this flight late?',
+    says: 'One bad day in the United States, with 6,859 late flights. Follow a plane back through its day, to where the delay began, or to where the record stops.',
+    press: 'Press Las Vegas, then 20–24, then the 20:45 to St. Louis.', at: 'flights/',
+    picture: { file: 'flights', w: 1716, h: 1268, alt: 'A US map with the way of one plane over seven flights, from Memphis to St. Louis. Beside it, how late each flight was, and how much of that came with the plane. Under the map, how often the record says where a delay began.' },
+  },
+  {
     id: 'software', subject: 'Software', h: 'What comes with one install?',
     says: 'Ask npm for one package, axios, and 25 more arrive. A box holds what is only there because of it.',
     press: 'Press form-data, then es-set-tostringtag.', at: 'install/',
