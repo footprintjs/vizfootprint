@@ -33,8 +33,8 @@ reading state. Give a pure calculation only its inputs. Keep writes inside the e
 Import shared contracts from their owner. The dashboard builder calls the session factory.
 Operations below the factory can import [definition types](../../def/types.ts),
 [refresh records](../../def/refresh.ts) and the restore rules directly.
-The [dependency test](https://github.com/footprintjs/vizfootprint/blob/v11.4.0/src/session/runtime/architecture.test.mjs) checks this boundary, including type imports.
+The [dependency test](https://github.com/footprintjs/vizfootprint/blob/v11.5.0/src/session/runtime/architecture.test.mjs) checks this boundary, including type imports.
 
-Run the [publication failure tests](https://github.com/footprintjs/vizfootprint/blob/v11.4.0/src/session/publicationFailure.test.ts) when changing a write
-and the [replay tests](https://github.com/footprintjs/vizfootprint/blob/v11.4.0/src/session/replay.test.ts) when changing a record.
+Run the [publication failure tests](https://github.com/footprintjs/vizfootprint/blob/v11.5.0/src/session/publicationFailure.test.ts) when changing a write
+and the [replay tests](https://github.com/footprintjs/vizfootprint/blob/v11.5.0/src/session/replay.test.ts) when changing a record.
 The [session guide](../README.md) covers the behavior each operation must preserve.

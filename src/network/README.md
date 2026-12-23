@@ -144,6 +144,6 @@ A node can stand in a box that no pick opens. Then letting go leads to the neare
 
 **A map answers for itself.** `map.pickOf(node)` and `map.pickOfMap(path)` are the picks of the table above. `map.chosen(clause)` says of each node and box whether a pick names it, and how many places it names inside a closed box. When some boxes of a list are there and others are not, `boxesGone` counts the ones that are not. `map.whole` is the network the map was made from. So code that turns gestures into acts or says what is chosen needs only the type `NetworkMap`, and a drawing without boxes loads none of this.
 
-Nothing here grows with rows times boxes, and nothing calls itself. [What a map costs](https://github.com/footprintjs/vizfootprint/blob/v11.4.0/bench/boxes/README.md).
+Nothing here grows with rows times boxes, and nothing calls itself. [What a map costs](https://github.com/footprintjs/vizfootprint/blob/v11.5.0/bench/boxes/README.md).
 
 Run `npx vitest run src/network`.
