@@ -23,7 +23,7 @@ class Caught extends Component<{ children: ReactNode }, { failed: boolean }> {
   }
 }
 
-/** A map can be larger than its frame. What an agent picked comes into view there, and the page stays where it is. */
+/** A map can be larger than its frame. What an agent picked or asked about comes into view there, and the page stays where it is. */
 function bringIntoView(stage: HTMLElement, name: unknown) {
   const frame = stage.querySelector('.vzf-net-scroll'), mark = frame?.querySelector(`[data-node="${CSS.escape(String(name))}"]`);
   if (!frame || !mark) return;
@@ -48,7 +48,7 @@ export default function Exhibit({ id, world = 'cafe', agent = false, reads = tru
     next(turn + 1);
     await vizAsTools(session, { as: 'agent' }).call('viz.dispatch', { verb: 'select', ...now.act, intent: now.intent });
     await view.refresh();
-    bringIntoView(stage.current!, now.act.value);
+    bringIntoView(stage.current!, now.act.value ?? now.act.seed);
   };
 
   return (

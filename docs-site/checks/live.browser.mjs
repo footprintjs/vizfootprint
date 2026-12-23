@@ -294,6 +294,12 @@ test('each feature’s picture is its clay model on a clear background, so it si
   }
 });
 
+/** A map can be larger than its frame. Whether the box of this name is whole in the frame. */
+const inFrame = (page, name) => page.evaluate((key) => {
+  const [around, at] = ['.vzf-net-scroll', `[data-node="${key}"]`].map((one) => document.querySelector(`.exhibit-stage ${one}`).getBoundingClientRect());
+  return at.left >= around.left && at.right <= around.right;
+}, name);
+
 test('every component draws, fits a phone, and what the agent reads follows a pick by the agent', async (t) => {
   const { page } = await open(t);
   for (const { id, agent } of PIECES) {
@@ -315,14 +321,9 @@ test('every component draws, fits a phone, and what the agent reads follows a pi
         await strip.getByText(reads, { exact: true }).first().waitFor();
         await strip.getByText(intent, { exact: true }).waitFor();
         assert.equal(await tall(), before, `${id} moves the page when an agent does “${name}” at ${viewport.width} pixels`);
-        // a map can be larger than its frame, and what the agent picked is in the frame
-        const inFrame = await page.evaluate((key) => {
-          const frame = document.querySelector('.exhibit-stage .vzf-net-scroll'), mark = frame?.querySelector(`[data-node="${key}"]`);
-          if (!mark) return true;
-          const [around, at] = [frame.getBoundingClientRect(), mark.getBoundingClientRect()];
-          return at.left >= around.left && at.right <= around.right;
-        }, act.value);
-        assert.ok(inFrame, `${id}: “${name}” can be seen at ${viewport.width} pixels`);
+        // the box it picked, or asked about
+        const box = act.field === 'thing' ? act.value : act.seed;
+        if (box) assert.ok(await inFrame(page, box), `${id}: “${name}” can be seen at ${viewport.width} pixels`);
       }
     }
   }
@@ -402,7 +403,7 @@ test('another layout moves the boxes, keeps the pick and adds no step', async (t
 });
 
 test('what a thing reaches, and what leads to it, is what the steps say, whoever asks', async (t) => {
-  const { page, press, says } = await network(t, 'reach');
+  const { page, boxes, press, says } = await network(t, 'reach');
   const answer = page.locator('.exhibit-stage .example-note');
   const told = async () => {
     const [seed, names, need] = (await answer.innerText()).split(/[:.] ?/);
@@ -422,10 +423,19 @@ test('what a thing reaches, and what leads to it, is what the steps say, whoever
   await page.getByRole('button', { name: 'What leads to Mocha?' }).click();
   await says('filters', `what leads to Mocha: ${back.length} things, thing = Mocha`);
   assert.deepEqual(await told(), ['Mocha', back, '']);
+  // of two that are picked, the buttons ask about the last one
+  await boxes.getByText('Tea', { exact: true }).click({ modifiers: ['Shift'] });
+  await says('filters', `what leads to Mocha: ${back.length} things, thing = Mocha or Tea`);
+  await page.getByRole('button', { name: 'What leads to Tea?' }).waitFor();
   await page.getByRole('button', { name: 'Clear' }).click();
+  // on a small phone the map is larger than its frame, and what the agent asks about comes into it
+  await page.setViewportSize({ width: 320, height: 800 });
+  await boxes.getByText('Cocoa', { exact: true }).scrollIntoViewIfNeeded();
+  assert.equal(await inFrame(page, 'Milk'), false);
   await page.getByRole('button', { name: 'Let an agent ask what Milk reaches' }).click();
-  await says('step', 's7, by the agent');
+  await says('step', 's8, by the agent');
   assert.deepEqual(await told(), ['Milk', on, need('Milk', ...on)]);
+  assert.equal(await inFrame(page, 'Milk'), true);
 });
 
 test('a box opens, and the box inside it. The other chart follows, and the path leads back', async (t) => {

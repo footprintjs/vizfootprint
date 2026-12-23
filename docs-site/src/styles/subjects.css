@@ -117,6 +117,12 @@
   --ink: #ffffff;
   --paper: #1d1446;
 }
+.subject.software {
+  --paper: #cfe3ff;
+}
+.subject.food {
+  --paper: #e3f2b8;
+}
 .subject.money {
   --paper: #ffd9c2;
 }

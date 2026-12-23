@@ -1,13 +1,13 @@
-/** The two samples with a chart a person can press, drawn and pressed. No browser here: `live.browser.mjs` has one. */
+/** Samples drawn, pressed and taken away again. No browser here: `live.browser.mjs` has one. */
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import { JSDOM } from 'jsdom';
 import { snippet } from './support/page.mjs';
 
-// React looks for a page when it is loaded, so the page comes first.
+// React looks for a page when it is loaded, so the page comes first. The page takes only signals of its own kind.
 const { window } = new JSDOM('<!doctype html><body></body>', { pretendToBeVisual: true });
-Object.assign(globalThis, { window, document: window.document, IS_REACT_ACT_ENVIRONMENT: true });
-const { act, createElement } = await import('react');
+Object.assign(globalThis, { window, document: window.document, AbortController: window.AbortController, IS_REACT_ACT_ENVIRONMENT: true });
+const { StrictMode, act, createElement } = await import('react');
 const { createRoot } = await import('react-dom/client');
 
 /** Draws a sample, and hands back what a person can read and press in it. */
@@ -45,4 +45,24 @@ test('a press on the grouped chart is a person’s step', async () => {
   const steps = session.commits('path');
   assert.equal(steps.length, before + 1);
   assert.deepEqual([steps.at(-1).value, steps.at(-1).cause.requestedBy], ['Seattle', 'user']);
+});
+
+test('a map of boxes stops listening when it leaves the page, in strict mode too', async () => {
+  const [{ openKitchen }, { default: Inside }] = await Promise.all(['kitchen.ts', 'examples/inside.tsx'].map((file) => snippet(`../gallery/${file}`)));
+  const { session, view } = openKitchen();
+  let listening = 0;
+  const counted = {
+    ...view,
+    subscribe(listener) {
+      const stop = view.subscribe(listener);
+      listening += 1;
+      return () => { listening -= 1; stop(); };
+    },
+  };
+  const root = createRoot(document.body.appendChild(document.createElement('main')));
+  await act(async () => root.render(createElement(StrictMode, null, createElement(Inside, { session, view: counted }))));
+  assert.equal(document.querySelectorAll('main:last-child [data-node]').length > 0, true);
+  assert.equal(listening > 0, true);
+  await act(async () => root.unmount());
+  assert.equal(listening, 0);
 });

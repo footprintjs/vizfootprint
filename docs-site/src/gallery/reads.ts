@@ -60,6 +60,8 @@ type Pick = SessionViewState['selections'][number];
 /** One pick in words. A walk is a question with an answer, so it says both. */
 function pickWords({ kind, field, value }: Pick): string {
   if (kind === 'match') return `${field} = ${setWords(value as Parameters<typeof setWords>[0])}`;
+  // a cell has a side for each of its two columns, and a side can be an interval
+  if (kind === 'cell') return `${field} = ${(value as readonly unknown[]).map(worth).join(', ')}`;
   if (kind !== 'neighbourhood') return `${field} = ${worth(value)}`;
   const { seed, derivation, ids } = value as { readonly seed: unknown; readonly derivation: string; readonly ids: readonly unknown[] };
   return `${ASKED[derivation]?.(seed) ?? `${derivation} from ${seed}`}: ${plural(ids.length - 1, 'thing')}`;

@@ -50,6 +50,18 @@ export const SUBJECTS: readonly Subject[] = [
     picture: { file: 'space', w: 1300, h: 754, alt: 'Two published radii of one planet, each with its range of uncertainty.' },
   },
   {
+    id: 'software', subject: 'Software', h: 'What comes with one install?',
+    says: 'Ask npm for one package, axios, and 25 more arrive. A box holds what is only there because of it.',
+    press: 'Press form-data, then es-set-tostringtag.', at: 'install/',
+    picture: { file: 'install', w: 1300, h: 930, alt: 'Packages as boxes and arrows. The box form-data is open, and shows what is only there because of it, with the size of each.' },
+  },
+  {
+    id: 'food', subject: 'Food safety', h: 'One bad batch. Who got it?',
+    says: 'Guests fell sick at two shops. Follow the salad back to where it began, and then on to every shop that sells it.',
+    press: 'Press Station, then School, then River field.', at: 'recipes/recall/', sample: true,
+    picture: { file: 'recall', w: 1300, h: 800, alt: 'Fields, kitchens, trucks and shops as boxes and arrows. River field is picked, and the six shops it reaches stand out.' },
+  },
+  {
     id: 'money', subject: 'Money', h: 'Four prices a day.',
     says: 'Open, high, low and close as candlesticks, with a line to measure them against.',
     press: 'Press a candle, then change its close.', at: 'recipes/prices/', sample: true,

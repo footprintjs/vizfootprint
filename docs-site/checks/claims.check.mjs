@@ -178,6 +178,8 @@ test('the strip says what is picked as the record holds it', async () => {
   assert.equal(filter('match', { values: [1, 10] }), 'step = 1 or 10');
   assert.equal(filter('match', { values: [1, 10], exclude: true }), 'step = all but 1 and 10');
   assert.equal(filter('match', { values: [1, 2, 3, 4, 5] }), 'step = 5 values');
+  assert.equal(filter('cell', [[7, 9], 'North']), 'step = 7 to 9, North');
+  assert.equal(filter('cell', ['Mocha', 'North']), 'step = Mocha, North');
   const walk = (derivation) => filter('neighbourhood', { seed: 'Milk', derivation, ids: ['Milk', 'Steamer', 'Cocoa'] });
   assert.deepEqual(['downstream', 'upstream', 'ego', 'path'].map(walk), ['what Milk reaches: 2 things', 'what leads to Milk: 2 things', 'around Milk: 2 things', 'path from Milk: 2 things']);
 });
