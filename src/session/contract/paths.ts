@@ -130,8 +130,8 @@ export interface SessionPaths {
    * plan still executes), then land it through NORMAL dispatch as an ordinary
    * commit whose cause carries `replayedFrom` (+ `conflicts` when any).
    *
-   * An analysis runs again here: the record that step ran, over the table it
-   * read. It declares nothing (`AnalysisAct.declares`).
+   * An analysis runs again here as that step ran it, over the table it read.
+   * It declares nothing (`AnalysisAct.declares`).
    */
   bringOver(commitId: string, opts?: { as?: Actor }): Promise<BringOverResult>;
 

@@ -89,6 +89,11 @@ describe('a formula declared on one table and run over another', () => {
     for (const count of [-1, 1.5, '1', null, Number.NaN]) expect(analysisActOf({ id: 'ratio', table: 'fields', landsOn: 'plots', missing: count, unplaced: count })).toEqual({ id: 'ratio', table: 'fields', landsOn: 'plots' });
   });
 
+  it('the act reader keeps `declares` only where it is `false`', () => {
+    expect(analysisActOf({ id: 'ratio', table: 'fields', declares: false })).toEqual({ id: 'ratio', table: 'fields', declares: false });
+    for (const declares of [true, null, 0, 'false']) expect(analysisActOf({ id: 'ratio', table: 'fields', declares })).toEqual({ id: 'ratio', table: 'fields' });
+  });
+
   it('a target row no computed row names gets no value, said as missing; a computed row the target lacks is not written, and is counted', async () => {
     // fields holds p1, p2, p9: p3 on plots is computed by nobody, and p9 has nowhere to go
     const fields: DataRow[] = [

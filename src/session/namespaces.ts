@@ -102,8 +102,8 @@ export interface AnalysisAct {
   readonly def?: BuiltinAnalysisDecl;
   /**
    * `false` when `def` is not the declaration in force under the id, and leaves
-   * that one in force: a step brought over from another path runs the record it
-   * ran there (`./runtime/analysis/carriedStep.ts`). Present only then.
+   * that one in force: a step brought over from another path runs what it ran
+   * there (`./runtime/analysis/carriedStep.ts`). Present only then.
    */
   readonly declares?: false;
   /**

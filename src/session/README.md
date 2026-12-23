@@ -2885,7 +2885,9 @@ session holding half a history:
 
 A later commit declaring the same id supersedes an earlier one, exactly as a
 re-registration does on a walk: the log is read in order, so the last word is
-the last word here too.
+the last word here too. But each act is performed with what IT ran: the
+declaration on its own commit or, where that carries none, the analysis this
+session itself has under the id, never one that another commit declares there.
 
 **A record that cannot answer is refused at JUDGE time.** Not gapped after
 landing — the session must never be left holding an act it could not do:
@@ -2971,25 +2973,30 @@ on both sides.
 
 #### A step carried to another path declares nothing
 
-`bringOver` and `adoptPath` run an analysis again as its step ran it: the record
-on the step's commit, over the table it read
-([`carriedStep`](runtime/analysis/carriedStep.ts)). Its id may have been declared
-again since. That declaration stays in force and stays its declarer's, so an
-assistant whose path a person adopted can still correct its own analysis. The
-commit says so, and a replay reads it there:
+`bringOver` and `adoptPath` run an analysis again as its step ran it, over the
+table it read ([`carriedStep`](runtime/analysis/carriedStep.ts)): the record on the
+step's commit or, as a commit cannot carry code, the code the session ran it with.
+Its id may have been declared again since. That declaration stays in force and
+stays its declarer's, so an assistant whose path a person adopted can still
+correct its own analysis. A commit whose record is not the one in force says so,
+and a replay reads it there:
 
 ```ts
 brought.commit.value;
 // { id: 'rate', table: 'data', def: { builtin: 'formula', expression: 'cases / people', … },
-//   declares: false }   ← absent where the step ran what is in force
+//   declares: false }   ← present only then
 ```
 
-An agent carries such a step only where an agent declared the id last. Over
-anyone else's declaration the step is refused in words.
+An agent carries a step that ran what is in force now, whoever declared that. A
+step that ran anything else it carries only where an agent declared what is in
+force: over anyone else's declaration the step is refused in words.
 
-A commit cannot carry code. For a step of an analysis written in code, the code
-under the id now is run, which is another analysis if it was changed since.
-Where an act has declared a record under the id since, the step is refused too.
+In a log of the receiving path alone, the step's record may be the only one under
+its id. It is then in force there, as the declaration of whoever carried it.
+
+What the step ran reaches its act with the cause that the library made for it. So a
+host that wraps `dispatch` passes on the action it was given: the act of a copy is a
+plain run of what is in force.
 
 ### The tables an act read BESIDE its own
 

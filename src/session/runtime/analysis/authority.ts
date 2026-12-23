@@ -14,6 +14,7 @@ import { type Declaring, unknownAnalysis } from './contract.js';
 import { broughtContext, nameWorld } from './context.js';
 import { firstLandedDeclarer } from './registry.js';
 import { sameDeclaration, declarationOf, actorStated } from './declaration.js';
+import { barredToAgents } from './carriedStep.js';
 import { performAnalysis } from './perform.js';
 
 /**
@@ -51,8 +52,8 @@ export function declaringHow(session: LiveSession, id: string, module: Registere
  * the one in force), and on its commit, `adopts` and `supersedes` when an
  * agent's analysis is involved — absent otherwise.
  *
- * `carried` is the module of a step carried to this path (`./carriedStep.ts`):
- * the act runs it, registers nothing and declares nothing.
+ * `carried` is what a step carried to this path ran (`./carriedStep.ts`): the
+ * act runs it, registers nothing and declares nothing.
  */
 export function otherAct(session: LiveSession, id: string, opts: DeclareAnalysisOptions, agentCall: AgentCallIdentity | undefined, approved: Approved | undefined, publication: PublicationScope, built: RegisteredAnalysis | undefined, carried: RegisteredAnalysis | undefined): Promise<AnalysisCommit> {
   let how: Declaring | 'run' = 'run';
@@ -76,7 +77,7 @@ export function otherAct(session: LiveSession, id: string, opts: DeclareAnalysis
       const decided = decideTaking(nameWorld(session), declaration(how === 'new' || how === 'adopts' ? 'this act' : undefined), lands);
       const supersedes = (decided as { readonly supersedes: readonly SupersededName[] }).supersedes;
       // it adopts only if its declaration is still the one in force when its commit lands
-      return { supersedes, adopts: how === 'adopts' && session.localAnalyses.get(id) === module, declares: carried === undefined || sameDeclaration(session, id, carried) };
+      return { supersedes, adopts: how === 'adopts' && session.localAnalyses.get(id) === module, declares: carried?.record === undefined || sameDeclaration(session, id, carried) };
     },
     confirm: (commitId) => {
       if (how !== 'run' && how !== 'same' && session.localAnalyses.get(id) === module) session.localDeclaredBy.set(id, commitId);
@@ -101,8 +102,9 @@ export function otherAct(session: LiveSession, id: string, opts: DeclareAnalysis
  * land: the second to commit is refused as moved, `heldGuard`). On any
  * other way out — a refusal, a throw, an abort — nothing was registered.
  *
- * The module of a step carried to this path (`carried`, `./carriedStep.ts`) is
- * judged as a declaration the act brings, and is not registered when it lands.
+ * What a step carried to this path ran (`carried`, `./carriedStep.ts`) is judged
+ * as a declaration the act brings, unless it is what is in force; it is not
+ * registered when it lands.
  */
 export function agentAct(session: LiveSession, id: string, opts: DeclareAnalysisOptions, agentCall: AgentCallIdentity | undefined, approved: Approved | undefined, publication: PublicationScope, built: RegisteredAnalysis | undefined, rowsFixedByHostDoor: boolean, carried: RegisteredAnalysis | undefined): Promise<AnalysisCommit> {
   // the act's actor as its commit will name it: a cause the library cannot read throws here, before anything is done
@@ -123,7 +125,9 @@ export function agentAct(session: LiveSession, id: string, opts: DeclareAnalysis
   }
   /** What the act runs: its own new declaration, or the one in force (a plain run, or the same record brought again). */
   const inForce = session.analysis(id);
-  const how: Declaring | 'run' = module === undefined ? 'run' : declaringHow(session, id, module, true);
+  const how: Declaring | 'run' = module === undefined || module === inForce ? 'run' : declaringHow(session, id, module, true);
+  const barred = carried !== undefined && how === 'new' ? barredToAgents(session, id) : undefined;
+  if (barred !== undefined) return Promise.resolve(refuse(carried!.kind, barred));
   const analysis = how === 'new' ? module : inForce;
   const declaration = declarationOf(session, id, analysis, opts, rowsFixedByHostDoor);
   // an id nothing declares: the act throws where it always did, naming it
@@ -143,7 +147,7 @@ export function agentAct(session: LiveSession, id: string, opts: DeclareAnalysis
       // a run of the declaration in force lands only if it still is: its commit carries the record it ran
       else if (session.analysis(id) !== inForce) return { refusal: refusalFor(`analysis "${id}" was declared again while this act ran — nothing landed; run it again to run the declaration now in force`, stated) };
       const decided = decideTaking(nameWorld(session), declaration(landing === 'new' ? 'this act' : undefined), lands);
-      return 'refusal' in decided ? decided : { supersedes: decided.supersedes, adopts: false, declares: carried === undefined || landing !== 'new' };
+      return 'refusal' in decided ? decided : { supersedes: decided.supersedes, adopts: false, declares: carried?.record === undefined || landing !== 'new' };
     },
     confirm: (commitId) => {
       if (firstLandedDeclarer(session, id, analysis)) session.localDeclaredBy.set(id, commitId);

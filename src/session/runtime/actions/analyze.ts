@@ -22,7 +22,7 @@ export async function doAnalyze(session: LiveSession,
   const { analysisId, input, def, table, cause, correlationId } = action;
   // a library door's vouch that it fixed this act's rows: membership of THIS object, spent here (`../../names/hostDoor.ts`)
   const rowsFixedByHostDoor = takeVouch(action);
-  // a step carried from another path runs the record it ran there, never a caller's word (`../analysis/carriedStep.ts`)
+  // a step carried from another path runs what it ran there, never a caller's word (`../analysis/carriedStep.ts`)
   const carried = takeCarried(cause);
   // An act may bring its own declaration — `declareAnalysis(id, def)` as a
   // dispatch, which is what lets a person add a formula column from a screen.

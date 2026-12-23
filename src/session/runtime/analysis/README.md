@@ -9,8 +9,8 @@ record, [landing](landing.ts) asks whether anything the analysis computed may la
 of the judges that [columns](columns.ts) and [tables](tables.ts) ask again when they
 write: an act that can leave nothing behind is refused, and no step stands for it.
 
-A step brought over from another path is run with [its own record](carriedStep.ts),
-and declares nothing.
+A step brought over from another path runs [what it ran there](carriedStep.ts), and
+declares nothing.
 
 Check [provenance](provenance.ts) when a derived field cannot be explained.
 A rank result can refer to rows without registering another data table.

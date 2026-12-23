@@ -1,21 +1,21 @@
 /**
  * AN ANALYSIS STEP CARRIED TO ANOTHER PATH IS THE SAME STEP THERE.
  *
- * `bringOver` and `adoptPath` run the analysis again on the receiving path: the
- * record the step ran, over the table it read, as its commit says both
- * (`../analysis/carriedStep.ts`, `../../../branches/plans.ts`). It used to read the
- * session's default table, and then to run whatever was declared under its id by now:
- * the answer said the step was applied, and its numbers were another analysis's.
+ * `bringOver` and `adoptPath` run the analysis again on the receiving path: what the
+ * step ran, over the table it read (`../analysis/carriedStep.ts`,
+ * `../../../branches/plans.ts`). It used to read the session's default table, and then
+ * to run whatever was declared under its id by now: the answer said the step was
+ * applied, and its numbers were another analysis's.
  *
  * It declares nothing. What is in force under the id stays in force and stays its
  * declarer's, on the walk and on a replay of it.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { formulaAnalysis, type DataRow } from '../../../analysis/index.js';
 import type { Actor, Cause } from '../../../cause/index.js';
 import { buildDashboard, type DashboardDef } from '../../../def/index.js';
 import type { AnalysisAct } from '../../namespaces.js';
-import { openOrderedHistory, type DeclareAnalysisOptions, type InteractionSession, type OrderedHistory } from '../../index.js';
+import type { DeclareAnalysisOptions, InteractionSession } from '../../index.js';
 
 const DEF: DashboardDef = {
   data: {
@@ -40,18 +40,17 @@ const by = (requestedBy: Actor): Cause => ({ requestedBy, computedBy: requestedB
 
 type Run = readonly [string, DeclareAnalysisOptions];
 
-/** A session on `main`, beside a path `side` that made these runs and nothing else; their commits; and the session's history. */
+/** A session on `main`, beside a path `side` that made these runs and nothing else; and their commits. */
 const withSide = (...runs: readonly Run[]) => withSideOf(DEF, ...runs);
-async function withSideOf(def: DashboardDef, ...runs: readonly Run[]): Promise<{ s: InteractionSession; steps: string[]; history: OrderedHistory }> {
-  const history = openOrderedHistory(buildDashboard(def).createSession(), { stream: 'steps', generation: 'one', dataRevision: 'rows' });
-  const s = history.session;
+async function withSideOf(def: DashboardDef, ...runs: readonly Run[]): Promise<{ s: InteractionSession; steps: string[] }> {
+  const s = buildDashboard(def).createSession();
   const start = (await s.dispatch({ verb: 'annotate', target: '', note: 'start', cause: by('user') })) as { commit: { id: string } };
   await s.dispatch({ verb: 'annotate', target: '', note: 'on main', cause: by('user') });
   expect(s.newPathAt(start.commit.id, 'side').ok).toBe(true);
   const steps: string[] = [];
   for (const [id, opts] of runs) steps.push((await s.declareAnalysis(id, opts)).commit!.id);
   expect(s.switchPath('main').ok).toBe(true);
-  return { s, steps, history };
+  return { s, steps };
 }
 const rowsOf = async (s: InteractionSession, table: string, columns?: readonly string[]): Promise<unknown> => {
   const rows = await s.viewQuery({ table, ...(columns === undefined ? {} : { columns: [...columns] }), limit: 10 });
@@ -124,6 +123,8 @@ describe('an analysis step carried to another path', () => {
     expect(await again.replay(s.log.records)).toMatchObject({ ok: true, filed: 0 });
     return again;
   }
+  const notByAnAgent = (id: string, whose: string) =>
+    `this step ran another analysis than the one in force under "${id}", ${whose}: an agent runs an analysis as it is declared now, or not at all — a person may bring the step over, or what it ran may be declared under another id`;
   const OF_STOPS = [{ id: 'a', m: 240 }, { id: 'b', m: 60 }];
   const BY_ID = { builtin: 'aggregate', name: 'by_id', ops: 1, groupBy: ['id'], measures: [{ as: 'total', expr: { op: 'sum', args: [{ col: 'minutes' }] } }] } as const;
 
@@ -200,43 +201,101 @@ describe('an analysis step carried to another path', () => {
     expect(s.analysisDeclaredBy('M')).toEqual({ by: 'host' });
   });
 
-  const codeIsGone = (whose: string) =>
-    `this step ran an analysis "coded" that its commit does not carry, as a commit cannot carry code, and the one in force now is a later one, ${whose}: run now, it would be that one — declare what the step ran on this path, under another id to keep both`;
-
-  it('is refused where it ran code and an act declared its id since: a commit cannot carry code', async () => {
-    const { s, steps, history } = await withSide(['coded', { table: 'legs', cause: by('user') }]);
-    const mine = await s.declareAnalysis('coded', { def: times(3, 'legs'), table: 'legs', cause: by('user') });
-    const acts = history.length;
-    expect(await s.bringOver(steps[0]!, { as: 'user' })).toMatchObject({ ok: false, gap: { code: 'guard-failed', op: 'bringOver', target: 'coded', detail: codeIsGone(`which a user's act declared (commit ${mine.commit!.id})`) } });
-    // one act on the trail, the refusal; no step, and no row that changed
-    expect(history.length).toBe(acts + 1);
-    expect(history.at(acts)).toMatchObject({ kind: 'refused', op: 'bringOver', code: 'guard-failed', target: 'coded', by: 'user' });
-    expect(s.log.records.at(-1)!.id).toBe(mine.commit!.id);
-    expect(await rowsOf(s, 'legs', ['id', 'm'])).toEqual([{ id: 'a', m: 15 }, { id: 'y', m: 21 }]);
-  });
-
-  it('is refused in the same way where that act did not land: what it brought is in force all the same', async () => {
+  const CODED = [{ id: 'a', m: 10 }, { id: 'y', m: 14 }];
+  // no commit carries code, so the session keeps what it ran
+  it.each<[string, (s: InteractionSession) => unknown]>([
+    ['the same code', () => undefined],
+    ['a record that an act declared', (s) => s.declareAnalysis('coded', { def: times(3, 'legs'), table: 'legs', cause: by('user') })],
+    ['a record that an act brought, though its commit did not land', (s) => s.declareAnalysis('coded', { def: times(3, 'legs'), table: 'nowhere', cause: by('user') })],
+    ['a record that the host registered', (s) => s.registerAnalysis('coded', times(3, 'legs'))],
+    ['other code that the host registered', (s) => s.registerAnalysis('coded', formulaAnalysis({ expression: 'minutes * 3', name: 'm', table: 'legs' }))],
+  ])('runs the code it ran where its id is now %s, and leaves that in force', async (_, later) => {
     const { s, steps } = await withSide(['coded', { table: 'legs', cause: by('user') }]);
-    expect(await s.declareAnalysis('coded', { def: times(3, 'legs'), table: 'nowhere', cause: by('user') })).not.toHaveProperty('commit');
-    expect(await s.bringOver(steps[0]!, { as: 'user' })).toMatchObject({ ok: false, gap: { detail: codeIsGone("which a user's act brought, though its commit did not land") } });
+    await later(s);
+    const declarer = s.analysisDeclaredBy('coded');
+    const brought = await s.bringOver(steps[0]!, { as: 'user' });
+    expect(brought).toMatchObject({ ok: true });
+    // its commit is the step's own, which carries no record and so declares none
+    expect((brought as { commit: { value: unknown } }).commit.value).toEqual({ id: 'coded', table: 'legs' });
+    expect(s.analysisDeclaredBy('coded')).toEqual(declarer);
+    for (const session of [await replayed(s), s]) expect(await rowsOf(session, 'legs', ['id', 'm'])).toEqual(CODED);
+    // and carried on from there
+    expect(await s.bringOver((brought as { commit: { id: string } }).commit.id, { as: 'user' })).toMatchObject({ ok: true });
+    expect(await rowsOf(s, 'legs', ['id', 'm'])).toEqual(CODED);
   });
 
-  it.each<[string, DeclareAnalysisOptions]>([
-    ['the definition declares', { table: 'legs' }],
-    ['an act brought', { def: formulaAnalysis({ expression: 'minutes * 2', name: 'm', table: 'legs' }), table: 'legs' }],
-  ])('runs the code under its id again: code that %s', async (_, step) => {
-    const { s, steps } = await withSide(['coded', { ...step, cause: by('user') }]);
-    const brought = await s.bringOver(steps[0]!, { as: 'user' });
-    expect(brought).toMatchObject({ ok: true, commit: { value: { id: 'coded', table: 'legs' } } });
-    expect(await rowsOf(s, 'legs', ['id', 'm'])).toEqual([{ id: 'a', m: 10 }, { id: 'y', m: 14 }]);
+  it('runs the code that an act brought, too', async () => {
+    const { s, steps } = await withSide(['coded', { def: formulaAnalysis({ expression: 'minutes * 4', name: 'm', table: 'legs' }), table: 'legs', cause: by('user') }]);
+    s.registerAnalysis('coded', times(3, 'legs'));
+    expect(await s.bringOver(steps[0]!, { as: 'user' })).toMatchObject({ ok: true });
+    expect(await rowsOf(s, 'legs', ['id', 'm'])).toEqual([{ id: 'a', m: 20 }, { id: 'y', m: 28 }]);
+  });
+
+  it('is carried by an agent where it ran the code in force, and not where the host registered other code since', async () => {
+    const { s, steps } = await withSide(['coded', { cause: by('user') }]);
+    expect(await s.bringOver(steps[0]!, { as: 'agent' })).toMatchObject({ ok: true, commit: { value: { id: 'coded', table: 'stops' } } });
+    s.registerAnalysis('coded', formulaAnalysis({ expression: 'minutes * 3', name: 'm', table: 'legs' }));
+    expect(await s.bringOver(steps[0]!, { as: 'agent' })).toMatchObject({ ok: false, gap: { detail: notByAnAgent('coded', 'which the host registered') } });
+  });
+
+  it('hands what it ran to its own act and to no other: the same action again, or a copy of it, is a plain run', async () => {
+    const { s, steps } = await withSide(['M', { def: times(2, 'stops'), cause: by('user') }]);
+    await s.declareAnalysis('M', { def: times(3, 'stops'), cause: by('user') });
+    const lastRan = (): string => (s.log.records.at(-1)!.value as { def: { expression: string } }).def.expression;
+    const dispatch = s.dispatch.bind(s);
+    const door = vi.spyOn(s, 'dispatch');
+    expect(await s.bringOver(steps[0]!, { as: 'user' })).toMatchObject({ ok: true });
+    expect(lastRan()).toBe('minutes * 2');
+    expect(await dispatch(door.mock.calls[0]![0])).toMatchObject({ ok: true });
+    expect(lastRan()).toBe('minutes * 3');
+    door.mockImplementation((action, opts) => dispatch(structuredClone(action), opts));
+    expect(await s.bringOver(steps[0]!, { as: 'user' })).toMatchObject({ ok: true });
+    expect(lastRan()).toBe('minutes * 3');
+  });
+
+  // what it runs is settled by the step, so nothing that comes between the call and its act changes it
+  const inTheSameTurn: [string, (s: InteractionSession) => unknown][] = [
+    ['the host registers a record', (s) => s.registerAnalysis('M', times(3, 'stops'))],
+    ['the host registers code', (s) => s.registerAnalysis('M', formulaAnalysis({ expression: 'minutes * 3', name: 'm', table: 'stops' }))],
+    ['a person’s act brings a record, and is refused', (s) => s.declareAnalysis('M', { def: times(3, 'stops'), table: 'nowhere', cause: by('user') })],
+  ];
+  it.each(inTheSameTurn)('runs what its step ran also where %s in the same turn', async (_, meanwhile) => {
+    for (const step of [times(2, 'stops'), formulaAnalysis({ expression: 'minutes * 2', name: 'm', table: 'stops' })])
+      for (const carry of [(s: InteractionSession, id: string) => s.bringOver(id, { as: 'user' }), (s: InteractionSession) => s.adoptPath('side', { as: 'user' })]) {
+        const { s, steps } = await withSide(['M', { def: step, cause: by('user') }]);
+        const carrying = carry(s, steps[0]!);
+        await meanwhile(s);
+        expect(await carrying).toMatchObject({ ok: true });
+        expect(await rowsOf(s, 'stops', ['id', 'm'])).toEqual(OF_STOPS);
+      }
+  });
+
+  it.each<Actor>(['user', 'agent'])('runs its own record or, for an agent, none, whenever its id is taken while a path is adopted: %s', async (as) => {
+    const landed = new Set<unknown>();
+    for (let lag = 0; lag < 120; lag += 1) {
+      const { s } = await withSide(['mine', { def: DOUBLE, cause: by('agent') }], ['M', { def: times(2, 'stops'), cause: by('agent') }]);
+      const adopting = s.adoptPath('side', { as });
+      for (let i = 0; i < lag; i += 1) await null;
+      s.registerAnalysis('M', times(3, 'stops'));
+      const adopted = await adopting;
+      const step = adopted.ok ? adopted.steps[1]! : undefined;
+      landed.add(step!.applied ? (s.log.records.find((record) => record.id === step!.landedAs)!.value as { def: { expression: string } }).def.expression : 'nothing');
+    }
+    expect([...landed].sort()).toEqual(as === 'user' ? ['minutes * 2'] : ['minutes * 2', 'nothing']);
   });
 
   it('is not carried by an agent where a person declared its id since: the rest of its path is adopted, and the reason says who can', async () => {
     const { s } = await withSide(['M', { def: times(2, 'stops'), cause: by('user') }], ['means', { cause: by('user') }]);
     const mine = await s.declareAnalysis('M', { def: times(3, 'stops'), cause: by('user') });
-    const skippedReason = `this step ran another record of analysis "M" than the one in force, which a user's act declared (commit ${mine.commit!.id}): an agent runs that analysis as it is declared now, or not at all — a person may bring the step over, or its record may be declared under another id`;
+    const skippedReason = notByAnAgent('M', `which a user's act declared (commit ${mine.commit!.id})`);
     expect(await s.adoptPath('side', { as: 'agent' })).toMatchObject({ ok: true, applied: 1, skipped: 1, steps: [{ applied: false, skippedReason }, { applied: true }] });
     expect(await rowsOf(s, 'stops', ['id', 'm'])).toEqual([{ id: 'a', m: 360 }, { id: 'b', m: 90 }]);
+  });
+
+  it('is not carried by an agent where a person’s act brought what is in force and did not land, either', async () => {
+    const { s, steps } = await withSide(['M', { def: times(2, 'stops'), cause: by('agent') }]);
+    expect(await s.declareAnalysis('M', { def: times(3, 'stops'), table: 'nowhere', cause: by('user') })).not.toHaveProperty('commit');
+    expect(await s.bringOver(steps[0]!, { as: 'agent' })).toMatchObject({ ok: false, gap: { detail: notByAnAgent('M', "which a user's act brought, though its commit did not land") } });
   });
 
   it('is carried by an agent where an agent declared its id since, and the later record stays in force', async () => {
@@ -261,15 +320,28 @@ describe('an analysis step carried to another path', () => {
     for (const session of [await replayed(s), s]) expect(await inForce(session)).toEqual({ by: { by: 'act', commitId: commit.id, actor }, runs: commit.value.def });
   });
 
-  it('is rebuilt by a replay that holds only the path it was carried to', async () => {
-    const { s, steps } = await withSide(['M', { def: times(2, 'stops'), cause: by('user') }]);
-    s.registerAnalysis('M', formulaAnalysis({ expression: 'minutes * 100', name: 'm', table: 'stops' }));
-    await s.bringOver(steps[0]!, { as: 'user' });
+  it('is the declaration of its id in a log that holds only the path it was carried to: no other is known there', async () => {
+    const { s, steps } = await withSide(['M', { def: times(2, 'stops'), cause: by('agent') }], ['M', { def: times(3, 'stops'), cause: by('agent') }]);
+    const brought = (await s.bringOver(steps[0]!, { as: 'user' })) as { commit: { id: string; value: AnalysisAct } };
+    expect(brought.commit.value.declares).toBe(false);
     const again = buildDashboard(DEF).createSession();
-    expect(await again.replay(s.log.records.filter((record) => record.id !== steps[0]))).toMatchObject({ ok: true, reran: 1, filed: 0 });
+    expect(await again.replay(s.log.records.filter((record) => !steps.includes(record.id)))).toMatchObject({ ok: true, reran: 1, filed: 0 });
     expect(await rowsOf(again, 'stops', ['id', 'm'])).toEqual(OF_STOPS);
-    // its commit declares nothing, and no other commit of this log does
-    expect(again.analysisDeclaredBy('M')).toBeUndefined();
+    // so the column that a person brought is not an agent's to take, a person may run it, and the step can be carried on
+    expect(await again.declareAnalysis('M', { def: times(4, 'stops'), cause: by('agent') })).toMatchObject({ gap: { detail: expect.stringContaining(`analysis "M" was declared by a user's act (commit ${brought.commit.id})`) as unknown as string } });
+    expect(await inForce(again)).toEqual({ by: { by: 'act', commitId: brought.commit.id, actor: 'user' }, runs: brought.commit.value.def });
+    expect(await again.bringOver(brought.commit.id, { as: 'user' })).toMatchObject({ ok: true });
+  });
+
+  it('leaves the dashboard its own analysis in such a log: a person may carry the step on, and an agent may not', async () => {
+    const { s, steps } = await withSide(['M', { def: times(2, 'stops'), cause: by('agent') }], ['M', { def: times(3, 'stops'), cause: by('agent') }]);
+    const brought = (await s.bringOver(steps[0]!, { as: 'user' })) as { commit: { id: string } };
+    const again = buildDashboard({ ...DEF, analyses: { M: times(9, 'stops') } }).createSession();
+    expect(await again.replay(s.log.records.filter((record) => !steps.includes(record.id)))).toMatchObject({ ok: true, reran: 1, filed: 0 });
+    expect(await rowsOf(again, 'stops', ['id', 'm'])).toEqual(OF_STOPS);
+    expect(await again.bringOver(brought.commit.id, { as: 'agent' })).toMatchObject({ ok: false, gap: { detail: notByAnAgent('M', "which the dashboard's definition declares") } });
+    expect(await again.bringOver(brought.commit.id, { as: 'user' })).toMatchObject({ ok: true, commit: { value: { def: { expression: 'minutes * 2' }, declares: false } } });
+    expect(await inForce(again)).toMatchObject({ by: { by: 'definition' }, runs: { expression: 'minutes * 9' } });
   });
 
   it('is carried with the record it ran, also where that makes a column for one table from the rows of another', async () => {

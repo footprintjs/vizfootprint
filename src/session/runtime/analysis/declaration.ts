@@ -13,9 +13,13 @@ import type { LiveSession } from '../state.js';
  * run never changes who declared a name, a definition's own analysis stays
  * the definition's, and a replay of the log, read in order, answers what
  * the live session answered.
+ *
+ * A commit that says it declares nothing leaves what is in force. Where nothing is, as in
+ * the log of one path alone, its record is the only one known under the id, and takes force.
  */
-export function adoptDeclaration(session: LiveSession, id: string, module: RegisteredAnalysis, commitId: string, adopts: boolean): void {
-  if (!adopts && sameDeclaration(session, id, module)) return;
+export function adoptDeclaration(session: LiveSession, id: string, module: RegisteredAnalysis, commitId: string, said: { readonly adopts: boolean; readonly declares: boolean }): void {
+  if (!said.declares && session.hasAnalysis(id)) return;
+  if (!said.adopts && sameDeclaration(session, id, module)) return;
   session.localAnalyses.set(id, module);
   session.localDeclaredBy.set(id, commitId);
 }

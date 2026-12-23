@@ -17,8 +17,9 @@
  *   that table at that point: the nearest earlier commit on the act's branch
  *   that lands the name is that analysis's, and an agent's act declared it.
  *
- * Old logs carry neither field and are not checked. Read in log order, one
- * analysis commit at a time ({@link ReplayNames.step}).
+ * Old logs carry neither field and are not checked. A third, `declares: false`,
+ * is taken at its word: what was in force may be the host's, which no log shows.
+ * Read in log order, one analysis commit at a time ({@link ReplayNames.step}).
  */
 import type { BuiltinAnalysisDecl } from '../../def/builtinAnalyses.js';
 import { escapeQuote } from '../../name/quote.js';
@@ -82,6 +83,7 @@ export class ReplayNames {
     const json = act.record === undefined ? undefined : JSON.stringify(act.record);
     const before = this.inForce.get(act.analysisId);
     if (act.adopts !== undefined) {
+      if (act.declares === false) return `says it adopts analysis ${escapeQuote(act.analysisId)}, and that it declares nothing`;
       if (act.adopts !== true || act.actor === 'agent' || json === undefined || before?.json !== json || !before.agent) {
         return `says it adopts analysis ${escapeQuote(act.analysisId)}, but an act adopts only the very record an agent's act declared, and only when its own actor is not an agent`;
       }
@@ -95,7 +97,8 @@ export class ReplayNames {
         }
       }
     }
-    if (json !== undefined && act.declares !== false && (act.adopts === true || before?.json !== json)) this.inForce.set(act.analysisId, { json, agent: act.actor === 'agent' });
+    // the rule of `adoptDeclaration` (`../runtime/analysis/declaration.ts`)
+    if (json !== undefined && (act.declares !== false || before === undefined) && (act.adopts === true || before?.json !== json)) this.inForce.set(act.analysisId, { json, agent: act.actor === 'agent' });
     this.commits.set(act.commitId, { parent: act.parent, analysisId: act.analysisId, lands: landsOf(act.record), agent: this.inForce.get(act.analysisId)?.agent ?? false });
     return undefined;
   }

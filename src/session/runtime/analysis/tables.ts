@@ -62,7 +62,7 @@ export function writeTable(session: LiveSession,
   parent: string,
   commitId: string,
   op: 'declareAnalysis' | 'replay',
-  analysis: RegisteredAnalysis | undefined = session.analysis(analysisId),
+  analysis: RegisteredAnalysis,
   takenAsAgent = false,
 ): GapRow | undefined {
   const refused = derivedTableRefusal(session, analysisId, out.name, analysis, takenAsAgent);
@@ -118,7 +118,7 @@ export function writeTable(session: LiveSession,
  * That is also what lets an analysis written for nobody in particular fill a
  * table it has never heard of.
  */
-export function writeFilledTable(session: LiveSession, analysisId: string, out: TableOutput, name: string, parent: string, commitId: string, op: 'declareAnalysis' | 'replay', analysis: RegisteredAnalysis | undefined = session.analysis(analysisId)): GapRow | undefined {
+export function writeFilledTable(session: LiveSession, analysisId: string, out: TableOutput, name: string, parent: string, commitId: string, op: 'declareAnalysis' | 'replay', analysis: RegisteredAnalysis): GapRow | undefined {
   if (!canNameSlot(commitId)) {
     return session.gapLedger.file('guard-failed', op, `analysis "${analysisId}" ran at commit "${commitId}", whose id cannot name a table slot — its rows were not landed`, name);
   }
