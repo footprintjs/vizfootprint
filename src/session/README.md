@@ -2611,7 +2611,10 @@ act, no commit and no declarer, live or after a replay.
 **An act no agent made is performed as it always was.** A declaration it
 brings is registered at once, before the act runs, where every other act can
 see it, and stays registered however the act ends — refused, thrown or
-aborted. Nothing holds an id or a name for it, and nothing refuses, delays or
+aborted. One exception: the record of a step carried from another path
+(`bringOver`, `adoptPath`). Nobody declares it here, so it takes force with its
+commit, and a carry that is refused leaves in force what was. Nothing holds an
+id or a name for an act no agent made, and nothing refuses, delays or
 changes it by name: two overlapping runs of one analysis, or two analyses
 landing one column at once, are judged only by the position each read (the
 first to commit lands; the other is refused as moved, as every act is — see
@@ -2895,6 +2898,10 @@ await s.replay(wire);
 //   declare — the tables are data' } }
 s.log.records.length;   // 0 — commit #0 was landable and did not land either
 ```
+
+Only a declared table counts here. A step that ran over a table an act cut is
+refused in the same words, and the whole log with it, although the replay would
+cut that table again: a session that holds such a step cannot be replayed yet.
 
 **The line between a refusal and a gap** is whether the act would be
 *attempted*. An analysis this session does not declare, and whose commit brings
