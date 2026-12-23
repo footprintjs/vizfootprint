@@ -1,5 +1,8 @@
+import type { BuiltinAnalysisDecl } from '../../../def/builtinAnalyses.js';
 import type { RegisteredAnalysis } from '../../../def/types.js';
+import { recordById } from '../../../log/log.js';
 import type { Taking } from '../../names/decide.js';
+import { analysisActOf } from '../../namespaces.js';
 import { stampCause } from '../../stampCause.js';
 import type { DeclareAnalysisOptions } from '../../types.js';
 import type { LiveSession } from '../state.js';
@@ -21,9 +24,24 @@ export function adoptDeclaration(session: LiveSession, id: string, module: Regis
 }
 
 /** Is `module` the declaration already in force under `id` — the same record, brought again? */
-export function sameDeclaration(session: LiveSession, id: string, module: RegisteredAnalysis): boolean {
+export function sameDeclaration(session: LiveSession, id: string, module: Pick<RegisteredAnalysis, 'record'>): boolean {
   const inForce = session.analysis(id)?.record;
   return inForce !== undefined && JSON.stringify(inForce) === JSON.stringify(module.record);
+}
+
+/**
+ * The record a step ran, for an act that performs that step AGAIN on another path
+ * (`../navigation/applyRecipe.ts`) — or nothing where the act need not bring it: it is
+ * the one in force under `id`, or the step's commit carries none (a module cannot ride).
+ *
+ * An id says which analysis, not which record: the same id may be declared again, with
+ * another formula or for another table, and what runs under it is the last of them. The
+ * step's own commit holds the record it ran, so the act brings that one, and is judged
+ * like any act that brings a record.
+ */
+export function recordOfStep(session: LiveSession, id: string, commitId: string): BuiltinAnalysisDecl | undefined {
+  const record = analysisActOf(recordById(session.log, commitId)!.value)?.def;
+  return record === undefined || sameDeclaration(session, id, { record }) ? undefined : record;
 }
 
 /**

@@ -50,16 +50,22 @@ export function declaringHow(session: LiveSession, id: string, module: Registere
  * is in force (the act's commit, once it lands, if its declaration is still
  * the one in force), and on its commit, `adopts` and `supersedes` when an
  * agent's analysis is involved — absent otherwise.
+ *
+ * One declaration waits for its commit, as an agent's does: the record of a step
+ * performed again on another path (`./declaration.ts` · `recordOfStep`). Nobody
+ * declares it here, so a carry that is refused leaves in force what was.
  */
 export function otherAct(session: LiveSession, id: string, opts: DeclareAnalysisOptions, agentCall: AgentCallIdentity | undefined, approved: Approved | undefined, publication: PublicationScope, built: RegisteredAnalysis | undefined): Promise<AnalysisCommit> {
   let how: Declaring | 'run' = 'run';
   let module: RegisteredAnalysis | undefined;
+  let carried = false;
   if (opts.def) {
     module = built ?? registerAnalysisSlot(id, opts.def, broughtContext(session, opts.table));
     how = declaringHow(session, id, module, false);
+    carried = how === 'new' && opts.cause?.replayedFrom !== undefined;
     // the same record again changes nothing; a new one is nobody's act until its commit lands; an adopted one stays its agent's until then
-    if (how !== 'same') session.localAnalyses.set(id, module);
-    if (how === 'new') {
+    if (how !== 'same' && !carried) session.localAnalyses.set(id, module);
+    if (how === 'new' && !carried) {
       session.localDeclaredBy.set(id, null);
       const actor = actorOf(session, opts);
       if (actor !== undefined) session.broughtBy.set(id, { module, actor, ended: false });
@@ -76,6 +82,7 @@ export function otherAct(session: LiveSession, id: string, opts: DeclareAnalysis
       return { supersedes, adopts: how === 'adopts' && session.localAnalyses.get(id) === module };
     },
     confirm: (commitId) => {
+      if (carried) session.localAnalyses.set(id, module!);
       if (how !== 'run' && how !== 'same' && session.localAnalyses.get(id) === module) session.localDeclaredBy.set(id, commitId);
       else if (firstLandedDeclarer(session, id, analysis)) session.localDeclaredBy.set(id, commitId);
     },
