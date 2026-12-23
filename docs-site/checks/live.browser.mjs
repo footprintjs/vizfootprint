@@ -329,6 +329,31 @@ test('every component draws, fits a phone, and what the agent reads follows a pi
   }
 });
 
+test('what the strip said before never adds a line to what it says now', async (t) => {
+  const { page } = await open(t);
+  await page.goto(`http://127.0.0.1:${site.port}/vizfootprint/components/layers/`);
+  await page.waitForFunction(() => document.querySelector('.exhibit-stage') && !document.querySelector('.exhibit-wait'));
+  await page.getByRole('button', { name: 'Let an agent pick Mocha' }).click();
+  const strip = page.getByRole('region', { name: 'What the agent reads' });
+  // the ranges of both scales, which may take a second line, as no other changed line may
+  await strip.locator('dd:has(s):not(.is-changing)').nth(1).waitFor();
+  const taller = await strip.evaluate((all) => {
+    const lines = [...all.querySelectorAll('dd:has(s)')], taller = [];
+    for (const line of lines) {
+      const now = line.querySelector('span').textContent, before = line.querySelector('s');
+      for (let width = 100; width <= 300; width += 2) {
+        line.style.width = `${width}px`;
+        const both = line.offsetHeight;
+        before.hidden = true;
+        if (line.offsetHeight !== both) taller.push(`${now} at ${width} pixels`);
+        before.hidden = false;
+      }
+    }
+    return taller;
+  });
+  assert.deepEqual(taller, []);
+});
+
 /** One of the networks on its own page, once it is drawn. */
 async function network(t, id) {
   const { page } = await open(t);
