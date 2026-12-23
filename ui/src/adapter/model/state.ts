@@ -119,8 +119,10 @@ export interface AdoptSummaryView {
   readonly conflicts: number;
   /** One honest line per skipped step. */
   readonly skippedReasons: readonly string[];
-  /** Present only when the adopt was refused outright. */
+  /** Present when the adopt was refused outright, or its answer never came. */
   readonly reason?: string;
+  /** Present when the answer never came: the steps may have landed, so look at the path before adopting again. */
+  readonly status?: 'unknown';
 }
 
 /** An empty, render-safe state (before the first snapshot resolves). */

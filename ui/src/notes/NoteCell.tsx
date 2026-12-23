@@ -36,10 +36,11 @@ import type { Linkable } from './linkables.js';
 import { followMarks, openDraft, refsToSave } from './linkMarks.js';
 import type { DroppedLink, LinkMark } from './linkMarks.js';
 import { NumberChecks } from './NumberChecks.js';
+import { heardWrite } from '../primitives/unknownWrite.js';
 import { useIsomorphicLayoutEffect } from '../primitives/useIsomorphicLayoutEffect.js';
 
-/** What a save came back with: landed, or refused with the session's sentence. */
-export type NoteSaveOutcome = { readonly ok: true } | { readonly ok: false; readonly sentence: string };
+/** What a save came back with: landed, refused with the session's sentence, or (`status`) an answer that never came, so the words may be saved. */
+export type NoteSaveOutcome = { readonly ok: true } | { readonly ok: false; readonly sentence: string; readonly status?: 'unknown' };
 
 export interface NoteCellProps {
   readonly note: NoteView;
@@ -209,16 +210,16 @@ export function NoteCell({ note, world, linkables, tables, by, onDescribe, fresh
     }
     setSaving(true);
     try {
-      const body = await onDescribe(note.id, 'caption', noteRecord(parsed.text, refsToSave(parsed, marks, tables), caption, by));
+      const body = await heardWrite(() => onDescribe(note.id, 'caption', noteRecord(parsed.text, refsToSave(parsed, marks, tables), caption, by)));
       if (!body.ok) {
         refuse([body.sentence]); // the words stay in the editor: nothing typed is lost to a refusal
         return;
       }
       const t = draftTitle.trim();
       if (t !== (title?.text ?? '')) {
-        const head = await onDescribe(note.id, 'title', t.length === 0 ? null : { text: t, author: { kind: 'human', ...(by !== undefined ? { by } : {}) } });
+        const head = await heardWrite(() => onDescribe(note.id, 'title', t.length === 0 ? null : { text: t, author: { kind: 'human', ...(by !== undefined ? { by } : {}) } }));
         if (!head.ok) {
-          refuse([`the words were saved; the title was not — ${head.sentence}`]);
+          refuse([`the words were saved; the title ${head.status === 'unknown' ? 'may not have been' : 'was not'} — ${head.sentence}`]);
           return;
         }
       }
@@ -234,7 +235,7 @@ export function NoteCell({ note, world, linkables, tables, by, onDescribe, fresh
     try {
       for (const slot of ['caption', 'title'] as const) {
         if (note.prose.find((p) => p.slot === slot) === undefined) continue;
-        const r = await onDescribe(note.id, slot, null);
+        const r = await heardWrite(() => onDescribe(note.id, slot, null));
         if (!r.ok) {
           setProblems([r.sentence]);
           return;

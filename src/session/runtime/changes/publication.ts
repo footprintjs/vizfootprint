@@ -5,6 +5,7 @@ import type { UndoOperation } from '../../orderedHistory/undo/operation.js';
 import type { CauseClause } from '../../../selection/index.js';
 import type { DispatchVerb } from '../../../def/types.js';
 import { messageOf } from '../../gapLedger.js';
+import { noteLanding } from '../../landedThrow.js';
 import { PublicationScope } from '../../publicationScope.js';
 import { BranchRefs } from '../../../branches/index.js';
 import type { GapOp } from '../../types.js';
@@ -48,7 +49,8 @@ export function withPublication<T>(session: LiveSession, op: GapOp, operation: (
   return publication.run(() => operation(publication), [
     (failure) => {
       if (failure !== undefined && publication.hasRecords) {
-        session.gapLedger.file('effect-failed', op, `commit ${publication.lastRecord!.id} landed, but completing the invocation threw: ${messageOf(failure.error)}`, publication.lastRecord!.id);
+        const row = session.gapLedger.file('effect-failed', op, `commit ${publication.lastRecord!.id} landed, but completing the invocation threw: ${messageOf(failure.error)}`, publication.lastRecord!.id);
+        noteLanding(row, failure.error, publication.recordIds);
       }
     },
     (failure) => {

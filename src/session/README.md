@@ -310,7 +310,9 @@ Before this, that same call **threw** `renderer blew up` out of `dispatch` — w
 the commit already on the log, the head already moved and the filter already
 live. The caller saw a failure for an act that had entirely happened. A replay
 of the trail (`adoptPath`) told the same lie in report form: it reported the step
-`applied: false` while the commit it had just landed sat in the log.
+`applied: false` while the commit it had just landed sat in the log. A step that
+lands and then throws while the act completes is reported the same way now:
+`applied: true`, with `landedAs`, and its `effect-failed` gap filed.
 
 Two more of the same shape, same answer:
 

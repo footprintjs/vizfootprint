@@ -200,6 +200,14 @@ describe('TL-1 AdoptToast — counts, reasons, and honest refusals', () => {
     expect(toast.textContent).toContain('that is the path you are on');
   });
 
+  it('a run whose answer was lost says it was not confirmed: neither adopted nor "could not adopt"', () => {
+    const reason = 'the paths endpoint did not answer — it is not known whether this was recorded, so check before trying again';
+    const { container } = render(
+      <AdoptToast summary={{ ok: false, status: 'unknown', path: 'premium', applied: 0, skipped: 0, conflicts: 0, skippedReasons: [], reason }} onDismiss={() => {}} autoHideMs={0} />,
+    );
+    expect(container.querySelector('.vzf-toast-text')!.textContent).toBe(`⤵ Adopting “premium” was not confirmed: ${reason}`);
+  });
+
   it('renders nothing without a run; dismiss and auto-hide both call back once', () => {
     const { container } = render(<AdoptToast summary={null} onDismiss={() => {}} />);
     expect(container.querySelector('[data-vzf="adopt-toast"]')).toBeNull();
@@ -409,13 +417,13 @@ describe('TL-1 adapter — the four actions over both sources', () => {
       throw new Error('offline');
     }) as unknown as typeof fetch;
     const offline = createSessionView(pollingSource({ fetchImpl: failing }));
-    expect(await offline.adoptPath('premium')).toMatchObject({ ok: false, reason: 'could not reach the paths endpoint' });
+    expect(await offline.adoptPath('premium')).toMatchObject({ ok: false, status: 'unknown', reason: 'the paths endpoint did not answer — it is not known whether this was recorded, so check before trying again' });
     offline.dispose();
 
     const s500 = (async (_u: string, init?: { body?: string }) =>
       ({ ok: init?.body === undefined, status: 500, json: async () => RAW }) as unknown as Response) as unknown as typeof fetch;
     const refused = createSessionView(pollingSource({ fetchImpl: s500 }));
-    expect(await refused.adoptPath('premium')).toMatchObject({ ok: false, reason: 'the paths endpoint answered 500' });
+    expect(await refused.adoptPath('premium')).toMatchObject({ ok: false, status: 'unknown', reason: 'the paths endpoint answered 500 — it is not known whether this was recorded, so check before trying again' });
     refused.dispose();
   });
 

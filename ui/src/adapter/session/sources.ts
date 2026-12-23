@@ -100,6 +100,8 @@ export interface RawAdoptResult {
   readonly gap?: { readonly detail?: string };
   /** A demo server's own transport-level refusal (never a session gap). */
   readonly error?: string;
+  /** Set by the adapter when the answer never came: the steps may have landed. */
+  readonly status?: 'unknown';
 }
 
 /** The wire shape of one agent-authored chart (src `ChartView`, or its `/api/state` JSON). */

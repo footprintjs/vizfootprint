@@ -11,14 +11,30 @@ import type { ReactNode } from 'react';
 import { T } from '../tokens.js';
 import type { DeskProposals } from '../types.js';
 
-export function ProposalsPanel({ proposals, readOnly, onDone }: { readonly proposals: DeskProposals; readonly readOnly: boolean; readonly onDone: () => void }): ReactNode {
+export interface ProposalsPanelProps {
+  readonly proposals: DeskProposals;
+  readonly readOnly: boolean;
+  /** The proposer settled, either way: one that failed may have landed commits before it did. */
+  readonly onDone: () => void;
+  readonly onFail: (error: unknown) => void;
+}
+
+export function ProposalsPanel({ proposals, readOnly, onDone, onFail }: ProposalsPanelProps): ReactNode {
+  const propose = async (): Promise<void> => {
+    try {
+      await proposals.onPropose?.();
+    } catch (error) {
+      onFail(error);
+    }
+    onDone();
+  };
   return (
     <div style={{ fontSize: T.textLg, lineHeight: T.lineHeight }}>
       {proposals.heading === undefined ? null : <p style={{ margin: '0 0 8px' }}>{proposals.heading}</p>}
       {proposals.onPropose === undefined ? null : (
         <button
           type="button"
-          onClick={() => void Promise.resolve(proposals.onPropose?.()).then(onDone)}
+          onClick={() => void propose()}
           disabled={readOnly}
           style={{ marginBottom: T.pad }}
         >

@@ -77,7 +77,7 @@ describe('AddColumn — the door beside the grid', () => {
       />,
     );
     fill(container, 'rate', 'cases / 1000');
-    await waitFor(() => expect(said(container)).toBe('the session did not answer: the server is not there'));
+    await waitFor(() => expect(said(container)).toBe('the session did not answer: the server is not there — it is not known whether this was recorded, so check before trying again'));
     // …and the button is usable again
     expect((container.querySelector('button[type="submit"]') as HTMLButtonElement).disabled).toBe(false);
   });
@@ -93,7 +93,7 @@ describe('AddColumn — the door beside the grid', () => {
       />,
     );
     fill(container, 'rate', 'cases / 1000');
-    await waitFor(() => expect(said(container)).toBe('the session did not answer: the socket closed'));
+    await waitFor(() => expect(said(container)).toBe('the session did not answer: the socket closed — it is not known whether this was recorded, so check before trying again'));
   });
 
   it('cannot send the same act twice while it is in flight', async () => {

@@ -20,6 +20,7 @@ export function summarizeAdopt(name: string, raw: RawAdoptResult): AdoptSummaryV
       conflicts: 0,
       skippedReasons: [],
       reason: raw.gap?.detail ?? raw.error ?? 'the adopt was refused',
+      ...(raw.status === 'unknown' && { status: raw.status }),
     };
   }
   const steps = raw.steps ?? [];

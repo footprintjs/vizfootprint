@@ -3,6 +3,7 @@ import type { ChartEmission } from 'vizfootprint/selection';
 import type { SessionView, DescribeOutcome } from '../../adapter/sessionView.js';
 import { useViewInteractions } from '../../adapter/useViewInteractions.js';
 import { useSessionView } from '../../adapter/useSessionView.js';
+import { heardWrite } from '../../primitives/unknownWrite.js';
 import { selectedSet } from '../../primitives/useSelection.js';
 import { mapCameraNote, readMapCamera } from './record.js';
 import { fitCamera, sameCamera, type MapCamera } from '../frame/camera.js';
@@ -14,7 +15,10 @@ export function useMapView(view: SessionView, viewId: string, revision: string) 
   const camera = readMapCamera(at, viewId, revision);
   const set = selectedSet(undefined, interaction.selection);
   const [notice, report] = useState('');
-  const result = (outcome: DescribeOutcome) => report(outcome.ok ? '' : outcome.sentence);
+  const land = async (ask: () => Promise<DescribeOutcome>): Promise<void> => {
+    const outcome = await heardWrite(ask);
+    report(outcome.ok ? '' : outcome.sentence);
+  };
 
   return {
     cursor: at.cursor,
@@ -23,12 +27,12 @@ export function useMapView(view: SessionView, viewId: string, revision: string) 
     notice,
     camera,
     onEmit: (emission: ChartEmission) => {
-      void interaction.onEmit(emission).then(result);
+      void land(() => interaction.onEmit(emission));
     },
     commit(next: MapCamera) {
       if (sameCamera(camera ?? fitCamera, next)) return;
       const note = mapCameraNote(viewId, revision, next);
-      void view.setLayoutNote(note, { at, as: 'user' }).then(result);
+      void land(() => view.setLayoutNote(note, { at, as: 'user' }));
     },
   };
 }

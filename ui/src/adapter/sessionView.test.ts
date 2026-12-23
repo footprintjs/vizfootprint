@@ -102,7 +102,7 @@ describe('createSessionView — poll source with injected fetch', () => {
     return { impl: impl as unknown as typeof fetch, calls };
   }
 
-  it('describe answers with what the door said: landed, the session\'s rejection sentence, a plain error, a bare status, or an unreachable door', async () => {
+  it('describe answers with what the door said: landed, the session\'s rejection sentence, a plain error, or that nobody knows', async () => {
     const answers: unknown[] = [];
     const impl = vi.fn(async (_url: string, init?: RequestInit) => {
       if (!init || init.method !== 'POST') return { ok: true, json: async () => RAW } as unknown as Response;
@@ -120,9 +120,9 @@ describe('createSessionView — poll source with injected fetch', () => {
     answers.push({ ok: false, status: 400, json: async () => ({ ok: false, error: 'describe needs viewId' }) });
     expect(await view.describe('', 'caption', record)).toEqual({ ok: false, sentence: 'describe needs viewId' });
     answers.push({ ok: false, status: 500, json: async () => ({ ok: false }) });
-    expect(await view.describe('note:n1', 'caption', record)).toEqual({ ok: false, sentence: 'the session answered 500' });
+    expect(await view.describe('note:n1', 'caption', record)).toEqual({ ok: false, status: 'unknown', sentence: 'the session answered 500 — it is not known whether this was recorded, so check before trying again' });
     answers.push(new Error('offline'));
-    expect(await view.describe('note:n1', 'caption', null)).toEqual({ ok: false, sentence: 'could not reach the session' });
+    expect(await view.describe('note:n1', 'caption', null)).toEqual({ ok: false, status: 'unknown', sentence: 'the session did not answer — it is not known whether this was recorded, so check before trying again' });
     view.dispose();
   });
 

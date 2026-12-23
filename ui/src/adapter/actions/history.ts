@@ -6,7 +6,7 @@ import type { ActionContext } from './context.js';
 type HistoryActions = Pick<SessionView, 'seek' | 'stepBack' | 'stepForward' | 'returnToNow'>;
 
 export function historyActions(context: ActionContext): HistoryActions {
-  const { getState, source, as, endpoints, postForOutcome, afterAction } = context;
+  const { getState, source, as, postSeek, afterAction } = context;
 
   const view: HistoryActions = {
     async seek(commitId) {
@@ -17,7 +17,7 @@ export function historyActions(context: ActionContext): HistoryActions {
       const outcome: DescribeOutcome =
         source.kind === 'session'
           ? ((answer) => (answer.ok ? { ok: true } : { ok: false, sentence: answer.gap.detail }))(source.session.seek(commitId, as))
-          : await postForOutcome(endpoints.seek, { commitId });
+          : await postSeek({ commitId });
       await afterAction();
       return outcome;
     },

@@ -26,6 +26,7 @@ import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprot
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import { vizAsTools, vizToolNames, type VizToolCallContext, type VizToolsOptions } from '../agent/vizAsTools.js';
 import { checkVizResult, VIZ_TOOL_OUTPUT_SCHEMAS } from '../agent/compareResult.js';
+import { landedBefore } from '../session/landedThrow.js';
 import type { InteractionSession } from '../session/index.js';
 
 export interface McpServerOptions extends VizToolsOptions {
@@ -77,6 +78,7 @@ export function mcpServer(session: InteractionSession, opts?: McpServerOptions):
   // unexpected throw is surfaced as isError.
   server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
     const { name, arguments: args } = request.params;
+    const filedBefore = session.gapLedger.size;
     try {
       const context = await opts?.executionContext?.({ name, requestId: extra.requestId, ...(extra.sessionId !== undefined ? { sessionId: extra.sessionId } : {}) });
       if (history && name === history.name) {
@@ -101,13 +103,19 @@ export function mcpServer(session: InteractionSession, opts?: McpServerOptions):
       return {
         content: [{ type: 'text' as const, text: history?.name === name
           ? 'Selection history is unavailable.'
-          : `vizfootprint: tool '${name}' failed: ${String(error)}` }],
+          : failureWords(name, error, landedBefore(session.gapLedger.rows().slice(filedBefore), error)) }],
         isError: true,
       };
     }
   });
 
   return server;
+}
+
+/** A call that threw after a step landed is not one that did nothing: told only "failed", an agent does the act again. */
+function failureWords(tool: string, error: unknown, landed: readonly string[]): string {
+  if (landed.length === 0) return `vizfootprint: tool '${tool}' failed: ${String(error)}`;
+  return `vizfootprint: tool '${tool}' failed after ${landed.join(', ')} landed: ${String(error)}. What landed stays on the record, and calling this tool again can do it a second time: look before you repeat it.`;
 }
 
 function compareUnavailable() {

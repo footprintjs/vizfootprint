@@ -64,7 +64,7 @@ describe('the proposals panel', () => {
   ];
 
   it('draws the refusal WITH its code and sentence — a proposer only ever shown succeeding says nothing', () => {
-    render(<ProposalsPanel proposals={{ rows }} readOnly={false} onDone={() => undefined} />);
+    render(<ProposalsPanel proposals={{ rows }} readOnly={false} onDone={() => undefined} onFail={() => undefined} />);
     expect(screen.getByText('admitted')).toBeTruthy();
     expect(screen.getByText('refused')).toBeTruthy();
     expect(screen.getByText('unknown-column')).toBeTruthy();
@@ -74,18 +74,33 @@ describe('the proposals panel', () => {
   it('asks, then tells the desk to refresh — a host act that landed commits must show in the log at once', async () => {
     const onPropose = vi.fn(() => Promise.resolve());
     const onDone = vi.fn();
-    render(<ProposalsPanel proposals={{ rows: [], onPropose, proposeLabel: 'Propose six charts', heading: 'six of them' }} readOnly={false} onDone={onDone} />);
+    render(<ProposalsPanel proposals={{ rows: [], onPropose, proposeLabel: 'Propose six charts', heading: 'six of them' }} readOnly={false} onDone={onDone} onFail={() => undefined} />);
     fireEvent.click(screen.getByRole('button', { name: 'Propose six charts' }));
     await waitFor(() => expect(onDone).toHaveBeenCalled());
     expect(onPropose).toHaveBeenCalled();
     expect(screen.getByText('six of them')).toBeTruthy();
   });
 
+  it.each<[string, () => Promise<void>]>([
+    ['rejects', () => Promise.reject(new Error('the wire is down'))],
+    ['throws at once', () => { throw new Error('the wire is down'); }],
+  ])('a proposer that %s may have landed some charts: the desk says so, and refreshes all the same', async (_what, onPropose) => {
+    const { view } = openLibrary();
+    await view.refresh();
+    const refresh = vi.fn(view.refresh);
+    render(<Desk view={{ ...view, refresh }} charts={twoCells} proposals={{ rows: [], onPropose }} />);
+    await openReport('Agent proposals');
+    refresh.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: 'Propose charts' }));
+    expect(await screen.findByText(/the charts may not have been proposed: the wire is down — it is not known whether this was recorded, so check before trying again/)).toBeTruthy();
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
   it('reads and never asks when the host gave it no door, and its button is paused in Present mode', () => {
-    const { unmount } = render(<ProposalsPanel proposals={{ rows }} readOnly={false} onDone={() => undefined} />);
+    const { unmount } = render(<ProposalsPanel proposals={{ rows }} readOnly={false} onDone={() => undefined} onFail={() => undefined} />);
     expect(screen.queryByRole('button')).toBeNull();
     unmount();
-    render(<ProposalsPanel proposals={{ rows, onPropose: () => undefined }} readOnly onDone={() => undefined} />);
+    render(<ProposalsPanel proposals={{ rows, onPropose: () => undefined }} readOnly onDone={() => undefined} onFail={() => undefined} />);
     expect((screen.getByRole('button', { name: 'Propose charts' }) as HTMLButtonElement).disabled).toBe(true);
   });
 });

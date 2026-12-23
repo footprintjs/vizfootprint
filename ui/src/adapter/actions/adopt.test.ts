@@ -32,8 +32,8 @@ it('reconciles the adopted path through the same poll source and distinguishes s
       ok: true, path: 'draft', applied: 1, skipped: 2, conflicts: 1, skippedReasons: ['moved', 'skipped'],
     });
     expect(view.getState().paths.current).toBe('draft');
-    expect(await view.adoptPath('draft')).toMatchObject({ ok: false, reason: 'the paths endpoint answered 503' });
-    expect(await view.adoptPath('draft')).toMatchObject({ ok: false, reason: 'could not reach the paths endpoint' });
+    expect(await view.adoptPath('draft')).toMatchObject({ ok: false, status: 'unknown', reason: 'the paths endpoint answered 503 — it is not known whether this was recorded, so check before trying again' });
+    expect(await view.adoptPath('draft')).toMatchObject({ ok: false, status: 'unknown', reason: 'the paths endpoint did not answer — it is not known whether this was recorded, so check before trying again' });
   } finally {
     view.dispose();
   }

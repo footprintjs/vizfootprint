@@ -89,7 +89,7 @@ describe('the menu, in its other arms', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     render(<Desk view={view} charts={twoCells} onReset={() => Promise.reject('a string, not an Error')} />);
     await pickMenu('reset');
-    expect(await screen.findByText(/the reset did not run: a string, not an Error/)).toBeTruthy();
+    expect(await screen.findByText(/the reset may not have run: a string, not an Error/)).toBeTruthy();
   });
 });
 
@@ -244,7 +244,7 @@ describe('the projection’s last catch', () => {
     const throwing = { ...view, saveSelection: () => Promise.reject(new Error('the wire is down')) };
     render(<Desk view={throwing as typeof view} charts={twoCells} menu={(desk, own) => [{ id: 'keep', label: 'keep', onSelect: () => desk.savePicture('a picture') }, ...own]} />);
     await pickMenu('keep');
-    expect(await screen.findByText(/the picture was not saved: the wire is down/)).toBeTruthy();
+    expect(await screen.findByText(/the picture may not have been saved: the wire is down/)).toBeTruthy();
   });
 });
 

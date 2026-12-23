@@ -36,7 +36,18 @@ export interface LinkEdit {
  * `seek` all speak it, because "did it land, and what did it say" is one
  * question and a second type for it would be a second thing to keep in step.
  */
-export type DescribeOutcome = { readonly ok: true } | { readonly ok: false; readonly sentence: string };
+export type DescribeOutcome = { readonly ok: true } | RefusedOutcome;
+
+/** What a gesture that did not report landing says. */
+export interface RefusedOutcome {
+  readonly ok: false;
+  readonly sentence: string;
+  /**
+   * Present when the answer never came: the act may be on the record already, so
+   * look at the refreshed state before asking again. Absent = it was refused.
+   */
+  readonly status?: 'unknown';
+}
 
 /**
  * THE ANSWER A DOOR GIVES WHEN NOTHING WAS REFUSED.
@@ -67,4 +78,4 @@ export type ApplySavedOutcome =
       /** Every condition that could not land, with the session's sentence. */
       readonly refused: readonly { readonly viewId: string; readonly rejected: string }[];
     }
-  | { readonly ok: false; readonly sentence: string };
+  | RefusedOutcome;

@@ -110,6 +110,25 @@ it('keeps navigation refusals visible, rejects invalid input and withholds unsup
   }
 });
 
+it('a pick or a camera move whose door rejects is said to be unknown, never dropped, and the error goes to the host', async () => {
+  const props = await scene();
+  const reported: unknown[] = [];
+  vi.stubGlobal('reportError', (error: unknown) => reported.push(error));
+  const lost = new Error('the server went away');
+  const said = 'the session did not answer: the server went away — it is not known whether this was recorded, so check before trying again';
+  const view = { ...props.view, emit: () => Promise.reject(lost), setLayoutNote: () => Promise.reject(lost) };
+  const { container } = render(<GeoMap {...props} view={view} />);
+  await click(container.querySelector('[data-region="East"]')!);
+  expect(screen.getByRole('alert').textContent).toBe(said);
+  expect(reported).toEqual([lost]);
+  cleanup();
+  render(<GeoMap {...props} view={view} />);
+  await click(button('Zoom in'));
+  expect(screen.getByRole('alert').textContent).toBe(said);
+  expect(reported).toEqual([lost, lost]);
+  vi.unstubAllGlobals();
+});
+
 it('refuses transient locations, suppresses post-drag clicks and records only a completed changed gesture', async () => {
   const props = await scene();
   const { container, rerender } = render(<GeoMap {...props} />);

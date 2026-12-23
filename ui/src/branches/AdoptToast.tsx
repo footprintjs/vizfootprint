@@ -5,7 +5,7 @@
  * not a yes/no: how many landed, how many were honestly skipped (each with its
  * reason), and how many collided with work this path had already done. A
  * refused adopt shows its reason instead — the toast never says "adopted" when
- * nothing happened.
+ * nothing happened, nor "could not" when the answer was lost and it may have.
  *
  * Same manners as the ForkToast: `role="status"` (polite), dismissible,
  * auto-hides, entrance animation obeys `prefers-reduced-motion` (CSS).
@@ -49,6 +49,10 @@ export function AdoptToast(props: AdoptToastProps): JSX.Element | null {
             </>
           )}
           . That path is untouched.
+        </span>
+      ) : summary.status === 'unknown' ? (
+        <span className="vzf-toast-text">
+          ⤵ Adopting <strong>“{summary.path}”</strong> was not confirmed: {summary.reason}
         </span>
       ) : (
         <span className="vzf-toast-text">

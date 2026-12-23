@@ -3,6 +3,10 @@
 ## Unreleased
 
 - Keep 11.x as the stable launch line. Existing import paths and prepared chart inputs remain supported. Only additions explicitly marked experimental may change outside the stable contract. See the [compatibility policy](CONTRIBUTING.md#compatibility).
+- Fixed: a write whose answer was lost was called a failure, and doing it again did it twice. Over HTTP, an act whose reply never came, was cut off, or was a 408 or a 5xx without the session's own answer now comes back as `{ ok: false, status: 'unknown', sentence }`, and the sentence says it is not known whether the act was recorded. `status` is new and optional, on `DescribeOutcome`, `ApplySavedOutcome`, `NoteSaveOutcome`, `AdoptSummaryView` and `RawAdoptResult`; a refusal still carries none, and the session's own refusal keeps its sentence at any HTTP status. A `compare` and a `seek` record nothing, so they stay as plain as they were.
+- Fixed: `mcpServer` told an agent only that a tool failed when the call threw after its step had landed. The answer now names the steps that landed and says that calling again can do them a second time. A call that landed nothing reads as before.
+- Fixed: `adoptPath` reported a step as not applied when it landed and then threw. It is now reported with the step it landed as, and the rest of the path goes on from it.
+- Fixed: a note, a column condition, a pick or a camera move on a map, and a comparison said nothing when the host's door rejected, and the rejection went unhandled. Each now says so where it says a refusal, and hands a write's error to the host with `reportError`. The adopt message, the add-column and add-table forms and the studio desk no longer say that an act did not happen when that is not known.
 
 ## 11.4.0 — 2026-12-22
 

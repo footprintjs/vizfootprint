@@ -40,7 +40,7 @@ assign a response to each receiving view.
 
 - Pass `selection`, `onEmit` and `hover` to a chart that supports them.
   For a custom control, call `select(field, value)` or `clear()` and check
-  the returned outcome. On refusal, display its `sentence`.
+  the returned outcome. When it is not `ok`, display its `sentence`.
 - Use `keep` for filtered rows, `bright` for highlights and `domain` for a
   linked range. A mirrored clause in `selection` lets a chart outline the
   choice without reducing its rows. The optional `resolve` setting combines
@@ -199,6 +199,17 @@ A surface that renders only the failure arm hides that, which is why `refused`
 sits on the success arm where it is hard to miss. When a door answers with no
 words at all, the adapter says exactly that (`"the apply was refused and the
 session gave no reason"`) rather than inventing a reason it was not given.
+
+A write over HTTP can also lose its answer: the reply never comes, is cut off, or
+is a gateway's 504. The act may be on the record by then, so it is not called a
+refusal. `status` says so, and a caller that would ask again looks first:
+
+```ts
+await view.analyze('correlation');
+// { ok: false, status: 'unknown', sentence: 'the session answered 504 — it is not
+//   known whether this was recorded, so check before trying again' }
+view.getState().commits; // refreshed since: the step is here if it landed
+```
 
 ---
 

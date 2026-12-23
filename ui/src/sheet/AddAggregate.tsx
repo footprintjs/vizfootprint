@@ -22,6 +22,7 @@
  */
 import { useId, useRef, useState, type FormEvent, type JSX } from 'react';
 import { REDUCER_OPS } from 'vizfootprint/def';
+import { unansweredSentence } from '../primitives/unknownWrite.js';
 import type { AggregatePick, MeasurePick } from '../adapter/types.js';
 import type { AddColumnOutcome } from './AddColumn.js';
 
@@ -97,7 +98,7 @@ export function AddAggregate({ columns, onAdd, readOnly = false, className }: Ad
         setSaid({ refused: true, words: outcome.sentence });
       }
     } catch (error: unknown) {
-      setSaid({ refused: true, words: `the session did not answer: ${error instanceof Error ? error.message : String(error)}` });
+      setSaid({ refused: true, words: unansweredSentence(error) });
     } finally {
       setBusy(false);
     }

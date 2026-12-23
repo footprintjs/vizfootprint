@@ -86,7 +86,7 @@ describe('the projection’s edges', () => {
     const throwing = { ...view, applySaved: () => Promise.reject('a string, not an Error') };
     render(<Desk view={throwing as typeof view} charts={twoCells} menu={(desk, own) => [{ id: 'apply', label: 'apply', onSelect: () => desk.applyPicture('p1') }, ...own]} />);
     await pickMenu('apply');
-    expect(await screen.findByText(/the picture was not applied: a string, not an Error/)).toBeTruthy();
+    expect(await screen.findByText(/the picture may not have been applied: a string, not an Error/)).toBeTruthy();
   });
 });
 
