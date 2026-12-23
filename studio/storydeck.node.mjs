@@ -5,6 +5,7 @@ const advice = [
   'With FootPrintJS 15.3.0 and Foottrace 4 run npm install storydeck@npm:footprint-storydeck@0.44.0.',
   'With FootPrintJS 15 and Foottrace 3 run npm install storydeck@npm:footprint-storydeck@0.43.0.',
   'With FootPrintJS 14 run npm install storydeck@npm:footprint-storydeck@0.14.1.',
+  'FootPrintJS 16 is not supported by these entries yet.',
 ].join(' ');
 const peer = await import('storydeck').catch(cause => {
   if (cause.code !== 'ERR_MODULE_NOT_FOUND' || !/['/]storydeck['/]/.test(cause.message)) throw cause;

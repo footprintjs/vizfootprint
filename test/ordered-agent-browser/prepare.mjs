@@ -47,7 +47,7 @@ try {
     assert.equal(inputs.filter(path=>resolve(path)===join(root,file)).length,1);
   assert.ok(inputs.every(path=>!relative(root,resolve(path)).startsWith('src/')));
   const menuSha256 = sha(host.menu);
-  assert.equal(menuSha256,'fb12f7244aefdee522a0fe68a3dacfb003dec8ef5d9a60d62cf61ecfe34c42d1');
+  assert.equal(menuSha256,'1ecc947637501b369f367fab5139188289c530163e0a9fe3a2da25d6d3136781');
   const freeze = {head:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),
     tree:execFileSync('git',['rev-parse','HEAD^{tree}'],{encoding:'utf8'}).trim(),bundleSha256:sha(readFileSync(bundle)),
     definitionSha256:sha(readFileSync('src/session/dashboard.fixture.ts')),fixtureInputs:inputs.length,menuSha256,

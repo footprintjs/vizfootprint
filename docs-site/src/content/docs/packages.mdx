@@ -31,7 +31,7 @@ The [library guide](https://github.com/footprintjs/vizfootprint/blob/main/src/li
 
 ## Dependencies
 
-- The session can run without React. VizFootprint supports FootPrintJS 14 and 15. Use FootPrintJS 15.3.0 with Foottrace 4 or keep a compatible Foottrace 3 release. Keep one copy of each in your app.
-- Studio’s `workspace` and `report` work without StoryDeck. For `desk`, `make` or `story`, install `storydeck@npm:footprint-storydeck@0.44.0` with Foottrace 4. Existing FootPrintJS 15 hosts on Foottrace 3 can keep `storydeck@npm:footprint-storydeck@0.43.0`. FootPrintJS 14 hosts can keep `storydeck@npm:footprint-storydeck@0.14.1`.
+- The session can run without React. VizFootprint supports FootPrintJS 14, 15 and 16. Use FootPrintJS 16.0.0 with Foottrace 4.6.2, or keep a Foottrace release that your engine accepts. Keep one copy of each in your app.
+- Studio’s `workspace` and `report` work without StoryDeck. For `desk`, `make` or `story`, install `storydeck@npm:footprint-storydeck@0.44.0` with Foottrace 4. Existing FootPrintJS 15 hosts on Foottrace 3 can keep `storydeck@npm:footprint-storydeck@0.43.0`. FootPrintJS 14 hosts can keep `storydeck@npm:footprint-storydeck@0.14.1`. These three are not supported on FootPrintJS 16 yet, so keep FootPrintJS 15 for them.
 - Only the [Vega-Lite renderer](../your-charts/) needs `npm install vega@^6.2.0 vega-lite@^6.4.3`. Native charts and reports work without those packages.
 - DuckDB, Mosaic and the MCP SDK are optional. Install one only if you import what uses it.

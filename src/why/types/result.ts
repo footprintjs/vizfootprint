@@ -21,10 +21,26 @@ export interface KernelSliceLimits {
   readonly readsCoverage: { readonly steps: number; readonly stepsWithReads: number } | null;
   /** Commits that took input the run did not track (`'args'`, `'env'`, `'silent'`): what flowed in through it is not in the chain. */
   readonly untracked: readonly { readonly commitId: string; readonly sources: readonly string[] }[];
-  /** Commits that read, or built on, a value from BEFORE the run: no commit in the chain wrote it. */
+  /**
+   * Commits that read, or built on, a key that no commit in the chain wrote. Its value came from BEFORE the run,
+   * or it had none: `absentReads` names the key too where the reader can tell.
+   */
   readonly preRun: readonly { readonly commitId: string; readonly keys: readonly string[] }[];
   /** How many of the chain's edges are not certain: a possible source, or one resting on nested rows where the reader of a key may not have read the part that changed. */
   readonly uncertainEdges: number;
+  /**
+   * Reads that found nothing, keyed by their native commit: the step's LAST read of each key returned no value, so
+   * what the step used instead is not in the chain. Absent when none was reported; a reader before Foottrace 4.3.1
+   * reports none.
+   */
+  readonly absentReads?: readonly {
+    readonly commitId: string;
+    readonly keys: readonly string[];
+    /** The same name at a longer path, which held a value the step did not read, and the step that last wrote it. */
+    readonly elsewhere?: readonly { readonly key: string; readonly path: string; readonly writer: string }[];
+    /** Keys that may be at such a path, or at more of them, where the reader did not look. */
+    readonly moreElsewhere?: readonly string[];
+  }[];
   /** Outside inputs the reader actually observed, keyed by their native commit. Absent when none was reported. */
   readonly outsideInputs?: readonly {
     readonly commitId: string;

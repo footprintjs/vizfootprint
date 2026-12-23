@@ -49,8 +49,8 @@ export interface WhyFlags {
   /**
    * `true` when the record reader reported at least one thing it could not
    * establish about the kernel chain ({@link KernelSliceLimits}): a cut slice,
-   * no recorded reads, an untracked input, a value from before the run, an
-   * uncertain edge, any note.
+   * no recorded reads, an untracked input, a value from before the run, a read
+   * that found nothing, an uncertain edge, any note.
    *
    * `false` means the reader reported NONE — not that the chain is complete.
    * The reader cannot see a value that came through a closure, a module

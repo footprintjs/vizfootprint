@@ -103,6 +103,7 @@ interface ReportedSlice {
         readonly preRunReads?: { readonly keys: readonly string[] };
         readonly preRunBase?: { readonly keys: readonly string[] };
         readonly preRunView?: { readonly keys: readonly string[] };
+        readonly absentReads?: Omit<NonNullable<KernelSliceLimits['absentReads']>[number], 'commitId'>;
       }
     >
   >;
@@ -125,6 +126,13 @@ export function sliceLimits(json: ReportedSlice): KernelSliceLimits {
     const keys = [...new Set([...(n.preRunReads?.keys ?? []), ...(n.preRunBase?.keys ?? []), ...(n.preRunView?.keys ?? [])])];
     return keys.length > 0 ? [{ commitId, keys }] : [];
   });
+  const absentReads = nodes.flatMap(([commitId, { absentReads: none }]) =>
+    none === undefined ? [] : [{
+      commitId,
+      keys: [...none.keys],
+      ...(none.elsewhere !== undefined && { elsewhere: none.elsewhere.map(({ key, path, writer }) => ({ key, path, writer })) }),
+      ...(none.moreElsewhere !== undefined && { moreElsewhere: [...none.moreElsewhere] }),
+    }]);
   const outsideInputs = nodes.flatMap(([commitId, n]) => {
     const input = n.outsideInputs;
     if (input === undefined || ((input.declared?.length ?? 0) === 0 && input.call === undefined)) return [];
@@ -140,6 +148,7 @@ export function sliceLimits(json: ReportedSlice): KernelSliceLimits {
   const outsideInputGaps = nodes.flatMap(([commitId, n]) =>
     n.outsideInputGap === undefined ? [] : [{ commitId, reason: n.outsideInputGap }]);
   return {
+    ...(absentReads.length > 0 && { absentReads }),
     ...(outsideInputs.length > 0 && { outsideInputs }),
     ...(outsideInputGaps.length > 0 && { outsideInputGaps }),
     truncated: json.truncated !== undefined ? { byDepth: json.truncated.byDepth, byNodes: json.truncated.byNodes } : null,
@@ -172,6 +181,7 @@ export function sliceHasLimits(limits: KernelSliceLimits): boolean {
     limits.preRun.length > 0 ||
     limits.uncertainEdges > 0 ||
     limits.notes.length > 0 ||
+    (limits.absentReads?.length ?? 0) > 0 ||
     (limits.outsideInputs?.length ?? 0) > 0 ||
     (limits.outsideInputGaps?.length ?? 0) > 0
   );

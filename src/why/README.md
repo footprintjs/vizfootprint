@@ -126,8 +126,8 @@ what the reader reported it could **not** establish about that chain, and
 
 Why: the reader (foottrace's slice) is careful about its own gaps. It says when
 a budget cut the slice, when no reads were recorded, when a step took input the
-run did not track, when a value came from before the run, and when an edge is
-not certain. `why()` used to keep the commit ids and drop all of that, so a cut
+run did not track, when a value came from before the run, when a read found
+nothing, and when an edge is not certain. `why()` used to keep the commit ids and drop all of that, so a cut
 or partly-blind chain came back as a clean list. A view never shows more
 certainty than the record holds, so the answer now carries every one of them.
 
@@ -145,18 +145,20 @@ if (answer.ok && answer.kernel) {
 | `truncated` | a budget cut the slice: commits upstream of the cut are missing |
 | `readsKind`, `readsCoverage` | how the reads behind the edges were known, and how many steps had any. `null` coverage, or zero steps with reads, means reads were not recorded: dependencies are then unknowable, not absent |
 | `untracked` | a commit took input the run did not track (`args`, `env`, `silent`); what came in through it is not in the chain |
-| `preRun` | a commit read, or built on, a value from before the run; no commit in the chain wrote it |
+| `preRun` | a commit read, or built on, a key that no commit in the chain wrote: its value came from before the run, or it had none |
+| `absentReads` (optional) | per commit, the keys whose last read found nothing, so what the step used instead is not in the chain. `elsewhere` names a longer path that did hold the name, and the step that wrote it. Needs Foottrace 4.3.1 or later; an older reader reports none |
 | `uncertainEdges` | edges that are not certain: a possible source, or one resting on nested rows; the commits they reach are possible sources, not proven ones |
 | `outsideInputs` (optional) | per-commit declared input names and actual started calls, preserving targets and incomplete evidence. A started call with no targets still counts; declared input is not a failed action |
 | `outsideInputGaps` (optional) | per-commit original evidence refusal: `invalid-data` or `node-limit`. The value record may remain usable |
 | `notes` | the reader's own statements, verbatim |
 
-The optional outside-input fields are omitted when no such evidence was reported, preserving the old serialized result. They do not rewrite the reader's notes.
+The optional fields are omitted when no such evidence was reported, preserving the old serialized result. They do not rewrite the reader's notes.
 
-Nothing here is inferred by this library. A guard in `limits.test.ts` stops the
-file compiling when the reader's slice gains a field at the top level, on a
-node, on an edge, or inside its truncation and coverage records, so a new
-caveat there cannot be ignored by accident.
+Nothing here is inferred by this library. [`readerShape.fixture.ts`](readerShape.fixture.ts)
+stops compiling when the reader's slice gains a field at the top level, on a
+node, on an edge, or inside the records copied from it, so a new caveat there
+cannot be ignored by accident. It is compiled against the development reader
+and, in the installed checks, against the newest pair the package accepts.
 
 **What the flag does not say.** `kernelLimitsReported: false` means the reader
 reported no limit. It is not proof the chain is complete: a value that reached a

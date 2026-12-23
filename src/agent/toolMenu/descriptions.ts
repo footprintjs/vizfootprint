@@ -94,7 +94,7 @@ export const WHY_DESCRIPTION =
   'binding, arrangement, link edit and the act that computed each derived column it draws — an ' +
   'untouched chart answers declared-in-def; a viewId no view answers to is a no-such-target miss whose `nearest` lists the closest real ones). Tiers that were not threaded come back as typed misses, ' +
   'never faked. When a kernel chain is returned, kernel.limits says where its proof stops (cut by a ' +
-  'budget, reads not recorded, untracked input, a value from before the run, uncertain edges, ' +
+  'budget, reads not recorded, untracked input, a value from before the run, a read that found nothing, uncertain edges, ' +
   'reported outside inputs or calls, or unavailable outside-input evidence) and ' +
   'flags.kernelLimitsReported is true when any applies: report such a chain as partial, never as complete. ' +
   'A reported started call counts even with no named targets. ' +
