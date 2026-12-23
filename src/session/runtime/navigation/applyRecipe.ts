@@ -15,7 +15,7 @@ import { clearAllAction } from '../../clearAll.js';
 import { LAYOUT_VIEW_PREFIX, type PlanRecipe } from '../../../branches/index.js';
 import type { BringOverResult, DispatchAction, GapRow } from '../../types.js';
 import type { LiveSession } from '../state.js';
-import { recordOfStep } from '../analysis/declaration.js';
+import { declaredForAnotherTable } from '../analysis/declaration.js';
 import { offersNow, offerStamp, movedFrom } from '../changes/guards.js';
 import { effectiveColumnsOf } from '../read/columns.js';
 import { noteRefused } from '../changes/refusal.js';
@@ -129,8 +129,13 @@ export async function actionForRecipe(session: LiveSession, recipe: PlanRecipe, 
     }
     case 'analysis': {
       // only a carried step has this recipe (an analysis is never undone), so its cause names the commit it carries
-      const def = recordOfStep(session, recipe.analysisId, cause.replayedFrom!);
-      return { verb: 'analyze', analysisId: recipe.analysisId, ...(def !== undefined ? { def } : {}), ...(recipe.table !== undefined ? { table: recipe.table } : {}), cause };
+      const elsewhere = declaredForAnotherTable(session, recipe.analysisId, cause.replayedFrom!);
+      if (elsewhere !== undefined) {
+        const gap = session.gapLedger.file('guard-failed', op, elsewhere, recipe.analysisId);
+        noteRefused(session, cause.requestedBy, gap);
+        return { gap };
+      }
+      return { verb: 'analyze', analysisId: recipe.analysisId, ...(recipe.table !== undefined ? { table: recipe.table } : {}), cause };
     }
     case 'annotation':
       return { verb: 'annotate', target: recipe.target, note: recipe.note, cause };
