@@ -75,24 +75,30 @@
   font-size: 15px;
   opacity: 0.78;
 }
-.subject.health {
-  --paper: var(--yellow);
+/* the two widest cards: the words on the left, the picture on the right */
+.subject:is(.health, .travel) {
   display: grid;
   grid-column: 1 / -1;
   grid-template-columns: minmax(0, 0.62fr) minmax(0, 1fr);
   align-items: end;
   min-height: 0;
 }
-.subject.health .subject-words {
+.subject:is(.health, .travel) .subject-words {
   align-self: start;
   padding-bottom: 36px;
 }
-.subject.health h3 {
+.subject:is(.health, .travel) h3 {
   font-size: clamp(32px, 3.7vw, 54px);
 }
-.subject.health img {
+.subject:is(.health, .travel) img {
   width: 100%;
   margin-top: clamp(22px, 2.6vw, 40px);
+}
+.subject.health {
+  --paper: var(--yellow);
+}
+.subject.travel {
+  --paper: #e4dcff;
 }
 .subject.biology {
   --ink: #ffffff;
@@ -137,11 +143,11 @@
     grid-column: 1 / -1;
     min-height: 0;
   }
-  .subject.health img {
+  .subject:is(.health, .travel) img {
     width: calc(100% - 22px);
     margin: 0;
   }
-  .subject.health .subject-words {
+  .subject:is(.health, .travel) .subject-words {
     padding-bottom: 0;
   }
 }
