@@ -9,10 +9,11 @@
  */
 import { describe, expect, it } from 'vitest';
 import { FlowChartExecutor } from 'footprintjs';
-import { keysReadFromExecutionTree, sliceForKey, sliceToJSON, type SliceJSON } from 'foottrace';
+import { keysReadFromExecutionTree, sliceForKey, sliceToJSON } from 'foottrace';
 import { CauseSelectionSession } from '../log/index.js';
 import { why } from './index.js';
 import { buildKernelChart, runKernel } from './kernel.fixture.js';
+import { READER_SHAPE } from './readerShape.fixture.js';
 import { resolveKernelTier, sliceHasLimits, sliceLimits } from './resolvers.js';
 
 /** A viz log holding one brush commit. */
@@ -39,6 +40,13 @@ describe('sliceLimits — everything the reader reported, nothing inferred', () 
       'values from before the run, by any of the three routes, each key once',
       { nodes: { 'a#0': { preRunReads: { keys: ['x', 'w'] }, preRunBase: { keys: ['x', 'y'] } }, 'b#1': { preRunView: { keys: ['z'] } } } },
       { preRun: [{ commitId: 'a#0', keys: ['x', 'w', 'y'] }, { commitId: 'b#1', keys: ['z'] }] },
+    ],
+    // a key written and then cleared is in no `preRun` list, so this is the only word on it
+    ['a read that found nothing', { nodes: { 'a#0': { absentReads: { keys: ['rate'] } }, 'b#1': {} } }, { absentReads: [{ commitId: 'a#0', keys: ['rate'] }] }],
+    [
+      'a read that found nothing, with the places that hold the name',
+      { nodes: { 'a#0': { absentReads: { keys: ['rate', 'cap'], elsewhere: [{ key: 'rate', path: 'runs/tax/rate', writer: 'tax#2', since: 3 }], moreElsewhere: ['cap'] } } } },
+      { absentReads: [{ commitId: 'a#0', keys: ['rate', 'cap'], elsewhere: [{ key: 'rate', path: 'runs/tax/rate', writer: 'tax#2' }], moreElsewhere: ['cap'] }] },
     ],
     ['a possible edge', { edges: [{}, { overlap: 'some' }, { overlap: { kind: 'partial' } }] }, { uncertainEdges: 2 }],
     ['an edge resting on nested rows', { edges: [{}, { basis: 'nested-rows' }, { builtOn: 'partial-write' }] }, { uncertainEdges: 1 }],
@@ -89,25 +97,10 @@ describe('a run whose reads were not recorded', () => {
   });
 });
 
-describe('the reader\u2019s slice shape is the one the limits were written against', () => {
+describe('the reader’s slice shape is the one the limits were written against', () => {
   it('fails to compile when the reader adds, renames or removes a field', () => {
-    // `sliceLimits` reads the reader's JSON through a structural type, so a new honesty field
-    // would be ignored without an error. These three lists are every key of the installed
-    // reader's slice, node and edge. A reader that changes one stops this file compiling, and
-    // whoever updates the list decides whether the new field is a limit.
-    type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
-    type Node = NonNullable<SliceJSON['nodes']>[string];
-    type Edge = NonNullable<SliceJSON['edges']>[number];
-    const root: Same<keyof SliceJSON, 'key' | 'before' | 'missing' | 'keysReadKind' | 'readsCoverage' | 'writerId' | 'nodes' | 'edges' | 'truncated' | 'notes'> = true;
-    type LegacyNodeKeys = 'stageId' | 'stageName' | 'keysWritten' | 'depth' | 'incompleteSources' | 'preRunReads' | 'preRunBase' | 'preRunView';
-    // Both supported reader shapes are closed: no arbitrary future key is admitted.
-    const node: Same<keyof Node, LegacyNodeKeys> extends true
-      ? true : Same<keyof Node, LegacyNodeKeys | 'outsideInputs' | 'outsideInputGap'> = true;
-    const edge: Same<keyof Edge, 'from' | 'to' | 'kind' | 'key' | 'weight' | 'basis' | 'overlap' | 'builtOn'> = true;
-    // …and the two objects `sliceLimits` copies field by field
-    const cut: Same<keyof NonNullable<SliceJSON['truncated']>, 'byDepth' | 'byNodes'> = true;
-    const coverage: Same<keyof NonNullable<SliceJSON['readsCoverage']>, 'steps' | 'stepsWithReads'> = true;
-    expect([root, node, edge, cut, coverage]).toEqual([true, true, true, true, true]);
+    // the lists are in `readerShape.fixture.ts`, which the installed checks compile against newer readers too
+    expect(Object.values(READER_SHAPE)).toEqual([true, true, true, true, true, true]);
   });
 });
 

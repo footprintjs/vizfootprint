@@ -75,17 +75,20 @@ The smoke test bundles the installed README lazy chart and a report import. The 
 the build. Each feature needs its own dynamic entry outside the startup imports. The server rendering
 check verifies identity between the direct chart and context imports and their UI exports.
 
-## FootPrintJS 15 and the chart core
+## FootPrintJS 15 and 16 and the chart core
 
-Run `VIZ_ARCHIVES=release node scripts/release/consumer/engine-15.mjs --online`
-to check the same archive in three isolated hosts. FootPrintJS 15.0.0 uses
+Run `VIZ_ARCHIVES=release node scripts/release/consumer/engines.mjs --online`
+to check the same archive in four isolated hosts. FootPrintJS 15.0.0 uses
 the locked Foottrace 3.3.1. FootPrintJS 15.3.0 runs once with Foottrace 4.0.0
-and once with 4.2.0. Each host must resolve one physical reader from both
-the engine and the chart package. Omit `--online` to use the local npm cache.
+and once with 4.2.0, and FootPrintJS 16.0.0 with 4.6.2. Each host must resolve
+one physical reader from both the engine and the chart package. Omit `--online` to use the local npm cache.
 Both checksum lists and the registry pins are checked before
 the program runs. The installed reader probe checks an exact writer and a
-missing link through the session and tool. This host requires no React,
-Vega-Lite, StoryDeck or AgentFootprint. The full example check above
+missing link through the session and tool, and that a read that found nothing
+is in the answer in the reader's own words. Each host also compiles the
+[list of every field](../../../src/why/readerShape.fixture.ts) that `why()` knows
+of the reader's slice: raise a reader here, and a field it added stops the
+check. This host requires no React, Vega-Lite, StoryDeck or AgentFootprint. The full example check above
 continues to exercise the original FootPrintJS 14 combination.
 
 ## Separate diagnostics

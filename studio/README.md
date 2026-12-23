@@ -149,6 +149,7 @@ The `desk`, `make` and `story` entries load an optional peer named `storydeck`. 
 | FootPrintJS 15.3.0 and Foottrace 4 | `npm install storydeck@npm:footprint-storydeck@0.44.0` |
 | FootPrintJS 15 and Foottrace 3 | `npm install storydeck@npm:footprint-storydeck@0.43.0` |
 | FootPrintJS 14 | `npm install storydeck@npm:footprint-storydeck@0.14.1` |
+| FootPrintJS 16 | Not supported by these three entries yet: a StoryDeck above would bring a second, older engine. Keep FootPrintJS 15 |
 
 Studio imports have their own declarations. If you import StoryDeck directly, its declarations use extensionless paths and need TypeScript bundler resolution.
 
