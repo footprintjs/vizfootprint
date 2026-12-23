@@ -4,6 +4,8 @@
 
 [Restore](restore.ts) checks a log before replaying it into a fresh session.
 [Intent](intent.ts) identifies acts that need to run again.
+[Cut tables](cutTables.ts) says which tables the earlier steps of a path cut, so
+that a step over a summary comes back with its log.
 
 [Error budget](errorBudget.ts) processes recorded tests in arrival order.
 It reports differences from prior judgments and accounts for tests with

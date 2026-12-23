@@ -2891,14 +2891,14 @@ landing — the session must never be left holding an act it could not do:
 ```ts
 await s.replay(wire);
 // { ok: false, gap: { … detail: 'commit #1 "s2" cannot be re-performed:
-//   analysis "onOther" read table "other", which this dashboard does not
-//   declare — the tables are data' } }
+//   analysis "onOther" read table "other", which this dashboard does not declare
+//   and no earlier step of its path cut — the tables there are data' } }
 s.log.records.length;   // 0 — commit #0 was landable and did not land either
 ```
 
-Only a declared table counts here. A step that ran over a table an act cut is
-refused in the same words, and the whole log with it, although the replay would
-cut that table again: a session that holds such a step cannot be replayed yet.
+A table that an earlier step of the same path cut counts as well: the replay
+cuts it again before it gets to the step that read it
+(`runtime/replay/cutTables.ts`). One that only another path cut does not.
 
 **The line between a refusal and a gap** is whether the act would be
 *attempted*. An analysis this session does not declare, and whose commit brings
@@ -2957,10 +2957,10 @@ Two consequences, both deliberate:
   budget in the order they arrived, so `why(...).fdr` answers on the replay with
   the step and, in the dashboard that made the log, the verdict it had on the walk.
 
-**The judge did not soften — it became possible.** A record naming a table this
-dashboard does not declare is still refused before anything moves, on either
-lane. What is left of the old refusal is the case it was really for: a record
-this library did not write, whose value slot carries no act at all.
+**The judge did not soften — it became possible.** A record naming a table that
+is not there is still refused before anything moves, on either lane. What is
+left of the old refusal is the case it was really for: a record this library did
+not write, whose value slot carries no act at all.
 
 Pinned by `replay.test.ts` — "a test analysis that also writes columns is
 replayed like any other act": declared, run, serialized, replayed into a fresh
