@@ -263,6 +263,23 @@ describe('an analysis step carried to another path', () => {
     expect(await later.bringOver(step, { as: 'agent' })).toMatchObject({ ok: true });
   });
 
+  // each registration builds a raw def anew, so one that reads a setting of its page is the same code and another calculation
+  it.each<Actor>(['user', 'agent'])('runs a raw def as it was built where the step ran, also where the host registered it again and it builds something else by now: %s', async (as) => {
+    let factor = 2;
+    const raw = { ...doubled().def, build: () => formulaAnalysis({ expression: `minutes * ${factor}`, name: 'm', table: 'stops' }).def.build() } as AnalysisSlot;
+    const { s, steps } = await withSide(['M', { def: raw, cause: by('user') }]);
+    factor = 3;
+    s.registerAnalysis('M', raw);
+    const brought = await s.bringOver(steps[0]!, { as });
+    expect(brought).toMatchObject({ ok: true, commit: { value: { id: 'M', table: 'stops' } } });
+    expect(await rowsOf(s, 'stops', ['id', 'm'])).toEqual(OF_STOPS);
+    // a plain run is of what is in force, and the step carried here can be carried on as it was
+    await s.declareAnalysis('M', { cause: by(as) });
+    expect(await rowsOf(s, 'stops', ['id', 'm'])).toEqual([{ id: 'a', m: 360 }, { id: 'b', m: 90 }]);
+    expect(await s.bringOver((brought as { commit: { id: string } }).commit.id, { as })).toMatchObject({ ok: true });
+    expect(await rowsOf(s, 'stops', ['id', 'm'])).toEqual(OF_STOPS);
+  });
+
   it.each<[string, () => AnalysisSlot]>([
     ['other code', () => formulaAnalysis({ expression: 'minutes * 3', name: 'm', table: 'stops' })],
     ['the same calculation, made anew: nobody can tell that it is the same', doubled],
