@@ -2309,6 +2309,10 @@ nearest earlier commit on the act's branch that lands the name is that
 analysis's, declared by an agent's act. A log that carries neither is not
 checked.
 
+No commit says that an agent's act brought code. So where another analysis took
+over a column that such code had written, the log does not show whose that column
+was, and it is refused, with that code registered too.
+
 ### It judges EVERYTHING, and a refusal moves nothing at all
 
 Law 1 governs this door like every other: the whole judge runs while nothing has
@@ -2426,12 +2430,17 @@ So code that the host registered, or that an act brought, is registered on the
 fresh session BEFORE the replay (`registerAnalysis`). Register the code that ran:
 the commit does not say which code that was, so whatever the session has under
 the id is taken for it, and other code there leaves other numbers and no gap.
+Where two codes ran under one id, both steps run the one that is registered.
 
-Missing code is a gap as well where the log declares a record under the same id
-later, as that is not what the step ran. The gap says "any column it wrote",
-because the commit does not say whether the code wrote one: a summary and a
-column leave the same commit, and a test may have written a column too. A saved
-history opens whole or not at all, so
+Nor does the log say that code was declared. So the record that the log declares
+last under an id is in force there after a replay, also where code came after it.
+Register that code once more then, or a plain run of the id runs the record.
+
+Missing code is a gap as well where the log declares a record under the same id,
+earlier or later, as that is not what the step ran. The gap says "any column it
+wrote", because the commit does not say whether the code wrote one: a summary
+leaves the same commit as a column of the table it read, and a test may have
+written a column too. A saved history opens whole or not at all, so
 [`restoreOrderedHistory`](orderedHistory/README.md) refuses one with such a gap.
 
 ### The error budget comes with the log
@@ -3000,7 +3009,9 @@ brought.commit.value;
 //   declares: false }   ← present only then
 ```
 
-An agent carries a step that ran what is in force now, whoever declared that. A
+An agent carries a step that ran what is in force now, whoever declared that, by
+the rules of a plain run of it: over a table that it may name (*Who chose the
+rows*, above), and only while nothing declares the id again before its commit. A
 step that ran anything else it carries only where an agent declared what is in
 force: over anyone else's declaration the step is refused in words. A record is the
 same where it says the same. Code is the same where it is the very same module (or

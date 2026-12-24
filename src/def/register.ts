@@ -23,8 +23,9 @@ function isAnalysisModule(slot: AnalysisSlot): slot is Extract<AnalysisSlot, { r
 const madeOf = new WeakMap<RegisteredAnalysis, AnalysisSlot>();
 
 /**
- * Do both run the very same code: one module, or one raw def, handed over twice? Two functions
- * cannot be compared, so code made anew is not known to be the same, however equal it looks.
+ * Are both made of the very same code: one module, or one raw def, handed over twice? Two functions
+ * cannot be compared, so code made anew is not known to be the same, however equal it looks. And a raw
+ * def is built each time, so one that reads something outside it can be the same code and run differently.
  */
 export function sameCode(one: RegisteredAnalysis, other: RegisteredAnalysis): boolean {
   const code = madeOf.get(one);

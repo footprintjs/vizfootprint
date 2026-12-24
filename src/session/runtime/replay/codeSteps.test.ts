@@ -7,7 +7,7 @@
  * replay used to run that one, and answered with its numbers and no gap.
  */
 import { describe, expect, it } from 'vitest';
-import { correlationAnalysis, formulaAnalysis, groupByAnalysis, type DataRow } from '../../../analysis/index.js';
+import { correlationAnalysis, defineAnalysis, formulaAnalysis, groupByAnalysis, type DataRow } from '../../../analysis/index.js';
 import type { Cause } from '../../../cause/index.js';
 import { buildDashboard, type AnalysisSlot, type DashboardDef } from '../../../def/index.js';
 import { aggregateAnalysis } from '../../../derive/index.js';
@@ -81,21 +81,72 @@ describe('a step that ran code, in a log that declares a record under its id lat
     ['a summary', groupByAnalysis({ id: 'K', by: 'line', measure: 'm' }), 'nothing', 0],
   ])('keeps a saved history closed until the fresh session declares that code, and then it opens as it was: %s', async (_, code, left, tests) => {
     const fresh = () => buildDashboard(defOver('rides', false)).createSession();
-    const saved = openOrderedHistory(fresh(), IDENTITY);
-    const step = (await saved.session.declareAnalysis('K', { def: code, cause })).commit!.id;
-    await saved.session.declareAnalysis('K', { def: record('q', 'rides'), cause });
-    const { body, sha256 } = await saved.checkpoint();
-    await expect(restoreOrderedHistory(fresh, IDENTITY, body, sha256)).rejects.toThrow(`native replay could not restore this checkpoint: commit ${step} ran analysis "K", which this session does not declare — any column it wrote could not be rebuilt; declare it and replay again`);
-    const again = await restoreOrderedHistory(() => {
-      const session = fresh();
-      session.registerAnalysis('K', code);
-      return session;
-    }, IDENTITY, body, sha256);
-    for (const session of [saved.session, again.session]) {
-      expect([session.gaps(), session.ledger().length]).toEqual([[], tests]);
-      expect(await z(session, 'rides', 'q')).toEqual([7, 14, 21, 28]);
+    for (const recordIs of ['later', 'earlier'] as const) {
+      const saved = openOrderedHistory(fresh(), IDENTITY);
+      const declared = () => saved.session.declareAnalysis('K', { def: record('q', 'rides'), cause });
+      if (recordIs === 'earlier') await declared();
+      const step = (await saved.session.declareAnalysis('K', { def: code, cause })).commit!.id;
+      if (recordIs === 'later') await declared();
+      const { body, sha256 } = await saved.checkpoint();
+      await expect(restoreOrderedHistory(fresh, IDENTITY, body, sha256)).rejects.toThrow(`native replay could not restore this checkpoint: commit ${step} ran analysis "K", which this session does not declare — any column it wrote could not be rebuilt; declare it and replay again`);
+      // where that code is gone, the log still opens, and says which step it could not perform
+      expect(await fresh().replay((JSON.parse(body) as { log: string }).log)).toMatchObject({ ok: true, filed: 1 });
+      const again = await restoreOrderedHistory(() => {
+        const session = fresh();
+        session.registerAnalysis('K', code);
+        return session;
+      }, IDENTITY, body, sha256);
+      for (const session of [saved.session, again.session]) {
+        expect([session.gaps(), session.ledger().length]).toEqual([[], tests]);
+        expect(await z(session, 'rides', 'q')).toEqual([7, 14, 21, 28]);
+        session.seek(step);
+        expect([await z(session, 'rides'), await z(session, 'rides', 'q')]).toEqual([left, recordIs === 'later' ? 'nothing' : [7, 14, 21, 28]]);
+      }
+    }
+  });
+
+  // a known limit: the log does not say that code was declared, so the last record it declares is in force after a replay
+  it('leaves the record in force where code came after it, until the host registers that code once more', async () => {
+    const code = formulaAnalysis({ expression: 'm * 100', name: 'z', table: 'rides' });
+    const s = buildDashboard(defOver('rides', false)).createSession();
+    const declared = (await s.declareAnalysis('K', { def: record('z', 'rides'), cause })).commit!.id;
+    s.registerAnalysis('K', code);
+    await s.declareAnalysis('K', { cause });
+    const again = buildDashboard(defOver('rides', false)).createSession();
+    again.registerAnalysis('K', code);
+    expect(await again.replay(s.log.records)).toMatchObject({ ok: true, filed: 0 });
+    expect([await z(again, 'rides'), again.analysisDeclaredBy('K')]).toEqual([[100, 200, 300, 400], { by: 'act', commitId: declared, actor: 'user' }]);
+    await again.declareAnalysis('K', { cause });
+    expect(await z(again, 'rides')).toEqual([7, 14, 21, 28]);
+    again.registerAnalysis('K', code);
+    await again.declareAnalysis('K', { cause });
+    expect(await z(again, 'rides')).toEqual([100, 200, 300, 400]);
+  });
+
+  // a known limit: no commit says that an agent's act brought code, so the log does not show whose the column was
+  it('keeps a log closed in which another analysis took over a column that an agent’s own code had written, with that code registered too', async () => {
+    const code = formulaAnalysis({ expression: 'm * 100', name: 'z', table: 'rides' });
+    const s = buildDashboard(defOver('rides', false)).createSession();
+    await s.declareAnalysis('K', { def: code, cause: { requestedBy: 'agent', computedBy: 'agent' } });
+    expect((await s.declareAnalysis('other', { def: record('z', 'rides'), cause })).commit!.value).toMatchObject({ supersedes: [{ kind: 'column', name: 'z', table: 'rides', heldBy: 'K' }] });
+    const again = buildDashboard(defOver('rides', false)).createSession();
+    again.registerAnalysis('K', code);
+    expect(await again.replay(s.log.records)).toMatchObject({ ok: false, gap: { detail: expect.stringContaining('says it displaced column "z" on table "rides" from analysis "K", which the log does not show holding it there') as unknown as string } });
+    expect(again.log.records).toHaveLength(0);
+  });
+
+  it('is a test still, where a record is in force under its id: `why` answers for it as in the session that was saved', async () => {
+    const made = formulaAnalysis({ expression: 'm * 100', name: 'z', table: 'rides' });
+    const test = defineAnalysis({ ...made.def, kind: 'test', test: { statistic: 'made up', pValue: () => 0.01 } });
+    const def: DashboardDef = { ...defOver('rides', false), analyses: { K: test } };
+    const s = buildDashboard(def).createSession();
+    const step = (await s.declareAnalysis('K', { cause })).commit!.id;
+    await s.declareAnalysis('K', { def: record('q', 'rides'), cause });
+    const again = buildDashboard(def).createSession();
+    expect(await again.replay(s.log.records)).toMatchObject({ ok: true, filed: 0, tests: { carried: 1 } });
+    for (const session of [s, again]) {
       session.seek(step);
-      expect([await z(session, 'rides'), await z(session, 'rides', 'q')]).toEqual([left, 'nothing']);
+      expect(await session.why({ kind: 'hypothesis', analysisId: 'K' })).toMatchObject({ ok: true });
     }
   });
 
@@ -112,13 +163,28 @@ describe('a step that ran code, in a log that declares a record under its id lat
     expect(await z(again, 'rides')).toEqual([9, 18, 27, 36]);
   });
 
+  it('is performed with the one code this session has under the id, also where the log holds steps of two', async () => {
+    const s = buildDashboard(defOver('rides')).createSession();
+    const steps = [(await s.declareAnalysis('K', { cause })).commit!.id];
+    s.registerAnalysis('K', formulaAnalysis({ expression: 'm * 9', name: 'z', table: 'rides' }));
+    steps.push((await s.declareAnalysis('K', { cause })).commit!.id);
+    const again = buildDashboard(defOver('rides')).createSession();
+    expect(await again.replay(s.log.records)).toMatchObject({ ok: true, filed: 0 });
+    for (const [n, step] of steps.entries()) {
+      s.seek(step);
+      again.seek(step);
+      expect([await z(s, 'rides'), await z(again, 'rides')]).toEqual([n === 0 ? [100, 200, 300, 400] : [9, 18, 27, 36], [100, 200, 300, 400]]);
+    }
+  });
+
   // which code a refusal has is a question about the analysis that ran (`gapCodeFor`)
   it('is reported in the terms of what it ran where its values cannot land any more, and not of what is in force under its id', async () => {
     const summed = (name: string) => aggregateAnalysis({ name: 'made', table: 'rides', ops: 1, groupBy: [name === 'm' ? 'line' : 'id'], measures: [{ as: name, expr: { op: 'sum', args: [{ col: 'm' }] } }] });
     const filled = (name: string): DashboardDef => ({ ...defOver('rides', false), data: { rides: { rows: ROWS, key: 'id' }, made: { columns: { line: {}, m: {} }, filledBy: 'K' } }, analyses: { K: summed(name) } });
     const named: DashboardDef = { ...defOver('rides', false), data: { rides: { rows: ROWS.map((row) => ({ ...row, z: 0 })) as unknown as DataRow[], key: 'id' } } };
     const derived = { def: { builtin: 'derive', name: 'z', table: 'rides', column: { ops: 1, kind: 'row', expr: { op: 'add', args: [{ col: 'm' }, { lit: 1 }] } } } } as const;
-    for (const [here, there, ran, target] of [[defOver('rides', false), named, derived, 'z'], [filled('m'), filled('n'), {}, 'made']] as const) {
+    const cut: DashboardDef = { ...defOver('rides', false), data: { rides: { rows: ROWS, key: 'id' }, cut: { rows: ROWS, key: 'id' } } };
+    for (const [here, there, ran, target] of [[defOver('rides', false), named, derived, 'z'], [filled('m'), filled('n'), {}, 'made'], [defOver('rides', false), cut, { def: CUT }, 'cut']] as const) {
       const s = buildDashboard(here).createSession();
       expect((await s.declareAnalysis('K', { ...ran, cause })).gap).toBeUndefined();
       await s.declareAnalysis('K', { def: record('q', 'rides'), cause });
