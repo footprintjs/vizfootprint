@@ -2423,11 +2423,15 @@ s.gaps().at(-1);
 ```
 
 So code that the host registered, or that an act brought, is registered on the
-fresh session BEFORE the replay (`registerAnalysis`). It is a gap as well where
-the log declares a record under the same id later, as that is not what the step
-ran. The gap says "any column it wrote", because the commit does not say whether
-the code wrote one: a summary and a column leave the same commit, and a test may
-have written a column too. A saved history opens whole or not at all, so
+fresh session BEFORE the replay (`registerAnalysis`). Register the code that ran:
+the commit does not say which code that was, so whatever the session has under
+the id is taken for it, and other code there leaves other numbers and no gap.
+
+Missing code is a gap as well where the log declares a record under the same id
+later, as that is not what the step ran. The gap says "any column it wrote",
+because the commit does not say whether the code wrote one: a summary and a
+column leave the same commit, and a test may have written a column too. A saved
+history opens whole or not at all, so
 [`restoreOrderedHistory`](orderedHistory/README.md) refuses one with such a gap.
 
 ### The error budget comes with the log
