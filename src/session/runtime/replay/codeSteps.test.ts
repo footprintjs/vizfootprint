@@ -99,6 +99,19 @@ describe('a step that ran code, in a log that declares a record under its id lat
     }
   });
 
+  // a known limit: the commit names the analysis and no more, so nothing here can tell that this is not the code that ran
+  it.each<[string, AnalysisSlot]>([
+    ['other code', formulaAnalysis({ expression: 'm * 9', name: 'z', table: 'rides' })],
+    ['a record', { builtin: 'formula', expression: 'm * 9', name: 'z', table: 'rides' }],
+  ])('is performed with whatever this session has under the id, and no gap says that it is something else: %s', async (_, other) => {
+    const { s, step } = await wroteOver('rides', 'q');
+    const again = buildDashboard(defOver('rides', false)).createSession();
+    again.registerAnalysis('K', other);
+    expect(await again.replay(s.log.records)).toMatchObject({ ok: true, filed: 0 });
+    again.seek(step);
+    expect(await z(again, 'rides')).toEqual([9, 18, 27, 36]);
+  });
+
   // which code a refusal has is a question about the analysis that ran (`gapCodeFor`)
   it('is reported in the terms of what it ran where its values cannot land any more, and not of what is in force under its id', async () => {
     const summed = (name: string) => aggregateAnalysis({ name: 'made', table: 'rides', ops: 1, groupBy: [name === 'm' ? 'line' : 'id'], measures: [{ as: name, expr: { op: 'sum', args: [{ col: 'm' }] } }] });
