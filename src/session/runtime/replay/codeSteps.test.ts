@@ -7,14 +7,17 @@
  * replay used to run that one, and answered with its numbers and no gap.
  */
 import { describe, expect, it } from 'vitest';
-import { formulaAnalysis, type DataRow } from '../../../analysis/index.js';
+import { correlationAnalysis, formulaAnalysis, groupByAnalysis, type DataRow } from '../../../analysis/index.js';
 import type { Cause } from '../../../cause/index.js';
-import { buildDashboard, type DashboardDef } from '../../../def/index.js';
-import { openOrderedHistory, type InteractionSession } from '../../index.js';
+import { buildDashboard, type AnalysisSlot, type DashboardDef } from '../../../def/index.js';
+import { aggregateAnalysis } from '../../../derive/index.js';
+import { openOrderedHistory, restoreOrderedHistory, type InteractionSession } from '../../index.js';
 
 const cause: Cause = { requestedBy: 'user', computedBy: 'user' };
+const ROWS = [1, 2, 3, 4].map((m) => ({ id: `r${m}`, line: m % 2 ? 'x' : 'y', m, k: 5 - m * m })) as unknown as DataRow[];
+const IDENTITY = { stream: 'steps', generation: 'one', dataRevision: 'rows' };
 const defOver = (table: string, coded = true): DashboardDef => ({
-  data: { rides: { rows: [1, 2, 3, 4].map((m) => ({ id: `r${m}`, line: m % 2 ? 'x' : 'y', m })) as unknown as DataRow[], key: 'id' } },
+  data: { rides: { rows: ROWS, key: 'id' } },
   defaultTable: 'rides',
   actors: { sheet: { actor: 'user' } },
   ...(coded ? { analyses: { K: formulaAnalysis({ expression: 'm * 100', name: 'z', table }) } } : {}),
@@ -52,7 +55,7 @@ describe('a step that ran code, in a log that declares a record under its id lat
 
   it('is a gap where this session does not declare that code, and is not carried to another path as something else', async () => {
     const { s, step } = await wroteOver('rides', 'q');
-    const history = openOrderedHistory(buildDashboard(defOver('rides', false)).createSession(), { stream: 'steps', generation: 'one', dataRevision: 'rows' });
+    const history = openOrderedHistory(buildDashboard(defOver('rides', false)).createSession(), IDENTITY);
     const bare = history.session;
     expect(await bare.replay(s.log.records)).toMatchObject({ ok: true, reran: 1, filed: 1 });
     expect(bare.gaps().at(-1)).toMatchObject({ code: 'needs-analysis-kind', op: 'replay', detail: `commit ${step} ran analysis "K", which this session does not declare — any column it wrote could not be rebuilt; declare it and replay again` });
@@ -68,6 +71,47 @@ describe('a step that ran code, in a log that declares a record under its id lat
       // no step, and one act on the trail: the refusal
       expect([bare.log.records.length, history.length]).toEqual([before, acts + 1]);
       expect(history.at(acts)).toMatchObject({ kind: 'refused', op: 'bringOver', code: 'needs-analysis-kind', target: 'K', by: 'user' });
+    }
+  });
+
+  // the log does not say whether code left a column behind, and a saved history opens whole or not at all
+  it.each<[string, AnalysisSlot, unknown, number]>([
+    ['a column', formulaAnalysis({ expression: 'm * 100', name: 'z', table: 'rides' }), [100, 200, 300, 400], 0],
+    ['a statistic', correlationAnalysis({ id: 'K', x: 'm', y: 'k' }), 'nothing', 1],
+    ['a summary', groupByAnalysis({ id: 'K', by: 'line', measure: 'm' }), 'nothing', 0],
+  ])('keeps a saved history closed until the fresh session declares that code, and then it opens as it was: %s', async (_, code, left, tests) => {
+    const fresh = () => buildDashboard(defOver('rides', false)).createSession();
+    const saved = openOrderedHistory(fresh(), IDENTITY);
+    const step = (await saved.session.declareAnalysis('K', { def: code, cause })).commit!.id;
+    await saved.session.declareAnalysis('K', { def: record('q', 'rides'), cause });
+    const { body, sha256 } = await saved.checkpoint();
+    await expect(restoreOrderedHistory(fresh, IDENTITY, body, sha256)).rejects.toThrow(`native replay could not restore this checkpoint: commit ${step} ran analysis "K", which this session does not declare — any column it wrote could not be rebuilt; declare it and replay again`);
+    const again = await restoreOrderedHistory(() => {
+      const session = fresh();
+      session.registerAnalysis('K', code);
+      return session;
+    }, IDENTITY, body, sha256);
+    for (const session of [saved.session, again.session]) {
+      expect([session.gaps(), session.ledger().length]).toEqual([[], tests]);
+      expect(await z(session, 'rides', 'q')).toEqual([7, 14, 21, 28]);
+      session.seek(step);
+      expect([await z(session, 'rides'), await z(session, 'rides', 'q')]).toEqual([left, 'nothing']);
+    }
+  });
+
+  // which code a refusal has is a question about the analysis that ran (`gapCodeFor`)
+  it('is reported in the terms of what it ran where its values cannot land any more, and not of what is in force under its id', async () => {
+    const summed = (name: string) => aggregateAnalysis({ name: 'made', table: 'rides', ops: 1, groupBy: [name === 'm' ? 'line' : 'id'], measures: [{ as: name, expr: { op: 'sum', args: [{ col: 'm' }] } }] });
+    const filled = (name: string): DashboardDef => ({ ...defOver('rides', false), data: { rides: { rows: ROWS, key: 'id' }, made: { columns: { line: {}, m: {} }, filledBy: 'K' } }, analyses: { K: summed(name) } });
+    const named: DashboardDef = { ...defOver('rides', false), data: { rides: { rows: ROWS.map((row) => ({ ...row, z: 0 })) as unknown as DataRow[], key: 'id' } } };
+    const derived = { def: { builtin: 'derive', name: 'z', table: 'rides', column: { ops: 1, kind: 'row', expr: { op: 'add', args: [{ col: 'm' }, { lit: 1 }] } } } } as const;
+    for (const [here, there, ran, target] of [[defOver('rides', false), named, derived, 'z'], [filled('m'), filled('n'), {}, 'made']] as const) {
+      const s = buildDashboard(here).createSession();
+      expect((await s.declareAnalysis('K', { ...ran, cause })).gap).toBeUndefined();
+      await s.declareAnalysis('K', { def: record('q', 'rides'), cause });
+      const again = buildDashboard(there).createSession();
+      expect(await again.replay(s.log.records)).toMatchObject({ ok: true, filed: 1 });
+      expect(again.gaps()).toMatchObject([{ code: 'derive-invalid', op: 'replay', target }]);
     }
   });
 

@@ -13,7 +13,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { formulaAnalysis, type DataRow } from '../../../analysis/index.js';
 import type { Actor, Cause } from '../../../cause/index.js';
-import { buildDashboard, type DashboardDef } from '../../../def/index.js';
+import { buildDashboard, type AnalysisSlot, type DashboardDef } from '../../../def/index.js';
 import type { AnalysisAct } from '../../namespaces.js';
 import type { DeclareAnalysisOptions, InteractionSession } from '../../index.js';
 
@@ -124,7 +124,7 @@ describe('an analysis step carried to another path', () => {
     return again;
   }
   const notByAnAgent = (id: string, whose: string) =>
-    `this step ran another analysis than the one in force under "${id}", ${whose}: an agent runs an analysis as it is declared now, or not at all — a person may bring the step over, or what it ran may be declared under another id`;
+    `this step ran another declaration than the one in force under "${id}", ${whose}: an agent runs an analysis as it is declared now, or not at all — a person may bring the step over, or what it ran may be declared under another id`;
   const OF_STOPS = [{ id: 'a', m: 240 }, { id: 'b', m: 60 }];
   const BY_ID = { builtin: 'aggregate', name: 'by_id', ops: 1, groupBy: ['id'], measures: [{ as: 'total', expr: { op: 'sum', args: [{ col: 'minutes' }] } }] } as const;
 
@@ -231,11 +231,50 @@ describe('an analysis step carried to another path', () => {
     expect(await rowsOf(s, 'legs', ['id', 'm'])).toEqual([{ id: 'a', m: 20 }, { id: 'y', m: 28 }]);
   });
 
-  it('is carried by an agent where it ran the code in force, and not where the host registered other code since', async () => {
-    const { s, steps } = await withSide(['coded', { cause: by('user') }]);
-    expect(await s.bringOver(steps[0]!, { as: 'agent' })).toMatchObject({ ok: true, commit: { value: { id: 'coded', table: 'stops' } } });
-    s.registerAnalysis('coded', formulaAnalysis({ expression: 'minutes * 3', name: 'm', table: 'legs' }));
-    expect(await s.bringOver(steps[0]!, { as: 'agent' })).toMatchObject({ ok: false, gap: { detail: notByAnAgent('coded', 'which the host registered') } });
+  /** A module, and code with the same calculation that is handed over as the raw def behind it. */
+  const doubled = () => formulaAnalysis({ expression: 'minutes * 2', name: 'm', table: 'stops' });
+  const OURS = doubled();
+  const RAW = doubled().def as AnalysisSlot;
+  // a page may register its code each time a screen opens: it is the same code while it is the same module
+  it.each<[string, DashboardDef, (s: InteractionSession) => unknown, DeclareAnalysisOptions, AnalysisSlot]>([
+    ['the definition’s own', { ...DEF, analyses: { M: OURS } }, () => undefined, {}, OURS],
+    ['registered before the step, too', DEF, (s) => s.registerAnalysis('M', OURS), {}, OURS],
+    ['a raw def', DEF, (s) => s.registerAnalysis('M', RAW), {}, RAW],
+    ['brought by a person’s act', DEF, () => undefined, { def: OURS }, OURS],
+  ])('is carried by an agent where the host registered the very same code again: %s', async (_, def, before, brings, again) => {
+    const s = buildDashboard(def).createSession();
+    before(s);
+    const start = (await s.dispatch({ verb: 'annotate', target: '', note: 'start', cause: by('user') })) as { commit: { id: string } };
+    await s.dispatch({ verb: 'annotate', target: '', note: 'on main', cause: by('user') });
+    s.newPathAt(start.commit.id, 'side');
+    const step = (await s.declareAnalysis('M', { ...brings, cause: by('user') })).commit!.id;
+    s.switchPath('main');
+    s.registerAnalysis('M', again);
+    expect(await s.bringOver(step, { as: 'agent' })).toMatchObject({ ok: true, commit: { value: { id: 'M', table: 'stops' } } });
+    expect(await rowsOf(s, 'stops', ['id', 'm'])).toEqual(OF_STOPS);
+    // it declared nothing, and an act of the agent that brings that code is a declaration of its own, as ever
+    expect(s.analysisDeclaredBy('M')).toEqual({ by: 'host' });
+    expect(await s.declareAnalysis('M', { def: again, cause: by('agent') })).toMatchObject({ gap: { detail: expect.stringContaining('analysis "M" is the host\'s own') as unknown as string } });
+    // and once more from a log, where the step ran what the session itself declares
+    const later = buildDashboard({ ...DEF, analyses: { M: again } }).createSession();
+    expect(await later.replay(s.log.records.slice(0, 3))).toMatchObject({ ok: true, filed: 0 });
+    later.switchPath('main');
+    later.registerAnalysis('M', again);
+    expect(await later.bringOver(step, { as: 'agent' })).toMatchObject({ ok: true });
+  });
+
+  it.each<[string, () => AnalysisSlot]>([
+    ['other code', () => formulaAnalysis({ expression: 'minutes * 3', name: 'm', table: 'stops' })],
+    ['the same calculation, made anew: nobody can tell that it is the same', doubled],
+    ['a module of its own around the same def', () => ({ ...OURS, run: formulaAnalysis({ expression: 'minutes * 3', name: 'm', table: 'stops' }).run })],
+    ['a record', () => times(2, 'stops')],
+  ])('is not carried by an agent where the host registered something else since: %s', async (_, since) => {
+    const { s, steps } = await withSideOf({ ...DEF, analyses: { M: OURS } }, ['M', { cause: by('user') }]);
+    expect(await s.bringOver(steps[0]!, { as: 'agent' })).toMatchObject({ ok: true, commit: { value: { id: 'M', table: 'stops' } } });
+    s.registerAnalysis('M', since());
+    const before = s.log.records.length;
+    expect(await s.bringOver(steps[0]!, { as: 'agent' })).toMatchObject({ ok: false, gap: { detail: notByAnAgent('M', 'which the host registered') } });
+    expect(s.log.records).toHaveLength(before);
   });
 
   it('hands what it ran to its own act and to no other: the same action again, or a copy of it, is a plain run', async () => {
