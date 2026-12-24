@@ -63,7 +63,7 @@ const report = await checkLayerAdapter(myLayer, [
 expect(report.steps.filter((step) => !step.ok)).toEqual([]); // each failure is a sentence naming its case
 ```
 
-It needs a DOM: a browser, or jsdom in a test runner. The library's own five kinds and the notes layer pass it (`firstParty.test.tsx`), and the point, line, bar and histogram pass it again on rows from the real path (`buildDashboard` → store → the session's row door → `frameFor`), typed and untyped. The worked example from outside the library is the sequence logo in [examples/figure-adapters](https://github.com/footprintjs/vizfootprint/blob/v11.5.0/examples/figure-adapters/sequenceLogo/README.md).
+It needs a DOM: a browser, or jsdom in a test runner. The library's own five kinds and the notes layer pass it (`firstParty.test.tsx`), and the point, line, bar and histogram pass it again on rows from the real path (`buildDashboard` → store → the session's row door → `frameFor`), typed and untyped. The worked example from outside the library is the sequence logo in [examples/figure-adapters](https://github.com/footprintjs/vizfootprint/blob/v11.6.0/examples/figure-adapters/sequenceLogo/README.md).
 
 ## Files
 

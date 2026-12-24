@@ -1695,7 +1695,7 @@ line words name their layer. No extra query, recording event, interval coercion,
 timer or retry is introduced. The visible and accessible words come from one
 composer; a separate band keeps the existing notes readable.
 
-`chartKindOptions.test.ts` checks the agent’s chart discovery listing against these factory signatures. Adding a field to a factory also makes it discoverable when its name and requiredness are added to the [catalog](https://github.com/footprintjs/vizfootprint/blob/v11.5.0/src/agent/chartKinds/README.md).
+`chartKindOptions.test.ts` checks the agent’s chart discovery listing against these factory signatures. Adding a field to a factory also makes it discoverable when its name and requiredness are added to the [catalog](https://github.com/footprintjs/vizfootprint/blob/v11.6.0/src/agent/chartKinds/README.md).
 
 `chartKindBrush.test.mjs` drags the stock scatter, point and line against typed dashboard columns and compares the session outcome with the agent’s brush listing. For example, a date line sends date-string endpoints that the session accepts.
 
