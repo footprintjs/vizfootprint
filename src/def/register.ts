@@ -19,17 +19,17 @@ function isAnalysisModule(slot: AnalysisSlot): slot is Extract<AnalysisSlot, { r
   return typeof (slot as { run?: unknown }).run === 'function';
 }
 
-/** What each analysis in code was made of: the module, or the raw def, as its developer handed it over. A record is not here: it is data, and compared as data. */
-const madeOf = new WeakMap<RegisteredAnalysis, AnalysisSlot>();
+/** The module that each analysis in code runs. A record is not here: it is data, and compared as data. */
+const moduleOf = new WeakMap<RegisteredAnalysis, object>();
 
 /**
- * Are both made of the very same code: one module, or one raw def, handed over twice? Two functions
- * cannot be compared, so code made anew is not known to be the same, however equal it looks. And a raw
- * def is built each time, so one that reads something outside it can be the same code and run differently.
+ * Do both run the very same code: one module, handed over twice? Two functions cannot be compared, so
+ * code made anew is not known to be the same, however equal it looks. That goes for a raw def as well:
+ * each registration makes a module of it, and it need not run as the one before.
  */
 export function sameCode(one: RegisteredAnalysis, other: RegisteredAnalysis): boolean {
-  const code = madeOf.get(one);
-  return code !== undefined && code === madeOf.get(other);
+  const code = moduleOf.get(one);
+  return code !== undefined && code === moduleOf.get(other);
 }
 
 export function registerAnalysisSlot(id: string, slot: AnalysisSlot, context: BuiltinAnalysisContext = {}): RegisteredAnalysis {
@@ -78,7 +78,7 @@ export function registerAnalysisSlot(id: string, slot: AnalysisSlot, context: Bu
     run: (input, opts) => mod.run(input as never, opts),
     ...(record !== undefined ? { record } : {}),
   };
-  if (record === undefined) madeOf.set(registered, slot);
+  if (record === undefined) moduleOf.set(registered, mod);
   return registered;
 }
 

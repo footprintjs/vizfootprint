@@ -231,7 +231,6 @@ describe('an analysis step carried to another path', () => {
     expect(await rowsOf(s, 'legs', ['id', 'm'])).toEqual([{ id: 'a', m: 20 }, { id: 'y', m: 28 }]);
   });
 
-  /** A module, and code with the same calculation that is handed over as the raw def behind it. */
   const doubled = () => formulaAnalysis({ expression: 'minutes * 2', name: 'm', table: 'stops' });
   const OURS = doubled();
   const RAW = doubled().def as AnalysisSlot;
@@ -239,7 +238,6 @@ describe('an analysis step carried to another path', () => {
   it.each<[string, DashboardDef, (s: InteractionSession) => unknown, DeclareAnalysisOptions, AnalysisSlot]>([
     ['the definition’s own', { ...DEF, analyses: { M: OURS } }, () => undefined, {}, OURS],
     ['registered before the step, too', DEF, (s) => s.registerAnalysis('M', OURS), {}, OURS],
-    ['a raw def', DEF, (s) => s.registerAnalysis('M', RAW), {}, RAW],
     ['brought by a person’s act', DEF, () => undefined, { def: OURS }, OURS],
   ])('is carried by an agent where the host registered the very same code again: %s', async (_, def, before, brings, again) => {
     const s = buildDashboard(def).createSession();
@@ -263,30 +261,32 @@ describe('an analysis step carried to another path', () => {
     expect(await later.bringOver(step, { as: 'agent' })).toMatchObject({ ok: true });
   });
 
-  // each registration builds a raw def anew, so one that reads a setting of its page is the same code and another calculation
-  it.each<Actor>(['user', 'agent'])('runs a raw def as it was built where the step ran, also where the host registered it again and it builds something else by now: %s', async (as) => {
+  // each registration makes a module of a raw def, so one that reads a setting of its page is another calculation by now
+  it('runs a raw def as it was built when the step ran, where the host registered it again since; an agent carries it no more', async () => {
     let factor = 2;
     const raw = { ...doubled().def, build: () => formulaAnalysis({ expression: `minutes * ${factor}`, name: 'm', table: 'stops' }).def.build() } as AnalysisSlot;
     const { s, steps } = await withSide(['M', { def: raw, cause: by('user') }]);
     factor = 3;
     s.registerAnalysis('M', raw);
-    const brought = await s.bringOver(steps[0]!, { as });
+    expect(await s.bringOver(steps[0]!, { as: 'agent' })).toMatchObject({ ok: false, gap: { detail: notByAnAgent('M', 'which the host registered') } });
+    const brought = await s.bringOver(steps[0]!, { as: 'user' });
     expect(brought).toMatchObject({ ok: true, commit: { value: { id: 'M', table: 'stops' } } });
     expect(await rowsOf(s, 'stops', ['id', 'm'])).toEqual(OF_STOPS);
     // a plain run is of what is in force, and the step carried here can be carried on as it was
-    await s.declareAnalysis('M', { cause: by(as) });
+    await s.declareAnalysis('M', { cause: by('user') });
     expect(await rowsOf(s, 'stops', ['id', 'm'])).toEqual([{ id: 'a', m: 360 }, { id: 'b', m: 90 }]);
-    expect(await s.bringOver((brought as { commit: { id: string } }).commit.id, { as })).toMatchObject({ ok: true });
+    expect(await s.bringOver((brought as { commit: { id: string } }).commit.id, { as: 'user' })).toMatchObject({ ok: true });
     expect(await rowsOf(s, 'stops', ['id', 'm'])).toEqual(OF_STOPS);
   });
 
-  it.each<[string, () => AnalysisSlot]>([
+  it.each<[string, () => AnalysisSlot, AnalysisSlot?]>([
     ['other code', () => formulaAnalysis({ expression: 'minutes * 3', name: 'm', table: 'stops' })],
     ['the same calculation, made anew: nobody can tell that it is the same', doubled],
     ['a module of its own around the same def', () => ({ ...OURS, run: formulaAnalysis({ expression: 'minutes * 3', name: 'm', table: 'stops' }).run })],
+    ['the same raw def, as each registration makes a module of it', () => RAW, RAW],
     ['a record', () => times(2, 'stops')],
-  ])('is not carried by an agent where the host registered something else since: %s', async (_, since) => {
-    const { s, steps } = await withSideOf({ ...DEF, analyses: { M: OURS } }, ['M', { cause: by('user') }]);
+  ])('is not carried by an agent where the host registered something else since: %s', async (_, since, declared = OURS) => {
+    const { s, steps } = await withSideOf({ ...DEF, analyses: { M: declared } }, ['M', { cause: by('user') }]);
     expect(await s.bringOver(steps[0]!, { as: 'agent' })).toMatchObject({ ok: true, commit: { value: { id: 'M', table: 'stops' } } });
     s.registerAnalysis('M', since());
     const before = s.log.records.length;

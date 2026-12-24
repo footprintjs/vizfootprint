@@ -102,9 +102,9 @@ export function otherAct(session: LiveSession, id: string, opts: DeclareAnalysis
  * land: the second to commit is refused as moved, `heldGuard`). On any
  * other way out — a refusal, a throw, an abort — nothing was registered.
  *
- * A step carried to this path runs what it ran (`carried`, `./carriedStep.ts`).
- * That is judged as a declaration the act brings, unless it is what is in force;
- * it is not registered when it lands.
+ * What a step carried to this path ran (`carried`, `./carriedStep.ts`) is judged
+ * as a declaration the act brings, unless it is what is in force; it is not
+ * registered when it lands.
  */
 export function agentAct(session: LiveSession, id: string, opts: DeclareAnalysisOptions, agentCall: AgentCallIdentity | undefined, approved: Approved | undefined, publication: PublicationScope, built: RegisteredAnalysis | undefined, rowsFixedByHostDoor: boolean, carried: RegisteredAnalysis | undefined): Promise<AnalysisCommit> {
   // the act's actor as its commit will name it: a cause the library cannot read throws here, before anything is done
@@ -123,12 +123,12 @@ export function agentAct(session: LiveSession, id: string, opts: DeclareAnalysis
     const tooLarge = module.record === undefined ? undefined : declarationSizeRefusal(id, module.record);
     if (tooLarge !== undefined) return Promise.resolve(refuse(module.kind, refusalFor(tooLarge, stated)));
   }
-  /** What a plain run runs, and an act that brings the same record again. Any other act runs its own: a raw def that was registered again was built again, and need not be what a carried step ran. */
+  /** What the act runs: its own new declaration, or the one in force (a plain run, the same record brought again, or a carried step that ran its very code). */
   const inForce = session.analysis(id);
   const how: Declaring | 'run' = module === undefined || (carried !== undefined && sameCode(carried, inForce!)) ? 'run' : declaringHow(session, id, module, true);
   const barred = carried !== undefined && how === 'new' ? barredToAgents(session, id) : undefined;
   if (barred !== undefined) return Promise.resolve(refuse(carried!.kind, barred));
-  const analysis = how === 'new' ? module : carried ?? inForce;
+  const analysis = how === 'new' ? module : inForce;
   const declaration = declarationOf(session, id, analysis, opts, rowsFixedByHostDoor);
   // an id nothing declares: the act throws where it always did, naming it
   if (analysis === undefined) return Promise.reject(unknownAnalysis(id));

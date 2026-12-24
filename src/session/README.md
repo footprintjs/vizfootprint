@@ -2311,7 +2311,8 @@ checked.
 
 No commit says that an agent's act brought code. So where another analysis took
 over a column that such code had written, the log does not show whose that column
-was, and it is refused, with that code registered too.
+was, and it is refused, with that code registered too. (Not where an agent's act
+declared a record under the code's id before: the log then shows an agent's.)
 
 ### It judges EVERYTHING, and a refusal moves nothing at all
 
@@ -3014,10 +3015,11 @@ the rules of a plain run of it: over a table that it may name (*Who chose the
 rows*, above), and only while nothing declares the id again before its commit. A
 step that ran anything else it carries only where an agent declared what is in
 force: over anyone else's declaration the step is refused in words. A record is the
-same where it says the same. Code is the same where it is the very same module (or
-raw def), however often it is registered: two functions cannot be compared, so code
-made anew counts as something else. A page that registers its code each time a
-screen opens makes the module once and keeps it.
+same where it says the same. Code is the same where it is the very same module,
+however often it is registered: two functions cannot be compared, so code made anew
+counts as something else. So does a raw def that is registered again, as each
+registration makes a new module of it. A page that registers its code each time a
+screen opens makes the module once (`defineAnalysis`) and keeps it.
 
 Nobody carries a step of code that this session did not declare when it replayed the
 log, not even once the code is registered: its commit does not say what ran.
