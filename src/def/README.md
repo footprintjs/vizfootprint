@@ -1183,4 +1183,4 @@ The def's maps keyed by column names are read by the reading law (a name `Object
 
 ## Faceted point views
 
-An encoding surface can declare `facet: { field, columns?, scales? }` to seed the current facet binding. Each axis in `scales` can be shared (the default) or independent. The stock point grid uses one selection origin for the view. [Grid mounting, group reads and limits](https://github.com/footprintjs/vizfootprint/blob/v11.5.0/ui/src/facets/README.md)
+An encoding surface can declare `facet: { field, columns?, scales? }` to seed the current facet binding. Each axis in `scales` can be shared (the default) or independent. The stock point grid uses one selection origin for the view. [Grid mounting, group reads and limits](https://github.com/footprintjs/vizfootprint/blob/v11.6.0/ui/src/facets/README.md)
