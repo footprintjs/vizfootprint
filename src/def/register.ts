@@ -19,6 +19,18 @@ function isAnalysisModule(slot: AnalysisSlot): slot is Extract<AnalysisSlot, { r
   return typeof (slot as { run?: unknown }).run === 'function';
 }
 
+/** What each analysis in code was made of: the module, or the raw def, as its developer handed it over. A record is not here: it is data, and compared as data. */
+const madeOf = new WeakMap<RegisteredAnalysis, AnalysisSlot>();
+
+/**
+ * Do both run the very same code: one module, or one raw def, handed over twice? Two functions
+ * cannot be compared, so code made anew is not known to be the same, however equal it looks.
+ */
+export function sameCode(one: RegisteredAnalysis, other: RegisteredAnalysis): boolean {
+  const code = madeOf.get(one);
+  return code !== undefined && code === madeOf.get(other);
+}
+
 export function registerAnalysisSlot(id: string, slot: AnalysisSlot, context: BuiltinAnalysisContext = {}): RegisteredAnalysis {
   // A pre-built module (an L3 built-in), a builtin record resolved to its
   // factory, or a raw def promoted via defineAnalysis — routed on SHAPE by the
@@ -58,13 +70,15 @@ export function registerAnalysisSlot(id: string, slot: AnalysisSlot, context: Bu
     : record !== undefined
       ? buildDetached(record, context)
       : defineAnalysis(slot as Parameters<typeof defineAnalysis>[0]);
-  return {
+  const registered: RegisteredAnalysis = {
     id,
     kind: mod.kind,
     def: mod.def as RegisteredAnalysis['def'],
     run: (input, opts) => mod.run(input as never, opts),
     ...(record !== undefined ? { record } : {}),
   };
+  if (record === undefined) madeOf.set(registered, slot);
+  return registered;
 }
 
 export type { AnalysisOutput };

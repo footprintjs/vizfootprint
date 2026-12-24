@@ -1,7 +1,7 @@
 import type { Actor } from '../../../cause/index.js';
 import type { AgentCallIdentity } from '../../../log/index.js';
 import type { Approved } from '../../approvedAct.js';
-import { registerAnalysisSlot } from '../../../def/register.js';
+import { registerAnalysisSlot, sameCode } from '../../../def/register.js';
 import type { RegisteredAnalysis } from '../../../def/types.js';
 import { PublicationScope } from '../../publicationScope.js';
 import { decideTaking, refusalFor } from '../../names/decide.js';
@@ -123,9 +123,9 @@ export function agentAct(session: LiveSession, id: string, opts: DeclareAnalysis
     const tooLarge = module.record === undefined ? undefined : declarationSizeRefusal(id, module.record);
     if (tooLarge !== undefined) return Promise.resolve(refuse(module.kind, refusalFor(tooLarge, stated)));
   }
-  /** What the act runs: its own new declaration, or the one in force (a plain run, or the same record brought again). */
+  /** What the act runs: its own new declaration, or the one in force (a plain run, the same record brought again, or a carried step that ran its very code). */
   const inForce = session.analysis(id);
-  const how: Declaring | 'run' = module === undefined || module === inForce ? 'run' : declaringHow(session, id, module, true);
+  const how: Declaring | 'run' = module === undefined || (carried !== undefined && sameCode(carried, inForce!)) ? 'run' : declaringHow(session, id, module, true);
   const barred = carried !== undefined && how === 'new' ? barredToAgents(session, id) : undefined;
   if (barred !== undefined) return Promise.resolve(refuse(carried!.kind, barred));
   const analysis = how === 'new' ? module : inForce;

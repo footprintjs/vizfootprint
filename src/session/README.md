@@ -2422,6 +2422,14 @@ s.gaps().at(-1);
 // { ok: false, rejection: { code: 'needs-column', … } }
 ```
 
+So code that the host registered, or that an act brought, is registered on the
+fresh session BEFORE the replay (`registerAnalysis`). It is a gap as well where
+the log declares a record under the same id later, as that is not what the step
+ran. The gap says "any column it wrote", because the commit does not say whether
+the code wrote one: a summary and a column leave the same commit, and a test may
+have written a column too. A saved history opens whole or not at all, so
+[`restoreOrderedHistory`](orderedHistory/README.md) refuses one with such a gap.
+
 ### The error budget comes with the log
 
 An online error budget is spent test by test and never refunded. That has to
@@ -2978,8 +2986,9 @@ table it read ([`carriedStep`](runtime/analysis/carriedStep.ts)): the record on 
 step's commit or, as a commit cannot carry code, the code the session ran it with.
 Its id may have been declared again since. That declaration stays in force and
 stays its declarer's, so an assistant whose path a person adopted can still
-correct its own analysis. A commit whose record is not the one in force says so,
-and a replay reads it there:
+correct its own analysis. (Where the act that brought it did not land, the first
+landed commit with that very record declares it, a carried one too.) A commit
+whose record is not the one in force says so, and a replay reads it there:
 
 ```ts
 brought.commit.value;
@@ -2989,7 +2998,14 @@ brought.commit.value;
 
 An agent carries a step that ran what is in force now, whoever declared that. A
 step that ran anything else it carries only where an agent declared what is in
-force: over anyone else's declaration the step is refused in words.
+force: over anyone else's declaration the step is refused in words. A record is the
+same where it says the same. Code is the same where it is the very same module (or
+raw def), however often it is registered: two functions cannot be compared, so code
+made anew counts as something else. A page that registers its code each time a
+screen opens makes the module once and keeps it.
+
+Nobody carries a step of code that this session did not declare when it replayed the
+log, not even once the code is registered: its commit does not say what ran.
 
 In a log of the receiving path alone, the step's record may be the only one under
 its id. It is then in force there, as the declaration of whoever carried it.

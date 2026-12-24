@@ -47,10 +47,10 @@ export function takeCarried(cause: Cause): RegisteredAnalysis | undefined {
   return module;
 }
 
-/** Why an agent does not carry a step that ran another analysis than the one in force under `id`: no agent declared that one. */
+/** Why an agent does not carry a step that ran another declaration than the one in force under `id`: no agent declared that one. */
 export function barredToAgents(session: LiveSession, id: string): string | undefined {
   const declarer = session.analysisDeclaredBy(id);
   return isAgentDeclarer(declarer)
     ? undefined
-    : `this step ran another analysis than the one in force under ${escapeQuote(id)}, ${whose(declarer)}: an agent runs an analysis as it is declared now, or not at all — a person may bring the step over, or what it ran may be declared under another id`;
+    : `this step ran another declaration than the one in force under ${escapeQuote(id)}, ${whose(declarer)}: an agent runs an analysis as it is declared now, or not at all — a person may bring the step over, or what it ran may be declared under another id`;
 }
