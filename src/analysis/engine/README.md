@@ -7,11 +7,11 @@ They come in a file of their own. Vite, Rollup and webpack split it off by thems
 ## What an app notices
 
 - **The first calculation takes as long as that download.** So does opening a saved session with a step that made a column or a table. Every later one waits for nothing.
-- **The rows are read after the wait**, so a table refreshed meanwhile is calculated as it is now. A step taken meanwhile is not overrun: the act is refused with "the history moved while this act ran", as after any slow read. Ask again.
+- **The table is looked at after the wait**, its columns and its rows. So a refresh meanwhile counts as if it had come before the act: the values are the new ones, and a formula over a column that it took away is refused. A step taken meanwhile is not overrun: the act is refused with "the history moved while this act ran", as after any slow read. Ask again.
 - **If the download fails, the act throws**, nothing lands, and the next act asks again. With webpack that is enough. A page built with Vite, Rollup or esbuild has to be loaded again, because the browser remembers the failed file (seen in Chromium 149). A saved session opens all the same: every step is there, and a gap says of each missing column or table why it is not.
-- **A wrong definition is still refused at once.** Judging one needs no engine.
+- **A definition that is wrong by itself is still refused at once.** Judging one needs no engine. One that asks for something the table does not have, such as a column, is refused after the wait.
 
-An app that has to calculate without a network takes the engine along from the start: it makes one calculation itself. Each function of `vizfootprint/analysis` that makes one (`correlationAnalysis` and the seven beside it) and `buildBuiltinAnalysis` of `vizfootprint/def` bring the engine in the first download, because the chart of what they make can be asked for before it ever ran:
+An app that has to calculate without a network takes the engine along from the start: it makes one calculation itself. Each function of `vizfootprint/analysis` that makes one (`defineAnalysis`, `correlationAnalysis` and the seven others) and `buildBuiltinAnalysis` of `vizfootprint/def` bring the engine in the first download. The chart of what they make can be asked for before it ever ran, and a page that is built as one file needs no second one:
 
 ```ts
 import { correlationAnalysis } from 'vizfootprint/analysis';
@@ -25,5 +25,5 @@ Named in the definition, `{ builtin: 'correlation', x: 'price', y: 'units' }`, t
 ## For a file of the core
 
 - Take `flowChart` from `./index.js`, and from `footprintjs` only a type. One value imported from there anywhere in the core puts the engine back in the first download. [`firstDownload.test.ts`](firstDownload.test.ts) asks a bundler, and names the file.
-- Take a built-in calculation from its own file, never from `../index.js`. That door takes it from [`../readyMade.ts`](../readyMade.ts), which hands the engine over as it loads. A bundler leaves that file out of a page that uses none of its functions, because `sideEffects` in `package.json` does not name it.
+- Take `defineAnalysis` and a built-in calculation from their own files, never from `../index.js`. That door takes them from [`../readyMade.ts`](../readyMade.ts), which hands the engine over as it loads. A bundler leaves that file out of a page that uses none of its functions, because `sideEffects` in `package.json` does not name it.
 - Ask `engineHere()` before `await loadEngine()`. An act then waits for nothing once the engine is here, and acts land in the order they always did.

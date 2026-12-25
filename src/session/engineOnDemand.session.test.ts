@@ -87,6 +87,23 @@ describe('the first calculation of a page', () => {
     expect(await column(session, 'twice')).toEqual([20, 40]);
   });
 
+  // Nothing may be asked of the table before the wait: a column that was there then need not be there when the rows are read.
+  it.each([
+    ['formula', twice],
+    ['derived column', { builtin: 'derive', name: 'same', table: 'legs', column: { ops: 1, kind: 'row', expr: { col: 'n' } } }],
+    ['summary', { builtin: 'aggregate', name: 'sums', table: 'legs', ops: 1, groupBy: ['id'], measures: [{ as: 'total', expr: { op: 'sum', args: [{ col: 'n' }] } }] }],
+  ] as const)('refuses a %s over a column that a refresh took away during the wait, in the words it has when the refresh comes first', async (_kind, def) => {
+    const gate = held();
+    const { session, refresh } = await newPage(gate.until);
+    const during = session.declareAnalysis('T', { def, cause });
+    await refresh([{ id: 'a' }, { id: 'b' }]);
+    gate.open();
+    const refused = (await during).gap;
+    expect(refused).toMatchObject({ detail: expect.stringContaining('"n"') });
+    expect((await session.declareAnalysis('T', { def, cause })).gap).toMatchObject({ code: refused!.code, detail: refused!.detail });
+    expect(session.log.records).toEqual([]);
+  });
+
   it('does not land over a step taken during the wait, and works when it is asked again', async () => {
     const gate = held();
     const { session } = await newPage(gate.until);
@@ -130,6 +147,20 @@ describe('opening a saved session', () => {
     expect(await opening).toMatchObject({ ok: true, reran: 2, filed: 0 });
     expect(await column(session, 'twice')).toEqual([20, 40]);
     expect(session.why({ kind: 'column', column: 'own' })).toMatchObject(OWN_RECORD);
+  });
+
+  it('stands at the last step of the log while it waits', async () => {
+    const saved = (await newPage(async () => {})).session;
+    await saved.declareAnalysis('T', { def: twice, cause });
+    await saved.dispatch({ verb: 'filter', viewId: 'sheet', field: 'n', range: [0, 1], cause });
+    const gate = held();
+    const { session, loadEngine } = await newPage(gate.until);
+    const opening = session.replay(JSON.stringify(saved.log.records));
+    await vi.waitFor(() => expect(loadEngine).toHaveBeenCalled());
+    expect(session.cursor()).toBe(saved.cursor());
+    gate.open();
+    await opening;
+    expect(session.cursor()).toBe(saved.cursor());
   });
 
   it('needs no engine where nothing was calculated', async () => {

@@ -12,13 +12,14 @@
  * their rows — `NO_RELATED_ROWS` when it named none. See ./README.md.
  */
 
-export { defineAnalysis, validateAnalysisDef, AnalysisDefError } from './defineAnalysis.js';
+export { validateAnalysisDef, AnalysisDefError } from './defineAnalysis.js';
 export { readRecordedScalar } from './scalarProvenance/index.js';
-// The ready-made ones bring the engine along (./readyMade.ts). The core takes them from their own files.
+// Each function that makes a calculation brings the engine along (./readyMade.ts). The core takes them from their own files.
 export {
   bringOverAnalysis,
   clusteringAnalysis,
   correlationAnalysis,
+  defineAnalysis,
   formulaAnalysis,
   groupByAnalysis,
   layoutAnalysis,
