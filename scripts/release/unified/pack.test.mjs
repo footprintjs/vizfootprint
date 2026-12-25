@@ -46,10 +46,9 @@ describe('the packed files', () => {
     expect(list(root)).toEqual(Object.keys(checkout).sort());
   });
 
-  it('link a guide to the release for a file that stays out', () => {
+  it('keep a link to a declaration that stays out as written, for the link check to report', () => {
     packWorkspace(npm(), root, manifest, root);
-    expect(packed['README.md']).toBe('See [the entry](dist/index.d.ts) and '
-      + '[the inside](https://github.com/footprintjs/vizfootprint/blob/v1.2.3/dist/lonely.d.ts).\n');
+    expect(packed['README.md']).toBe(checkout['README.md']);
   });
 
   it.each(['dist/inner.d.ts', 'dist/lonely.js', 'README.md'])('may not lose anything else: %s', lose => {
