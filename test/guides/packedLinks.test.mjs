@@ -19,7 +19,7 @@ function packed(manifest, onTestFinished) {
     cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], maxBuffer: 64 * 1024 * 1024,
     env: { ...process.env, npm_config_update_notifier: 'false' }, shell: process.platform === 'win32',
   });
-  const [report] = packWorkspace(npm, ROOT, manifest, cache);
+  const { reports: [report] } = packWorkspace(npm, ROOT, manifest, cache);
   verifyPackedFiles(manifest, report);
   execFileSync('tar', ['-xzf', report.filename], { cwd: cache });
   const read = file => readFileSync(join(cache, 'package', file), 'utf8');
