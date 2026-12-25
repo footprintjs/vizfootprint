@@ -37,7 +37,7 @@ function main(argv) {
   rmSync(RELEASE_DIR, { recursive: true, force: true });
   mkdirSync(RELEASE_DIR);
   const manifest = release.packages[0].manifest;
-  const reports = packWorkspace(npm, ROOT, manifest, RELEASE_DIR);
+  const { reports, unreached } = packWorkspace(npm, ROOT, manifest, RELEASE_DIR);
   if (reports.length !== 1) throw new Error('Expected exactly one VizFootprint archive');
   const [report] = reports;
   const filename = 'vizfootprint-' + version + '.tgz';
@@ -56,7 +56,8 @@ function main(argv) {
       run: process.env.GITHUB_RUN_ID, attempt: process.env.GITHUB_RUN_ATTEMPT, node: process.version,
     });
   }
-  console.log(`packed ${version} into release/:\n${archives.map((a) => `  ${a.filename} (${a.bytes.length} bytes)`).join('\n')}\n  ${Object.values(CHECKSUM_FILES).join('\n  ')}`);
+  console.log(`packed ${version} into release/:\n${archives.map((a) => `  ${a.filename} (${a.bytes.length} bytes)`).join('\n')}\n  ${Object.values(CHECKSUM_FILES).join('\n  ')}
+left out ${unreached} type declarations that no public entry reaches`);
 }
 
 main(process.argv.slice(2));

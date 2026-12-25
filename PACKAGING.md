@@ -313,7 +313,8 @@ Open the matching `v<version>` tag in a separate checkout and run
 its matching source and maps. For a Node script, use `node --enable-source-maps`.
 The release packer removes implementation comments and extra whitespace in
 the core JavaScript, so maps from a local build apply only to its own output.
-The release keeps declaration documentation for editor help.
+The release keeps declaration documentation for editor help. It leaves out the
+declarations of internal modules that no public entry reaches.
 
 ### Two resolutions, one list
 
