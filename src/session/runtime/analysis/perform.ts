@@ -26,7 +26,6 @@ import { placementFor } from './placement.js';
 import { dataStampFor } from '../read/versions.js';
 import { nextId } from '../changes/id.js';
 import { effectiveColumnsOf, relatedColumnsOf } from '../read/columns.js';
-import { relatedSelectionCommitIds } from '../read/selections.js';
 import { heldRows } from './heldRows.js';
 import { resolveAnalysisInput, resolveRelatedRows } from './rows.js';
 import { analysisOver, gapCodeFor } from './context.js';
@@ -145,6 +144,8 @@ export async function performGated(session: LiveSession,
   // as a typed gap and short-circuits — never silently masked as empty (R14).
   let input: readonly Row[];
   let related: RelatedRows = NO_RELATED_ROWS;
+  /** The commits of the picks those rows were read under. Nobody can say which picks shaped rows that the call brought. */
+  let picks: readonly string[];
   if (given !== undefined) {
     if (analysis.def.requiresCompleteInput) return refused(session.gapLedger.file('guard-failed', 'declareAnalysis', 'This analysis requires the complete native selection; explicit input cannot vouch for it', id));
     input = given;
@@ -155,12 +156,11 @@ export async function performGated(session: LiveSession,
     // it a success. Half an input is not an input (R14).
     const beside = await resolveRelatedRows(session, reads);
     if ('rejected' in beside) return couldNotRead(beside, 'needs-backend-data');
-    related = beside.related;
+    ({ related, picks } = beside);
   } else {
     const resolved = await resolveAnalysisInput(session, analysis.def.produces === 'columns', table, reads, analysis.def.requiresCompleteInput);
     if ('rejected' in resolved) return couldNotRead(resolved, gapCodeFor(session, id, 'source', analysis));
-    input = resolved.rows;
-    related = resolved.related;
+    ({ rows: input, related, picks } = resolved);
   }
   // what the rows bound, before the analysis runs (an agent's keyed column: one value per row at most)
   const rowsRefusal = gate.rowsRead?.(input);
@@ -347,25 +347,14 @@ export async function performGated(session: LiveSession,
   }
 
   // ── L6 provenance capture (collect during the run, never post-process) ──────
-  // A full-table columns transform has NO selection dependency (its input is
-  // the whole table, not the selection) — record an EMPTY input-selection set
-  // so `why()` honestly excludes an active-but-unused filter (minimality). Any
-  // other channel ran over the selection, so the active filter commits ARE the
-  // causal input.
-  //
-  // A RELATED table is the exception, and it is not an exception to the rule
-  // but the rule applied honestly: the own table was read whole, but a table
-  // read BESIDE it was read under its own clauses, so the brush that shaped
-  // it really is a causal input — and `why()` must say so or it lies.
-  const relatedCommitIds = relatedSelectionCommitIds(session, related);
-  const inputSelectionCommitIds =
-    analysis.def.produces === 'columns' && opts.input === undefined
-      ? relatedCommitIds
-      : [...new Set([...session.activeFilterCommits.values(), ...relatedCommitIds])];
+  // `why()` names the picks that the reads above were made under, and no other
+  // pick in force (`./rows.ts`). A columns transform reads its own table whole,
+  // so a pick there is not among them; a table read BESIDE it was read under
+  // its own clauses, so the brush that shaped it is a causal input.
   const baseProv: WhyProvenance = {
     analysisId: id,
     declaringCommitId: record.id,
-    inputSelectionCommitIds,
+    inputSelectionCommitIds: picks,
     ...(run.snapshot ? { snapshot: run.snapshot } : {}),
     ...(opts.correlationId !== undefined ? { correlationId: opts.correlationId } : {}),
     ...(fdrStep ? { fdrStep } : {}),

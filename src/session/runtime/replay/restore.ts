@@ -18,7 +18,6 @@ import { replayRefusal, actToReperform, type ToPerform } from './intent.js';
 import { CutTables } from './cutTables.js';
 import { carryErrorBudget } from './errorBudget.js';
 import { placementFor } from '../analysis/placement.js';
-import { relatedSelectionCommitIds } from '../read/selections.js';
 import { foldEveryLanding } from '../relations/fold.js';
 import { engineHere, loadEngine } from '../../../analysis/engine/index.js';
 import { resolveAnalysisInput } from '../analysis/rows.js';
@@ -279,14 +278,12 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
         continue;
       }
       // `why({kind:'column'})` answers about the act, and the act is the
-      // replayed commit — so the provenance is rebuilt beside the values.
-      // A columns transform reads the whole table, never the selection, so its
-      // input-selection set holds only what shaped a RELATED table — empty for
-      // the one-table acts, exactly as `declareAnalysis` records it.
+      // replayed commit — so the provenance is rebuilt beside the values, with
+      // the picks these reads were made under, as `declareAnalysis` records it.
       const prov: WhyProvenance = {
         analysisId,
         declaringCommitId: rec.id,
-        inputSelectionCommitIds: relatedSelectionCommitIds(session, input.related),
+        inputSelectionCommitIds: input.picks,
         ...(run.snapshot ? { snapshot: run.snapshot } : {}),
         ...(rec.correlationId !== undefined ? { correlationId: rec.correlationId } : {}),
         // the ledger row this test was carried into, so `why().fdr` answers on a replay as it does on a walk
