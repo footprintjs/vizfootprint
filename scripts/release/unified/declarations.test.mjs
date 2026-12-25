@@ -8,8 +8,9 @@ const folder = mkdtempSync(join(tmpdir(), 'viz-declarations-'));
 afterEach(() => rmSync(folder, { recursive: true, force: true }));
 
 /** Write a made-up package and ask which of its declarations stay out. */
-function unreached(files, manifest = { exports: './index.js' }) {
-  const all = { 'package.json': JSON.stringify({ name: 'made-up', type: 'module', ...manifest }), ...files };
+function unreached(files, entries = { exports: './index.js' }) {
+  const manifest = { name: 'made-up', type: 'module', ...entries };
+  const all = { 'package.json': JSON.stringify(manifest), ...files };
   for (const [path, text] of Object.entries(all)) {
     mkdirSync(dirname(join(folder, path)), { recursive: true });
     writeFileSync(join(folder, path), text);
@@ -43,9 +44,18 @@ describe('a declaration stays when an entry names it', () => {
     expect(unreached({ ...files, ...lonely })).toEqual(['lonely.d.ts', 'pair.d.ts']);
   });
 
+  it("through the package's own name and a # name", () => {
+    const files = { 'index.d.ts': "export * from 'made-up/a'; export * from '#b';", 'a.d.ts': 'export {};', 'b.d.ts': 'export {};' };
+    expect(unreached({ ...files, ...lonely }, { exports: { '.': './index.js', './a': './a.js' }, imports: { '#b': './b.js' } }))
+      .toEqual(['lonely.d.ts', 'pair.d.ts']);
+  });
+
   it('through a require in a CommonJS declaration', () => {
-    const files = { 'index.d.cts': "import a = require('./a.cjs'); export = a;", 'a.d.cts': 'declare const a: 1; export = a;', 'b.d.cts': 'export {};' };
-    expect(unreached(files, { exports: { require: './index.cjs' } })).toEqual(['b.d.cts']);
+    const files = {
+      'index.d.cts': "import a = require('./a.cjs'); import c = require('made-up/c'); export = a;",
+      'a.d.cts': 'declare const a: 1; export = a;', 'b.d.cts': 'export {};', 'c.d.cts': 'export {};',
+    };
+    expect(unreached(files, { exports: { '.': { require: './index.cjs' }, './c': { require: './c.cjs' } } })).toEqual(['b.d.cts']);
   });
 });
 
@@ -69,6 +79,22 @@ it('starts at every file an entry with a star can stand for', () => {
   const names = ['charts/bar.d.ts', 'charts/map/world.d.ts', 'charts/notes.d.cts', 'charts-old.d.ts', 'inner.d.ts'];
   const files = Object.fromEntries(names.map(name => [name, 'export {};']));
   expect(unreached(files, { exports: { './charts/*': './charts/*.js' } })).toEqual(['charts/notes.d.cts', 'charts-old.d.ts', 'inner.d.ts']);
+  expect(unreached({ 'charts/bar/in/bar.d.ts': 'export {};', 'inner.d.ts': 'export {};' }, { exports: { './*': './charts/*/in/*.js' } }))
+    .toEqual(['inner.d.ts']);
+});
+
+describe('it stops where a name leads to no declaration', () => {
+  const index = "export * from './in/a.js';";
+  it.each([
+    ['an entry', 'gone.d.ts', { 'index.d.ts': 'export {};' }, { exports: { '.': './index.js', './gone': { types: './gone.d.ts' } } }],
+    ['an entry with a star', 'charts/*.d.ts', { 'index.d.ts': 'export {};' }, { exports: { '.': './index.js', './*': './charts/*.d.ts' } }],
+    ['a file that is not there', 'in/a.d.ts: ../gone.js', { 'index.d.ts': index, 'in/a.d.ts': "export * from '../gone.js';" }],
+    ['a file with JavaScript only', 'index.d.ts: ./in/a.js', { 'index.d.ts': index, 'in/a.js': '' }],
+    ["the package's own name", 'index.d.ts: made-up/gone', { 'index.d.ts': "export * from 'made-up/gone';" }],
+    ['a # name', 'index.d.ts: #gone', { 'index.d.ts': "export * from '#gone';" }],
+  ])('%s', (_, name, files, manifest) => {
+    expect(() => unreached(files, manifest)).toThrow(`names declarations it does not hold: ${name}`);
+  });
 });
 
 it('speaks of declarations only', () => {

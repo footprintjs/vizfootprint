@@ -28,9 +28,11 @@ the checkout runs before release staging. The [packer](unified/pack.mjs)
 removes private workspace scripts and source map references, compacts each
 core module separately, and keeps the original declaration documentation.
 It leaves out the [type declarations no public entry reaches](unified/declarations.mjs)
-and prints how many. Every other file from npm's dry run stays. Users can still open selected
-guides offline. Links to other guides and implementation files open the same
-release tag, including any section or line anchors. The installed changelog
+and prints how many. It stops when the package names a declaration of its own
+that is not there, as after a half-done build. Every other file from npm's dry
+run stays. Users can still open selected guides offline. Links to other guides
+and implementation files open the same release tag, including any section or
+line anchors. The installed changelog
 keeps the unreleased notes, the current major and the two before it. Its last
 line links to the whole changelog at the release tag. A `##` heading other than
 `## Unreleased` or `## 11.1.0 — 2026-12-21` makes the packer keep the whole file.

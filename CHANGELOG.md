@@ -3,7 +3,7 @@
 ## Unreleased
 
 - Keep 11.x as the stable launch line. Existing import paths and prepared chart inputs remain supported. Only additions explicitly marked experimental may change outside the stable contract. See the [compatibility policy](CONTRIBUTING.md#compatibility).
-- A smaller package. It no longer carries 670 type declarations of internal modules that no public entry reaches, and the archive is 2.7 MB instead of 3.0 MB. Every public import has the same names and types as before.
+- A smaller package. It no longer carries 670 type declarations of internal modules that no public entry reaches, and the archive is 2.7 MB instead of 3.0 MB. Every public import has the same names and types as before. A type taken straight from a `dist/` path, which only the old `moduleResolution: node` allowed, is gone: import it from a public entry.
 
 ## 11.6.0 — 2026-12-24
 
