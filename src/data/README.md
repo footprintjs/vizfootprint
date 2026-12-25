@@ -196,7 +196,7 @@ const answer = await provider.replaceRows!('cases', newRows, { key: 'id' });
 
 ## What the two engines cost — measured, not guessed
 
-`bench/step0-wasm` puts both engines on one clock, in one process, on the same rows. **node v22.16.0 · darwin arm64 · 2026-09-10** — median of 3–7 repetitions, 2 warm-ups discarded (0–1 for the load arms, which open a fresh database each time), `--expose-gc` between samples ([`wasm-table.md`](https://github.com/footprintjs/vizfootprint/blob/v11.6.0/bench/step0-wasm/wasm-table.md) carries each arm's spread, its own warm-up count, and the controls):
+`bench/step0-wasm` puts both engines on one clock, in one process, on the same rows. **node v22.16.0 · darwin arm64 · 2026-09-10** — median of 3–7 repetitions, 2 warm-ups discarded (0–1 for the load arms, which open a fresh database each time), `--expose-gc` between samples ([`wasm-table.md`](https://github.com/footprintjs/vizfootprint/blob/v11.7.0/bench/step0-wasm/wasm-table.md) carries each arm's spread, its own warm-up count, and the controls):
 
 | arm — memory / DuckDB-WASM | 90,300 rows | 300,000 rows | 1,000,000 rows |
 |---|---:|---:|---:|

@@ -70,4 +70,4 @@ Edges drawn, `edgesWithoutPlace` and `edgesWithoutRoom` add up to the edges of t
 
 `edgeCount`, `edgesIn` and `edgesOut` on a node count the edges of the network, drawn or not. An edge to itself is one edge, one in and one out. Without a direction there is no `edgesIn` and no `edgesOut`.
 
-[What a picture costs](https://github.com/footprintjs/vizfootprint/blob/v11.6.0/bench/network-picture/README.md) · Run `npx vitest run src/network/picture`.
+[What a picture costs](https://github.com/footprintjs/vizfootprint/blob/v11.7.0/bench/network-picture/README.md) · Run `npx vitest run src/network/picture`.

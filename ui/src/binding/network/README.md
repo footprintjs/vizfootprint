@@ -346,4 +346,4 @@ To show an assistant's step there, hand the ports to the arrow's lookup ([from a
 | [chosen.ts](chosen.ts) | which marks are selected, for the drawing and for the words |
 | [frame.ts](frame.ts) | what one completed draw is |
 
-[The same network in React, D3 and on a canvas](https://github.com/footprintjs/vizfootprint/blob/v11.6.0/demo/network/README.md) · Run `npx vitest run ui/src/binding/network`.
+[The same network in React, D3 and on a canvas](https://github.com/footprintjs/vizfootprint/blob/v11.7.0/demo/network/README.md) · Run `npx vitest run ui/src/binding/network`.

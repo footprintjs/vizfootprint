@@ -3,7 +3,7 @@
 Add independent dashboards, slides and reports to a React 18 or 19 app. Import the Studio entry you need.
 
 ```sh
-npm install https://github.com/footprintjs/vizfootprint/releases/download/v11.6.0/vizfootprint-11.6.0.tgz
+npm install https://github.com/footprintjs/vizfootprint/releases/download/v11.7.0/vizfootprint-11.7.0.tgz
 ```
 
 ```tsx
@@ -18,7 +18,7 @@ export function ChooseLayout() {
 }
 ```
 
-[Use the release archive](https://github.com/footprintjs/vizfootprint/blob/v11.6.0/README.md#install-from-github) · [Choose an entry and its peers](#the-doors)
+[Use the release archive](https://github.com/footprintjs/vizfootprint/blob/v11.7.0/README.md#install-from-github) · [Choose an entry and its peers](#the-doors)
 
 [Open several independent dashboard sheets](src/workspace/README.md) with `vizfootprint/studio/workspace`. Load this entry only for tabs, split views, slides that cite several sheets or an assistant bound to the active sheet.
 
