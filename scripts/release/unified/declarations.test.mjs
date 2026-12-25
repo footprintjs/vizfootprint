@@ -65,6 +65,12 @@ it('starts at every file the manifest names, under any condition', () => {
     .toEqual(['lonely.d.ts', 'lonely.d.mts', 'lonely.d.cts']);
 });
 
+it('starts at every file an entry with a star can stand for', () => {
+  const names = ['charts/bar.d.ts', 'charts/map/world.d.ts', 'charts/notes.d.cts', 'charts-old.d.ts', 'inner.d.ts'];
+  const files = Object.fromEntries(names.map(name => [name, 'export {};']));
+  expect(unreached(files, { exports: { './charts/*': './charts/*.js' } })).toEqual(['charts/notes.d.cts', 'charts-old.d.ts', 'inner.d.ts']);
+});
+
 it('speaks of declarations only', () => {
   const index = "import data from './data.json' with { type: 'json' }; import 'not-installed'; export declare const x: typeof data;";
   expect(unreached({ 'index.d.ts': index, 'data.json': '{}', 'index.js': '', 'lonely.js': '', 'lonely.css': '', 'lonely.md': '', 'lonely.d.css.ts': '' }))
