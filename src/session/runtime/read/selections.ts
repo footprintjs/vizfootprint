@@ -1,4 +1,3 @@
-import type { RelatedRows } from '../../../analysis/index.js';
 import type { PredicateClause, Row } from '../../../data/index.js';
 import { clausesReaching, unjudgeableColumn } from '../../clausesReaching.js';
 import type { ReachingClause } from '../../types.js';
@@ -9,15 +8,32 @@ import { sessionPlace, tableFor } from './views.js';
 import { labelledFrom, travelledSets } from '../relations/resolve.js';
 import { currentGraph } from './graph.js';
 
+/** The picks that apply to one table: the clauses a read there asks its engine, and the commits that landed those clauses. */
+export interface PicksOn {
+  readonly clauses: PredicateClause[];
+  readonly commits: readonly string[];
+}
+
 /**
- * The live clauses a count or a window over `table` may apply. WHY: a view
- * declares no table, so its clause was always applied to whichever table was
- * asked (the single-default-table limit, kept byte-for-byte); a layer's
- * clause names ITS table's columns — applied to another it would be an
- * unknown column, not a filter.
+ * The live clauses a count or a window over `table` may apply, with the commit
+ * of each. WHY: a view declares no table, so its clause was always applied to
+ * whichever table was asked (the single-default-table limit, kept
+ * byte-for-byte); a layer's clause names ITS table's columns — applied to
+ * another it would be an unknown column, not a filter.
+ *
+ * The two come from one place because `why` names the picks an answer was
+ * computed under. A pick that this rule leaves out shaped nothing here, and
+ * naming it would credit a brush the rows never saw.
  */
+export async function picksOn(session: LiveSession, table: string): Promise<PicksOn> {
+  const reaching = [...session.activeFilters].filter(([from]) => clauseReaches(session, from, table)).map(([from, clause]) => ({ clause, commit: session.activeFilterCommits.get(from)! })); // the two live maps are written together
+  const clauses = await judgeableOn(session, table, reaching.map(({ clause }) => clause));
+  return { clauses, commits: reaching.filter(({ clause }) => clauses.includes(clause)).map(({ commit }) => commit) };
+}
+
+/** The clauses of {@link picksOn}, for a read that answers no `why`. */
 export async function clausesOn(session: LiveSession, table: string): Promise<PredicateClause[]> {
-  return judgeableOn(session, table, [...session.activeFilters].filter(([from]) => clauseReaches(session, from, table)).map(([, clause]) => clause));
+  return (await picksOn(session, table)).clauses;
 }
 
 /**
@@ -41,24 +57,6 @@ export async function judgeableOn(session: LiveSession, table: string, reaching:
 /** THE per-table rule itself, named once: a view's clause reaches every table; a LAYER's reaches only its own. */
 export function clauseReaches(session: LiveSession, viewId: string, table: string): boolean {
   return sessionPlace(session, viewId)?.layer === undefined || tableFor(session, viewId) === table;
-}
-
-/**
- * The commits that landed the clauses `clausesOn` gives that table — the same
- * rule, answering in commit ids instead of clauses.
- *
- * WHY: a related table is read under ITS OWN clauses, so the provenance of an
- * act that read it must name those commits and no others. Asking
- * `activeFilterCommits` for everything would credit a brush on a third table
- * the analysis never saw.
- */
-export function filterCommitsOn(session: LiveSession, table: string): string[] {
-  return [...session.activeFilterCommits].filter(([from]) => clauseReaches(session, from, table)).map(([, commit]) => commit);
-}
-
-/** The selection commits that shaped the RELATED tables an act read — deduped, in table order. Both doors (`declareAnalysis`, `replay`) ask it. */
-export function relatedSelectionCommitIds(session: LiveSession, related: RelatedRows): string[] {
-  return [...new Set(Object.keys(related).flatMap((table) => filterCommitsOn(session, table)))];
 }
 
 /**
