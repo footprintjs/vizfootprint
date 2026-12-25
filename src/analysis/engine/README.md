@@ -2,13 +2,14 @@
 
 A calculation runs as a footprintjs flowchart, and `why` reads the record of that run with foottrace. A page that only draws, filters and links charts needs neither. So `buildDashboard` starts without them, and the first calculation of the page loads them, once.
 
-They come in a file of their own. Vite, Rollup and webpack split it off by themselves; esbuild does it with `splitting: true`, and puts them in the one file without it. In Node nothing changes: opening `vizfootprint` opens them too, so no act waits.
+They come in a file of their own. Vite, Rollup and webpack split it off by themselves; esbuild does it with `splitting: true`, and puts them in the one file without it. In Node no act waits: opening `vizfootprint` opens them too.
 
 ## What an app notices
 
 - **The first calculation takes as long as that download.** So does opening a saved session with a step that made a column or a table. Every later one waits for nothing.
 - **The table is looked at after the wait**, its columns and its rows. So a refresh meanwhile counts as if it had come before the act: the values are the new ones, and a formula over a column that it took away is refused. A step taken meanwhile is not overrun: the act is refused with "the history moved while this act ran", as after any slow read. Ask again.
-- **The act goes by its call.** An app may use the same options, cause or rows for its next call during the wait. The act keeps the table, the rows, the cause and the actor it was handed.
+- **The act goes by its call.** An app may use the same options or cause for its next call during the wait. The act keeps the table, the cause and the actor it was handed.
+- **Leave the rows that you hand in as `input` alone until the act has landed.** A calculation of the library (`{ builtin: … }`) waits with a copy of them, so a cell you change meanwhile does not count. A change inside a cell does, because the copy is one level deep. So does a change in a list or a row of a class of your own, or in a row with a computed or hidden cell: those are not copied. An analysis written in code gets your very list and rows, because it may know them as objects.
 - **If the download fails, the act throws**, nothing lands, and the next act asks again. With webpack that is enough. A page built with Vite, Rollup or esbuild has to be loaded again, because the browser remembers the failed file (seen in Chromium 149). A saved session opens all the same: every step is there, and a gap says of each missing column or table why it is not.
 - **A definition that is wrong by itself is still refused at once.** Judging one needs no engine. One that asks for something the table does not have, such as a column, is refused after the wait.
 
