@@ -8,6 +8,7 @@
 import { FlowChartExecutor, flowChart } from 'footprintjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AnalysisModule, ColumnsOutput } from '../analysis/index.js';
+import type { Cause } from '../cause/index.js';
 import type { Row } from '../data/index.js';
 import type { Dashboard, DashboardDef } from '../def/index.js';
 import type { SourceAdapter } from '../source/index.js';
@@ -115,6 +116,21 @@ describe('the first calculation of a page', () => {
     expect((await session.declareAnalysis('T', { def: twice, cause })).materialized).toEqual(['twice']);
   });
 
+  it('goes by what its call said, however the app uses its own objects during the wait', async () => {
+    const gate = held();
+    const { session } = await newPage(gate.until);
+    const call = { def: twice, table: 'legs', input: [{ id: 'a', n: 3 }, { id: 'b', n: 4 }], cause: { requestedBy: 'agent', computedBy: 'agent', intent: 'first' } as Cause, correlationId: 'one' };
+    const act = session.declareAnalysis('T', call);
+    // The app makes its next call from the same objects.
+    call.input[0]!.n = 50;
+    call.input.pop();
+    Object.assign(call.cause, { requestedBy: 'user', intent: 'second' });
+    Object.assign(call, { table: 'elsewhere', correlationId: 'two', def: undefined });
+    gate.open();
+    expect((await act).commit).toMatchObject({ value: { table: 'legs' }, cause: { requestedBy: 'agent', intent: 'first' }, correlationId: 'one' });
+    expect(await column(session, 'twice')).toEqual([6, 8]);
+  });
+
   it('is the only one that waits', async () => {
     const { session, loadEngine } = await newPage(async () => {});
     await session.declareAnalysis('T', { def: twice, cause });
@@ -161,6 +177,23 @@ describe('opening a saved session', () => {
     gate.open();
     await opening;
     expect(session.cursor()).toBe(saved.cursor());
+  });
+
+  it('opens a saved history under the identity its call named, however the app uses that object during the wait', async () => {
+    const identity = () => ({ stream: 'legs', generation: 'one', dataRevision: 'v1' });
+    const saved = (await newPage(async () => {})).session;
+    const kept = (await import('./index.js')).openOrderedHistory(saved, identity());
+    await saved.declareAnalysis('T', { def: twice, cause });
+    const { body, sha256 } = await kept.checkpoint();
+
+    const gate = held();
+    const { dashboard, loadEngine } = await newPage(gate.until);
+    const own = identity();
+    const opening = (await import('./index.js')).restoreOrderedHistory(() => dashboard.createSession(), own, body, sha256);
+    await vi.waitFor(() => expect(loadEngine).toHaveBeenCalled());
+    own.generation = 'two';
+    gate.open();
+    expect((await opening).identity).toEqual(identity());
   });
 
   it('needs no engine where nothing was calculated', async () => {

@@ -4,6 +4,7 @@ import type { RegisteredAnalysis } from '../../../def/types.js';
 import type { AnalysisCommit, DeclareAnalysisOptions } from '../../types.js';
 import type { LiveSession } from '../state.js';
 import { withPublication } from '../changes/publication.js';
+import { asCalled } from './asCalled.js';
 import { isAgentAct, otherAct, agentAct } from './authority.js';
 
 export async function declareAnalysis(session: LiveSession, id: string, opts: DeclareAnalysisOptions = {}): Promise<AnalysisCommit> {
@@ -17,7 +18,8 @@ export async function declareAnalysis(session: LiveSession, id: string, opts: De
  * (`../../names/hostDoor.ts` — never a caller's option), and the module of the
  * step the act carries to this path (`./carriedStep.ts`).
  */
-export function declareWith(session: LiveSession, id: string, opts: DeclareAnalysisOptions, built: RegisteredAnalysis | undefined, rowsFixedByHostDoor: boolean, approved?: Approved, carried?: RegisteredAnalysis): Promise<AnalysisCommit> {
+export function declareWith(session: LiveSession, id: string, given: DeclareAnalysisOptions, built: RegisteredAnalysis | undefined, rowsFixedByHostDoor: boolean, approved?: Approved, carried?: RegisteredAnalysis): Promise<AnalysisCommit> {
+  const opts = asCalled(given); // the caller goes on using its own objects: nothing below looks at them again
   return withPublication(session, 'declareAnalysis', async (publication): Promise<AnalysisCommit> => {
     const identity = parseAgentCall(opts.agentCall, { optional: true });
     if (!identity.ok) {
