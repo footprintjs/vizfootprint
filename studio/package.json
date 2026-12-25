@@ -1,6 +1,6 @@
 {
   "name": "vizfootprint-studio",
-  "version": "11.6.0",
+  "version": "11.7.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/footprintjs/vizfootprint.git",
@@ -75,7 +75,7 @@
     "react": ">=18",
     "react-dom": ">=18",
     "storydeck": "^0.14.1 || ^0.43.0 || ^0.44.0 || ^0.45.0",
-    "vizfootprint": "^11.6.0"
+    "vizfootprint": "^11.7.0"
   },
   "peerDependenciesMeta": {
     "storydeck": {

@@ -11,7 +11,7 @@ Charts describe what they draw. Agents can point to a mark, filter a view and sa
   <a href="skills/vizfootprint/references/tools.md">Agent tools</a> ·
   <a href="https://footprintjs.github.io/vizfootprint/">Website</a> ·
   <a href="https://footprintjs.github.io/vizfootprint-demos/">Live demos</a> ·
-  <a href="https://github.com/footprintjs/vizfootprint/blob/v11.6.0/PERFORMANCE.md">Performance</a> ·
+  <a href="https://github.com/footprintjs/vizfootprint/blob/v11.7.0/PERFORMANCE.md">Performance</a> ·
   <a href="examples/README.md">Examples</a> ·
   <a href="skills/vizfootprint/SKILL.md">Coding agent guide</a> ·
   <a href="#contributing-and-license">Contribute</a>
@@ -24,7 +24,7 @@ Charts describe what they draw. Agents can point to a mark, filter a view and sa
   <a href="#install-from-github"><img alt="Install from GitHub" src="https://img.shields.io/badge/install-GitHub-6747cb"></a>
   <a href="https://github.com/footprintjs/vizfootprint/releases/latest"><img alt="Latest GitHub release" src="https://img.shields.io/github/v/release/footprintjs/vizfootprint?label=release&amp;color=6747cb"></a>
   <a href="#quality-checks"><img alt="Coverage gate 100%" src="https://img.shields.io/badge/coverage_gate-100%25-6747cb"></a>
-  <a href="https://github.com/footprintjs/vizfootprint/blob/v11.6.0/bench/accessibility/README.md"><img alt="Accessibility checks in Chromium, 15 examples" src="https://img.shields.io/badge/accessibility-15_Chromium_examples-6747cb"></a>
+  <a href="https://github.com/footprintjs/vizfootprint/blob/v11.7.0/bench/accessibility/README.md"><img alt="Accessibility checks in Chromium, 15 examples" src="https://img.shields.io/badge/accessibility-15_Chromium_examples-6747cb"></a>
   <a href="#status-and-install"><img alt="Node.js 22 and 24" src="https://img.shields.io/badge/Node.js-22_%7C_24-6747cb"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-9b6000"></a>
 </p>
@@ -34,7 +34,7 @@ Charts describe what they draw. Agents can point to a mark, filter a view and sa
 In a React 18 or 19 app with React DOM, use Node.js 22 or 24 to install the [GitHub release](#install-from-github).
 
 ```sh
-npm install https://github.com/footprintjs/vizfootprint/releases/download/v11.6.0/vizfootprint-11.6.0.tgz
+npm install https://github.com/footprintjs/vizfootprint/releases/download/v11.7.0/vizfootprint-11.7.0.tgz
 ```
 
 In a React app, render `<FirstChart />`. You should see Tea at four and Coffee at seven. The stylesheet applies inside `VizTheme`.
@@ -61,7 +61,7 @@ export function FirstChart() {
 
 ![The agent points to North at eight minutes. You click North. Your next question includes the changed Wait chart. A saved finding reopens that step.](skills/vizfootprint/turns.svg)
 
-<p align="center"><a href="https://github.com/footprintjs/vizfootprint/blob/v11.6.0/examples/host-walkthrough/README.md">Run the headless check from source</a> · Scripted conversation with synthetic data</p>
+<p align="center"><a href="https://github.com/footprintjs/vizfootprint/blob/v11.7.0/examples/host-walkthrough/README.md">Run the headless check from source</a> · Scripted conversation with synthetic data</p>
 
 | | What happens on the dashboard |
 | --- | --- |
@@ -97,7 +97,7 @@ As each question finishes, [add its authorized results](src/conversation/README.
 
 [Install the release archive](#install-from-github), then run `node node_modules/vizfootprint/examples/conversation.mjs` for the JavaScript example.
 
-[Try two linked charts](https://footprintjs.github.io/vizfootprint/start/) · [Load a single chart](https://github.com/footprintjs/vizfootprint/blob/v11.6.0/ui/src/entries/README.md) · [See how chart context changes](skills/vizfootprint/references/comparison.md)
+[Try two linked charts](https://footprintjs.github.io/vizfootprint/start/) · [Load a single chart](https://github.com/footprintjs/vizfootprint/blob/v11.7.0/ui/src/entries/README.md) · [See how chart context changes](skills/vizfootprint/references/comparison.md)
 
 ### Plot source rows
 
@@ -164,7 +164,7 @@ shasum -a 256 -c SHA256SUMS &&
 
 The repository’s development lock uses `footprintjs@14.11.0`, `foottrace@3.3.1`, `react@18.3.1` and `react-dom@18.3.1`. These versions can also run the example.
 
-[Install options](#status-and-install) · [Upgrade guide](#release-notes-and-upgrades) · [Build a chart](src/library.md) · [Connect an existing renderer](https://github.com/footprintjs/vizfootprint/blob/v11.6.0/examples/renderer-bridge/README.md) · [Wire a tool call](skills/vizfootprint/examples/server.mjs) · [Hand off to a coding agent](skills/vizfootprint/references/handoff.md)
+[Install options](#status-and-install) · [Upgrade guide](#release-notes-and-upgrades) · [Build a chart](src/library.md) · [Connect an existing renderer](https://github.com/footprintjs/vizfootprint/blob/v11.7.0/examples/renderer-bridge/README.md) · [Wire a tool call](skills/vizfootprint/examples/server.mjs) · [Hand off to a coding agent](skills/vizfootprint/references/handoff.md)
 
 <details>
 <summary>Registry commands for after npm publication</summary>
@@ -415,7 +415,7 @@ onScreen.commits.at(-1).actor; // → 'agent'
 
 The same nine tools can be served over MCP with `mcpServer(session)` from `vizfootprint/mcp`. `mcpServer(session, { notes: true })` serves `viz.note` too. MCP is the Model Context Protocol, a common way to hand tools to an agent; this entry needs the optional `@modelcontextprotocol/sdk` package. A host can also grant an agent a bounded read of the point selections made since a marker (a place in the history that an earlier read handed back). That read names the ones another actor made.
 
-Details: [`src/agent/README.md`](src/agent/README.md), [`src/mcp/mcpServer.ts`](src/mcp/mcpServer.ts), [`src/browser/README.md`](src/browser/README.md) (two read-only tools for a browser host) and [`ui/README.md`](https://github.com/footprintjs/vizfootprint/blob/v11.6.0/ui/README.md) (the components).
+Details: [`src/agent/README.md`](src/agent/README.md), [`src/mcp/mcpServer.ts`](src/mcp/mcpServer.ts), [`src/browser/README.md`](src/browser/README.md) (two read-only tools for a browser host) and [`ui/README.md`](https://github.com/footprintjs/vizfootprint/blob/v11.7.0/ui/README.md) (the components).
 
 ### Analyses and new columns without writing code
 
@@ -472,7 +472,7 @@ screen.dispose();
 
 On screen, a cited phrase is a link, drawn by one element (`CitedLink`) in a note, in a reply added as a note, and in a story's words and its strip. It is underlined, Tab reaches it, and Enter or Space presses it. Pressing it moves the dashboard to the cited commit or bookmark, or applies the cited saved selection; a press the host's door refuses shows the session's sentence beside the words. Pointing at a phrase that cites a saved selection lights its rows on the charts, and pointing at a chart marks the phrases that cite those rows. `litRefs` answers the same question as data for a host that draws its own words: which refs cite what is lit now. A phrase whose target is gone, or on another path, is drawn as words with the sentence that says so, never as a button. `toStory` returns the story as plain data and draws nothing. It tells the notes too, each beside the moment its refs cite and with who wrote it; a note with no title is headed by its author, such as "A note by Sam". In the studio's story a note's cited phrases are links like any other. `notes: false` tells the bookmarks alone. A notebook that must list every note while the person seeks back reads `state.notebook`. The `studio` app in this repository shows that story with the live charts: the reader scrolls, and the charts replay the acts.
 
-Details: [`src/prose/README.md`](src/prose/README.md) (words as records), [`ui/src/notes/README.md`](https://github.com/footprintjs/vizfootprint/blob/v11.6.0/ui/src/notes/README.md) (notes), [`ui/src/story/README.md`](https://github.com/footprintjs/vizfootprint/blob/v11.6.0/ui/src/story/README.md) (the story as data) and [`studio/src/story/README.md`](https://github.com/footprintjs/vizfootprint/blob/v11.6.0/studio/src/story/README.md) (the story with live charts).
+Details: [`src/prose/README.md`](src/prose/README.md) (words as records), [`ui/src/notes/README.md`](https://github.com/footprintjs/vizfootprint/blob/v11.7.0/ui/src/notes/README.md) (notes), [`ui/src/story/README.md`](https://github.com/footprintjs/vizfootprint/blob/v11.7.0/ui/src/story/README.md) (the story as data) and [`studio/src/story/README.md`](https://github.com/footprintjs/vizfootprint/blob/v11.7.0/studio/src/story/README.md) (the story with live charts).
 
 </details>
 
@@ -486,7 +486,7 @@ These are gaps between the idea above and the code today.
 - **The words a desk prints beside a chart are not linked to the charts.** A cited phrase in a note, in a reply added as a note, and in a story's words and strip is linked both ways. The dashboard's own words beside a chart in the studio's desk link by click only. A phrase that cites a commit or a bookmark lights the rows the selection in force at that step picked, as they stood at that step; a table replaced since then lights nothing and says so. On a session that a server holds, neither a saved selection's rows nor a step's can be read yet, so pointing at their phrases lights nothing.
 - **Date zoom needs a continuous axis.** With `window` and `onWindow`, a line over ISO dates supports wheel, pinch, Shift-drag and keyboard zoom. A categorical axis keeps its bands. A `navigate` action without a window adds no commit.
 - **Going back, bookmarking and renaming a path are not commits.** Going back to an earlier step moves the position and adds no commit. By default nothing keeps who went back, or why. A bookmark is kept beside the log with who made it; the reason given is not kept. A path rename is written to a journal of path events, without who did it or why.
-- **A standalone table keeps its sort locally.** By default, a fresh `VizTable` starts in source order. On a bound table, a host can record each header sort by wiring `onArrange` to `setLayoutNote`. Passing the saved arrangement back to the renderer restores the order after reopening. A `Sheet` host records its sort with `setSheetSort`. A view's sort can also be one typed act (`navigate` with `sort`, `SessionView.setSort`): the session serves it on `views[].sort`, says it in words, and undo and a replay restore it; the table draws it from `RenderState.sort`. [Table host wiring](https://github.com/footprintjs/vizfootprint/blob/v11.6.0/ui/src/contract/arrangement/README.md)
+- **A standalone table keeps its sort locally.** By default, a fresh `VizTable` starts in source order. On a bound table, a host can record each header sort by wiring `onArrange` to `setLayoutNote`. Passing the saved arrangement back to the renderer restores the order after reopening. A `Sheet` host records its sort with `setSheetSort`. A view's sort can also be one typed act (`navigate` with `sort`, `SessionView.setSort`): the session serves it on `views[].sort`, says it in words, and undo and a replay restore it; the table draws it from `RenderState.sort`. [Table host wiring](https://github.com/footprintjs/vizfootprint/blob/v11.7.0/ui/src/contract/arrangement/README.md)
 - **Legend actions depend on the chart.** `VizLine` can select a series with `selectSeries`, `seriesField` and `onEmit`. Map and heatmap keys are labels.
 - **Remote sessions need synchronization.** Starting with 11.1.0, local views follow their sessions automatically. For 11.0.0 or a remote host, poll or call `refresh()` after a change.
 - **`since` compares state, not acts.** It returns the parts of the picture that moved, not the acts that moved them. The list of acts in between is a separate read that a host must grant. `since` works from the last four positions the agent read. From any other position the agent gets the whole answer, and the answer says so.
@@ -521,13 +521,15 @@ The agent demo and docs site are private applications. Native charts and reports
 
 ### Quality checks
 
-[15 keyboard and accessibility examples](https://github.com/footprintjs/vizfootprint/blob/v11.6.0/bench/accessibility/README.md) check focus, names, values and updates in Chromium at 320 px. The badge counts examples. The guide lists separate listening checks for VoiceOver and NVDA.
+[15 keyboard and accessibility examples](https://github.com/footprintjs/vizfootprint/blob/v11.7.0/bench/accessibility/README.md) check focus, names, values and updates in Chromium at 320 px. The badge counts examples. The guide lists separate listening checks for VoiceOver and NVDA.
 
 [Main CI](https://github.com/footprintjs/vizfootprint/actions/workflows/checks.yml) runs on Node 22 and 24. Both the root and Studio suites require 100% statement, branch, function and line coverage for the source files in their coverage configurations. The badge shows that threshold. Each run reports the measured results.
 
 The website's source, `docs-site/` in the repository, has checks of its own. They run every code sample on its pages and compare the import names, tools, links and numbers there with this checkout.
 
 ### Release notes and upgrades
+
+**11.7.0 · Moving from 11.6** — Most hosts change nothing. A bundled page now loads FootPrintJS and Foottrace with its first calculation instead of with the page. So that first act waits for a second download, and so does opening a saved session with a step that made a column or a table. If the download fails, the act throws, and a saved session opens with a gap for each column or table it could not make. With esbuild, set `splitting: true` to get the smaller start. If your app has to calculate without a network, [take the engine along from the start](src/analysis/engine/README.md#what-an-app-notices). If your app hands in rows of its own (`input`) or an analysis written in code, leave those objects alone until the act has landed. You can move to FootPrintJS 17. With 16 or 17, use AgentFootprint 22.1.3 or later, and StoryDeck 0.45.0 for the Studio's `desk`, `make` and `story` entries. If you import a type from an internal file under `dist/`, `ui/types/` or `studio/types/`, take it from a public entry instead.
 
 **11.6.0 · Moving from 11.5** — Most hosts change nothing. If your page registers code itself (`registerAnalysis`) or hands code to an act (`declareAnalysis`), register the same code on the fresh session before you open a saved one: `restoreOrderedHistory` refuses it where that code is missing, now also when a record was declared under its id. Make each module once and keep it: over a declaration that is not an assistant's own, an assistant brings over a step of code only while the very same module is in force. A session you saved with an analysis over a table that another analysis cut, such as a formula over a summary, opens again. An analysis step brought over from another path (`bringOver`, `adoptPath`) runs what it ran there, a record or code, and what is declared under its id stays as it is. If you brought a step over to run the newest declaration, run that analysis by its id. A step of code comes back with its own numbers where a record was declared under its id later. Once a step was brought over, open that session with 11.6.0 or later: an earlier version may take the record of the step for the one in force.
 
@@ -541,7 +543,7 @@ The website's source, `docs-site/` in the repository, has checks of its own. The
 
 **11.1.0 · Moving from 11.0** — Keep your existing imports and prepared charts. You can now pass raw observations to bars and lines, zoom date-only lines and share Foottrace 4 with a compatible engine. For the experimental offline Story export and slide fitting, keep the exact 11.1.0-beta.2 archive.
 
-**11.0.0 · Moving from 10.1** — Keep the single package. Supply a table key for session picks or `idField` for dispatch-only charts. Handle `m4-pixel` and `bucket-envelope` in exhaustive sampling switches and `backend-busy` in provider rejections. Existing `m4` keeps its budgeted behavior. See the [changelog](https://github.com/footprintjs/vizfootprint/blob/v11.6.0/CHANGELOG.md) for migration details.
+**11.0.0 · Moving from 10.1** — Keep the single package. Supply a table key for session picks or `idField` for dispatch-only charts. Handle `m4-pixel` and `bucket-envelope` in exhaustive sampling switches and `backend-busy` in provider rejections. Existing `m4` keeps its budgeted behavior. See the [changelog](https://github.com/footprintjs/vizfootprint/blob/v11.7.0/CHANGELOG.md) for migration details.
 
 For an earlier Conversation Dashboard preview, [rebuild format 2 from authorized results](src/conversation/README.md#preparing-and-reopening-evidence). Reuse the host identity mapping across processes. A missing grant or revision leaves the finding unavailable.
 
@@ -555,19 +557,19 @@ For an earlier Conversation Dashboard preview, [rebuild format 2 from authorized
 | `vizfootprint-studio/report` | `vizfootprint/studio/report` |
 | `vizfootprint-vega-lite` | `vizfootprint/vega-lite` plus the [optional engine dependencies](#status-and-install) |
 
-**9.6.0** · Step labels show the selected field and value. Measured bars carry units into tooltips. UI and Studio declarations support React 18 and 19. See the [release notes](https://github.com/footprintjs/vizfootprint/blob/v11.6.0/CHANGELOG.md) for touch gestures, linked highlights and packaging changes.
+**9.6.0** · Step labels show the selected field and value. Measured bars carry units into tooltips. UI and Studio declarations support React 18 and 19. See the [release notes](https://github.com/footprintjs/vizfootprint/blob/v11.7.0/CHANGELOG.md) for touch gestures, linked highlights and packaging changes.
 
-**Accessibility in 9.5.0** · [Try the bike share dashboard](https://footprintjs.github.io/vizfootprint-demos/recipes/accessible/). Open the data table, then compare an empty station with an offline counter. [ChartAccess](https://github.com/footprintjs/vizfootprint/blob/v11.6.0/ui/src/accessibility/README.md) and an assistant can use the same authorized measurements. [Connect another chart library](https://github.com/footprintjs/vizfootprint/blob/v11.6.0/ui/src/binding/README.md) or [build your own history controls](https://github.com/footprintjs/vizfootprint/blob/v11.6.0/ui/src/history/README.md).
+**Accessibility in 9.5.0** · [Try the bike share dashboard](https://footprintjs.github.io/vizfootprint-demos/recipes/accessible/). Open the data table, then compare an empty station with an offline counter. [ChartAccess](https://github.com/footprintjs/vizfootprint/blob/v11.7.0/ui/src/accessibility/README.md) and an assistant can use the same authorized measurements. [Connect another chart library](https://github.com/footprintjs/vizfootprint/blob/v11.7.0/ui/src/binding/README.md) or [build your own history controls](https://github.com/footprintjs/vizfootprint/blob/v11.7.0/ui/src/history/README.md).
 
 The cross-sheet article, comparison and saved chart APIs from the 9.5 preview now ship in [`vizfootprint/studio/workspace`](studio/src/workspace/README.md).
 
-**Maps in 9.4.0** · [Explore a map](https://github.com/footprintjs/vizfootprint/blob/v11.6.0/ui/src/geo/README.md), choose regions together and replay the view. Moving the camera leaves the data alone until you apply a filter. [Choose an engine](https://github.com/footprintjs/vizfootprint/blob/v11.6.0/src/data/regions/README.md) for region counts and load navigation only when needed.
+**Maps in 9.4.0** · [Explore a map](https://github.com/footprintjs/vizfootprint/blob/v11.7.0/ui/src/geo/README.md), choose regions together and replay the view. Moving the camera leaves the data alone until you apply a filter. [Choose an engine](https://github.com/footprintjs/vizfootprint/blob/v11.7.0/src/data/regions/README.md) for region counts and load navigation only when needed.
 
-**Chart composition in 9.3.0** · [Compose a chart](https://github.com/footprintjs/vizfootprint/blob/v11.6.0/examples/composition/README.md) with `vizfootprint/ui/compose`. Bind a record once to draw a bar, a dot or your own SVG mark. The assistant can read and point to authorized marks. Link the same record across charts for a preview that leaves your selection intact.
+**Chart composition in 9.3.0** · [Compose a chart](https://github.com/footprintjs/vizfootprint/blob/v11.7.0/examples/composition/README.md) with `vizfootprint/ui/compose`. Bind a record once to draw a bar, a dot or your own SVG mark. The assistant can read and point to authorized marks. Link the same record across charts for a preview that leaves your selection intact.
 
-**Histogram questions in 9.2.0** · [Check a screen decision and continue the analysis](https://github.com/footprintjs/vizfootprint/blob/v11.6.0/ui/src/screen/README.md#continue-after-pointing) with `checkFindingArgs` and `screenFindingHandoff` from `vizfootprint/ui/screen`. Enable the [histogram choices](https://github.com/footprintjs/vizfootprint/blob/v11.6.0/ui/src/pointer/finding.md#distinguish-a-count-from-a-size) to show the range containing the largest values. Identify the leaders from the underlying data.
+**Histogram questions in 9.2.0** · [Check a screen decision and continue the analysis](https://github.com/footprintjs/vizfootprint/blob/v11.7.0/ui/src/screen/README.md#continue-after-pointing) with `checkFindingArgs` and `screenFindingHandoff` from `vizfootprint/ui/screen`. Enable the [histogram choices](https://github.com/footprintjs/vizfootprint/blob/v11.7.0/ui/src/pointer/finding.md#distinguish-a-count-from-a-size) to show the range containing the largest values. Identify the leaders from the underlying data.
 
-**Measurement updates in 9.1.0** · When values change under fixed axes, read `turn.measurements` even if the chart description stays the same. [Rebuild the current marks](https://github.com/footprintjs/vizfootprint/blob/v11.6.0/ui/src/screen/README.md#follow-a-measurement) with `applyMeasurementUpdate` from `vizfootprint/ui/screen`. A missing base requires a fresh read.
+**Measurement updates in 9.1.0** · When values change under fixed axes, read `turn.measurements` even if the chart description stays the same. [Rebuild the current marks](https://github.com/footprintjs/vizfootprint/blob/v11.7.0/ui/src/screen/README.md#follow-a-measurement) with `applyMeasurementUpdate` from `vizfootprint/ui/screen`. A missing base requires a fresh read.
 
 **Upgrading from 8.x** · Apply the import changes above. Handle `custom` when switching on `ChartDescription.kind`. Error bars now describe their layer even on an existing frame. Include each permitted layer in the assistant configuration. For example, add `layerAddress('v', 'range')` from `vizfootprint/def` to the existing `describeOnly` list to share that summary. This leaves mark actions disabled for that layer. A visible layer with no grant prevents the assistant from preparing the view.
 
@@ -585,7 +587,7 @@ npm ci --strict-peer-deps
 npm run pack:release
 ```
 
-Use the files in `release/` with the [archive instructions](#install-from-github). [CHANGELOG.md](CHANGELOG.md) lists changes and [PACKAGING.md](PACKAGING.md) explains public imports. Maintainers can follow the [release process](https://github.com/footprintjs/vizfootprint/blob/v11.6.0/scripts/release/README.md).
+Use the files in `release/` with the [archive instructions](#install-from-github). [CHANGELOG.md](CHANGELOG.md) lists changes and [PACKAGING.md](PACKAGING.md) explains public imports. Maintainers can follow the [release process](https://github.com/footprintjs/vizfootprint/blob/v11.7.0/scripts/release/README.md).
 
 </details>
 
@@ -649,7 +651,7 @@ import { fileSource } from 'vizfootprint/source/file';   // the node carrier, of
 
 Charts come from `vizfootprint/ui`. Import its stylesheet once and put the charts inside one root,
 `<VizTheme>` or an element of yours with `className="vzf"`. A chart outside a root has no colours or
-layout. The [UI guide](https://github.com/footprintjs/vizfootprint/blob/v11.6.0/ui/README.md) shows
+layout. The [UI guide](https://github.com/footprintjs/vizfootprint/blob/v11.7.0/ui/README.md) shows
 the smallest example.
 
 A relative path into `src/` is not a door and stops resolving the moment it
@@ -735,9 +737,9 @@ scope, units, methods, coverage and saved references. See the
 [semantic context guide](src/data/profile/semantics.README.md). Agent hosts can
 serve these through their existing skill state and context ledger.
 
-The optional [semantic evaluation harness](https://github.com/footprintjs/vizfootprint/blob/v11.6.0/scripts/profile-semantics-eval/README.md)
+The optional [semantic evaluation harness](https://github.com/footprintjs/vizfootprint/blob/v11.7.0/scripts/profile-semantics-eval/README.md)
 checks this path through a real SkillGraph and recorded model requests. See the
-[first controlled Haiku result](https://github.com/footprintjs/vizfootprint/blob/v11.6.0/docs/PROFILE_SEMANTICS_EVALUATION_2026-09-13.md)
+[first controlled Haiku result](https://github.com/footprintjs/vizfootprint/blob/v11.7.0/docs/PROFILE_SEMANTICS_EVALUATION_2026-09-13.md)
 for measured outcomes, experiment corrections and limits.
 
 `rankData` ranks a declared numeric observation over a bounded selected snapshot,
@@ -755,7 +757,7 @@ structural test). footprintjs records a run of a pre-drawn plan, so its log
 is a straight line; this records an exploration with no pre-drawn plan, so
 its log is a tree — a branching record of everywhere you went, not just
 where you ended up. Its future package name is **foottrail**. Read
-[`docs/foottrail.md`](https://github.com/footprintjs/vizfootprint/blob/v11.6.0/docs/foottrail.md) for the full pattern, what it
+[`docs/foottrail.md`](https://github.com/footprintjs/vizfootprint/blob/v11.7.0/docs/foottrail.md) for the full pattern, what it
 deliberately leaves out, and the rule for when it becomes its own package.
 
 ## The interaction grammar — four planes, one shape
@@ -767,7 +769,7 @@ Hover or focus a bin to preview its records. Select it once to filter a table, h
 Replay restores the confirmed selection.
 
 In React, bind each view with `useViewInteractions` from `vizfootprint/ui`.
-The [shared interaction example](https://github.com/footprintjs/vizfootprint/blob/v11.6.0/examples/composition/README.md#shared-interactions) connects `DataTime` to a histogram and detail bars. Its browser check shows which chart descriptions change on each turn.
+The [shared interaction example](https://github.com/footprintjs/vizfootprint/blob/v11.7.0/examples/composition/README.md#shared-interactions) connects `DataTime` to a histogram and detail bars. Its browser check shows which chart descriptions change on each turn.
 
 ## Named paths over your analysis history
 
@@ -831,7 +833,7 @@ Date-order notes in a stack count occurrences read across its binding layers, no
 
 ## Contributing and license
 
-[Run your first test](https://github.com/footprintjs/vizfootprint/blob/v11.6.0/CONTRIBUTING.md) · [Report a bug or suggest a feature](https://github.com/footprintjs/vizfootprint/issues/new/choose) · [Code of conduct](https://github.com/footprintjs/vizfootprint/blob/v11.6.0/CODE_OF_CONDUCT.md)
+[Run your first test](https://github.com/footprintjs/vizfootprint/blob/v11.7.0/CONTRIBUTING.md) · [Report a bug or suggest a feature](https://github.com/footprintjs/vizfootprint/issues/new/choose) · [Code of conduct](https://github.com/footprintjs/vizfootprint/blob/v11.7.0/CODE_OF_CONDUCT.md)
 
 Use sample rows in public reports. [Report security concerns privately](https://github.com/footprintjs/vizfootprint/security/policy).
 
@@ -846,8 +848,8 @@ For contributors, `npm run docs:generate` refreshes the foundation counts, the e
 
 **11 groups released · 0 remaining**
 
-These changes are in [7.0.0](https://github.com/footprintjs/vizfootprint/blob/v11.6.0/CHANGELOG.md). Use matching core, UI, Studio and bridge versions. When upgrading, handle absent hover counts and check bookmark return values.
-Start with the [screen assistant](https://github.com/footprintjs/vizfootprint/blob/v11.6.0/ui/src/pointer/FOLLOW_UPS.md), the [server entry](https://github.com/footprintjs/vizfootprint/blob/v11.6.0/ui/src/screen/README.md) or [chart proposals](src/dashboardCharts/README.md).
+These changes are in [7.0.0](https://github.com/footprintjs/vizfootprint/blob/v11.7.0/CHANGELOG.md). Use matching core, UI, Studio and bridge versions. When upgrading, handle absent hover counts and check bookmark return values.
+Start with the [screen assistant](https://github.com/footprintjs/vizfootprint/blob/v11.7.0/ui/src/pointer/FOLLOW_UPS.md), the [server entry](https://github.com/footprintjs/vizfootprint/blob/v11.7.0/ui/src/screen/README.md) or [chart proposals](src/dashboardCharts/README.md).
 
 | Request | Area | Check | Evidence or next step |
 | --- | --- | --- | --- |
@@ -867,19 +869,19 @@ Start with the [screen assistant](https://github.com/footprintjs/vizfootprint/bl
 <!-- host-follow-ups -->
 ## Dashboard integration follow-ups
 
-These changes are in [8.0.0](https://github.com/footprintjs/vizfootprint/blob/v11.6.0/CHANGELOG.md). For version 10 and later, follow the [one-package migration](#release-notes-and-upgrades). Handle `suspended` and `unhanded` in exhaustive checks. Custom screen ports need the new lifecycle methods. See [chart readiness](https://github.com/footprintjs/vizfootprint/blob/v11.6.0/ui/src/pointer/readiness.md).
+These changes are in [8.0.0](https://github.com/footprintjs/vizfootprint/blob/v11.7.0/CHANGELOG.md). For version 10 and later, follow the [one-package migration](#release-notes-and-upgrades). Handle `suspended` and `unhanded` in exhaustive checks. Custom screen ports need the new lifecycle methods. See [chart readiness](https://github.com/footprintjs/vizfootprint/blob/v11.7.0/ui/src/pointer/readiness.md).
 
 | ID | Change | Status |
 | --- | --- | --- |
-| H1 | [Evidence-linked pointing](https://github.com/footprintjs/vizfootprint/blob/v11.6.0/ui/src/pointer/README.md) | Released |
+| H1 | [Evidence-linked pointing](https://github.com/footprintjs/vizfootprint/blob/v11.7.0/ui/src/pointer/README.md) | Released |
 | H2 | Selected mark IDs and complete ties | Released |
 | H3 | Full refresh and retained subjects | Released |
 | H4 | External selection metadata | Released |
 | H5 | Description-only assistants | Released |
 | H6 | Chart binding notifications and suspension | Released |
 | H7 | Incomplete full snapshots | Released |
-| H8 | [Server screen imports](https://github.com/footprintjs/vizfootprint/blob/v11.6.0/ui/src/screen/README.md) | Released |
-| H9 | [Static figures, session options and note filters](https://github.com/footprintjs/vizfootprint/blob/v11.6.0/studio/src/report/README.md) | Released |
+| H8 | [Server screen imports](https://github.com/footprintjs/vizfootprint/blob/v11.7.0/ui/src/screen/README.md) | Released |
+| H9 | [Static figures, session options and note filters](https://github.com/footprintjs/vizfootprint/blob/v11.7.0/studio/src/report/README.md) | Released |
 | H10 | Labels for fields and row picks | Released |
 <!-- /host-follow-ups -->
 
@@ -901,13 +903,13 @@ Use direct JS for occasional work. Keep a [browser executor](src/execution/brows
 
 **[Find nearby marks](https://footprintjs.github.io/vizfootprint/neighbors/)** · Pin a point, select a region and compare automatic search with a scan, a grid and a k-d tree. The [interaction guide](src/interaction/README.md) shows how to load `vizfootprint/interaction` on demand and use it with a line, scatterplot or custom renderer.
 
-**Accessible chart summaries and infographics (F49–F52, 9.5.0)** · [Add a table and polite updates](https://github.com/footprintjs/vizfootprint/blob/v11.6.0/ui/src/accessibility/README.md) to a chart. The reader and an authorized assistant share the same committed marks. [Show a proportion or comparison](https://github.com/footprintjs/vizfootprint/blob/v11.6.0/ui/src/infographic/README.md) with a keyboard-selectable observation and a short callout.
+**Accessible chart summaries and infographics (F49–F52, 9.5.0)** · [Add a table and polite updates](https://github.com/footprintjs/vizfootprint/blob/v11.7.0/ui/src/accessibility/README.md) to a chart. The reader and an authorized assistant share the same committed marks. [Show a proportion or comparison](https://github.com/footprintjs/vizfootprint/blob/v11.7.0/ui/src/infographic/README.md) with a keyboard-selectable observation and a short callout.
 
-**History Binding (F44–F48, 9.5.0)** · [Replay the same investigation](https://footprintjs.github.io/vizfootprint-demos/recipes/binding/?history) in D3, visx, Highcharts or ECharts. [Build your own controls](https://github.com/footprintjs/vizfootprint/blob/v11.6.0/ui/src/history/README.md) with the time bar's navigation rules. [Read recent steps](https://github.com/footprintjs/vizfootprint/blob/v11.6.0/src/session/historyPages/README.md) without copying the log.
+**History Binding (F44–F48, 9.5.0)** · [Replay the same investigation](https://footprintjs.github.io/vizfootprint-demos/recipes/binding/?history) in D3, visx, Highcharts or ECharts. [Build your own controls](https://github.com/footprintjs/vizfootprint/blob/v11.7.0/ui/src/history/README.md) with the time bar's navigation rules. [Read recent steps](https://github.com/footprintjs/vizfootprint/blob/v11.7.0/src/session/historyPages/README.md) without copying the log.
 
-**Context Binding (F38–F43, 9.5.0)** · [Bring your own chart](https://github.com/footprintjs/vizfootprint/blob/v11.6.0/ui/src/binding/README.md). Describe completed renders and optionally point to measured marks. [Compare four renderers](https://footprintjs.github.io/vizfootprint-demos/recipes/binding/) with the same data.
+**Context Binding (F38–F43, 9.5.0)** · [Bring your own chart](https://github.com/footprintjs/vizfootprint/blob/v11.7.0/ui/src/binding/README.md). Describe completed renders and optionally point to measured marks. [Compare four renderers](https://footprintjs.github.io/vizfootprint-demos/recipes/binding/) with the same data.
 
-**Candlesticks and reference lines (F36–F37, 9.5.0)** · [Try five days of prices](https://footprintjs.github.io/vizfootprint-demos/recipes/prices/). Change Friday’s close and compare the mean and median. Point to a single opening price or to a guide. The [candlestick](https://github.com/footprintjs/vizfootprint/blob/v11.6.0/ui/src/candlestick/README.md) and [reference](https://github.com/footprintjs/vizfootprint/blob/v11.6.0/ui/src/reference/README.md) entries load separately.
+**Candlesticks and reference lines (F36–F37, 9.5.0)** · [Try five days of prices](https://footprintjs.github.io/vizfootprint-demos/recipes/prices/). Change Friday’s close and compare the mean and median. Point to a single opening price or to a guide. The [candlestick](https://github.com/footprintjs/vizfootprint/blob/v11.7.0/ui/src/candlestick/README.md) and [reference](https://github.com/footprintjs/vizfootprint/blob/v11.7.0/ui/src/reference/README.md) entries load separately.
 
 **Try the nine examples (F27–F35).** In the [demo package](https://github.com/footprintjs/vizfootprint-demos), open **Map examples** from the gallery. Choose Ohio, zoom to it, then apply **Filter to view**. Replay to see which step changed the comparison. Try a different period, then preview a group of records without saving a new filter. The **Data size** example lets you compare routing decisions for different sizes without running a remote query.
 
@@ -919,13 +921,13 @@ npm run maps:page
 npm run maps:check
 ```
 
-[Interactive maps](https://github.com/footprintjs/vizfootprint/blob/v11.6.0/ui/src/geo/README.md) · [Choose the execution engine](src/data/regions/README.md) · [Reproduce the map benchmark](https://github.com/footprintjs/vizfootprint/blob/v11.6.0/bench/geo/README.md)
+[Interactive maps](https://github.com/footprintjs/vizfootprint/blob/v11.7.0/ui/src/geo/README.md) · [Choose the execution engine](src/data/regions/README.md) · [Reproduce the map benchmark](https://github.com/footprintjs/vizfootprint/blob/v11.7.0/bench/geo/README.md)
 
-[Compose measured marks](https://github.com/footprintjs/vizfootprint/blob/v11.6.0/ui/src/compose/README.md) · [Link records across charts](https://github.com/footprintjs/vizfootprint/blob/v11.6.0/ui/src/compose/links/README.md) · [Try the example](https://github.com/footprintjs/vizfootprint/blob/v11.6.0/examples/composition/README.md)
+[Compose measured marks](https://github.com/footprintjs/vizfootprint/blob/v11.7.0/ui/src/compose/README.md) · [Link records across charts](https://github.com/footprintjs/vizfootprint/blob/v11.7.0/ui/src/compose/links/README.md) · [Try the example](https://github.com/footprintjs/vizfootprint/blob/v11.7.0/examples/composition/README.md)
 
 [Studio workspace guide](skills/vizfootprint/references/workspace.md) · Load `vizfootprint/studio/workspace` on demand for separate dashboards, a resizable split, linked evidence slides and assistant actions on the active sheet. Available in 9.0.0.
 
-With a context provider, a chart publishes its description after React commits the render. Ask for a fresh measurement read on each question. The assistant can send changes only when the next request still contains the exact authorized base. If the base is missing, send a full update. See [live chart context](https://github.com/footprintjs/vizfootprint/blob/v11.6.0/ui/src/chartContext/README.md) and [retaining context between turns](skills/vizfootprint/references/turns.md).
+With a context provider, a chart publishes its description after React commits the render. Ask for a fresh measurement read on each question. The assistant can send changes only when the next request still contains the exact authorized base. If the base is missing, send a full update. See [live chart context](https://github.com/footprintjs/vizfootprint/blob/v11.7.0/ui/src/chartContext/README.md) and [retaining context between turns](skills/vizfootprint/references/turns.md).
 
 The first review tracked four context issues. The [6.4.0 release](https://github.com/footprintjs/vizfootprint/releases/tag/v6.4.0) fixed three. The [6.5.0 release](https://github.com/footprintjs/vizfootprint/releases/tag/v6.5.0) covers the remaining host example and six follow-ups. The table also tracks later work. The bookmark counts tasks awaiting a public release, including verified local fixes.
 
@@ -954,7 +956,7 @@ The first review tracked four context issues. The [6.4.0 release](https://github
 | F50 | Released | Infographic blocks | 9.5.0. Icon arrays and comparison figures passed keyboard, unit and point-only checks. |
 | F51 | Released | Accessibility benchmark | 9.5.0. 15 Chromium scenarios and a count check passed. Manual speech checks remain open. |
 | F52 | Released | Shared reader demo | 9.5.0. At 320 and 1,120 px, the table and assistant agreed on measured zero, unavailable values and recovery. |
-| F53 | Released | Nearby marks and region selection | 10.0.0. [The reference test](https://github.com/footprintjs/vizfootprint/blob/v11.6.0/src/interaction/search/parity.test.ts) compares four strategies on 192 generated cases with duplicate coordinates, excluded points and ties. The comparison demo passed at 320, 390 and 1,420 px. The installed example passed on Nodes 22 and 24. |
+| F53 | Released | Nearby marks and region selection | 10.0.0. [The reference test](https://github.com/footprintjs/vizfootprint/blob/v11.7.0/src/interaction/search/parity.test.ts) compares four strategies on 192 generated cases with duplicate coordinates, excluded points and ties. The comparison demo passed at 320, 390 and 1,420 px. The installed example passed on Nodes 22 and 24. |
 | F54 | Released | Project gestures in SVG coordinates | 10.1.0. Eight transformed drags returned 20–80. Replaying after a resize restored the same keys. |
 | F55 | Released | Preserve gaps and endpoints | 10.1.0. Both missing and log-excluded observations split the test line into two runs with four endpoints. |
 | F56 | Released | Signed measures | 10.1.0. Negative and positive bars extend from zero. Invalid counts are disclosed. |
@@ -1006,7 +1008,7 @@ The first review tracked four context issues. The [6.4.0 release](https://github
 | F114 | Released | Go inside a box of a network | For a drawing of your own: [a small shop](ui/src/binding/network/README.md#going-inside-a-box) with a path on top and a list of faults that follows. A step inside is one ordinary select. Random gestures on random tables check every map against a second, slower way to it. A browser test reads the path in light, dark and forced colours, on a phone and a desk. The ready chart is F116. Released in 11.4.0. |
 | F113 | Released | Boxes on a map the chart lays out | [One example to copy](ui/src/charts/VizNetwork/README.md#boxes-on-a-map-the-chart-lays-out): two plain tables, `boxNode()` and `autoLayout(layered)`. 120 random maps keep every text and every line where it belongs. A real session on text and on number keys presses, goes back in time and replays to the same map, with nothing about places in the record. It takes the kinds of F115, over 250 generated mixes. One browser test looks at light, dark and forced colours. Released in 11.4.0. |
 | F112 | Released | Arrows and pressable edges in the ready network chart | [One guide](ui/src/charts/VizNetwork/README.md) for `VizNetwork`: a declared direction draws arrows, one prop makes edges selectable, two slots take your own SVG. Without them the chart keeps the bytes of 11.2.0, held by 480 generated cases. A real session presses, walks, goes back in time and replays to the same drawing. Released in 11.3.0. |
-| F111 | Released | Draw your own network | [One short program](ui/src/binding/network/README.md) from two tables to a drawing you can press, walk and hear. [Press one in D3 and on a canvas](https://footprintjs.github.io/vizfootprint-demos/recipes/network/#draw). [One browser test](https://github.com/footprintjs/vizfootprint/blob/v11.6.0/demo/network/README.md) puts React, D3 and a canvas through the same mouse, touch and keyboard gestures, on text and on number keys. The recorded steps and the words match after each one. Released in 11.3.0. |
+| F111 | Released | Draw your own network | [One short program](ui/src/binding/network/README.md) from two tables to a drawing you can press, walk and hear. [Press one in D3 and on a canvas](https://footprintjs.github.io/vizfootprint-demos/recipes/network/#draw). [One browser test](https://github.com/footprintjs/vizfootprint/blob/v11.7.0/demo/network/README.md) puts React, D3 and a canvas through the same mouse, touch and keyboard gestures, on text and on number keys. The recorded steps and the words match after each one. Released in 11.3.0. |
 | F110 | Released | Roll up across a relation | `rollup` puts measures of another table's rows on each row they point at, along one declared relation. [Loans on books](examples/roll-up.mjs). Generated tables check it against a loop over every pair of rows and against `aggregate`. A key held as two types is refused. Released in 11.3.0. |
 | F109 | Released | Boxes inside boxes | A table declares [which columns say what a row is inside of](src/def/README.md#levels-what-a-row-is-inside-of), and an assistant opens a box with an ordinary select. Generated tables check every map, line and pick against a second, slower way. A definition without levels keeps the bytes of 11.2.0. The drawings that open a box came with 11.4.0, in F114 and F116. Released in 11.3.0. |
 | F108 | Released | Layouts by name | `layered` reads from top to bottom, `grid` in rows and columns, `stress` by distance. [One example of each](examples/network-layouts.mjs). Generated networks check that no two nodes overlap and that only an edge of a circle points up. The positions of `stress` keep the bytes of 11.1.0. A layout of your own can fill in the public type `NetworkLayout`. A dashboard cannot name it yet. Released in 11.3.0. |
@@ -1039,21 +1041,21 @@ The first review tracked four context issues. The [6.4.0 release](https://github
 | F19 | Released | First install | 9.0.0. Eleven imports bundled without a database exception. The installed engine produced a lazy chunk. Example and image links are versioned. |
 | F20 | Released | Renderer comparison | 9.0.0. Both dependency sets passed on Node 22 and 24 with 48 stale targets refused. |
 | VZ1 | Released | Keep the agent host in the private demo | A clean root install builds without AgentFootprint. Both alternate demo installs shared one engine and reader. The full root and Studio suites passed on Node 24. [Demo setup](#demo-setup). Released in 8.2.0. |
-| PTR2 | Released | [Single-point visibility](https://github.com/footprintjs/vizfootprint/blob/v11.6.0/ui/src/pointer/FOLLOW_UPS.md#single-points) | Held one highlight through the last check. Nine regression tests cover delivery, interruption and a newer turn. Released in 8.1.0. |
-| C8 | Released | [External chart markers](https://github.com/footprintjs/vizfootprint/blob/v11.6.0/examples/renderer-bridge/README.md) | Browser checks cover line and scatter points, renderer replacement and permission changes. Released in 8.1.0. |
-| C9 | Released | [Smaller host setup](https://github.com/footprintjs/vizfootprint/blob/v11.6.0/examples/host-walkthrough/README.md) | The installed walkthrough used one chart recipe and the current turn’s checked measurements. Decline, approval, pointing and replay passed. Released in 8.1.0. |
+| PTR2 | Released | [Single-point visibility](https://github.com/footprintjs/vizfootprint/blob/v11.7.0/ui/src/pointer/FOLLOW_UPS.md#single-points) | Held one highlight through the last check. Nine regression tests cover delivery, interruption and a newer turn. Released in 8.1.0. |
+| C8 | Released | [External chart markers](https://github.com/footprintjs/vizfootprint/blob/v11.7.0/examples/renderer-bridge/README.md) | Browser checks cover line and scatter points, renderer replacement and permission changes. Released in 8.1.0. |
+| C9 | Released | [Smaller host setup](https://github.com/footprintjs/vizfootprint/blob/v11.7.0/examples/host-walkthrough/README.md) | The installed walkthrough used one chart recipe and the current turn’s checked measurements. Decline, approval, pointing and replay passed. Released in 8.1.0. |
 | M1 | Released | [Size-aware calculations](src/data/calculation/README.md) | Node 22 and 24 passed the route, SQL and comparison tests. A million-row query returned one aggregate row. Released in 8.0.0. |
-| PTR1 | Released | [Paired highlights](https://github.com/footprintjs/vizfootprint/blob/v11.6.0/ui/src/pointer/FOLLOW_UPS.md) | 149 tests passed per Node version. Both rings hold for 700 ms and clear before the host can move the chart. Released in 8.0.0. |
+| PTR1 | Released | [Paired highlights](https://github.com/footprintjs/vizfootprint/blob/v11.7.0/ui/src/pointer/FOLLOW_UPS.md) | 149 tests passed per Node version. Both rings hold for 700 ms and clear before the host can move the chart. Released in 8.0.0. |
 | CTX1 | Released | Faceted charts | 6.4.0. Filtering four points across two panels down to one point updated just the grid. |
 | CTX2 | Released | Picture revisions and viewer permissions | 6.4.0. Selecting a map region sent 430 bytes of description instead of 1,485. Changing the dataset or losing the base forced a full read. |
 | CTX3 | Released | Measurements at fixed axes | 6.4.0. Changing a value from 4 to 6 invalidated the old answer and updated the measurement even though the description stayed unchanged. |
-| CTX4 | Released | Follow-ups in two host applications | 6.5.0. The [education example](https://github.com/footprintjs/vizfootprint/blob/v11.6.0/demo/education/README.md) passed 41 tests on each Node version. A live follow-up reused eight freshly checked rows. A second host merged after 6,927 seeded and 6,112 SQLite checks. |
-| F1 | Released | Charts hidden after first render | 6.5.0. [Collapsing a frame](https://github.com/footprintjs/vizfootprint/blob/v11.6.0/examples/frame-foundations/README.md) to zero width or height retired the picture. Reveal registered once and rejected the stale pointer. |
+| CTX4 | Released | Follow-ups in two host applications | 6.5.0. The [education example](https://github.com/footprintjs/vizfootprint/blob/v11.7.0/demo/education/README.md) passed 41 tests on each Node version. A live follow-up reused eight freshly checked rows. A second host merged after 6,927 seeded and 6,112 SQLite checks. |
+| F1 | Released | Charts hidden after first render | 6.5.0. [Collapsing a frame](https://github.com/footprintjs/vizfootprint/blob/v11.7.0/examples/frame-foundations/README.md) to zero width or height retired the picture. Reveal registered once and rejected the stale pointer. |
 | F2 | Released | Independent axis scales | 6.5.0. At 320 px the two-axis notice fits in 49 px. Chromium verified the visible warning, accessible name and each layer’s side, field and unit. |
 | F3 | Released | Decorative overlays | 6.5.0. Click, drag, keyboard and pointer checks matched with and without a decoration. Overlay text remains accessible. |
-| F4 | Released | Lazy chart imports | 6.5.0. The [lazy chart example](https://github.com/footprintjs/vizfootprint/blob/v11.6.0/ui/src/entries/README.md) mounted, hid and reopened at 240 px high. A delayed bar and a main-entry bar shared one dashboard and updated only the changed title. |
-| F5 | Released | Renderer and chart responsibilities | 6.5.0. Seven [layer policy modules](https://github.com/footprintjs/vizfootprint/blob/v11.6.0/ui/src/contract/layers/README.md) and three [line modules](https://github.com/footprintjs/vizfootprint/blob/v11.6.0/ui/src/charts/line/README.md) own the extracted logic. All 18 line rendering comparisons matched on Node 22 and 24. |
-| F6 | Released | Unchanged chart work | 6.5.0. One title change kept 31 of 32 [inspector snapshots](https://github.com/footprintjs/vizfootprint/blob/v11.6.0/ui/src/chartContext/README.md) stable. A synchronous 16-panel redraw published once. Snapshots and deltas matched across 2,500 seeded operations per Node version. |
+| F4 | Released | Lazy chart imports | 6.5.0. The [lazy chart example](https://github.com/footprintjs/vizfootprint/blob/v11.7.0/ui/src/entries/README.md) mounted, hid and reopened at 240 px high. A delayed bar and a main-entry bar shared one dashboard and updated only the changed title. |
+| F5 | Released | Renderer and chart responsibilities | 6.5.0. Seven [layer policy modules](https://github.com/footprintjs/vizfootprint/blob/v11.7.0/ui/src/contract/layers/README.md) and three [line modules](https://github.com/footprintjs/vizfootprint/blob/v11.7.0/ui/src/charts/line/README.md) own the extracted logic. All 18 line rendering comparisons matched on Node 22 and 24. |
+| F6 | Released | Unchanged chart work | 6.5.0. One title change kept 31 of 32 [inspector snapshots](https://github.com/footprintjs/vizfootprint/blob/v11.7.0/ui/src/chartContext/README.md) stable. A synchronous 16-panel redraw published once. Snapshots and deltas matched across 2,500 seeded operations per Node version. |
 
 **Historical loading baseline.** Before 10.0.0, in a minified ES2022 browser build with esbuild 0.28.1, importing only `createDashboardContext` through the full UI entry cost 73,417 gzip bytes. Building the store source alone cost 750 gzip bytes. Both measurements exclude React, React DOM, optional DuckDB and styles. The second figure is an experiment. For available imports see the [library index](src/library.md).
 
