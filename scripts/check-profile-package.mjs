@@ -36,7 +36,7 @@ try {
     await checkRoutingPackage(root, files);
   }
   const sourceManifest = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'));
-  const packed = packWorkspace((args, capture, cwd) => run('npm', args, cwd), root, sourceManifest, scratch);
+  const { reports: packed } = packWorkspace((args, capture, cwd) => run('npm', args, cwd), root, sourceManifest, scratch);
   assert.equal(packed.length, 1);
   verifyPackedFiles(sourceManifest, packed[0]);
   assert(!packed[0].files.some(file => file.path.startsWith('node_modules/')),

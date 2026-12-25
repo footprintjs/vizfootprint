@@ -27,7 +27,8 @@ Measure the final archive from `npm run pack:release`. A direct `npm pack` in
 the checkout runs before release staging. The [packer](unified/pack.mjs)
 removes private workspace scripts and source map references, compacts each
 core module separately, and keeps the original declaration documentation.
-It preserves the file list from npm's dry run. Users can still open selected
+It leaves out the [type declarations no public entry reaches](unified/declarations.mjs)
+and prints how many. Every other file from npm's dry run stays. Users can still open selected
 guides offline. Links to other guides and implementation files open the same
 release tag, including any section or line anchors. The installed changelog
 keeps the unreleased notes, the current major and the two before it. Its last
