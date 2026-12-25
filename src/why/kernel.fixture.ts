@@ -25,6 +25,7 @@
 
 import { flowChart, FlowChartExecutor } from 'footprintjs';
 import type { RuntimeSnapshot } from 'footprintjs';
+import { loadEngine } from '../analysis/engine/index.js';
 
 /** One row of the toy dataset. */
 export interface Row {
@@ -106,11 +107,11 @@ export interface KernelResult {
   readonly committedCorrelationId: string;
 }
 
-/** Run the kernel chart once. Fresh executor = fresh run. */
+/** Run the kernel chart once. Fresh executor = fresh run. The reader of its record comes with it, as with any calculation. */
 export async function runKernel(input: KernelInput): Promise<KernelResult> {
   const chart = buildKernelChart();
   const executor = new FlowChartExecutor(chart);
-  await executor.run({ input });
+  await Promise.all([executor.run({ input }), loadEngine()]);
   const snapshot = executor.getSnapshot();
   return {
     snapshot,

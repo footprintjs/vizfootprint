@@ -23,9 +23,9 @@
  *     `runner/ExecutionRuntime.d.ts:27`.
  */
 
-import { FlowChartExecutor } from 'footprintjs';
-import { retainScalarRun } from './scalarProvenance/index.js';
 import type { FlowChart } from 'footprintjs';
+import { engine, engineHere, loadEngine } from './engine/index.js';
+import { retainScalarRun } from './scalarProvenance/index.js';
 import { isPValue, type HypothesisRecord } from '../fdr/index.js';
 import {
   ANALYSIS_KINDS,
@@ -242,6 +242,8 @@ export function defineAnalysis<I = unknown, O extends AnalysisOutput = AnalysisO
       const gate = def.precheck?.(input);
       if (gate) return { result: gate };
 
+      if (!engineHere()) await loadEngine();
+      const { FlowChartExecutor } = engine();
       const executor = new FlowChartExecutor(getChart());
       await executor.run({ input: def.toRunInput(input, related) });
       const snapshot = executor.getSnapshot();

@@ -16,8 +16,8 @@
 
 import { foldOnce, numbers } from '../data/fold.js';
 import { cellOf } from '../data/rowRecord.js';
-import { flowChart } from 'footprintjs';
 import type { FlowChart } from 'footprintjs';
+import { flowChart } from './engine/index.js';
 import { defineAnalysis } from './defineAnalysis.js';
 import { readRecordedScalar } from './scalarProvenance/index.js';
 import { mean, ols, pearson, quantileBins } from './stats.js';

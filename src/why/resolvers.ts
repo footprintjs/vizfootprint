@@ -18,7 +18,7 @@
  *     fallback, never a crash.
  */
 
-import { keysReadFromExecutionTree, sliceForKey, sliceToJSON } from 'foottrace';
+import { engine } from '../analysis/engine/index.js';
 import type { AgentCallIdentity, CommitRecord } from '../log/index.js';
 import type { AgentEventFrame, CrossTierMiss, KernelSliceLimits, RuntimeSnapshot } from './types.js';
 
@@ -199,6 +199,7 @@ export function resolveKernelTier(
   if (snapshot === undefined) return { miss: { tier: 'kernel', missing: 'no-kernel-snapshot' } };
   if (key === undefined) return { miss: { tier: 'kernel', missing: 'kernel-key-unresolved' } };
 
+  const { sliceForKey, keysReadFromExecutionTree, sliceToJSON } = engine(); // the run that left the snapshot loaded it
   const slice = sliceForKey(
     snapshot.commitLog,
     key,

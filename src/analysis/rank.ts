@@ -1,4 +1,4 @@
-import { flowChart } from 'footprintjs';
+import { flowChart } from './engine/index.js';
 import { defineAnalysis } from './defineAnalysis.js';
 import type { AnalysisModule, TableOutput } from './types.js';
 import type { Row } from '../data/types.js';

@@ -57,8 +57,8 @@
  * a change to the derived TABLE as much as to the derived column.
  */
 
-import { flowChart } from 'footprintjs';
 import type { FlowChart } from 'footprintjs';
+import { flowChart } from '../analysis/engine/index.js';
 import { defineAnalysis } from '../analysis/defineAnalysis.js';
 import type { DataRow } from '../analysis/builtins.js';
 import type { AnalysisModule, ColumnsOutput, InputBinding } from '../analysis/types.js';

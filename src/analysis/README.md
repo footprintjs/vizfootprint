@@ -4,6 +4,8 @@ An analysis is DECLARED and executed as a footprintjs flowchart, and its output 
 
 Six of the seven are code a DEVELOPER wrote. The seventh is a sentence a PERSON typed, and that difference is what the next section is about.
 
+A page that calculates nothing does not download footprintjs: the first calculation loads it. [`engine/README.md`](engine/README.md) says what an app notices of that, and how a file of the core keeps it so.
+
 ## Three outcomes, distinct
 
 Every analysis finishes in one of three ways, and `AnalysisResult` (`types.ts`) says which without a reader guessing it from a field that happens to be missing:

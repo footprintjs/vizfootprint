@@ -28,7 +28,30 @@ if (process.argv[2] === 'with-db') {
   assert.throws(() => host.resolve('@duckdb/duckdb-wasm'), { code: 'MODULE_NOT_FOUND' });
   await chartImports();
 }
+await engineComesLater();
 
+// A dashboard starts without the packages that run a calculation and read its record. The first calculation loads them, from a file of their own.
+async function engineComesLater() {
+  const { metafile: { outputs } } = await build({
+    stdin: { contents: "export { buildDashboard } from 'vizfootprint'", resolveDir: process.cwd() },
+    write: false, bundle: true, format: 'esm', platform: 'browser', splitting: true,
+    outdir: 'first-download', metafile: true, logLevel: 'silent',
+  });
+  const first = new Set();
+  const follow = path => {
+    if (first.has(path)) return;
+    first.add(path);
+    for (const item of outputs[path].imports) if (!item.external && item.kind !== 'dynamic-import') follow(item.path);
+  };
+  follow(Object.keys(outputs).find(path => outputs[path].entryPoint === '<stdin>'));
+  const engineIn = paths => {
+    const used = paths.flatMap(path => Object.entries(outputs[path].inputs)).filter(([, { bytesInOutput }]) => bytesInOutput > 0);
+    return ['footprintjs', 'foottrace'].filter(name => used.some(([file]) => file.includes('node_modules/' + name + '/')));
+  };
+  assert.deepEqual(engineIn([...first]), [], 'The first download of a dashboard must not hold the calculation engine');
+  assert.deepEqual(engineIn(Object.keys(outputs).filter(path => !first.has(path))), ['footprintjs', 'foottrace'],
+    'The calculation engine must come in a file of its own');
+}
 
 async function chartImports() {
   const entries = [
