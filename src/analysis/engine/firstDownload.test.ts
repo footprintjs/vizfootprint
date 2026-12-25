@@ -39,22 +39,48 @@ it('a dashboard, its assistant, a saved session and the plain functions beside t
     export { buildDashboard, buildDashboardAsync, vizAsTools } from './src/agent/index.ts';
     export { openOrderedHistory, restoreOrderedHistory } from './src/session/index.ts';
     export { validateDashboardDef } from './src/def/index.ts';
-    export { defineAnalysis, layered, networkMap, placesOnMap } from './src/analysis/index.ts';
+    export { layered, networkMap, placesOnMap, validateAnalysisDef } from './src/analysis/index.ts';
   `)).toEqual({ first: [], later: ['footprintjs', 'foottrace'] });
 });
 
-const MADE = [
-  ['correlationAnalysis', './src/analysis/index.ts', 'src/analysis/readyMade.ts', "{ x: 'x', y: 'y' }"],
-  ['buildBuiltinAnalysis', './src/def/index.ts', 'src/def/builtin/readyMade.ts', "{ builtin: 'correlation', x: 'x', y: 'y' }"],
-] as const;
+const ANALYSIS = { door: './src/analysis/index.ts', file: 'src/analysis/readyMade.ts' } as const;
+const DEF = { door: './src/def/index.ts', file: 'src/def/builtin/readyMade.ts' } as const;
+const source = { id: 'src', version: '1' };
+const RANK = {
+  schema: { source, table: 't', grain: 'one row', columns: [
+    { name: 'id', type: 'string', role: 'identifier', meaning: 'the row' },
+    { name: 'x', type: 'number', role: 'measure', meaning: 'a number' },
+  ] },
+  plan: { kind: 'rank', version: 1, ops: 1, source, selectionRef: 's', keys: ['id'], metric: 'x', direction: 'desc', limit: 1, missing: 'exclude', ties: 'keys-ascending' },
+  operationId: 'o', resultRef: 'r',
+};
 
-it.each(MADE)('%s, made by the app itself, brings it along', async (name, door, asks) => {
-  expect((await engineIn(`export { ${name} } from '${door}';`)).first).toEqual(['footprintjs', 'foottrace', DOOR, asks]);
+/** Every function that makes a calculation: its door, the file that hands the engine over for it, and what an app writes to make one. The chart of `defineAnalysis` is the app's own. */
+const MADE: Readonly<Record<string, { readonly door: string; readonly file: string; readonly made?: string }>> = {
+  bringOverAnalysis: { ...ANALYSIS, made: 'bringOverAnalysis()' },
+  buildBuiltinAnalysis: { ...DEF, made: "buildBuiltinAnalysis({ builtin: 'correlation', x: 'x', y: 'y' })" },
+  clusteringAnalysis: { ...ANALYSIS, made: "clusteringAnalysis({ column: 'x', k: 2 })" },
+  correlationAnalysis: { ...ANALYSIS, made: "correlationAnalysis({ x: 'x', y: 'y' })" },
+  defineAnalysis: ANALYSIS,
+  formulaAnalysis: { ...ANALYSIS, made: "formulaAnalysis({ expression: 'x * 2', name: 'z' })" },
+  groupByAnalysis: { ...ANALYSIS, made: "groupByAnalysis({ by: 'x', measure: 'y' })" },
+  layoutAnalysis: { ...ANALYSIS, made: 'layoutAnalysis()' },
+  rankAnalysis: { ...ANALYSIS, made: `rankAnalysis(${JSON.stringify(RANK)})` },
+  regressionAnalysis: { ...ANALYSIS, made: "regressionAnalysis({ x: 'x', y: 'y' })" },
+};
+
+it('the list above holds every one of them', async () => {
+  const doors = { ...(await import('../index.js')), ...(await import('../../def/index.js')) };
+  expect(Object.keys(doors).filter((name) => /^(?!validate).+Analysis$/.test(name)).sort()).toEqual(Object.keys(MADE));
 });
 
-it.each(MADE)('a page bundled with %s has the chart of it at once', async (name, door, _asks, options) => {
+it.each(Object.entries(MADE))('%s, called by the app itself, brings it along', async (name, { door, file }) => {
+  expect((await engineIn(`export { ${name} } from '${door}';`)).first).toEqual(['footprintjs', 'foottrace', DOOR, file]);
+});
+
+it.each(Object.entries(MADE).filter(([, { made }]) => made !== undefined))('a page bundled with %s alone has the chart of it at once', async (name, { door, made }) => {
   const { outputFiles } = await build({ ...PAGE, splitting: false, platform: 'node',
-    stdin: { ...FROM, contents: `import { ${name} } from '${door}'; export const first = ${name}(${options}).def.build().root.id;` } });
+    stdin: { ...FROM, contents: `import { ${name} } from '${door}'; export const first = ${made}.def.build().root.id;` } });
   const page: { first: unknown } = await import(/* @vite-ignore */ `data:text/javascript;base64,${Buffer.from(outputFiles[0]!.contents).toString('base64')}`);
-  expect(page.first).toBe('load');
+  expect(page.first).toEqual(expect.any(String));
 });

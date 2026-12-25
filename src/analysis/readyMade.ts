@@ -1,15 +1,16 @@
 /**
- * THE READY-MADE CALCULATIONS AS AN APP IMPORTS THEM: with the engine in the same download, so a module made here can
- * build its chart before it ever ran (`correlationAnalysis({ x, y }).def.build()`). The core takes each one from its own
- * file instead, and a dashboard that only declares a calculation does without the engine until it runs one
+ * THE FUNCTIONS THAT MAKE A CALCULATION, AS AN APP IMPORTS THEM: with the engine in the same download, so a module made
+ * here can build its chart before it ever ran (`correlationAnalysis({ x, y }).def.build()`). The core takes each one
+ * from its own file instead, and a dashboard that only declares a calculation does without the engine until it runs one
  * (`./engine/README.md`).
  *
  * Loading this file hands the engine over, and does nothing else. In Node that is when `vizfootprint` is opened. A
  * bundler leaves the whole file out of a page that uses none of these functions (`sideEffects` in package.json), and
- * the engine with it. Each one is a function of its own here, so that using one does not bring the seven others.
+ * the engine with it. Each one is a function of its own here, so that using one does not bring the others.
  */
 import { bringOverAnalysis as bringOver } from './bringOver.js';
 import { clusteringAnalysis as clustering, correlationAnalysis as correlation, groupByAnalysis as groupBy, regressionAnalysis as regression } from './builtins.js';
+import { defineAnalysis as define } from './defineAnalysis.js';
 import { provideEngine } from './engine/index.js';
 import * as parts from './engine/parts.js';
 import { formulaAnalysis as formula } from './formula.js';
@@ -17,6 +18,12 @@ import { layoutAnalysis as layout } from './layout.js';
 import { rankAnalysis as rank } from './rank.js';
 
 provideEngine(parts);
+
+/**
+ * A calculation of your own: what it reads and makes, and the footprintjs flowchart that does it. A malformed one throws
+ * an `AnalysisDefError` that lists every problem. The chart is built once, and each run gets an executor of its own.
+ */
+export const defineAnalysis: typeof define = (def) => define(def);
 
 /**
  * Columns fetched across a declared relation: one per relation and fetched column, on the table that is written.

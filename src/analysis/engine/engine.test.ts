@@ -1,33 +1,8 @@
 /** ONE ENGINE FOR A PAGE, and where it comes from. Every test here opens a new page, with nothing loaded. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type * as analysis from '../index.js';
-import type * as def from '../../def/index.js';
 
 const ROWS = [{ x: 1, y: 2 }, { x: 2, y: 3 }, { x: 3, y: 5 }];
 const TOO_EARLY = 'vizfootprint: the calculation engine is not here yet. It loads when the first calculation runs. To build a chart before that, make the calculation with a function of "vizfootprint/analysis"';
-
-const source = { id: 'src', version: '1' };
-const RANK = {
-  schema: { source, table: 't', grain: 'one row', columns: [
-    { name: 'id', type: 'string', role: 'identifier', meaning: 'the row' },
-    { name: 'x', type: 'number', role: 'measure', meaning: 'a number' },
-  ] },
-  plan: { kind: 'rank', version: 1, ops: 1, source, selectionRef: 's', keys: ['id'], metric: 'x', direction: 'desc', limit: 1, missing: 'exclude', ties: 'keys-ascending' },
-  operationId: 'o', resultRef: 'r',
-} as const;
-
-/** Every ready-made calculation, called the way an app calls it. */
-const READY_MADE: Readonly<Record<string, (doors: typeof analysis & typeof def) => { readonly def: { build(): { readonly root: { readonly id: string } } } }>> = {
-  bringOverAnalysis: (doors) => doors.bringOverAnalysis(),
-  clusteringAnalysis: (doors) => doors.clusteringAnalysis({ column: 'x', k: 2 }),
-  correlationAnalysis: (doors) => doors.correlationAnalysis({ x: 'x', y: 'y' }),
-  formulaAnalysis: (doors) => doors.formulaAnalysis({ expression: 'x * 2', name: 'z' }),
-  groupByAnalysis: (doors) => doors.groupByAnalysis({ by: 'x', measure: 'y' }),
-  layoutAnalysis: (doors) => doors.layoutAnalysis(),
-  rankAnalysis: (doors) => doors.rankAnalysis(RANK),
-  regressionAnalysis: (doors) => doors.regressionAnalysis({ x: 'x', y: 'y' }),
-  buildBuiltinAnalysis: (doors) => doors.buildBuiltinAnalysis({ builtin: 'correlation', x: 'x', y: 'y' }),
-};
 
 beforeEach(() => void vi.resetModules());
 afterEach(() => void vi.doUnmock('./parts.js'));
@@ -82,10 +57,5 @@ describe('a chart that is asked for before the engine is here', () => {
     expect(engineHere()).toBe(false);
     await load();
     expect(engineHere()).toBe(true);
-  });
-
-  it.each(Object.entries(READY_MADE))('is there at once for %s as an app imports it', async (_name, make) => {
-    const doors = { ...(await import('../index.js')), ...(await import('../../def/index.js')) };
-    expect(make(doors).def.build().root.id).toEqual(expect.any(String));
   });
 });

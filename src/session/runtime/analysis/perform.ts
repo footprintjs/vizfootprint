@@ -70,6 +70,10 @@ export async function performGated(session: LiveSession,
   releases: (() => void)[],
 ): Promise<AnalysisCommit> {
   if (!declared) throw unknownAnalysis(id);
+  // THE ENGINE, BEFORE ANYTHING IS ASKED OF THE TABLE (`../../../analysis/engine/`). The first act of a page waits here
+  // for it to load. A refresh may take a column away meanwhile, so the columns are judged and the rows are read after
+  // that wait, one right after the other as ever. A later act waits for nothing.
+  if (!engineHere()) await loadEngine();
 
   const table = opts.table ?? session.defaultTable;
   // the same record; where it names no table, it keeps the absence vocabulary of the rows it is about to read
@@ -134,9 +138,6 @@ export async function performGated(session: LiveSession,
       if (ended !== undefined) return ended;
     }
   }
-  // THE ENGINE, BEFORE THE ROWS (`../../../analysis/engine/`). The first act of a page waits here for it to load, so
-  // the rows are read after that wait and are as fresh at the commit as they always were. A later act waits for nothing.
-  if (!engineHere()) await loadEngine();
   // Resolve input (R11 / the demo's own split: columns-channel over the full
   // table, everything else over the selection). A backend rejection is filed
   // as a typed gap and short-circuits — never silently masked as empty (R14).

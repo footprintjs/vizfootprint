@@ -11,7 +11,8 @@
  * (`buildDashboard` → `createInteractionSession`), never a cycle.
  */
 
-import { defineAnalysis, type AnalysisOutput } from '../analysis/index.js';
+import type { AnalysisOutput } from '../analysis/index.js';
+import { defineAnalysis } from '../analysis/defineAnalysis.js';
 import { buildDetached, detachedRecord, isBuiltinRecord, settledRecord, type BuiltinAnalysisContext, type BuiltinAnalysisDecl } from './builtinAnalyses.js';
 import type { AnalysisSlot, RegisteredAnalysis } from './types.js';
 
