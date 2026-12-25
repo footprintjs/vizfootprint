@@ -576,7 +576,7 @@ The cross-sheet article, comparison and saved chart APIs from the 9.5 preview no
 
 Keep one physical copy of VizFootprint, FootPrintJS and Foottrace across the app. Check for duplicates with `npm ls vizfootprint footprintjs foottrace --all`.
 
-Core supports FootPrintJS 14, 15 and 16. Use a Foottrace that your engine accepts; the one tested with FootPrintJS 16.0.0 is 4.6.2. AgentFootprint 22.1.2 does not accept FootPrintJS 16: keep 15 with that version. For an existing project, keep your compatible React and React DOM versions together.
+Core supports FootPrintJS 14, 15, 16 and 17. Use a Foottrace that your engine accepts; the one tested with FootPrintJS 17.0.0 is 4.6.3. With FootPrintJS 16 or 17, use AgentFootprint 22.1.3 or later: 22.1.2 accepts neither. For an existing project, keep your compatible React and React DOM versions together.
 
 To build locally, run these commands in a checkout of your chosen tag.
 
@@ -664,16 +664,16 @@ the full projection and rechecks authority at send. See the
 [browser registration contract](src/browser/README.md).
 
 Use Node.js 22 or newer. The host supplies the required `footprintjs` peer.
-Viz accepts stable FootPrintJS `^14.0.0 || ^15.0.0 || ^16.0.0` and reads records with
+Viz accepts stable FootPrintJS `^14.0.0 || ^15.0.0 || ^16.0.0 || ^17.0.0` and reads records with
 `foottrace ^2.1.0 || ^3.1.0 || ^4.0.0`. Match the reader to the engine’s peer range.
-For example, use FootPrintJS 16.0.0 with Foottrace 4.6.2, 15.3.0 with 4.2.0,
-or 15.0.0 with 3.3.1. Install one copy of each across the chart and host.
-AgentFootprint 22.1.2 does not accept FootPrintJS 16, so keep 15 with that version.
+For example, use FootPrintJS 17.0.0 with Foottrace 4.6.3, 16.0.0 with 4.6.2,
+15.3.0 with 4.2.0, or 15.0.0 with 3.3.1. Install one copy of each across the chart and host.
+With FootPrintJS 16 or 17, use AgentFootprint 22.1.3 or later: 22.1.2 accepts neither.
 
 Studio’s `desk`, `make` and `story` entries require a compatible StoryDeck.
+With FootPrintJS 16 or 17, use StoryDeck 0.45.0.
 With FootPrintJS 15.3.0 and Foottrace 4, use StoryDeck 0.44.0.
 StoryDeck 0.43.0 with Foottrace 3 and 0.14.1 with FootPrintJS 14 remain supported.
-These three entries are not supported on FootPrintJS 16 yet: the StoryDeck versions above would bring a second, older engine. Keep FootPrintJS 15 for them.
 See the [Studio installation commands](studio/README.md).
 The development lock selects FootPrintJS 14.11.0 and Foottrace 3.3.1. A root `npm ci` builds core, UI, Studio and the Vega-Lite bridge without AgentFootprint.
 Run `npm run build -w vizfootprint-studio` to build Studio.

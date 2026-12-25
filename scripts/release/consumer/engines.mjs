@@ -23,6 +23,10 @@ const engines = {
     version: '16.0.0',
     integrity: 'sha512-VqfroVIha0FdRKKKydgbm8BXAkW/zX099IWCtZD50VHdF+jauOXHzZiGsIf9ghR1oExEdI4XXUQbS9TFLUYrLg==',
   },
+  first17: {
+    version: '17.0.0',
+    integrity: 'sha512-/kd2ltyD4vpRoWzOdGC+NYNEUojuMlfCZ5KZAtA+scK8tgJrZKx4ClCbUChCnkb/Od1S/1Vina57UPmfgC/icw==',
+  },
 };
 const archives = process.env.VIZ_ARCHIVES;
 assert(archives, 'Set VIZ_ARCHIVES to the tested release directory.');
@@ -44,6 +48,10 @@ check(engines.later15, {
 check(engines.first16, {
   version: '4.6.2',
   integrity: 'sha512-xNXllHF28tkTT1ml/FtyYjOYdHhNYEVz6qE2Opia8sWS1eWIu4V0SCRcHyI6mBIbkqi/o1LxW9e8OsO3InQ70w==',
+}, { namesAbsentReads: true });
+check(engines.first17, {
+  version: '4.6.3',
+  integrity: 'sha512-sq2aKRJXGI183/70ciqcKaoqvJtpt5fl0/2NenpKo0tKs9cXph6F/y1Fiq85y7H1SechFSfBi/M/96ehLFJ29w==',
 }, { namesAbsentReads: true });
 
 function check(engine, pinnedReader, { namesAbsentReads = false } = {}) {

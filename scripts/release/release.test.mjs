@@ -50,7 +50,7 @@ describe('the committed checkout is one release', () => {
   it('keeps the StoryDeck alias optional on both the public package and Studio', () => {
     for (const dir of ['.', 'studio']) {
       const { manifest } = committed.packages.find(pkg => pkg.dir === dir);
-      expect(manifest.peerDependencies.storydeck).toBe('^0.14.1 || ^0.43.0 || ^0.44.0');
+      expect(manifest.peerDependencies.storydeck).toBe('^0.14.1 || ^0.43.0 || ^0.44.0 || ^0.45.0');
       expect(manifest.peerDependenciesMeta.storydeck.optional).toBe(true);
       expect(manifest.dependencies?.storydeck).toBeUndefined();
       expect(manifest.devDependencies.storydeck).toBe('npm:footprint-storydeck@^0.14.1');

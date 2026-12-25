@@ -45,7 +45,7 @@ function inspectInstalled(root, pins) {
       'selected core missing from actual hidden lock');
   }
   if (pins) {
-    assert.equal(manifest.peerDependencies.footprintjs, '^14.0.0 || ^15.0.0 || ^16.0.0', 'authored engine range changed');
+    assert.equal(manifest.peerDependencies.footprintjs, '^14.0.0 || ^15.0.0 || ^16.0.0 || ^17.0.0', 'authored engine range changed');
     assert.equal(manifest.devDependencies.footprintjs, pins.footprintjs.version);
     assert.equal(manifest.dependencies.foottrace, pins.foottrace.version);
   } else {
@@ -68,11 +68,11 @@ function inspectInstalled(root, pins) {
 
 function inspectFloor(manifest, versions) {
   // Keep the public floor independent of the newer engine required by the development agent.
-  assert.equal(manifest.peerDependencies.footprintjs, '^14.0.0 || ^15.0.0 || ^16.0.0', 'authored engine range changed');
+  assert.equal(manifest.peerDependencies.footprintjs, '^14.0.0 || ^15.0.0 || ^16.0.0 || ^17.0.0', 'authored engine range changed');
   assert.equal(manifest.devDependencies.footprintjs, '14.11.0', 'authored development engine changed');
   assert.equal(versions.footprintjs, manifest.devDependencies.footprintjs, 'authored development engine differs');
   assert.equal(manifest.dependencies.foottrace, '^2.1.0 || ^3.1.0 || ^4.0.0', 'authored stable reader ranges changed');
-  // The checked-out 14.11.0 engine cannot share Foottrace 4. Exercise 4 with the packed core on 15.3.0 and 16.0.0.
+  // The checked-out 14.11.0 engine cannot share Foottrace 4. Exercise 4 with the packed core on 15.3.0, 16.0.0 and 17.0.0.
   const floors = [[2, 1, 0], [3, 1, 0]];
   const reader = versions.foottrace.split('.').map(Number);
   assert(reader.every(Number.isSafeInteger), 'bounded reader version required');

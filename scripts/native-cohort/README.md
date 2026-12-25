@@ -29,7 +29,8 @@ The package accepts `^2.1.0 || ^3.1.0 || ^4.0.0` so a newer host can share one
 compatible reader across packages. Choose the reader to satisfy the host's
 engine and agent too. The development engine stays on its existing reader.
 The installed core check pairs FootPrintJS 15.3.0 with Foottrace 4.0.0 and
-4.2.0, and FootPrintJS 16.0.0 with Foottrace 4.6.2. The normal registry guard continues to reject all
+4.2.0, FootPrintJS 16.0.0 with Foottrace 4.6.2, and FootPrintJS 17.0.0 with
+Foottrace 4.6.3. The normal registry guard continues to reject all
 prereleases. Use the [isolated archive checks](../release/consumer/README.md)
 to exercise the stable consumer and the exact AgentFootprint candidate.
 

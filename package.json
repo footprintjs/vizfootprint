@@ -534,10 +534,10 @@
     "@modelcontextprotocol/sdk": ">=1.0.0",
     "@uwdata/mosaic-core": ">=0.28.0",
     "@uwdata/mosaic-sql": ">=0.28.0",
-    "footprintjs": "^14.0.0 || ^15.0.0 || ^16.0.0",
+    "footprintjs": "^14.0.0 || ^15.0.0 || ^16.0.0 || ^17.0.0",
     "react": ">=18",
     "react-dom": ">=18",
-    "storydeck": "^0.14.1 || ^0.43.0 || ^0.44.0",
+    "storydeck": "^0.14.1 || ^0.43.0 || ^0.44.0 || ^0.45.0",
     "vega": "^6.2.0",
     "vega-lite": "^6.4.3"
   },

@@ -20,7 +20,7 @@ for (const [id, agent, engine, reader] of [
   assert.equal(manifest.root.devDependencies.footprintjs, engine);
   assert.equal(manifest.root.dependencies.foottrace, reader);
   assert.equal(manifest.root.devDependencies.agentfootprint, undefined);
-  assert.equal(manifest.root.peerDependencies.footprintjs, '^14.0.0 || ^15.0.0 || ^16.0.0');
+  assert.equal(manifest.root.peerDependencies.footprintjs, '^14.0.0 || ^15.0.0 || ^16.0.0 || ^17.0.0');
   assert.deepEqual(manifest.root.peerDependencies, originalManifest.root.peerDependencies);
   const lock = structuredClone(original);
   Object.assign(lock.root.packages[''], {
