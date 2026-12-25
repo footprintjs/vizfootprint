@@ -8,6 +8,7 @@ They come in a file of their own. Vite, Rollup and webpack split it off by thems
 
 - **The first calculation takes as long as that download.** So does opening a saved session with a step that made a column or a table. Every later one waits for nothing.
 - **The table is looked at after the wait**, its columns and its rows. So a refresh meanwhile counts as if it had come before the act: the values are the new ones, and a formula over a column that it took away is refused. A step taken meanwhile is not overrun: the act is refused with "the history moved while this act ran", as after any slow read. Ask again.
+- **The act goes by its call.** An app may use the same options, cause or rows for its next call during the wait. The act keeps the table, the rows, the cause and the actor it was handed.
 - **If the download fails, the act throws**, nothing lands, and the next act asks again. With webpack that is enough. A page built with Vite, Rollup or esbuild has to be loaded again, because the browser remembers the failed file (seen in Chromium 149). A saved session opens all the same: every step is there, and a gap says of each missing column or table why it is not.
 - **A definition that is wrong by itself is still refused at once.** Judging one needs no engine. One that asks for something the table does not have, such as a column, is refused after the wait.
 

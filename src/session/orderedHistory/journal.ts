@@ -120,10 +120,13 @@ export function openOrderedHistory(session: InteractionSession, identity: Stream
     options?.pathEventOrigins === true ? new OriginRecorder(0) : undefined);
 }
 
+/** An identity as the call names it. Opening a history waits, and the app may use its own object again meanwhile (`../../detach/README.md`). */
+const named = ({ stream, generation, dataRevision }: StreamIdentity): StreamIdentity => ({ stream, generation, dataRevision });
+
 /** The expected digest and identity come from the host's committed checkpoint pointer. */
 export async function restoreOrderedHistory(create: () => InteractionSession, identity: StreamIdentity,
   body: string, trustedDigest: string, options?: OrderedHistoryRestoreOptions): Promise<OrderedHistory> {
-  return restore(create, identity, body, trustedDigest, undefined, options?.nativeUndo === true, options?.pathEventOrigins,
+  return restore(create, named(identity), body, trustedDigest, undefined, options?.nativeUndo === true, options?.pathEventOrigins,
     statementIn(options, 'The options of `restoreOrderedHistory` are'));
 }
 

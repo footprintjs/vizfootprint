@@ -100,13 +100,13 @@ export type AnalysisDeclarer =
   | { readonly by: 'act'; readonly commitId: string; readonly actor: Actor }
   | { readonly by: 'unlanded'; readonly actor: Actor; readonly ended: boolean };
 
-/** Options for a direct `declareAnalysis` invocation. */
+/** Options for a direct `declareAnalysis` invocation. The act goes by them as they are at the call, so the same object, cause and rows can serve the next one. */
 export interface DeclareAnalysisOptions {
   /** Host-runtime execution identity, separate from the batch correlation. */
   readonly agentCall?: AgentCallIdentity;
   /** Register (and validate) a def/module under `id` before running it (SPEC §7 `declareAnalysis(id, def)`). */
   readonly def?: import('../../def/types.js').AnalysisSlot;
-  /** Explicit input rows. Absent = the current selection (or the FULL table for a columns-channel analysis). */
+  /** Explicit input rows. Absent = the current selection (or the FULL table for a columns-channel analysis). Plain rows are copied at the call; a list or a row of a class of your own, or a row with a cell its keys do not list, is read when the analysis runs. */
   readonly input?: readonly Record<string, unknown>[];
   /** Which table to read input from / materialize into. Default: the session default table. */
   readonly table?: string;
