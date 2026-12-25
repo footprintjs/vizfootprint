@@ -3,7 +3,8 @@
 ## Unreleased
 
 - Keep 11.x as the stable launch line. Existing import paths and prepared chart inputs remain supported. Only additions explicitly marked experimental may change outside the stable contract. See the [compatibility policy](CONTRIBUTING.md#compatibility).
-- A smaller package. It no longer carries 670 type declarations of internal modules that no public entry reaches, and the archive is 2.7 MB instead of 3.0 MB. Every public import has the same names and types as before. A type taken straight from a `dist/` path, which only the old `moduleResolution: node` allowed, is gone: import it from a public entry.
+- A dashboard starts with about half the download. FootPrintJS and Foottrace, which run a calculation and read its record, now load with the first calculation instead of with the page. Bundled and minified with esbuild, `buildDashboard` is 176 kB gzipped where it was 336. The first calculation of a page waits for that second download, and so does opening a saved session with a step that made a column or a table. If the download fails, the act throws and nothing lands. Vite, Rollup and webpack split the file off by themselves, esbuild with `splitting: true`. A calculation your app makes itself, with a function of `vizfootprint/analysis` or with `buildBuiltinAnalysis`, brings both from the start, as before. In Node nothing changes. [What an app notices](src/analysis/engine/README.md)
+- A smaller package. It no longer carries 670 type declarations of internal modules that no public entry reaches, and the archive is 2.7 MB instead of 3.0 MB. Every public import has the same names and types as before. An import that goes around the public entries, straight to an internal file under `dist/`, `ui/types/` or `studio/types/`, may no longer find its types. Import them from a public entry.
 
 ## 11.6.0 — 2026-12-24
 

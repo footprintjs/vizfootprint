@@ -13,11 +13,15 @@ const importsFoottrace = ({ text }) => /(from|import\(|require\()\s*['"]foottrac
 
 describe('README boundaries', () => {
   const notYet = section('Not yet');
-  it('foottrace is imported in the two places the line names, and nowhere else in the package', () => {
+  it('foottrace is used in the two places the line names, and imported only where the line says both take it from', () => {
     expect(notYet).toContain('**The record is this library\'s own format.**');
-    const importers = ['./src', './ui/src', './studio/src', './bridges'].flatMap(sources).filter(importsFoottrace).map(({ path }) => path).sort();
-    expect(importers).toEqual(['src/analysis/scalarProvenance/index.ts', 'src/why/resolvers.ts']);
-    expect(notYet).toContain(`Today foottrace is used in ${word(importers.length)} places, \`src/why\` and \`src/analysis/scalarProvenance\``);
+    const files = ['./src', './ui/src', './studio/src', './bridges'].flatMap(sources);
+    expect(files.filter(importsFoottrace).map(({ path }) => path)).toEqual(['src/analysis/engine/parts.ts']);
+    const readers = /export \{([^}]+)\} from 'foottrace'/.exec(read('./src/analysis/engine/parts.ts'))[1].split(',').map((name) => name.trim());
+    const users = files.filter(({ path, text }) => !path.startsWith('src/analysis/engine/') && readers.some((name) => text.includes(`${name}(`))).map(({ path }) => path).sort();
+    expect(users).toEqual(['src/analysis/scalarProvenance/index.ts', 'src/why/resolvers.ts']);
+    expect(notYet).toContain(`Today foottrace is used in ${word(users.length)} places, \`src/why\` and \`src/analysis/scalarProvenance\``);
+    expect(notYet).toContain('Both take it from `src/analysis/engine`, which loads it with the first calculation.');
   });
 
   it('intent routing is behind no package door', () => {

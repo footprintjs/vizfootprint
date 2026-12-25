@@ -14,8 +14,18 @@
 
 export { defineAnalysis, validateAnalysisDef, AnalysisDefError } from './defineAnalysis.js';
 export { readRecordedScalar } from './scalarProvenance/index.js';
+// The ready-made ones bring the engine along (./readyMade.ts). The core takes them from their own files.
 export {
+  bringOverAnalysis,
+  clusteringAnalysis,
+  correlationAnalysis,
   formulaAnalysis,
+  groupByAnalysis,
+  layoutAnalysis,
+  rankAnalysis,
+  regressionAnalysis,
+} from './readyMade.js';
+export {
   parseFormula,
   evaluateFormula,
   formulaColumnProblems,
@@ -27,17 +37,12 @@ export {
   type FormulaColumnType,
 } from './formula.js';
 export {
-  clusteringAnalysis,
-  correlationAnalysis,
-  regressionAnalysis,
-  groupByAnalysis,
   correlationPValue,
   normalApproxPValue,
   REGRESSION_MIN_POINTS,
   type DataRow,
 } from './builtins.js';
 export {
-  layoutAnalysis,
   layered,
   grid,
   stress,
@@ -68,7 +73,6 @@ export {
   type GraphColumns,
 } from './layout.js';
 export {
-  bringOverAnalysis,
   bringOverColumns,
   bringOverProblems,
   broughtColumnName,
@@ -115,5 +119,4 @@ export type {
 // could not be read stops the whole act.
 export { ANALYSIS_KINDS, INPUT_ROLES, NO_RELATED_ROWS, OUTPUT_CHANNELS } from './types.js';
 
-export { rankAnalysis } from './rank.js';
 export type { RankAnalysisOptions, RankTableOutput } from './rank.js';

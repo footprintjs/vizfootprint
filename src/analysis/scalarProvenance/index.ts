@@ -1,5 +1,5 @@
-import { commitValueAt } from 'foottrace';
 import type { RuntimeSnapshot } from 'footprintjs';
+import { engine } from '../engine/index.js';
 import type { ScalarOutput } from '../types.js';
 
 interface ScalarRun {
@@ -40,6 +40,6 @@ export function recordedScalarKey(snapshot: RuntimeSnapshot | undefined, output:
   if (run === undefined || snapshot.commitLog !== run.commitLog || snapshot.runId !== run.runId) return undefined;
   const key = run.keys.get(output);
   if (key === undefined) return undefined;
-  const recorded = commitValueAt(run.commitLog, run.commitLog.length - 1, key);
+  const recorded = engine().commitValueAt(run.commitLog, run.commitLog.length - 1, key);
   return Object.is(recorded, output.value) ? key : undefined;
 }

@@ -3,7 +3,8 @@
  * `../../analysis/bringOver.ts`: there many rows each fetch one value, here one
  * row sums up the many that point at it. The rules are in `./README.md`.
  */
-import { type FlowChart, flowChart } from 'footprintjs';
+import type { FlowChart } from 'footprintjs';
+import { flowChart } from '../../analysis/engine/index.js';
 import type { BringOverCounts, BringOverJoin } from '../../analysis/bringOver/columns.js';
 import { noJoinColumnProblem, wrongTableProblem } from '../../analysis/bringOver/validate.js';
 import type { DataRow } from '../../analysis/builtins.js';

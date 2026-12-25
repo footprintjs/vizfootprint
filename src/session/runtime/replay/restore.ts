@@ -20,6 +20,7 @@ import { carryErrorBudget } from './errorBudget.js';
 import { placementFor } from '../analysis/placement.js';
 import { relatedSelectionCommitIds } from '../read/selections.js';
 import { foldEveryLanding } from '../relations/fold.js';
+import { engineHere, loadEngine } from '../../../analysis/engine/index.js';
 import { resolveAnalysisInput } from '../analysis/rows.js';
 import { writeColumns } from '../analysis/columns.js';
 import { writeTable, writeFilledTable } from '../analysis/tables.js';
@@ -197,6 +198,15 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
       // tip's word, and this act may predate it. Where its record names no table, it keeps
       // the absence vocabulary of the rows it read, as on the walk.
       const performing = analysisOver(session, act.analysis, act.table);
+      /** The act stands in the log, but what it landed is not here, and this line is why. */
+      const threw = (error: unknown): void => void session.gapLedger.file('effect-failed', 'replay', `commit ${rec.id} ran analysis "${analysisId}", but re-running it threw: ${messageOf(error)}`, analysisId);
+      // …and with the engine here before its rows are read, as on the walk (`../analysis/perform.ts`)
+      try {
+        if (!engineHere()) await loadEngine();
+      } catch (error) {
+        threw(error);
+        continue;
+      }
       // The act is re-performed AT ITS OWN POSITION: which `risk` an analysis
       // could read is a question about the cursor (law 5), and running them all
       // at the tip would answer it with columns the act never saw.
@@ -219,7 +229,7 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
       try {
         run = await performing.run(input.rows, { related: input.related });
       } catch (error) {
-        session.gapLedger.file('effect-failed', 'replay', `commit ${rec.id} ran analysis "${analysisId}", but re-running it threw: ${messageOf(error)}`, analysisId);
+        threw(error);
         continue;
       }
       const output = run.result.ok ? run.result.output : undefined;

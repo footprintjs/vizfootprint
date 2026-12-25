@@ -24,7 +24,8 @@ export type { DashboardFeatures, TableFeature, ViewFeature, LayerFeature, LinkFe
 export type { ParsedDashboardDef } from './validate.js';
 // An analysis named as DATA — the third form of `AnalysisSlot`, and the key
 // that makes a whole def JSON-serialisable. See ./README.md.
-export { BUILTIN_ANALYSES, BuiltinAnalysisError, isBuiltinRecord, validateBuiltinAnalysis, buildBuiltinAnalysis } from './builtinAnalyses.js';
+export { BUILTIN_ANALYSES, BuiltinAnalysisError, isBuiltinRecord, validateBuiltinAnalysis } from './builtinAnalyses.js';
+export { buildBuiltinAnalysis } from './builtin/readyMade.js';
 // Which tables the declared ACTS land, read off the declaration — the one owner
 // every door that judges a table name reads (./README.md, "Layers", law 2).
 export { mintedColumnNames, mintedTables } from './builtinAnalyses.js';

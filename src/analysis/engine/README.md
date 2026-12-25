@@ -1,0 +1,29 @@
+# engine — footprintjs and foottrace, loaded with the first calculation
+
+A calculation runs as a footprintjs flowchart, and `why` reads the record of that run with foottrace. A page that only draws, filters and links charts needs neither. So `buildDashboard` starts without them, and the first calculation of the page loads them, once.
+
+They come in a file of their own. Vite, Rollup and webpack split it off by themselves; esbuild does it with `splitting: true`, and puts them in the one file without it. In Node nothing changes: opening `vizfootprint` opens them too, so no act waits.
+
+## What an app notices
+
+- **The first calculation takes as long as that download.** So does opening a saved session with a step that made a column or a table. Every later one waits for nothing.
+- **The rows are read after the wait**, so a table refreshed meanwhile is calculated as it is now. A step taken meanwhile is not overrun: the act is refused with "the history moved while this act ran", as after any slow read. Ask again.
+- **If the download fails, the act throws**, nothing lands, and the next act asks again. With webpack that is enough. A page built with Vite, Rollup or esbuild has to be loaded again, because the browser remembers the failed file (seen in Chromium 149). A saved session opens all the same: every step is there, and a gap says of each missing column or table why it is not.
+- **A wrong definition is still refused at once.** Judging one needs no engine.
+
+An app that has to calculate without a network takes the engine along from the start: it makes one calculation itself. Each function of `vizfootprint/analysis` that makes one (`correlationAnalysis` and the seven beside it) and `buildBuiltinAnalysis` of `vizfootprint/def` bring the engine in the first download, because the chart of what they make can be asked for before it ever ran:
+
+```ts
+import { correlationAnalysis } from 'vizfootprint/analysis';
+
+const priceByUnits = correlationAnalysis({ x: 'price', y: 'units' });
+priceByUnits.def.build(); // its flowchart, before the first run
+```
+
+Named in the definition, `{ builtin: 'correlation', x: 'price', y: 'units' }`, the same calculation leaves the engine for later.
+
+## For a file of the core
+
+- Take `flowChart` from `./index.js`, and from `footprintjs` only a type. One value imported from there anywhere in the core puts the engine back in the first download. [`firstDownload.test.ts`](firstDownload.test.ts) asks a bundler, and names the file.
+- Take a built-in calculation from its own file, never from `../index.js`. That door takes it from [`../readyMade.ts`](../readyMade.ts), which hands the engine over as it loads. A bundler leaves that file out of a page that uses none of its functions, because `sideEffects` in `package.json` does not name it.
+- Ask `engineHere()` before `await loadEngine()`. An act then waits for nothing once the engine is here, and acts land in the order they always did.

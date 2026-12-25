@@ -51,8 +51,8 @@
  * relation from what this module answers.
  */
 
-import { flowChart } from 'footprintjs';
 import type { FlowChart } from 'footprintjs';
+import { flowChart } from '../analysis/engine/index.js';
 import { defineAnalysis } from '../analysis/defineAnalysis.js';
 import type { DataRow } from '../analysis/builtins.js';
 import type { AnalysisModule, InputBinding, OutputColumnType, TableOutput } from '../analysis/types.js';

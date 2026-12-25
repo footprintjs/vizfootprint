@@ -1,19 +1,13 @@
 import type { BringOverDecl, RollupDecl } from './transforms.js';
 import type { LayoutDecl } from './analyses.js';
 import type { RelationEdge } from '../types.js';
-import {
-  type BringOverJoin,
-  type AnalysisModule,
-  type DataRow,
-  type AnalysisOutput,
-  groupByAnalysis,
-  correlationAnalysis,
-  regressionAnalysis,
-  clusteringAnalysis,
-  formulaAnalysis,
-  layoutAnalysis,
-  bringOverAnalysis,
-} from '../../analysis/index.js';
+// Each kind from its own file, never from `../../analysis/index.js`: what that door hands out brings the engine along.
+import { bringOverAnalysis, type BringOverJoin } from '../../analysis/bringOver.js';
+import { clusteringAnalysis, correlationAnalysis, groupByAnalysis, regressionAnalysis, type DataRow } from '../../analysis/builtins.js';
+import { formulaAnalysis } from '../../analysis/formula.js';
+import { layoutAnalysis } from '../../analysis/layout.js';
+import { rankAnalysis } from '../../analysis/rank.js';
+import type { AnalysisModule, AnalysisOutput } from '../../analysis/types.js';
 import { declaredEnds, relationsFrom } from '../relations.js';
 import type { BuiltinAnalysisDecl } from './names.js';
 import { absenceOf, absenceRead, type BuiltinAnalysisContext } from './context.js';
@@ -22,7 +16,6 @@ import { deepFreeze } from '../../detach/deepFreeze.js';
 import { optionsOf } from './options.js';
 import { deriveAnalysis, aggregateAnalysis, keyedColumnAnalysis, rollupAnalysis } from '../../derive/index.js';
 import { relationFollowed } from '../../derive/rollup/relation.js';
-import { rankAnalysis } from '../../analysis/rank.js';
 import { cellOf } from '../../data/rowRecord.js';
 
 /** The ties a `bringOver` record follows: one per declared relation pointing from its table at the related one. */

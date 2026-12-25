@@ -1,4 +1,5 @@
-import { type FlowChart, flowChart } from 'footprintjs';
+import type { FlowChart } from 'footprintjs';
+import { flowChart } from '../engine/index.js';
 import { type BringOverWork, bringOverColumns, type BringOverJoin, broughtColumnNames } from './columns.js';
 import type { AnalysisModule, ColumnsOutput, RelatedRows, ReadContext } from '../types.js';
 import type { DataRow } from '../builtins.js';

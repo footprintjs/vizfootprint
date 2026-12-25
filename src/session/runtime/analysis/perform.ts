@@ -2,6 +2,7 @@ import type { Cause } from '../../../cause/index.js';
 import type { AgentCallIdentity } from '../../../log/index.js';
 import { approvalOf, type Approved } from '../../approvedAct.js';
 import { NO_RELATED_ROWS, type RelatedRows } from '../../../analysis/index.js';
+import { engineHere, loadEngine } from '../../../analysis/engine/index.js';
 import { recordedScalarKey } from '../../../analysis/scalarProvenance/index.js';
 import { judgeAnalysisReads } from '../../../def/relations.js';
 import { isPValue, ledgerRowToRecord, TEST_ANALOG_FIELD, type FdrStep, type TestAct } from '../../../fdr/index.js';
@@ -133,6 +134,9 @@ export async function performGated(session: LiveSession,
       if (ended !== undefined) return ended;
     }
   }
+  // THE ENGINE, BEFORE THE ROWS (`../../../analysis/engine/`). The first act of a page waits here for it to load, so
+  // the rows are read after that wait and are as fresh at the commit as they always were. A later act waits for nothing.
+  if (!engineHere()) await loadEngine();
   // Resolve input (R11 / the demo's own split: columns-channel over the full
   // table, everything else over the selection). A backend rejection is filed
   // as a typed gap and short-circuits — never silently masked as empty (R14).

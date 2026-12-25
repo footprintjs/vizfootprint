@@ -72,7 +72,8 @@ in both NodeNext and bundler mode. These isolated hosts reject legacy packages a
 of VizFootprint, including nested and aliased dependencies.
 
 The smoke test bundles the installed README lazy chart and a report import. The stylesheet must survive
-the build. Each feature needs its own dynamic entry outside the startup imports. The server rendering
+the build. Each feature needs its own dynamic entry outside the startup imports. A bundled `buildDashboard`
+must start without FootPrintJS and Foottrace, and hold both in a later file. The server rendering
 check verifies identity between the direct chart and context imports and their UI exports.
 
 ## FootPrintJS 15 and 16 and the chart core

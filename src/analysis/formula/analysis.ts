@@ -1,5 +1,6 @@
 import { type FormulaNode, FormulaError } from './grammar.js';
-import { type FlowChart, flowChart } from 'footprintjs';
+import type { FlowChart } from 'footprintjs';
+import { flowChart } from '../engine/index.js';
 import { type CellReader, evaluateWith, formulaColumnProblems } from './evaluate.js';
 import { cellOf } from '../../data/rowRecord.js';
 import type { AnalysisModule, ColumnsOutput } from '../types.js';
