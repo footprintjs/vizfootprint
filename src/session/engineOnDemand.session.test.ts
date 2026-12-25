@@ -131,6 +131,29 @@ describe('the first calculation of a page', () => {
     expect(await column(session, 'twice')).toEqual([6, 8]);
   });
 
+  it('hands an analysis written in code the very rows of its call: it may know them as objects', async () => {
+    const gate = held();
+    const { session } = await newPage(gate.until);
+    const rows = [{ id: 'x', n: 3 }, { id: 'y', n: 4 }, { id: 'z', n: 5 }];
+    const picked = new Set<unknown>([rows[0], rows[2]]);
+    const act = session.declareAnalysis('P', {
+      def: {
+        id: 'P', kind: 'transform', produces: 'scalar', inputs: [{ column: 'n' }],
+        build: () => flowChart('look', () => {}, 'look').build(), toRunInput: () => ({}),
+        readOutput: ({ input }) => ({ ok: true, output: { as: 'scalar', name: 'n', value: (input as typeof rows).filter((row) => picked.has(row)).reduce((sum, row) => sum + row.n, 0) } }),
+      },
+      input: rows, cause,
+    });
+    gate.open();
+    expect((await act).result).toMatchObject({ ok: true, output: { value: 8 } });
+  });
+
+  it('reads no more of the rows than the calculation needs', async () => {
+    const { session } = await newPage(async () => {});
+    const input = [{ id: 'a', n: 3 }, { id: 'b', n: 4 }].map((row) => Object.defineProperty(row, 'extra', { enumerable: true, get: () => { throw new Error('not loaded'); } }));
+    expect((await session.declareAnalysis('T', { def: twice, input, cause })).materialized).toEqual(['twice']);
+  });
+
   it('is the only one that waits', async () => {
     const { session, loadEngine } = await newPage(async () => {});
     await session.declareAnalysis('T', { def: twice, cause });

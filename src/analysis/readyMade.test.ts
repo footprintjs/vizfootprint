@@ -33,12 +33,13 @@ const CALLS: Record<Name, { readonly options: object; readonly rows?: readonly R
       id: 'own', kind: 'transform', produces: 'scalar', inputs: [{ column: 'x' }],
       build: () => flowChart('count', () => {}, 'count').build(),
       toRunInput: () => ({}),
+      precheck: () => undefined,
       readOutput: ({ input }: { input: readonly Row[] }) => ({ ok: true, output: { as: 'scalar', name: 'n', value: input.length } }),
     },
   },
   bringOverAnalysis: { options: { table: 'edges', from: 'nodes', columns: ['x'], joins: [{ column: 'source', key: 'id' }] }, rows: EDGES, related: { nodes: ROWS } },
   clusteringAnalysis: { options: { column: 'x', k: 2 } },
-  correlationAnalysis: { options: { x: 'x', y: 'y' } },
+  correlationAnalysis: { options: { x: 'x', y: 'y', pValue: () => 0.25 } },
   formulaAnalysis: { options: { expression: 'x * y', name: 'area' } },
   groupByAnalysis: { options: { by: 'id', measure: 'x' } },
   layoutAnalysis: { options: { algo: 'layered', table: 'nodes', edges: 'edges' }, related: { edges: EDGES } },
@@ -60,9 +61,13 @@ describe('a calculation made with a function of vizfootprint/analysis', () => {
     const made = (door[name] as unknown as Make)(options as never);
     const own = (CORE[name] as Make)(options as never);
     expect(written(made)).toEqual(written(own));
-    const run = async (module: AnalysisModule<never>) => (await module.run(rows as never, related === undefined ? {} : { related })).result;
+    expect(Object.keys(made.def)).toEqual(Object.keys(own.def)); // its functions too, which are not written down
+    const run = async (module: AnalysisModule<never>) => {
+      const { result, hypothesis } = await module.run(rows as never, related === undefined ? {} : { related });
+      return { result, hypothesis };
+    };
     const answer = await run(made);
-    expect(answer).toMatchObject({ ok: true });
+    expect(answer).toMatchObject({ result: { ok: true } });
     expect(written(answer)).toEqual(written(await run(own)));
   });
 });

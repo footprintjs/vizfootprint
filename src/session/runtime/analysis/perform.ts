@@ -27,6 +27,7 @@ import { dataStampFor } from '../read/versions.js';
 import { nextId } from '../changes/id.js';
 import { effectiveColumnsOf, relatedColumnsOf } from '../read/columns.js';
 import { relatedSelectionCommitIds } from '../read/selections.js';
+import { heldRows } from './heldRows.js';
 import { resolveAnalysisInput, resolveRelatedRows } from './rows.js';
 import { analysisOver, gapCodeFor } from './context.js';
 import { writeColumns } from './columns.js';
@@ -70,6 +71,7 @@ export async function performGated(session: LiveSession,
   releases: (() => void)[],
 ): Promise<AnalysisCommit> {
   if (!declared) throw unknownAnalysis(id);
+  const given = heldRows(opts.input, declared); // the rows the call brought, before the act waits
   // THE ENGINE, BEFORE ANYTHING IS ASKED OF THE TABLE (`../../../analysis/engine/`). The first act of a page waits here
   // for it to load. A refresh may take a column away meanwhile, so the columns are judged and the rows are read after
   // that wait, one right after the other as ever. A later act waits for nothing.
@@ -143,9 +145,9 @@ export async function performGated(session: LiveSession,
   // as a typed gap and short-circuits — never silently masked as empty (R14).
   let input: readonly Row[];
   let related: RelatedRows = NO_RELATED_ROWS;
-  if (opts.input !== undefined) {
+  if (given !== undefined) {
     if (analysis.def.requiresCompleteInput) return refused(session.gapLedger.file('guard-failed', 'declareAnalysis', 'This analysis requires the complete native selection; explicit input cannot vouch for it', id));
-    input = opts.input;
+    input = given;
     // WHY the related tables are still read: `reads` is a promise about the
     // ACT, not about where the own rows came from. A caller that brings its
     // own rows has not said the edges do not exist — and an analysis handed

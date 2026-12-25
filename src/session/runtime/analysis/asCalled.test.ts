@@ -1,9 +1,8 @@
 /** AN ACT GOES BY ITS CALL (`asCalled.ts`), whatever the app does with its own objects while the act runs. */
 import { flowChart } from 'footprintjs';
 import { describe, expect, it } from 'vitest';
-import { defineAnalysis, type ScalarOutput } from '../../../analysis/index.js';
+import { defineAnalysis, type AnalysisModule, type ScalarOutput } from '../../../analysis/index.js';
 import type { Cause } from '../../../cause/index.js';
-import type { Row } from '../../../data/index.js';
 import { buildDashboard } from '../../../def/index.js';
 import type { AnalysisCommit, DeclareAnalysisOptions } from '../../types.js';
 import { asCalled } from './asCalled.js';
@@ -32,8 +31,6 @@ const CHANGES: readonly (readonly [string, () => Own, (own: Own) => void])[] = [
   ['the correlation id', overTable, (own) => { own.correlationId = 'two'; }],
   ['the definition', () => ({ ...overTable(), def: { builtin: 'groupBy', by: 'id', measure: 'n' } }), (own) => { delete own.def; }],
   ['the rows', overRows, (own) => { own.input = [{ id: 'x', n: 50 }]; }],
-  ['the list of rows', overRows, (own) => { own.input!.length = 1; own.input!.push({ id: 'x', n: 50 }); }],
-  ['a cell', overRows, (own) => { own.input![0]!.n = 50; }],
 ];
 
 /** What an act leaves: its answer, and what its commit says. */
@@ -72,41 +69,29 @@ describe('what the call said', () => {
     expect(asCalled({ cause }).cause).toBe(cause);
     await expect(newSession().declareAnalysis('byId', { cause })).rejects.toThrow('invalid Cause: requestedBy must be one of');
   });
+});
 
-  // A copy of such a row would lose the cell, and the calculation would find nothing there.
-  it('keeps a row whose cells a copy would lose', async () => {
-    const plain = [[1, 2], [2, 3], [3, 5], [4, 9]].map(([at, n]) => ({ at, n }));
-    class Leg { constructor(readonly at: number, private readonly own: number) {} get n() { return this.own; } }
-    const ofAClass = plain.map(({ at, n }) => new Leg(at!, n!)) as unknown as Record<string, unknown>[];
-    const computed = plain.map(({ at, n }) => Object.defineProperty({ at }, 'n', { get: () => n }) as Record<string, unknown>);
-    const answer = async (input: Record<string, unknown>[]) => (await newSession().declareAnalysis('trend', { ...overRows(), input })).result;
-    expect(await answer(plain)).toMatchObject({ ok: true });
-    expect(await answer(ofAClass)).toEqual(await answer(plain));
-    expect(await answer(computed)).toEqual(await answer(plain));
-  });
+/** The rows are the app's own. An analysis written in code may know them as objects, and over a copy it would answer with another number and no error. */
+describe('an analysis written in code gets the very list and rows that the app hands in', () => {
+  type Legs = { id: string; n: number; rank?: number }[];
+  const total = (rows: Legs) => rows.reduce((sum, row) => sum + row.n, 0);
 
-  it('keeps what the list carries besides its rows, and a list of a class of the app\'s own', async () => {
-    const plain = [{ at: 1, n: 2 }, { at: 2, n: 3 }];
-    /** An analysis of the app that asks the list it was handed for more than its rows. */
-    const asking = (ask: (rows: never) => unknown) => defineAnalysis<readonly Row[], ScalarOutput>({
+  it.each<readonly [string, (rows: Legs) => (handed: Legs) => number, number]>([
+    ['rows it finds in a Set', (rows) => { const picked = new Set([rows[0], rows[2]]); return (handed) => total(handed.filter((row) => picked.has(row))); }, 8],
+    ['weights it keeps beside the rows', (rows) => { const weights = new WeakMap(rows.map((row, at) => [row, at + 1])); return (handed) => handed.reduce((sum, row) => sum + row.n * (weights.get(row) ?? 0), 0); }, 26],
+    ['the place of a row', (rows) => (handed) => handed.indexOf(rows[1]!), 1],
+    ['the list itself', (rows) => (handed) => (handed === rows ? 1 : 0), 1],
+    ['a cell that nobody reads, and that throws', (rows) => { Object.defineProperty(rows[0], 'extra', { enumerable: true, get: () => { throw new Error('not loaded'); } }); return total; }, 12],
+  ])('%s', async (_what, prepare, value) => {
+    const rows: Legs = [{ id: 'x', n: 3 }, { id: 'y', n: 4 }, { id: 'z', n: 5 }];
+    const ask = prepare(rows);
+    const own = defineAnalysis<Legs, ScalarOutput>({
       id: 'own', kind: 'transform', produces: 'scalar', inputs: [{ column: 'n' }],
       build: () => flowChart('look', () => {}, 'look').build(), toRunInput: () => ({}),
-      readOutput: ({ input }) => ({ ok: true, output: { as: 'scalar', name: 'n', value: Number(ask(input as never)) } }),
+      readOutput: ({ input }) => { for (const row of input) row.rank = row.n; return { ok: true, output: { as: 'scalar', name: 'n', value: ask(input) } }; },
     });
-    const answer = async (input: Record<string, unknown>[], ask: (rows: never) => unknown) => (await newSession().declareAnalysis('own', { ...overRows(), input, def: asking(ask) })).result;
-    const parsed = Object.assign([...plain], { columns: ['at', 'n'] }); // as d3's `csvParse` answers
-    expect(await answer(parsed, (rows: typeof parsed) => rows.columns.length + rows.length)).toMatchObject({ ok: true, output: { value: 4 } });
-    class Legs extends Array<Record<string, unknown>> {
-      constructor(rows: Iterable<Record<string, unknown>>) { super(); for (const row of rows) this.push(row); }
-      total() { return this.reduce((sum, row) => sum + Number(row['n']), 0); }
-    }
-    expect(await answer(new Legs(plain), (rows: Legs) => rows.total())).toMatchObject({ ok: true, output: { value: 5 } });
-  });
-
-  it('passes on what is not a list of rows as it is', () => {
-    const table = { of: 'an analysis of the app' } as unknown as Record<string, unknown>[];
-    expect(asCalled({ input: table }).input).toBe(table);
-    const pairs = [['y', 7]] as unknown as Record<string, unknown>[];
-    expect(asCalled({ input: pairs }).input![0]).toBe(pairs[0]);
+    const act = await newSession().declareAnalysis('own', { ...overRows(), input: rows, def: own as AnalysisModule });
+    expect(act.result).toMatchObject({ ok: true, output: { value } });
+    expect(rows.map((row) => row.rank)).toEqual([3, 4, 5]); // and what it writes on a row, the app finds there
   });
 });
