@@ -67,6 +67,7 @@ A headless app installs only the tarball. Its reader and CommonJS entry run with
 Adding React enables the chart and report. That host checks the missing Vega and StoryDeck
 diagnostics, then exercises the pinned minimum Vega pair. A second app installs the latest
 Vega and Vega-Lite first, adds the archive and compiles a chart without changing either engine.
+It then adds StoryDeck 0.45.0 beside the newest FootPrintJS that npm chose, and seeks through a story.
 The two other apps compile the README chart, lazy chart and layout examples under React 18 and 19,
 in both NodeNext and bundler mode. These isolated hosts reject legacy packages and duplicate copies
 of VizFootprint, including nested and aliased dependencies.
@@ -76,13 +77,13 @@ the build. Each feature needs its own dynamic entry outside the startup imports.
 must start without FootPrintJS and Foottrace, and hold both in a later file. The server rendering
 check verifies identity between the direct chart and context imports and their UI exports.
 
-## FootPrintJS 15 and 16 and the chart core
+## FootPrintJS 15, 16 and 17 and the chart core
 
 Run `VIZ_ARCHIVES=release node scripts/release/consumer/engines.mjs --online`
-to check the same archive in four isolated hosts. FootPrintJS 15.0.0 uses
+to check the same archive in five isolated hosts. FootPrintJS 15.0.0 uses
 the locked Foottrace 3.3.1. FootPrintJS 15.3.0 runs once with Foottrace 4.0.0
-and once with 4.2.0, and FootPrintJS 16.0.0 with 4.6.2. Each host must resolve
-one physical reader from both the engine and the chart package. Omit `--online` to use the local npm cache.
+and once with 4.2.0, FootPrintJS 16.0.0 with 4.6.2 and FootPrintJS 17.0.0 with
+4.6.3. Each host must resolve one physical reader from both the engine and the chart package. Omit `--online` to use the local npm cache.
 Both checksum lists and the registry pins are checked before
 the program runs. The installed reader probe checks an exact writer and a
 missing link through the session and tool, and that a read that found nothing

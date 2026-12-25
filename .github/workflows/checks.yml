@@ -215,7 +215,7 @@ jobs:
         env:
           VIZ_ARCHIVES: ${{ runner.temp }}/viz-pack
         run: npm run check:consumer -- --full --online --publication
-      - name: Trace a recorded value and a missing link in the packed core on FootPrintJS 15 and 16
+      - name: Trace a recorded value and a missing link in the packed core on FootPrintJS 15, 16 and 17
         env:
           VIZ_ARCHIVES: ${{ runner.temp }}/viz-pack
         run: node scripts/release/consumer/engines.mjs --online

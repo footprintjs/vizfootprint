@@ -44,6 +44,11 @@ inHost(options, host => {
     console.log('Kept ' + name + '@' + before.packages[path].version);
   }
   runExample(host, 'vega.mjs');
+  // npm chose the newest engine here. Desk, Make and Story need a StoryDeck that shares it.
+  const story = host.install(['storydeck@npm:footprint-storydeck@0.45.0']);
+  host.verify(story, { defaults: true });
+  runExample(host, 'story-runtime.mjs');
+  console.log('Story passed on footprintjs@' + story.packages['node_modules/footprintjs'].version);
 });
 
 const apps = [
