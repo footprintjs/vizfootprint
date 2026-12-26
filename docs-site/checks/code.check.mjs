@@ -104,6 +104,17 @@ test('the way back from an answer has the pick and the column it stands on', asy
   assert.deepEqual(steps, ['who-is-late-less', 'start-with-phoenix', 'how-many-are-late']);
 });
 
+test('a ready-made calculation and one of your own each land their column', async () => {
+  const { session: calculated } = await snippet('calculate.ts');
+  const { rows: late } = await calculated.viewQuery({ columns: ['flights', 'delayed', 'late'] });
+  assert.ok(late.length > 0 && late.every((row) => row.late === row.delayed / row.flights));
+  const { commit, gap, read, why } = await snippet('kind.ts');
+  const sum = read.rows.reduce((all, { flights }) => all + flights, 0);
+  assert.ok(commit !== undefined && gap === undefined);
+  assert.deepEqual(why.kernel.stageIds, ['share', 'sum']);
+  assert.ok(read.rows.every(({ flights, part }) => part === flights / sum));
+});
+
 test('a declared link dims rows instead of dropping them', async () => {
   const { session: linked } = await snippet('links.ts');
   await linked.dispatch({ verb: 'select', viewId: 'flown', field: 'airport', value: 'Phoenix', cause: { requestedBy: 'user', computedBy: 'user' } });
