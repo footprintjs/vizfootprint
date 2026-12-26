@@ -24,7 +24,5 @@ runs of declarations no agent made, as declared.
 tables, the rows and the registered analyses. The current build must answer
 the same. To record it again, build the commit before the rule and run the
 twins' `runDeclarationRuns` with that build's `buildDashboard` and
-`memoryProvider`. It was re-recorded for two deliberate changes since, each
-named in the test's header: per-row values land by row key, and an act is
-bound to the position it read (of overlapping acts, the first to commit lands
-and the others are refused as moved).
+`memoryProvider`. It was re-recorded for each deliberate change since, and the
+test's header names them: what changed, and in which runs.

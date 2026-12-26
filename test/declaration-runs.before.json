@@ -992,6 +992,7 @@
      "value": {
       "id": "rate",
       "table": "cells",
+      "rows": "given",
       "def": {
        "builtin": "derive",
        "table": "cells",
@@ -1839,6 +1840,7 @@
      "value": {
       "id": "rate",
       "table": "cells",
+      "rows": "given",
       "def": {
        "builtin": "derive",
        "table": "cells",
@@ -2240,7 +2242,7 @@
       "materialized": null,
       "gap": {
        "code": "stale-offer",
-       "detail": "the history moved while this act ran: it read the session at o-root, and the session now stands at o-s1, so nothing landed — run it again"
+       "detail": "the history moved while this act ran: it read the session at o-root, and the session now stands at o-s2, so nothing landed — run it again"
       }
      }
     ],
@@ -4770,10 +4772,13 @@
     [
      "a person declares \"mine\" as an aggregate",
      {
-      "ok": true,
-      "commit": "s1",
+      "ok": false,
+      "commit": null,
       "materialized": null,
-      "gap": null
+      "gap": {
+       "code": "stale-offer",
+       "detail": "the history moved while this act ran: it read the session at o-root, and the session now stands at o-s1, so nothing landed — run it again"
+      }
      }
     ],
     [
@@ -4793,7 +4798,7 @@
       "materialized": null,
       "gap": {
        "code": "stale-offer",
-       "detail": "the history moved while this act ran: it read the session at o-root, and the session now stands at o-s2, so nothing landed — run it again"
+       "detail": "the history moved while this act ran: it read the session at o-root, and the session now stands at o-s1, so nothing landed — run it again"
       }
      }
     ],
@@ -4801,7 +4806,7 @@
      "the system fills the declared table",
      {
       "ok": true,
-      "commit": "s2",
+      "commit": "s1",
       "materialized": null,
       "gap": null
      }
@@ -4814,7 +4819,7 @@
       "materialized": null,
       "gap": {
        "code": "stale-offer",
-       "detail": "the history moved while this act ran: it read the session at o-s1, and the session now stands at o-s2, so nothing landed — run it again"
+       "detail": "the history moved while this act ran: it read the session at o-root, and the session now stands at o-s1, so nothing landed — run it again"
       }
      }
     ],
@@ -4826,7 +4831,7 @@
       "materialized": null,
       "gap": {
        "code": "stale-offer",
-       "detail": "the history moved while this act ran: it read the session at o-s1, and the session now stands at o-s2, so nothing landed — run it again"
+       "detail": "the history moved while this act ran: it read the session at o-root, and the session now stands at o-s1, so nothing landed — run it again"
       }
      }
     ]
@@ -4835,52 +4840,6 @@
     {
      "id": "s1",
      "parent": null,
-     "viewId": "analysis:mine",
-     "actorMeta": {
-      "actor": "system"
-     },
-     "kind": "point",
-     "field": "__analysis__",
-     "value": {
-      "id": "mine",
-      "table": "cells",
-      "def": {
-       "builtin": "aggregate",
-       "table": "cells",
-       "name": "mine_table",
-       "ops": 1,
-       "groupBy": [
-        "region"
-       ],
-       "measures": [
-        {
-         "as": "total",
-         "expr": {
-          "op": "sum",
-          "args": [
-           {
-            "col": "cases"
-           }
-          ]
-         }
-        }
-       ],
-       "id": "mine"
-      }
-     },
-     "clientViewIds": [
-      "analysis:mine"
-     ],
-     "predicateSQL": "(\"__analysis__\" IN ([object Object]))",
-     "cause": {
-      "requestedBy": "user",
-      "computedBy": "system",
-      "intent": "a twin"
-     }
-    },
-    {
-     "id": "s2",
-     "parent": "s1",
      "viewId": "analysis:fill",
      "actorMeta": {
       "actor": "system"
@@ -4911,8 +4870,7 @@
    "tables": [
     "cells",
     "other",
-    "stats",
-    "mine_table"
+    "stats"
    ],
    "rows": {
     "ok": false,
@@ -4934,7 +4892,7 @@
      "rate",
      {
       "ok": true,
-      "commit": "s3",
+      "commit": "s2",
       "materialized": [
        "rate"
       ],
@@ -4970,7 +4928,7 @@
      "agg",
      {
       "ok": true,
-      "commit": "s4",
+      "commit": "s3",
       "materialized": null,
       "gap": null
      },
@@ -5006,7 +4964,7 @@
      "clus",
      {
       "ok": true,
-      "commit": "s5",
+      "commit": "s4",
       "materialized": [
        "cluster_id"
       ],
@@ -5028,7 +4986,7 @@
      "fill",
      {
       "ok": true,
-      "commit": "s6",
+      "commit": "s5",
       "materialized": null,
       "gap": null
      },
@@ -5047,7 +5005,7 @@
      "mine",
      {
       "ok": true,
-      "commit": "s7",
+      "commit": "s6",
       "materialized": null,
       "gap": null
      },
@@ -5083,7 +5041,7 @@
      "bad",
      {
       "ok": true,
-      "commit": "s8",
+      "commit": "s7",
       "materialized": null,
       "gap": null
      },
@@ -5114,7 +5072,7 @@
      "mine2",
      {
       "ok": true,
-      "commit": "s9",
+      "commit": "s8",
       "materialized": [
        "score"
       ],
@@ -5832,6 +5790,7 @@
      "value": {
       "id": "rate",
       "table": "cells",
+      "rows": "given",
       "def": {
        "builtin": "derive",
        "table": "cells",
@@ -6234,6 +6193,7 @@
      "value": {
       "id": "rate",
       "table": "cells",
+      "rows": "given",
       "def": {
        "builtin": "derive",
        "table": "cells",
@@ -8428,6 +8388,7 @@
      "value": {
       "id": "rate",
       "table": "cells",
+      "rows": "given",
       "def": {
        "builtin": "derive",
        "table": "cells",
@@ -9722,17 +9683,6 @@
     [
      "the system runs the definition's derive",
      {
-      "ok": true,
-      "commit": "s2",
-      "materialized": [
-       "rate"
-      ],
-      "gap": null
-     }
-    ],
-    [
-     "a person runs the aggregate",
-     {
       "ok": false,
       "commit": null,
       "materialized": null,
@@ -9740,6 +9690,15 @@
        "code": "stale-offer",
        "detail": "the history moved while this act ran: it read the session at o-s1, and the session now stands at o-s2, so nothing landed — run it again"
       }
+     }
+    ],
+    [
+     "a person runs the aggregate",
+     {
+      "ok": true,
+      "commit": "s2",
+      "materialized": null,
+      "gap": null
      }
     ],
     [
@@ -9803,43 +9762,45 @@
     {
      "id": "s2",
      "parent": "s1",
-     "viewId": "analysis:rate",
+     "viewId": "analysis:agg",
      "actorMeta": {
       "actor": "system"
      },
      "kind": "point",
      "field": "__analysis__",
      "value": {
-      "id": "rate",
+      "id": "agg",
       "table": "cells",
       "def": {
-       "builtin": "derive",
+       "builtin": "aggregate",
        "table": "cells",
-       "name": "rate",
-       "column": {
-        "ops": 1,
-        "kind": "row",
-        "expr": {
-         "op": "div",
-         "args": [
-          {
-           "col": "cases"
-          },
-          {
-           "col": "population"
-          }
-         ]
+       "name": "by_region",
+       "ops": 1,
+       "groupBy": [
+        "region"
+       ],
+       "measures": [
+        {
+         "as": "total",
+         "expr": {
+          "op": "sum",
+          "args": [
+           {
+            "col": "cases"
+           }
+          ]
+         }
         }
-       },
-       "id": "rate"
+       ],
+       "id": "agg"
       }
      },
      "clientViewIds": [
-      "analysis:rate"
+      "analysis:agg"
      ],
      "predicateSQL": "(\"__analysis__\" IN ([object Object]))",
      "cause": {
-      "requestedBy": "system",
+      "requestedBy": "user",
       "computedBy": "system",
       "intent": "a twin"
      }
@@ -9848,13 +9809,14 @@
    "tables": [
     "cells",
     "other",
-    "stats"
+    "stats",
+    "by_region"
    ],
    "rows": {
     "ok": false,
     "reason": "engine",
     "engineReason": "unknown-column",
-    "rejected": "table \"cells\" has no column \"cluster_id\" to return"
+    "rejected": "table \"cells\" has no column \"rate\" to return"
    },
    "analyses": [
     "rate",
@@ -14501,7 +14463,7 @@
       "materialized": null,
       "gap": {
        "code": "stale-offer",
-       "detail": "the history moved while this act ran: it read the session at o-root, and the session now stands at o-s1, so nothing landed — run it again"
+       "detail": "the history moved while this act ran: it read the session at o-root, and the session now stands at o-s2, so nothing landed — run it again"
       }
      }
     ],
@@ -14563,6 +14525,7 @@
      "value": {
       "id": "rate",
       "table": "cells",
+      "rows": "given",
       "def": {
        "builtin": "derive",
        "table": "cells",
@@ -15714,6 +15677,7 @@
      "value": {
       "id": "rate",
       "table": "cells",
+      "rows": "given",
       "def": {
        "builtin": "derive",
        "table": "cells",
