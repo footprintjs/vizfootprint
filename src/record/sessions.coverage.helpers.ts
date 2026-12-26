@@ -24,7 +24,7 @@ export interface RandomOptions {
   readonly told?: Told;
   /** After so many steps it is saved and opened as a new session, and goes on there. */
   readonly openedAt?: number;
-  /** …and the saved log holds picks and clears that no session counts. No door of this version lands one, but a log may hold them. */
+  /** …and the saved log holds picks and clears that no session counts. No door of this version lands one, but a log may hold them. Only with `openedAt`. */
   readonly uncounted?: boolean;
 }
 
@@ -280,6 +280,7 @@ function withUncounted(log: readonly CommitRecord[], { chance, pick }: Random): 
 
 /** A random session: `steps` steps, some of them refused. */
 export async function randomSession(seed: number, steps: number, { told = 'rows', openedAt, uncounted: withThem = false }: RandomOptions = {}): Promise<RandomSession> {
+  if (withThem && openedAt === undefined) throw new Error('steps that no session counts come with a saved log: say after how many steps it is opened');
   const random = randomFrom(seed);
   const { pick, chance, int } = random;
   const def = definitionOf(random, told);
