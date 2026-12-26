@@ -2540,15 +2540,17 @@ that name, or on nothing.
   such a column reads it too, because the pick chose its rows.
 - Code may have read any column of its rows, whatever its `inputs` say, because
   nobody holds it to them. So where a column that its rows had is missing, code is
-  not run again, and what it landed is missing too. Some of that would have come
+  not run again, and what it landed is missing too. What its rows had is read off
+  the log: what the acts before it had landed there. Some of that would have come
   back right. But nothing comes back wrong, and the sentence says why it is not
   here: *its answer may depend on it*. The same goes for a table that code reads
   beside its own.
 
 **To have them back,** run the act whose column is missing, with its rows, and then
 the ones after it, in that order. Code that the app runs before the column is back
-gets the rows as they are now, without it, and answers for such rows. The next
-replay leaves that answer out too.
+gets the rows as they are now, without it, and answers for such rows. So does a step
+of code that `bringOver` or `adoptPath` carries there. The next replay leaves that
+answer out too.
 
 **Code says which columns it lands.** A record says which names its act lands and
 code cannot, so every commit of code says it: `lands: ['risk']`, or `lands: []` where
@@ -3130,13 +3132,29 @@ Rows that the app handed in are on no commit. Where the table gave the same answ
 the step is carried like any other, and where they were its own rows with some of
 its columns, over this path's rows with those columns. Else the commit says
 `rows: 'given'` and the step is refused in words: run it again on this path, with
-the rows it is to have. The step is refused as well where it read a column or a
-table that a replay did not make again here, by the rule of a replay (*A later act
-that reads such a name*, above): run the missing act again, and then bring the step
-over. The same goes for a walk along the ties of a network
-([`walkAgain`](runtime/navigation/walkAgain.ts)). It is asked again where it is
-carried to, and where an undo brings it back, so where a pick on those ties names a
-missing column it would reach other nodes.
+the rows it is to have.
+
+The step is refused as well where it read a column or a table that is missing here,
+because a replay did not make it again. That goes by the rule of a replay (*A later
+act that reads such a name*, above), and a carried step has two places. What it had
+read is asked where it was **made**, and what is missing is asked where it **goes**.
+So code that was handed rows without the missing column comes over, and answers for
+the rows that are here. A pick in force here on a missing column refuses a step too,
+where it would choose the step's rows.
+
+The refusal says what comes first:
+
+- `bring commit s2 over first`, the act that had landed the column or the table for
+  this step. It is an earlier one, so whoever goes this way comes to its end;
+- `run analysis "risk" here first`, where no session can bring that act over, because
+  its rows were handed in or nobody here knows its code. The same goes where no act
+  had landed for the step the column that its calculation names;
+- `clear that pick, or …`, where a pick in force here is the reason.
+
+A walk along the ties of a network ([`walkAgain`](runtime/navigation/walkAgain.ts))
+is asked again where it is carried to, and where an undo brings it back. So where a
+pick on those ties names a missing column it would reach other nodes, and it is
+refused in the same way.
 
 `adoptPath` leaves such a step behind and goes on
 ([`leftBehind`](runtime/navigation/leftBehind.ts)). So it does with a step whose code
