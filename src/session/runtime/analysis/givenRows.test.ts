@@ -173,10 +173,10 @@ describe('code over rows that the app handed in', () => {
     const lands = code(tenfold, [], 'elsewhere');
     const lost = await buildDashboard(defOf({ code: lands })).createSession().declareAnalysis('code', { input: own(), table: 'elsewhere', cause });
     expect([lost.commit, lost.gap?.detail]).toEqual([undefined, expect.stringContaining('elsewhere')]);
-    // a test has its result all the same, and its commit says whose rows they were
+    // a test has its result all the same, and its commit says whose rows they were, and that no column landed
     const test = defineAnalysis({ ...lands.def, kind: 'test', test: { statistic: 'made up', pValue: () => 0.01 } });
     const told = await buildDashboard(defOf({ code: test })).createSession().declareAnalysis('code', { input: own(), table: 'elsewhere', cause });
-    expect([told.gap?.detail, told.commit?.value]).toEqual([expect.stringContaining('elsewhere'), expect.objectContaining({ pValue: 0.01, rows: 'given', lands: ['landed'] })]);
+    expect([told.gap?.detail, told.commit?.value]).toEqual([expect.stringContaining('elsewhere'), expect.objectContaining({ pValue: 0.01, rows: 'given', lands: [] })]);
   });
 
   it('on a table with no key, rows that may land are the table\'s own', async () => {

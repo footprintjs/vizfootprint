@@ -391,6 +391,16 @@ describe('what stays an act, with the gap beside its commit', () => {
     expect(made.gap?.detail).toBe(`analysis "probe" ${TAKEN}`);
   });
 
+  it.each<[string, string, Partial<DataProvider>]>([
+    ['nobody provides its table', 'elsewhere', {}],
+    ['its engine takes no new column', 'stops', { capabilities: { canEvaluateSQL: false, canMaterialize: false } }],
+  ])('a test whose column has no place, as %s: its commit says that it landed none', async (_, on, provider) => {
+    const s = sessionOf(defOf('stops', { probe: lands('probe', ['score'], on, true) }), engine(provider));
+    const made = await s.declareAnalysis('probe', { cause });
+    expect([made.hypothesis?.pValue, made.materialized, made.gap?.code]).toEqual([0.01, [], 'needs-backend-data']);
+    expect(made.commit!.value).toMatchObject({ id: 'probe', lands: [] });
+  });
+
   it('one whose column the engine took since the library last read its columns: the write asks the engine, and the gap says so', async () => {
     const provider = memoryProvider([...STOPS], { tableName: 'stops' });
     const s = sessionOf(defOf('stops', { score: lands('score', ['score']) }), { providers: { stops: provider } });
