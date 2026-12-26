@@ -1,6 +1,33 @@
+import type { AnalysisOutput } from '../../../analysis/index.js';
+import { recordedScalarKey } from '../../../analysis/scalarProvenance/index.js';
+import type { RegisteredAnalysis } from '../../../def/types.js';
 import type { LiveSession } from '../state.js';
 import type { WhyProvenance } from './record.js';
 import { branchPath } from '../navigation/lineage.js';
+
+/** What an act of a session computed, and the slots its columns landed in. */
+export interface Computed {
+  readonly kind: RegisteredAnalysis['kind'];
+  readonly output: AnalysisOutput;
+  readonly slots: ReadonlyMap<string, string>;
+}
+
+/**
+ * File one act's provenance under what `why` is asked by: the columns it landed, or the analysis.
+ *
+ * A `kind: 'test'` analysis is a HYPOTHESIS whichever channel it produced on.
+ * `why({kind:'hypothesis'})` names it by its analysis id, and the columns
+ * channel must not be the reason that question has no answer: the test really
+ * ran, and its ledger row is right there in `prov`. A table and a geometry are
+ * filed for that question too, without a kernel key (the kernel tier reports
+ * `kernel-key-unresolved`, honestly).
+ */
+export function noteProvenance(session: LiveSession, { kind, output, slots }: Computed, prov: WhyProvenance): void {
+  if (output.as === 'columns') session.noteColumnProvenance(slots, prov);
+  if (output.as === 'columns' && kind !== 'test') return;
+  const kernelKey = output.as === 'scalar' ? recordedScalarKey(prov.snapshot, output) : undefined;
+  noteAnalysisProvenance(session, prov.analysisId, { ...prov, ...(kernelKey !== undefined ? { kernelKey } : {}) });
+}
 
 /**
  * Index one act's landed columns for `why({kind:'column'})`.

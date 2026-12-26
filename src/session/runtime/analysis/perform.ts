@@ -3,7 +3,6 @@ import type { AgentCallIdentity } from '../../../log/index.js';
 import { approvalOf, type Approved } from '../../approvedAct.js';
 import { NO_RELATED_ROWS, type RelatedRows } from '../../../analysis/index.js';
 import { engineHere, loadEngine } from '../../../analysis/engine/index.js';
-import { recordedScalarKey } from '../../../analysis/scalarProvenance/index.js';
 import { judgeAnalysisReads } from '../../../def/relations.js';
 import { isPValue, ledgerRowToRecord, TEST_ANALOG_FIELD, type FdrStep, type TestAct } from '../../../fdr/index.js';
 import type { Row } from '../../../data/index.js';
@@ -34,7 +33,7 @@ import { analysisOver, gapCodeFor } from './context.js';
 import { columnsToLand, writeColumns } from './columns.js';
 import { nothingLands } from './landing.js';
 import { writeTable, writeFilledTable, aggregateOf } from './tables.js';
-import { noteAnalysisProvenance } from './provenance.js';
+import { noteProvenance } from './provenance.js';
 
 /**
  * The act itself, over the analysis it runs. `gate` is the name rule's part
@@ -376,21 +375,7 @@ export async function performGated(session: LiveSession,
     ...(opts.correlationId !== undefined ? { correlationId: opts.correlationId } : {}),
     ...(fdrStep ? { fdrStep } : {}),
   };
-  if (output.as === 'columns') {
-    session.noteColumnProvenance(slots, baseProv);
-    // A `kind:'test'` analysis is a HYPOTHESIS whichever channel it produced
-    // on. `why({kind:'hypothesis'})` names it by its analysis id, and the
-    // columns channel must not be the reason that question has no answer —
-    // the test really ran, and its ledger row is right there in `baseProv`.
-    if (analysis.kind === 'test') noteAnalysisProvenance(session, id, baseProv);
-  } else if (output.as === 'scalar') {
-    const kernelKey = recordedScalarKey(run.snapshot, output);
-    noteAnalysisProvenance(session, id, { ...baseProv, ...(kernelKey !== undefined ? { kernelKey } : {}) });
-  } else {
-    // table / geometry — indexed for `why({kind:'hypothesis'})`; no scalar key
-    // (kernel tier reports `kernel-key-unresolved`, honestly).
-    noteAnalysisProvenance(session, id, baseProv);
-  }
+  noteProvenance(session, { kind: analysis.kind, output, slots }, baseProv);
 
   return {
     analysisId: id,
