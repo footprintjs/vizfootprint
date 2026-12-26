@@ -330,7 +330,7 @@ export async function performGated(session: LiveSession,
   });
   // the act brought its own declaration: it takes force now that its commit landed, before anything is told
   gate.confirm(record.id);
-  if (declared.record === undefined) session.ranCode.set(record.id, declared); // its commit cannot carry code
+  if (declared.record === undefined) session.ranCode.set(record.id, { analysis: declared, here: true }); // its commit cannot carry code
   // …and the names it lands are held from this commit on, while their values are written
   if (lands.length > 0) releases.push(session.names.landing(id, lands));
   session.landed(record);

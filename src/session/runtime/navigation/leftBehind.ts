@@ -86,7 +86,7 @@ export class LeftBehind {
       const why = await readsMissing(session, step);
       if (why !== undefined) return why;
       const missing = await readsAbsent(session, { ...step, analysis: step.analysis!, picks: this.picksAt(commit.parent) }, names);
-      return missing === undefined ? undefined : readAbsent(step, missing);
+      return missing === undefined ? undefined : readAbsent(session, step, missing);
     }
     if (commit.kind !== 'neighbourhood' || commit.value === null) return undefined;
     return (await walkMissingHere(session, commit.viewId)) ?? walkMissing(session, commit.viewId, this.picksAt(commit.parent), names);

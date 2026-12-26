@@ -155,7 +155,7 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
     // in log order, by the same rule a live act's commit follows (`adoptDeclaration`)
     for (const { module, commitId, ...said } of declared) adoptDeclaration(session, module.id, module, commitId, said);
     // …and what each act without a record ran, for whoever carries its step on (`../analysis/carriedStep.ts`)
-    for (const [commitId, analysis] of own) if (analysis !== undefined) session.ranCode.set(commitId, analysis);
+    for (const [commitId, analysis] of own) if (analysis !== undefined) session.ranCode.set(commitId, { analysis, here: false });
     // THE ERROR BUDGET COMES WITH THE LOG. Every test the log holds was made,
     // and each one spent budget where it was made. No test is run again here
     // and nothing new is spent: the recorded results are fed through this
@@ -192,7 +192,7 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
       /** …or it reads what is not here itself, and is no more made again than that. */
       const leaveOut = async (absent: MissingRead): Promise<void> => {
         const names = await markNotMade(session, ran, lands, absent.given);
-        const words = readsNotMadeWords(rec.id, analysisId, names, absent, act!.analysis.record === undefined);
+        const words = readsNotMadeWords(rec.id, analysisId, names, absent);
         if (absent.given) notMade.push({ commitId: rec.id, analysisId, names, reason: 'reads-not-made', because: absent.commitId, words });
         else session.gapLedger.file(absent.kind === 'column' ? 'needs-column' : 'needs-backend-data', 'replay', words, analysisId);
       };
@@ -236,7 +236,7 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
       seekTo(session, rec.id);
       // …and never over what is not here: an older act's column of that name is another column
       const columns = columnsOfRows(recorded);
-      const absent = await readsNotMade(session, { analysis: performing, table: act.table, lands, act: recorded });
+      const absent = await readsNotMade(session, { analysis: performing, table: act.table, lands, act: recorded, madeOn: rec.parent });
       /** An older commit of code does not say which columns it landed. Its answer does, so it is asked for them also where it is not to land. */
       const unnamed = performing.record === undefined && performing.def.produces === 'columns' && recorded?.lands === undefined;
       if (absent !== undefined && !(unnamed && absent.kind === 'column')) {

@@ -55,9 +55,10 @@ export abstract class SessionState {
   /**
    * commit id → the analysis its act ran, for each act whose commit carries no record of
    * it: a commit cannot carry code. What a step ran is read off the step, never off its id,
-   * and this is the half that the log does not hold (`analysis/carriedStep.ts`).
+   * and this is the half that the log does not hold (`analysis/carriedStep.ts`). `here`: this
+   * session ran it itself, and did not open with it.
    */
-  readonly ranCode = new Map<string, RegisteredAnalysis>();
+  readonly ranCode = new Map<string, { readonly analysis: RegisteredAnalysis; readonly here: boolean }>();
   /** What acts of this session's log landed and its replay could not make again (`read/derived.ts` · `NotMadeName`). */
   readonly notMade: NotMadeName[] = [];
   /** Did the host state the session's actor (`createSession({ as })`)? The name rule's refusals say how to when nothing did. */

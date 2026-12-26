@@ -67,20 +67,35 @@ async function beside(side: readonly Step[], { here = [], both = [note], session
   for (const step of here) await step(session);
   return { session, steps };
 }
+/** The words of a step that read what stays behind: what they come to, and what they end in. */
+const WORDS: readonly (readonly [RegExp, (name: string, view?: string) => string, string])[] = [
+  [/ over (?:column|table) "(?<name>\w+)".*, which commit (?<from>s\d+) landed and which is not here: this step/, (name) => `reads ${name}`, 'and then bring this step over'],
+  [/ over table "\w+", where commit (?<from>s\d+) had landed column "(?<name>\w+)", which is not here: its answer may depend on it, so this step/, (name) => `had ${name}`, 'and then bring this step over'],
+  [/ under a pick on column "(?<name>\w+)".*, which commit (?<from>s\d+) landed and which is not here: this step/, (name) => `picked by ${name}`, 'and then bring this step over'],
+  [/ where view "(?<view>\w+)" picked other rows than here, because column "(?<name>\w+)" on table "\w+", which commit (?<from>s\d+) landed, is not here: this step/, (name, view) => `${view} picks otherwise without ${name}`, 'then bring over what that view picked, and then this step'],
+];
 /** What became of each step: carried, or why not, with the step that it hangs on by its place among them. */
 async function adopted(session: InteractionSession, steps: readonly string[]): Promise<string[]> {
   const report = await session.adoptPath('side', { as: 'user' });
   if (!report.ok) throw new Error(report.gap.detail);
   expect(report.steps.map(({ commitId }) => commitId)).toEqual(steps);
-  return report.steps.map(({ applied, skippedReason }) => {
-    if (applied) return 'carried';
-    if (skippedReason!.includes('over rows that the app handed in')) return 'handed in';
-    if (skippedReason!.includes('does not say what it ran')) return 'unknown code';
-    const [, how, name, from] = / (over|under a pick on) (?:rows with )?(?:column|table) "(\w+)".*, which commit (s\d+) landed and which is not here: .*this step is not carried — run analysis "\w+" here first, and then bring this step over$/.exec(skippedReason!) ?? [];
-    if (name !== undefined) return `${how === 'over' ? 'reads' : 'picked by'} ${name} of ${steps.indexOf(from!)}`;
-    const [, view, column, by] = / where view "(\w+)" picked other rows than here, because column "(\w+)" on table "\w+", which commit (s\d+) landed, is not here: this step is not carried — run analysis "\w+" here first, then bring over what that view picked, and then this step$/.exec(skippedReason!) ?? [];
-    return view === undefined ? skippedReason! : `${view} picks otherwise without ${column} of ${steps.indexOf(by!)}`;
-  });
+  const said: string[] = [];
+  for (const { applied, skippedReason: why = '' } of report.steps) {
+    const found = WORDS.map(([words, short, end]) => ({ groups: words.exec(why)?.groups, short, end })).find(({ groups }) => groups !== undefined);
+    if (applied) said.push('carried');
+    else if (why.includes('over rows that the app handed in')) said.push('handed in');
+    else if (why.includes('does not say what it ran')) said.push('unknown code');
+    else if (found === undefined) said.push(why);
+    else {
+      const { name, from, view } = found.groups!;
+      const at = steps.indexOf(from!);
+      said.push(`${found.short(name!, view)} of ${at}`);
+      // what nobody can bring over is run here, and anything else is brought over
+      const first = ['handed in', 'unknown code'].includes(said[at]!) ? 'run analysis "\\w+" here first' : `bring commit ${from} over first`;
+      expect(why).toMatch(new RegExp(` is not carried — ${first}, ${found.end}$`));
+    }
+  }
+  return said;
 }
 const column = async (session: InteractionSession, name: string, table = 'stops'): Promise<unknown> => {
   const read = await session.viewQuery({ table, columns: [name] });
@@ -92,7 +107,7 @@ describe('a path adopted without a step over rows that the app handed in', () =>
     const side = [given, run('grade'), land(formula('more', 'risk + 1')), land(cut('by_zone', 'more')), land(formula('half', 'total / 2', 'by_zone')), land(formula('thrice', 'minutes * 3')), note];
     const { session, steps } = await beside(side);
     const before = session.gaps().length;
-    expect(await adopted(session, steps)).toEqual(['handed in', 'reads risk of 0', 'reads risk of 0', 'reads more of 2', 'reads by_zone of 3', 'carried', 'carried']);
+    expect(await adopted(session, steps)).toEqual(['handed in', 'had risk of 0', 'reads risk of 0', 'reads more of 2', 'reads by_zone of 3', 'carried', 'carried']);
     for (const name of ['risk', 'grade', 'more']) expect(await column(session, name), name).toBe('not here');
     expect(session.tablesAt()).toEqual(['stops', 'zones']);
     expect(await column(session, 'thrice')).toEqual([6, 12, 18]);
@@ -101,7 +116,7 @@ describe('a path adopted without a step over rows that the app handed in', () =>
       ['guard-failed', 'adoptPath', 'risk'], ['needs-column', 'adoptPath', 'grade'], ['needs-column', 'adoptPath', 'more'], ['needs-column', 'adoptPath', 'by_zone'], ['needs-backend-data', 'adoptPath', 'half'],
     ]);
     expect(session.gaps().slice(before + 1).map(({ detail }) => detail)).toEqual([
-      `commit ${steps[1]!} ran analysis "grade" over rows with column "risk" on table "stops", which commit ${steps[0]!} landed and which is not here: its answer may depend on it, so this step is not carried — run analysis "risk" here first, and then bring this step over`,
+      `commit ${steps[1]!} ran analysis "grade" over table "stops", where commit ${steps[0]!} had landed column "risk", which is not here: its answer may depend on it, so this step is not carried — run analysis "risk" here first, and then bring this step over`,
       `commit ${steps[2]!} ran analysis "more" over column "risk" on table "stops", which commit ${steps[0]!} landed and which is not here: this step is not carried — run analysis "risk" here first, and then bring this step over`,
       expect.stringContaining('over column "more" on table "stops"'),
       expect.stringContaining('over table "by_zone"'),
@@ -122,7 +137,7 @@ describe('a path adopted without a step over rows that the app handed in', () =>
 
   it('puts no column of this path in its place, though it has that name', async () => {
     const { session, steps } = await beside([given, run('grade'), land(formula('more', 'risk + 1'))], { here: [land(formula('risk', 'minutes * 100'))] });
-    expect(await adopted(session, steps)).toEqual(['handed in', 'reads risk of 0', 'reads risk of 0']);
+    expect(await adopted(session, steps)).toEqual(['handed in', 'had risk of 0', 'reads risk of 0']);
     expect([await column(session, 'risk'), await column(session, 'more')]).toEqual([[200, 400, 600], 'not here']);
     // one step brought over by itself is another matter: it runs over what this path has
     expect(await session.bringOver(steps[2]!, { as: 'user' })).toMatchObject({ ok: true });
@@ -145,7 +160,7 @@ describe('a path adopted without a step over rows that the app handed in', () =>
       land(cut('by_zone', 'minutes')), land(formula('share', 'total / 4', 'by_zone'), [{ zone: 'n', total: 8 }, { zone: 's', total: 80 }]), tall, land(cut('by_zone', 'minutes')), tall,
     ], { session: open(defOf({ tall: code('tall', (row) => (Number(row['share'] ?? row['total']) > 5 ? 1 : 0), 'by_zone') })) });
     expect(await column(session, 'tall', 'by_zone')).toBe('not here');
-    expect(await adopted(session, steps)).toEqual(['carried', 'handed in', 'reads share of 1', 'carried', 'carried']);
+    expect(await adopted(session, steps)).toEqual(['carried', 'handed in', 'had share of 1', 'carried', 'carried']);
     expect(await column(session, 'tall', 'by_zone')).toEqual([0, 1]);
   });
 
@@ -245,7 +260,7 @@ describe('a path of an opened session', () => {
     const { session, steps } = await beside([given, run('grade'), land(formula('thrice', 'minutes * 3'))], { here: [note] });
     const again = await opened(session, steps);
     again.newPathAt(session.log.records.at(-1)!.id, 'here');
-    for (const one of [session, again]) expect(await adopted(one, steps)).toEqual(['handed in', 'reads risk of 0', 'carried']);
+    for (const one of [session, again]) expect(await adopted(one, steps)).toEqual(['handed in', 'had risk of 0', 'carried']);
   });
 
   it('is adopted without what read a column from before the two paths part, as that one is not here either', async () => {
@@ -257,7 +272,7 @@ describe('a path of an opened session', () => {
     expect(await column(session, 'more')).toEqual([1, 2, 2]);
     const report = await again.adoptPath('side', { as: 'user' });
     expect(report.ok && report.steps.map(({ applied, skippedReason }) => (applied ? 'carried' : skippedReason))).toEqual([
-      expect.stringContaining(`over rows with column "risk" on table "stops", which commit ${session.log.records[0]!.id} landed`),
+      expect.stringContaining(`over table "stops", where commit ${session.log.records[0]!.id} had landed column "risk"`),
       'carried',
       expect.stringContaining(`over column "grade" on table "stops", which commit ${steps[0]!} landed`),
     ]);

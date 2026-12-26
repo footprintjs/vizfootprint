@@ -1,16 +1,18 @@
+import { ANALYSIS_VIEW_PREFIX } from '../../../branches/index.js';
 import { clauseFields } from '../../../data/index.js';
 import { tableFilledBy } from '../../../def/actFilled.js';
 import { columnsLandedBy, columnsReadBeside } from '../../../def/builtin/columns.js';
 import { builtinChannel, type BuiltinAnalysisDecl } from '../../../def/builtinAnalyses.js';
 import type { RegisteredAnalysis } from '../../../def/types.js';
+import { recordById } from '../../../log/log.js';
 import { escapeQuote } from '../../../name/quote.js';
 import { ownTableOf, spoken, type LandedName } from '../../names/rule.js';
-import { columnsOfRows, type AnalysisAct } from '../../namespaces.js';
+import { analysisActOf, columnsOfRows, type AnalysisAct } from '../../namespaces.js';
 import type { LiveSession } from '../state.js';
 import { builtinContext } from '../analysis/context.js';
 import { seekTo } from '../navigation/move.js';
 import { declaredColumnsOf, effectiveColumnsOf } from '../read/columns.js';
-import { columnsGoneAt, physicalTableOf, tablesGoneAt, type AbsentName } from '../read/derived.js';
+import { columnsGoneAt, columnsStandingAt, physicalTableOf, tablesGoneAt, tablesStandingAt, type AbsentName, type Standing } from '../read/derived.js';
 import { clauseReaches } from '../read/selections.js';
 
 /**
@@ -60,7 +62,11 @@ export interface ActReading {
   readonly table: string;
   readonly lands: readonly LandedName[];
   readonly act: AnalysisAct | undefined;
-  /** The picks in force there. */
+  /** The commit it was made on, `null` for the first one of a log. What its rows had is asked there, wherever it is to be made. */
+  readonly madeOn: string | null;
+  /** This session ran it itself. So what was missing there was not on its rows either. */
+  readonly ranHere: boolean;
+  /** The picks that choose its rows. */
   readonly picks: Iterable<PickSaid>;
 }
 
@@ -72,12 +78,20 @@ export interface PickSaid {
   readonly at: string;
   /** Its view picks otherwise where the step is to be made, because this is missing there. */
   readonly apart?: AbsentName;
+  /** The step is to be made under it. Nothing says that it was in force where the step was made. */
+  readonly here?: true;
 }
 
-/** What a step read and what is missing. */
+/** What a step read and what is missing. The act is the one that had landed it for the step ({@link landedBy}). */
 export interface MissingRead extends AbsentName {
   /** It was read through this pick, which had chosen the rows of the step. */
   readonly pick?: PickSaid;
+  /** It is, or is on, another table than the step's own. */
+  readonly beside?: boolean;
+  /** Code does not say whether it read this column. It stood on a table that the code was handed. */
+  readonly stood?: boolean;
+  /** A calculation names it, and no act had landed it there. The act is the one that is missing where the step is to be made, and it may be a later one. */
+  readonly neverHad?: true;
 }
 
 /** The names that are missing at one place. */
@@ -111,33 +125,68 @@ async function hadColumns(session: LiveSession, table: string, { columns, at }: 
  * The first missing thing that an act reads: a table it runs over, reads beside or lands columns on, one that a pick of its
  * rows is missing, a column that a calculation of the library reads, or any column that stood on the rows of code.
  *
- * WHY any: code says which columns it reads (`AnalysisDef.inputs`), and nobody holds it to that. Rows that note who asks
- * for a cell are not the rows it had: code that looks at them closely, or hands them on, answers otherwise. So its answer
- * may always depend on the missing column, and a session shows nothing rather than an answer that may be wrong.
- *
- * A commit of code from before 11.8.0 does not say what it landed (`AnalysisAct.lands`). Where the act before it FAILED,
- * such an act is made again as it always was, unless its code says that it reads the missing column. So the logs of that
- * time come back as they did.
+ * It is missing where the act is to be made. The act that had landed it is the one before the step, on the step's own path:
+ * another path may miss that name by another act.
  */
-export async function readsAbsent(session: LiveSession, { analysis: { def, record }, table, lands, act, picks }: ActReading, absent: Absent): Promise<MissingRead | undefined> {
+export async function readsAbsent(session: LiveSession, act: ActReading, absent: Absent): Promise<MissingRead | undefined> {
+  const { analysis: { def }, table, lands, madeOn, picks } = act;
   const beside = def.reads ?? [];
   const cut = [table, ...beside, ...lands.filter(({ kind }) => kind === 'column').map((name) => name.table)].find((name) => absent.tables.has(name));
-  if (cut !== undefined) return absent.tables.get(cut);
+  if (cut !== undefined) return { ...landedBy(session, absent.tables.get(cut)!, tablesStandingAt(session, madeOn).get(cut)), beside: cut !== table };
 
-  const older = act?.lands === undefined;
-  const had = columnsOfRows(act);
-  const others = record === undefined ? [] : columnsReadBeside(record, builtinContext(session));
   for (const on of [table, ...beside]) {
     const gone = absent.columnsOf(on);
-    const mayRead = record === undefined ? [...gone.values()].filter(({ given }) => given || !older).map(({ name }) => name) : [];
-    const read = on === table ? [...def.inputs.map(({ column }) => column), ...mayRead].filter((name) => had === undefined || had.includes(name)) : [...others, ...mayRead];
-    const column = read.find((name) => gone.has(name));
-    if (column !== undefined) return gone.get(column);
+    const column = gone.size === 0 ? undefined : readsColumn(session, act, on, gone);
+    if (column !== undefined) return column;
     // a columns act reads its own table whole, whatever is picked there (`../analysis/rows.ts`)
     const picked = on === table && def.produces === 'columns' ? undefined : await pickMissing(session, on, picks, gone);
     if (picked !== undefined) return picked;
   }
   return undefined;
+}
+
+/**
+ * The first missing column of one table that an act reads: one that a calculation of the library names, or any that stood
+ * on the rows of code where it was made.
+ *
+ * WHY any: code says which columns it reads (`AnalysisDef.inputs`), and nobody holds it to that. Rows that note who asks
+ * for a cell are not the rows it had: code that looks at them closely, or hands them on, answers otherwise. So its answer
+ * may always depend on a column that it was handed, and a session shows nothing rather than an answer that may be wrong.
+ * It never depends on one that it was not handed, whatever it says that it reads.
+ *
+ * A commit of code from before 11.8.0 does not say what it landed (`AnalysisAct.lands`). Where the act before it FAILED,
+ * such an act is made again as it always was, unless its code says that it reads the missing column. So the logs of that
+ * time come back as they did.
+ */
+function readsColumn(session: LiveSession, { analysis: { def, record }, table, act, madeOn, ranHere }: ActReading, on: string, gone: ReadonlyMap<string, AbsentName>): MissingRead | undefined {
+  const own = on === table;
+  const code = record === undefined;
+  const older = act?.lands === undefined;
+  const rows = own ? columnsOfRows(act) : undefined;
+  const named = own ? def.inputs.map(({ column }) => column) : code ? [] : columnsReadBeside(record, builtinContext(session));
+  const handed = code ? [...gone.values()].filter(({ given }) => given || !older).map(({ name }) => name) : [];
+  const stood = columnsHadAt(session, on, madeOn);
+  for (const name of [...named, ...handed]) {
+    const [missing, had] = [gone.get(name), stood.get(name)];
+    if (missing === undefined || (rows !== undefined && !rows.includes(name))) continue;
+    if (code && (had === undefined || (ranHere && 'given' in had))) continue;
+    return { ...landedBy(session, missing, had), beside: !own, stood: code };
+  }
+  return undefined;
+}
+
+/** The columns that acts had given a table at a place, here or not: the ones landed on it, and the ones it was cut with. */
+function columnsHadAt(session: LiveSession, table: string, at: string | null): ReadonlyMap<string, Standing> {
+  const cut = tablesStandingAt(session, at).get(table);
+  const record = cut === undefined ? undefined : analysisActOf(recordById(session.log, cut.commitId)!.value)?.def;
+  const own = record?.builtin === 'aggregate' ? [...record.groupBy, ...record.measures.map((measure) => measure.as)] : [];
+  return new Map([...own.map((name) => [name, cut!] as const), ...columnsStandingAt(session, table, at)]);
+}
+
+/** What is missing, as the answer of the act that had landed it for a step. Where none had, it stays that of the act missing here. */
+function landedBy(session: LiveSession, missing: AbsentName, had: Standing | undefined): MissingRead {
+  if (had === undefined) return { ...missing, neverHad: true };
+  return { ...missing, commitId: had.commitId, analysisId: recordById(session.log, had.commitId)!.viewId.slice(ANALYSIS_VIEW_PREFIX.length) };
 }
 
 /** What no replay made again and is missing where the session stands. */
@@ -146,13 +195,18 @@ export function absentHere(session: LiveSession): Absent {
 }
 
 /** The picks in force where the session stands. */
-export function picksHere(session: LiveSession): readonly PickSaid[] {
+function picksInForce(session: LiveSession): readonly PickSaid[] {
   return [...session.activeFilters].map(([viewId, clause]) => ({ viewId, columns: clauseFields(clause), at: session._cursor! }));
 }
 
-/** {@link readsAbsent} of what no replay made again, asked where the session stands: the place where the act is to be made. */
-export async function readsNotMade(session: LiveSession, act: Omit<ActReading, 'picks'>): Promise<MissingRead | undefined> {
-  return session.notMade.length === 0 ? undefined : readsAbsent(session, { ...act, picks: picksHere(session) }, absentHere(session));
+/** …as the picks of the place that a step is carried to. */
+export function picksHere(session: LiveSession): readonly PickSaid[] {
+  return picksInForce(session).map((pick) => ({ ...pick, here: true }));
+}
+
+/** {@link readsAbsent} of an act that a replay is to make again. The session stands at the act's own place, so what is missing and what is picked there is what the act had. */
+export async function readsNotMade(session: LiveSession, act: Omit<ActReading, 'picks' | 'ranHere'>): Promise<MissingRead | undefined> {
+  return session.notMade.length === 0 ? undefined : readsAbsent(session, { ...act, ranHere: false, picks: picksInForce(session) }, absentHere(session));
 }
 
 /** `column "k" on table "data" is`, as a sentence goes on after it. */
@@ -165,24 +219,24 @@ export function rowsGivenWords(commitId: string, analysisId: string, names: read
   return `commit ${commitId} ran analysis "${analysisId}" over rows that the app handed in, and no log carries them: ${theseAre(names)} not here until it is run again`;
 }
 
-/** How a pick on what is missing had chosen the rows of a step, in words. */
+/** How a pick on what is missing chooses the rows of a step, in words. */
 export function pickMissingWords({ pick, commitId, ...name }: MissingRead & { readonly pick: PickSaid }): string {
-  return pick.apart === undefined
-    ? `under a pick on ${spoken(name)}, which commit ${commitId} landed and which is not here`
-    : `where view ${escapeQuote(pick.viewId)} picked other rows than here, because ${spoken(name)}, which commit ${commitId} landed, is not here`;
+  if (pick.apart !== undefined) return `where view ${escapeQuote(pick.viewId)} picked other rows than here, because ${spoken(name)}, which commit ${commitId} landed, is not here`;
+  return `under ${pick.here ? `the pick of view ${escapeQuote(pick.viewId)}` : 'a pick'} on ${spoken(name)}, which commit ${commitId} landed and which is not here`;
 }
 
-/** The missing thing that an act read, in words that go on with what follows from it. Of code nobody can say that it read the column, only that its rows had it. */
-export function readsAbsentWords(commitId: string, analysisId: string, missing: MissingRead, code: boolean): string {
-  const [ran, { pick }] = [`commit ${commitId} ran analysis "${analysisId}"`, missing];
-  if (pick !== undefined) return `${ran} ${pickMissingWords({ ...missing, pick })}: `;
-  const maybe = code && missing.kind === 'column';
-  return `${ran} over ${maybe ? 'rows with ' : ''}${spoken(missing)}, which commit ${missing.commitId} landed and which is not here: ${maybe ? 'its answer may depend on it, so ' : ''}`;
+/** The missing thing that an act reads, in words that go on with what follows from it. Of code nobody can say that it read the column, and of its rows only what the log says: that the column had been landed there. */
+export function readsAbsentWords(commitId: string, analysisId: string, missing: MissingRead): string {
+  const { kind, name, table, pick, beside, stood } = missing;
+  const ran = `commit ${commitId} ran analysis "${analysisId}"`;
+  if (pick !== undefined) return `${ran}${pick.here ? ', and would read its rows here' : ''} ${pickMissingWords({ ...missing, pick })}: `;
+  if (stood) return `${ran}${beside ? ', which also reads' : ' over'} table ${escapeQuote(table)}, where commit ${missing.commitId} had landed column ${escapeQuote(name)}, which is not here: its answer may depend on it, so `;
+  return `${ran} ${beside && kind === 'table' ? 'with' : 'over'} ${spoken(missing)}, which commit ${missing.commitId} landed and which is not here: `;
 }
 
 /** …where the act is not made again. */
-export function readsNotMadeWords(commitId: string, analysisId: string, names: readonly LandedName[], missing: MissingRead, code: boolean): string {
-  return `${readsAbsentWords(commitId, analysisId, missing, code)}${theseAre(names)} not here either`;
+export function readsNotMadeWords(commitId: string, analysisId: string, names: readonly LandedName[], missing: MissingRead): string {
+  return `${readsAbsentWords(commitId, analysisId, missing)}${theseAre(names)} not here either`;
 }
 
 /** An act of code that computes other columns here than its commit says, in words. */
