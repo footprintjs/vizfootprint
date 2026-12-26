@@ -31,7 +31,7 @@ The calculation read the rows that a pick had left, and a column that an earlier
 | --- | --- |
 | `record` | `{ commitLog, initialState }`, which is what foottrace reads. The initial state is what the definition shows before the first step: the axes of every chart, the declared links and the declared words. |
 | `reads` | For every step, the keys it used. A step that used none has an empty list. |
-| `unknown` | For some steps, what this record cannot say of them, in sentences. A step that is not here has nothing open. |
+| `unknown` | For some steps, what this record cannot say of them, in sentences. A step that is not here has nothing open, as far as its log says. |
 | `commitOf` | For every step, the id of its commit. Who asked, who computed and why is on the commit. |
 
 A step is called `<verb>#<place>`, such as `filter#4`: a range on a chart, the fourth commit of the log. The place counts over the whole log, so on one path some places are missing. What you change in any of the four changes neither the log nor the definition.
@@ -97,7 +97,7 @@ do-warm-days-earn (analyze#3) [wrote: analysis:link]
 
 | When | The mark |
 | --- | --- |
-| The page handed in rows of its own. | `args` |
+| The page handed in rows of its own. A log from before version 11.8.0 does not say so: there such a step is read as any other over the rows of its table, and it gets no sentence and no mark. | `args` |
 | The page's own code ran. Its commit says which columns the code made, and not which ones it read, or whether it read another table. For a test that left no column, it does not say either whether a pick narrowed its rows. The picks that may have done so stay in its list. | `silent` |
 | The page's own code ran before version 11.8.0. Then the commit does not say which columns it made either. A later step that may have read one of them is marked too. | `silent` |
 | This version cannot read what a calculation ran, or its commit names no table. A later step that may have read what it made is marked too. | `silent` |
