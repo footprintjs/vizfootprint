@@ -5,6 +5,7 @@ import { recordById } from '../../../log/log.js';
 import { escapeQuote } from '../../../name/quote.js';
 import { isAgentDeclarer, whose } from '../../names/rule.js';
 import { analysisActOf } from '../../namespaces.js';
+import type { GapCode } from '../../types.js';
 import type { LiveSession } from '../state.js';
 import { builtinContext } from './context.js';
 
@@ -28,13 +29,17 @@ import { builtinContext } from './context.js';
  */
 const carried = new WeakMap<Cause, RegisteredAnalysis>();
 
-/** Have the act of `cause` run what the step it carries ran — or say why nobody here knows what that was. */
-export function carryStep(session: LiveSession, id: string, cause: Cause): string | undefined {
+/** Have the act of `cause` run what the step it carries ran — or say why nobody here can: its rows are on no log, or nobody knows what it ran. */
+export function carryStep(session: LiveSession, id: string, cause: Cause): { readonly code: GapCode; readonly detail: string } | undefined {
   const from = cause.replayedFrom!;
-  const record = analysisActOf(recordById(session.log, from)!.value)?.def;
+  const act = analysisActOf(recordById(session.log, from)!.value);
+  if (act?.rows === 'given') {
+    return { code: 'guard-failed', detail: `commit ${from} ran analysis ${escapeQuote(id)} over rows that the app handed in, and no log carries them: over this path's rows it would be another answer — run it again here, with the rows it is to have` };
+  }
+  const record = act?.def;
   const module = record === undefined ? session.ranCode.get(from) : registerAnalysisSlot(id, record, builtinContext(session));
   if (module === undefined) {
-    return `commit ${from} does not say what it ran under analysis ${escapeQuote(id)}, as a commit cannot carry code, and this session declared nothing there when it replayed the log — declare it and replay again`;
+    return { code: 'needs-analysis-kind', detail: `commit ${from} does not say what it ran under analysis ${escapeQuote(id)}, as a commit cannot carry code, and this session declared nothing there when it replayed the log — declare it and replay again` };
   }
   carried.set(cause, module);
   return undefined;

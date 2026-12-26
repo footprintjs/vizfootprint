@@ -27,9 +27,10 @@ import { dataStampFor } from '../read/versions.js';
 import { nextId } from '../changes/id.js';
 import { effectiveColumnsOf, relatedColumnsOf } from '../read/columns.js';
 import { heldRows } from './heldRows.js';
+import { givenRows } from './givenRows.js';
 import { resolveAnalysisInput, resolveRelatedRows } from './rows.js';
 import { analysisOver, gapCodeFor } from './context.js';
-import { writeColumns } from './columns.js';
+import { columnsToLand, writeColumns } from './columns.js';
 import { nothingLands } from './landing.js';
 import { writeTable, writeFilledTable, aggregateOf } from './tables.js';
 import { noteAnalysisProvenance } from './provenance.js';
@@ -144,7 +145,7 @@ export async function performGated(session: LiveSession,
   // as a typed gap and short-circuits — never silently masked as empty (R14).
   let input: readonly Row[];
   let related: RelatedRows = NO_RELATED_ROWS;
-  /** The commits of the picks those rows were read under. Nobody can say which picks shaped rows that the call brought. */
+  /** The commits of the picks those rows were read under. Which ones shaped rows that the call brought, nobody can say (`./givenRows.ts`). */
   let picks: readonly string[];
   if (given !== undefined) {
     if (analysis.def.requiresCompleteInput) return refused(session.gapLedger.file('guard-failed', 'declareAnalysis', 'This analysis requires the complete native selection; explicit input cannot vouch for it', id));
@@ -198,6 +199,8 @@ export async function performGated(session: LiveSession,
     sinkRefusal ??= new Error(`vizfootprint: analysis "${id}" ${why}`);
     throw sinkRefusal;
   };
+  /** Asked after the run, for an act whose call brought its rows: does the table give this answer too? */
+  const tableAnswers = given === undefined ? undefined : givenRows(session, { id, analysis, table, rows: given, related, leavesTable: aggregate !== undefined || fills !== undefined });
   const run = await analysis.run(input, {
     related,
     timestamp: ++session.testClock,
@@ -240,6 +243,12 @@ export async function performGated(session: LiveSession,
   // everything that could refuse the act before it has spoken. A test that reported its result left that behind: it stays an act
   const asked = hypothesis === undefined ? nothingLands(session, { analysisId: id, analysis, output, snapshot: run.snapshot, reads: table, takenAsAgent: gate.agent, cuts: aggregate !== undefined, fills }) : [];
   const barred = asked instanceof Promise ? await asked : asked;
+  // …and an act over rows that are not known to be the table's says so on its commit: no replay can make it again
+  const told = tableAnswers === undefined || barred.length > 0 ? [] : tableAnswers({ output, snapshot: run.snapshot, placing });
+  const readUnder = told instanceof Promise ? await told : told;
+  const brought = readUnder === undefined ? { rows: 'given' as const } : {};
+  // …and one of code says which columns it lands, as no record says it (`AnalysisAct.lands`)
+  const named = analysis.record === undefined && output.as === 'columns' ? { lands: columnsToLand(session, { analysisId: id, out: output, snapshot: run.snapshot, analysis, takenAsAgent: gate.agent }) } : {};
   // an approval's position is judged again here, with nothing awaited before the commit and before the budget is
   // spent: the reads and the run above may have let another act land (`positionGuard` says the same of every door)
   const shownAt = approved?.asOf;
@@ -283,7 +292,8 @@ export async function performGated(session: LiveSession,
     ...(admitted.supersedes.length > 0 ? { supersedes: admitted.supersedes } : {}),
   };
   const dataStamp = dataStampFor(session, table);
-  let landValue: unknown = { id, table, ...landsOn, ...declaration } satisfies AnalysisAct;
+  const act = { id, table, ...landsOn, ...brought, ...named, ...declaration } satisfies AnalysisAct;
+  let landValue: unknown = act;
   if (analysis.kind === 'test' && hypothesis) {
     // The L1-native test emission: a point commit on the reserved 'pValue'
     // field (fromLog re-derives it; R6 holds — brushes never land here). The
@@ -293,7 +303,7 @@ export async function performGated(session: LiveSession,
     landField = TEST_ANALOG_FIELD;
     // …and the ROW IT GOT, computed just above: the one thing a replay cannot
     // otherwise know is what this test was judged against where it was made.
-    landValue = { id, table, ...landsOn, ...declaration, pValue: hypothesis.pValue, ...rowOnTheCommit } satisfies TestAct;
+    landValue = { ...act, pValue: hypothesis.pValue, ...rowOnTheCommit } satisfies TestAct;
   }
   const { record } = publication.commit({
     ...(agentCall !== undefined ? { agentCall } : {}),
@@ -350,11 +360,12 @@ export async function performGated(session: LiveSession,
   // `why()` names the picks that the reads above were made under, and no other
   // pick in force (`./rows.ts`). A columns transform reads its own table whole,
   // so a pick there is not among them; a table read BESIDE it was read under
-  // its own clauses, so the brush that shaped it is a causal input.
+  // its own clauses, so the brush that shaped it is a causal input. Rows that the
+  // call brought count as the table's where the table gives the same answer.
   const baseProv: WhyProvenance = {
     analysisId: id,
     declaringCommitId: record.id,
-    inputSelectionCommitIds: picks,
+    inputSelectionCommitIds: [...new Set([...(readUnder ?? []), ...picks])],
     ...(run.snapshot ? { snapshot: run.snapshot } : {}),
     ...(opts.correlationId !== undefined ? { correlationId: opts.correlationId } : {}),
     ...(fdrStep ? { fdrStep } : {}),

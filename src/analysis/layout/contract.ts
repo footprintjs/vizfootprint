@@ -43,6 +43,9 @@ export interface GraphColumns {
 /** The common spelling of those three columns — every default the factory takes. */
 export const DEFAULT_GRAPH_COLUMNS: GraphColumns = Object.freeze({ key: 'id', from: 'source', to: 'target' });
 
+/** The columns a layout act lands where its options name none. */
+export const PLACE_COLUMNS = Object.freeze({ x: 'x', y: 'y' });
+
 /** An undirected graph over the nodes table, with the edge rows it could not use COUNTED. */
 export interface LayoutAdjacency {
   readonly n: number;

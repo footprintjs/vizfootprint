@@ -1,4 +1,5 @@
 import { resolveDerived, type DerivedColumn, type DerivedTable, type FilledTable } from '../../../data/index.js';
+import type { LandedName } from '../../names/rule.js';
 import type { LiveSession } from '../state.js';
 import { branchPath } from '../navigation/lineage.js';
 
@@ -11,6 +12,55 @@ export const EMPTY_DERIVED_TABLES: ReadonlyMap<string, DerivedTable> = new Map()
 export const EMPTY_FILLED_TABLES: ReadonlyMap<string, FilledTable> = new Map();
 
 /**
+ * A NAME THAT IS NOT HERE. An act of the log landed it, and this session's replay could not make that act again
+ * (`../replay/notMade.ts`). On the path of that act the name stands for its answer. So nothing is under the name there,
+ * and never what an older act left under it.
+ */
+export interface NotMadeName extends LandedName {
+  /** Where its values would be: the slot of the table they are for ({@link physicalTableOf}), and for a table its own name. */
+  readonly slot: string;
+  readonly analysisId: string;
+  readonly commitId: string;
+  /** Nothing failed: the app handed in the rows of that act, or it read an answer that is missing for that reason. */
+  readonly given: boolean;
+}
+
+type Landed = { readonly name: string; readonly commitId: string };
+
+/** What each name stands for at a position: what the last act of its path landed under it, or that this is not here. */
+function standing<T extends Landed>(session: LiveSession, entries: readonly T[], notMade: readonly NotMadeName[], at: string | null): Map<string, T | NotMadeName> {
+  // WHY those come last: another session of this dashboard may hold a slot of the same commit id, and it is not this act's
+  return resolveDerived<T | NotMadeName>(notMade.length === 0 ? entries : [...entries, ...notMade], branchPath(session, at).map((r) => r.id));
+}
+
+/** …the names that something stands under. */
+function here<T extends Landed>(session: LiveSession, entries: readonly T[], notMade: readonly NotMadeName[], at: string | null): ReadonlyMap<string, T> {
+  const names = standing(session, entries, notMade, at);
+  for (const [name, landed] of names) if ('given' in landed) names.delete(name);
+  return names as Map<string, T>;
+}
+
+/** …and the names that are not here. */
+function gone(session: LiveSession, entries: readonly Landed[], notMade: readonly NotMadeName[], at: string | null): ReadonlyMap<string, NotMadeName> {
+  const names = [...standing(session, entries, notMade, at).values()].filter((landed) => 'given' in landed);
+  return new Map(names.map((name) => [name.name, name]));
+}
+
+const columnsNotMade = (session: LiveSession, slot: string): readonly NotMadeName[] => session.notMade.filter((name) => name.kind === 'column' && name.slot === slot);
+const tablesNotMade = (session: LiveSession): readonly NotMadeName[] => session.notMade.filter((name) => name.kind === 'table');
+
+/** The column names of one table that are not here at a position. */
+export function columnsGoneAt(session: LiveSession, table: string, at = session._cursor): ReadonlyMap<string, NotMadeName> {
+  const slot = physicalTableOf(session, table, at);
+  return gone(session, session.runtime.derived.forTable(slot), columnsNotMade(session, slot), at);
+}
+
+/** The table names that are not here at a position: one an act cut, or one it filled. */
+export function tablesGoneAt(session: LiveSession, at = session._cursor): ReadonlyMap<string, NotMadeName> {
+  return gone(session, [...session.runtime.derivedTables.all(), ...session.runtime.filledTables.all()], tablesNotMade(session), at);
+}
+
+/**
  * What each derived column NAME means at the cursor, for one table: the one
  * resolution everything else reads. A name absent from this map is not
  * derived here — either it is declared source data (visible on every branch)
@@ -18,9 +68,10 @@ export const EMPTY_FILLED_TABLES: ReadonlyMap<string, FilledTable> = new Map();
  * See `../../../data/README.md`.
  */
 export function derivedAt(session: LiveSession, table: string, at?: string): ReadonlyMap<string, DerivedColumn> {
-  const entries = session.runtime.derived.forTable(physicalTableOf(session, table, at));
+  const slot = physicalTableOf(session, table, at);
+  const entries = session.runtime.derived.forTable(slot);
   if (entries.length === 0) return EMPTY_DERIVED; // fast path: nothing derived on this table
-  return resolveDerived(entries, branchPath(session, at ?? session._cursor).map((r) => r.id));
+  return here(session, entries, columnsNotMade(session, slot), at ?? session._cursor);
 }
 
 // ── derived TABLES: the same resolution, one level out (`src/data/derivedTables.ts`) ──
@@ -38,7 +89,7 @@ export function derivedAt(session: LiveSession, table: string, at?: string): Rea
 export function derivedTablesAt(session: LiveSession, at = session._cursor): ReadonlyMap<string, DerivedTable> {
   const entries = session.runtime.derivedTables.all();
   if (entries.length === 0) return EMPTY_DERIVED_TABLES; // fast path: no act has cut a table
-  return resolveDerived(entries, branchPath(session, at).map((r) => r.id));
+  return here(session, entries, tablesNotMade(session), at);
 }
 
 /**
@@ -57,7 +108,7 @@ export function derivedTablesAt(session: LiveSession, at = session._cursor): Rea
 export function filledTablesAt(session: LiveSession, at = session._cursor): ReadonlyMap<string, FilledTable> {
   const entries = session.runtime.filledTables.all();
   if (entries.length === 0) return EMPTY_FILLED_TABLES; // fast path: no act has filled a declared table
-  return resolveDerived(entries, branchPath(session, at).map((r) => r.id));
+  return here(session, entries, tablesNotMade(session), at);
 }
 
 /**
@@ -77,7 +128,7 @@ export function filledTablesAt(session: LiveSession, at = session._cursor): Read
  * the act (`../../../def/actFilled.ts` · `unfilledTableRefusal`). That is the whole
  * cursor law for an act-filled table, and it falls out of this one line.
  */
-export function physicalTableOf(session: LiveSession, table: string, at?: string): string {
+export function physicalTableOf(session: LiveSession, table: string, at?: string | null): string {
   return derivedTablesAt(session, at).get(table)?.physical ?? filledTablesAt(session, at).get(table)?.physical ?? table;
 }
 

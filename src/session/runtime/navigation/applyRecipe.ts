@@ -129,9 +129,9 @@ export async function actionForRecipe(session: LiveSession, recipe: PlanRecipe, 
     }
     case 'analysis': {
       // only a carried step has this recipe (an analysis is never undone), so its cause names the commit it carries
-      const unknown = carryStep(session, recipe.analysisId, cause);
-      if (unknown !== undefined) {
-        const gap = session.gapLedger.file('needs-analysis-kind', op, unknown, recipe.analysisId);
+      const refused = carryStep(session, recipe.analysisId, cause);
+      if (refused !== undefined) {
+        const gap = session.gapLedger.file(refused.code, op, refused.detail, recipe.analysisId);
         noteRefused(session, cause.requestedBy, gap);
         return { gap };
       }

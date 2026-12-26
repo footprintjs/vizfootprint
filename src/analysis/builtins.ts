@@ -64,6 +64,9 @@ function clusteringChart(outColumn: string, arg: string): FlowChart {
     .build();
 }
 
+/** The column a clustering lands where its options name none. */
+export const CLUSTER_COLUMN = 'cluster_id';
+
 export function clusteringAnalysis(opts: {
   column: string;
   k: number;
@@ -71,7 +74,7 @@ export function clusteringAnalysis(opts: {
   table?: string;
   outColumn?: string;
 }): AnalysisModule<readonly DataRow[], ColumnsOutput> {
-  const outColumn = opts.outColumn ?? 'cluster_id';
+  const outColumn = opts.outColumn ?? CLUSTER_COLUMN;
   const table = opts.table ?? 'data';
   const arg = `${outColumn} input`;
   // the name stays: a definition's revision reads a function by its name (`../def/revision.ts`),

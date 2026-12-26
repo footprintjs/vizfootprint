@@ -284,8 +284,8 @@ describe('rows a caller HANDS the act are placed by identity too', () => {
     expect(await column(s, 'plots', 'ratio')).toEqual([['p1', 4], ['p2', 7 / 3], ['p3', 9]]);
     // computed over rows HANDED in, not read from a table: the placement names no table they were read from
     expect(made.placement).toEqual({ handed: true, landsOn: 'plots', keys: { computedOver: 'id', landsOn: 'id' }, rows: 3, placed: 3, missing: 0, unplaced: 0 });
-    // the same table: the record says no table beside the one it read, as it always did
-    expect(made.commit?.value).toEqual({ id: 'ratio', table: 'plots', def: { builtin: 'formula', expression: 'yield / area', name: 'ratio', table: 'plots', id: 'ratio' } });
+    // the same table: the record says no table beside it, and that these rows are not the ones it holds
+    expect(made.commit?.value).toEqual({ id: 'ratio', table: 'plots', rows: 'given', def: { builtin: 'formula', expression: 'yield / area', name: 'ratio', table: 'plots', id: 'ratio' } });
   });
 
   it('rows handed in for another table are said as handed too', async () => {

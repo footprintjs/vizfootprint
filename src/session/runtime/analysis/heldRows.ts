@@ -21,7 +21,7 @@ export function heldRows(rows: Rows, { record }: Pick<RegisteredAnalysis, 'recor
 }
 
 /** A copy of a plain row. One with a cell that is computed or hidden is passed on as it is: a copy would compute that cell at the wrong time, or lose it. */
-function heldRow(row: Row): Row {
+export function heldRow(row: Row): Row {
   const plain = isPlainContainer(row) && !Array.isArray(row) && Object.getOwnPropertyNames(row).every((name) => {
     const cell = Object.getOwnPropertyDescriptor(row, name);
     return cell !== undefined && cell.enumerable === true && 'value' in cell;

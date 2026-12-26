@@ -11,7 +11,7 @@ export interface ReadUnder {
 }
 
 /** A table that is read whole is read under no pick. */
-const WHOLE: PicksOn = { clauses: [], commits: [] };
+export const WHOLE: PicksOn = { clauses: [], commits: [] };
 
 /**
  * Resolve a declared analysis's input rows, surfacing a backend rejection

@@ -9,7 +9,7 @@ import { ReplayNames } from '../../names/replay.js';
 import { isAgentDeclarer } from '../../names/rule.js';
 import { analysisActOf } from '../../namespaces.js';
 import { ANALYSIS_VIEW_PREFIX } from '../../../branches/index.js';
-import type { ReplayResult } from '../../types.js';
+import type { GapCode, NotMadeAct, ReplayResult } from '../../types.js';
 import type { LiveSession } from '../state.js';
 import { type WhyProvenance, EMPTY_SLOTS } from '../analysis/record.js';
 import { withPublication } from '../changes/publication.js';
@@ -17,11 +17,12 @@ import { seekTo } from '../navigation/move.js';
 import { replayRefusal, actToReperform, type ToPerform } from './intent.js';
 import { CutTables } from './cutTables.js';
 import { carryErrorBudget } from './errorBudget.js';
+import { landedWhereMade, markNotMade, otherColumnsWords, readsNotMade, readsNotMadeWords, rowsGivenWords } from './notMade.js';
 import { placementFor } from '../analysis/placement.js';
 import { foldEveryLanding } from '../relations/fold.js';
 import { engineHere, loadEngine } from '../../../analysis/engine/index.js';
 import { resolveAnalysisInput } from '../analysis/rows.js';
-import { writeColumns } from '../analysis/columns.js';
+import { columnsToLand, writeColumns } from '../analysis/columns.js';
 import { writeTable, writeFilledTable } from '../analysis/tables.js';
 import { analysisOver } from '../analysis/context.js';
 import { adoptDeclaration } from '../analysis/declaration.js';
@@ -174,13 +175,30 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
     // re-performs the acts it can and says so about the ones it cannot.
     let reran = 0;
     const rewritten: RewrittenPlacement[] = [];
+    const notMade: NotMadeAct[] = [];
     for (const rec of records) {
       if (!rec.viewId.startsWith(ANALYSIS_VIEW_PREFIX)) continue;
       const analysisId = rec.viewId.slice(ANALYSIS_VIEW_PREFIX.length);
+      const ran = { commitId: rec.id, analysisId };
+      const recorded = analysisActOf(rec.value);
+      const act = acts.get(rec.id);
+      let lands = landedWhereMade(session, analysisId, act?.analysis.record ?? recorded?.def, recorded);
+      /** The act stands in the log, but what it landed is not here, and this gap is why. */
+      const failed = async (code: GapCode, detail: string): Promise<void> => {
+        session.gapLedger.file(code, 'replay', detail, analysisId);
+        await markNotMade(session, ran, lands, false);
+      };
+      // NO LOG CARRIES ROWS, so an act over rows that the app handed in is not made again. Nothing failed: it is said beside
+      // the answer (`ReplayResult.notMade`) and never as a gap, because an ordered history opens only without one.
+      if (recorded?.rows === 'given') {
+        const names = await markNotMade(session, ran, lands, true);
+        if (names.length > 0) notMade.push({ commitId: rec.id, analysisId, names, reason: 'rows-given', words: rowsGivenWords(rec.id, analysisId, names) });
+        continue;
+      }
       if (own.has(rec.id) && own.get(rec.id) === undefined) {
         // Honest, not silent: a column this act made is simply not here, so a
         // later read answers `needs-column` — and this line is why.
-        session.gapLedger.file('needs-analysis-kind', 'replay', `commit ${rec.id} ran analysis "${analysisId}", which this session does not declare — any column it wrote could not be rebuilt; declare it and replay again`, analysisId);
+        await failed('needs-analysis-kind', `commit ${rec.id} ran analysis "${analysisId}", which this session does not declare — any column it wrote could not be rebuilt; declare it and replay again`);
         continue;
       }
       // `acts` holds exactly the records the judge accepted as re-performable,
@@ -191,25 +209,32 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
       // and is not re-run. (No `sink` is passed either: a re-performance is not
       // a new test. The budget each test spent was carried from the log above,
       // once; stepping again here would charge for it twice.)
-      const act = acts.get(rec.id);
       if (act === undefined) continue;
       // …and with what THIS ACT ran, never with what is in force under its id: that is the
       // tip's word, and this act may predate it. Where its record names no table, it keeps
       // the absence vocabulary of the rows it read, as on the walk.
       const performing = analysisOver(session, act.analysis, act.table);
-      /** The act stands in the log, but what it landed is not here, and this line is why. */
-      const threw = (error: unknown): void => void session.gapLedger.file('effect-failed', 'replay', `commit ${rec.id} ran analysis "${analysisId}", but re-running it threw: ${messageOf(error)}`, analysisId);
+      const threw = (error: unknown): Promise<void> => failed('effect-failed', `commit ${rec.id} ran analysis "${analysisId}", but re-running it threw: ${messageOf(error)}`);
       // …and with the engine here before its rows are read, as on the walk (`../analysis/perform.ts`)
       try {
         if (!engineHere()) await loadEngine();
       } catch (error) {
-        threw(error);
+        await threw(error);
         continue;
       }
       // The act is re-performed AT ITS OWN POSITION: which `risk` an analysis
       // could read is a question about the cursor (law 5), and running them all
       // at the tip would answer it with columns the act never saw.
       seekTo(session, rec.id);
+      // …and never over what is not here: an older act's column of that name is another column
+      const absent = readsNotMade(session, performing, act.table, lands);
+      if (absent !== undefined) {
+        const names = await markNotMade(session, ran, lands, absent.given);
+        const words = readsNotMadeWords(rec.id, analysisId, names, absent);
+        if (absent.given) notMade.push({ commitId: rec.id, analysisId, names, reason: 'reads-not-made', because: absent.commitId, words });
+        else session.gapLedger.file(absent.kind === 'column' ? 'needs-column' : 'needs-backend-data', 'replay', words, analysisId);
+        continue;
+      }
       // …and over THE TABLE IT READ, off the record itself, never assumed.
       // …with the tables it reads BESIDE that one, read the same way at the same
       // position: the ONE input path serves both doors, so a replayed act sees
@@ -221,19 +246,19 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
       // table act whole would rebuild it from rows the act never folded in.
       const input = await resolveAnalysisInput(session, performing.def.produces === 'columns', act.table, performing.def.reads ?? [], performing.def.requiresCompleteInput);
       if ('rejected' in input) {
-        session.gapLedger.file('needs-backend-data', 'replay', `commit ${rec.id} ran analysis "${analysisId}", but its input could not be read back: ${input.rejected}`, analysisId);
+        await failed('needs-backend-data', `commit ${rec.id} ran analysis "${analysisId}", but its input could not be read back: ${input.rejected}`);
         continue;
       }
       let run: Awaited<ReturnType<typeof performing.run>>;
       try {
         run = await performing.run(input.rows, { related: input.related });
       } catch (error) {
-        threw(error);
+        await threw(error);
         continue;
       }
       const output = run.result.ok ? run.result.output : undefined;
       if (output === undefined) {
-        session.gapLedger.file('guard-failed', 'replay', `commit ${rec.id} ran analysis "${analysisId}", but re-running it found no honest answer on this data — what it landed could not be rebuilt`, analysisId);
+        await failed('guard-failed', `commit ${rec.id} ran analysis "${analysisId}", but re-running it found no honest answer on this data — what it landed could not be rebuilt`);
         continue;
       }
       // The SAME two owners the walk lands through, at the replayed commit's own
@@ -241,40 +266,49 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
       // the slot it had, with the key and the relation minted from the record again.
       let slots: ReadonlyMap<string, string> = EMPTY_SLOTS;
       if (output.as === 'columns') {
+        // an older commit of code does not say which columns it landed, and its answer does
+        if (performing.record === undefined && recorded?.lands === undefined) {
+          lands = columnsToLand(session, { analysisId, out: output, snapshot: run.snapshot, analysis: performing, takenAsAgent: false }).map((name) => ({ kind: 'column', name, table: output.table }));
+        }
         // placed the way the act placed them: by row key when it ran over another table, refused when it cannot be —
         // and CHECKED against what the record says the act did (`../../rowPlacement.ts` · `placementDisagreement`)
         const pending = placementFor(session, analysisId, act.table, input.rows, output, false);
-        const recorded = analysisActOf(rec.value);
         const disagrees = placementDisagreement(rec.id, analysisId, act.table, recorded, output.table === act.table ? undefined : output.table);
         if (disagrees !== undefined) {
-          session.gapLedger.file('guard-failed', 'replay', disagrees, analysisId);
+          await failed('guard-failed', disagrees);
           continue;
         }
         const placing = pending instanceof Promise ? await pending : pending;
         if (placing !== undefined && !('place' in placing)) {
-          session.gapLedger.file('guard-failed', 'replay', `commit ${rec.id} ran analysis "${analysisId}", but its values could not be placed again: ${'refusal' in placing ? placing.refusal : placing.rejected}`, analysisId);
+          await failed('guard-failed', `commit ${rec.id} ran analysis "${analysisId}", but its values could not be placed again: ${'refusal' in placing ? placing.refusal : placing.rejected}`);
           continue;
         }
         const written = await writeColumns(session, analysisId, output, run.snapshot, rec.id, 'replay', performing, false, placing);
         slots = written.slots;
+        const left = lands.filter(({ name }) => !written.materialized.includes(name));
+        if (left.length > 0) {
+          // its commit says that it computed them, and what runs under its id here does not
+          if (written.gap === undefined) session.gapLedger.file('guard-failed', 'replay', otherColumnsWords(rec.id, analysisId, left), analysisId);
+          await markNotMade(session, ran, left, false);
+        }
         // a placement the record did not say (a log written before the record said one), or one whose counts moved, is reported
         // beside the answer (`ReplayResult.placements`) only once its values HAVE landed — a refused write is a gap, and only a gap
         const differs = placing === undefined || written.materialized.length === 0 ? undefined : rewrittenPlacement(rec.id, analysisId, act.table, recorded, placing.placement);
         if (differs !== undefined) rewritten.push(differs);
       } else if (output.as === 'table' && act.aggregate !== undefined) {
-        writeTable(session, analysisId, output, act.aggregate, act.table, rec.id, 'replay', performing);
+        if (writeTable(session, analysisId, output, act.aggregate, act.table, rec.id, 'replay', performing) !== undefined) await markNotMade(session, ran, lands, false);
       } else if (output.as === 'table' && tableFilledBy(session.runtime.def, analysisId) !== undefined) {
         // …and the other door's table goes back into the DECLARED table the def says this act
         // fills, at the replayed commit's own id — so the fill lands in the slot it had. The
         // declaration is read from THIS dashboard's def and never from the log, for the reason a
         // replayed `bringOver` follows this session's relations: which table an act fills is
         // declared, not recorded.
-        writeFilledTable(session, analysisId, output, tableFilledBy(session.runtime.def, analysisId)!, act.table, rec.id, 'replay', performing);
+        if (writeFilledTable(session, analysisId, output, tableFilledBy(session.runtime.def, analysisId)!, act.table, rec.id, 'replay', performing) !== undefined) await markNotMade(session, ran, lands, false);
       } else {
         // The act was accepted as one that lands something, and it landed something
         // else — a module whose declared channel and its answer disagree. Named, not
         // guessed at: guessing would put real values under real provenance.
-        session.gapLedger.file('guard-failed', 'replay', `commit ${rec.id} ran analysis "${analysisId}", but re-running it produced ${output.as === 'table' ? 'a table no declaration on the commit could cut' : `a ${output.as}`} — what it landed could not be rebuilt`, analysisId);
+        await failed('guard-failed', `commit ${rec.id} ran analysis "${analysisId}", but re-running it produced ${output.as === 'table' ? 'a table no declaration on the commit could cut' : `a ${output.as}`} — what it landed could not be rebuilt`);
         continue;
       }
       // `why({kind:'column'})` answers about the act, and the act is the
@@ -299,12 +333,12 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
     await foldEveryLanding(session, records); // after the re-performances: a clause may name a column one of them wrote
     // The invocation's finally restores the CURRENT head before any listener
     // runs, even if a re-performance exits while visiting an earlier record.
-    return { reran, tests: { carried: carried.steps.size, unreadable: carried.unreadable, rejudged: carried.rejudged, unchecked: carried.unchecked }, placements: { rewritten } };
+    return { reran, tests: { carried: carried.steps.size, unreadable: carried.unreadable, rejudged: carried.rejudged, unchecked: carried.unchecked }, placements: { rewritten }, ...(notMade.length > 0 ? { notMade } : {}) };
   }, true);
 
   // Publication has attempted its effects before these reads, so observer
   // failures are included; a later overview failure cannot strand records.
   const filed = session.gapLedger.size - gapsBefore;
   const overview = await session.overview();
-  return { ok: true, landed: records.length, reran: completed.reran, tests: completed.tests, placements: completed.placements, filed, overview };
+  return { ok: true, landed: records.length, reran: completed.reran, tests: completed.tests, placements: completed.placements, ...(completed.notMade === undefined ? {} : { notMade: completed.notMade }), filed, overview };
 }

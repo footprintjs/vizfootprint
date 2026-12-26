@@ -108,7 +108,9 @@ only one of them shows a story:
 
 A restore that refused a RECORD is not fatal and not silent either: each one rides out on
 `StoryFront.refused` and is printed under the front matter. A bookmark that could not come back is a
-beat the story does not tell, and a reader is owed the reason.
+beat the story does not tell, and a reader is owed the reason. A computed column is named there too
+when its step ran over rows that the app handed in: no log carries them, so the page cannot make it
+again (`src/session/README.md`, *What is not here afterwards*).
 
 ## Two lenses, one session, and the door between them
 

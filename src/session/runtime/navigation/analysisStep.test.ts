@@ -201,6 +201,34 @@ describe('an analysis step carried to another path', () => {
     expect(s.analysisDeclaredBy('M')).toEqual({ by: 'host' });
   });
 
+  // over this path's rows it would be another answer under the same name (`../analysis/givenRows.ts`)
+  const HANDED = [{ id: 'a', region: 'north', minutes: 7 }, { id: 'b', region: 'south', minutes: 9 }];
+  it.each<[string, Run]>([
+    ['a column', ['M', { def: times(2, 'stops'), input: HANDED, cause: by('user') }]],
+    ['a summary', ['cut', { input: HANDED, cause: by('user') }]],
+    ['a statistic, which leaves nothing behind', ['means', { input: HANDED, cause: by('user') }]],
+    ['code', ['coded', { table: 'legs', input: [{ id: 'a', minutes: 7 }], cause: by('user') }]],
+  ])('is not carried where the app handed in its rows, as no log has them: %s', async (_, step) => {
+    const { s, steps } = await withSide(step, ['mine', { def: DOUBLE, table: 'legs', cause: by('user') }]);
+    const opened = buildDashboard(DEF).createSession();
+    expect(await opened.replay(s.log.records)).toMatchObject({ ok: true, filed: 0 });
+    opened.newPathAt(steps[1]!, 'side');
+    opened.newPathAt(s.log.records[1]!.id, 'here');
+    for (const session of [s, opened]) {
+      const [before, why] = [session.log.records.length, `commit ${steps[0]!} ran analysis "${step[0]}" over rows that the app handed in, and no log carries them: over this path's rows it would be another answer — run it again here, with the rows it is to have`];
+      expect(await session.bringOver(steps[0]!, { as: 'user' })).toMatchObject({ ok: false, gap: { code: 'guard-failed', op: 'bringOver', target: step[0], detail: why } });
+      expect(session.log.records).toHaveLength(before);
+      // the rest of its path comes over without it
+      expect(await session.adoptPath('side', { as: 'user' })).toMatchObject({ ok: true, applied: 1, skipped: 1, steps: [{ commitId: steps[0], applied: false, skippedReason: why }, { commitId: steps[1], applied: true }] });
+    }
+  });
+
+  it('is carried where the rows that the app handed in give what the table gives', async () => {
+    const { s, steps } = await withSide(['M', { def: times(2, 'stops'), input: [{ id: 'b', region: 'south', minutes: 30 }, { id: 'a', region: 'north', minutes: 120 }], cause: by('user') }]);
+    expect(await s.bringOver(steps[0]!, { as: 'user' })).toMatchObject({ ok: true });
+    expect(await rowsOf(s, 'stops', ['id', 'm'])).toEqual(OF_STOPS);
+  });
+
   const CODED = [{ id: 'a', m: 10 }, { id: 'y', m: 14 }];
   // no commit carries code, so the session keeps what it ran
   it.each<[string, (s: InteractionSession) => unknown]>([
@@ -216,7 +244,7 @@ describe('an analysis step carried to another path', () => {
     const brought = await s.bringOver(steps[0]!, { as: 'user' });
     expect(brought).toMatchObject({ ok: true });
     // its commit is the step's own, which carries no record and so declares none
-    expect((brought as { commit: { value: unknown } }).commit.value).toEqual({ id: 'coded', table: 'legs' });
+    expect((brought as { commit: { value: unknown } }).commit.value).toEqual({ id: 'coded', table: 'legs', lands: ['m'] });
     expect(s.analysisDeclaredBy('coded')).toEqual(declarer);
     for (const session of [await replayed(s), s]) expect(await rowsOf(session, 'legs', ['id', 'm'])).toEqual(CODED);
     // and carried on from there
