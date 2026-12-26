@@ -1,7 +1,8 @@
 import type { ColumnInfo, ColumnType } from '../../data/types.js';
 import { isObject } from '../record.js';
 import { nameRecord } from '../../data/rowRecord.js';
-import { kindOf } from './kinds/index.js';
+import type { BringsAnalyses } from './brought/index.js';
+import { kindsFrom, type Kinds } from './kinds/index.js';
 import { isBuiltinRecord } from './validate.js';
 import { resultTypeOf } from '../../derive/index.js';
 
@@ -66,16 +67,21 @@ export interface MintedTable {
  * // Map { 'radii_per_planet' => { analysisId: 'radiiPerPlanet', columns: [{ name: 'planet', type: 'string' }, { name: 'radius', type: 'number' }], key: 'planet' } }
  * ```
  */
-export function mintedTables(def: unknown): ReadonlyMap<string, MintedTable> {
+export function tablesMintedBy(def: unknown, kinds: Kinds): ReadonlyMap<string, MintedTable> {
   const out = new Map<string, MintedTable>();
   if (!isObject(def) || !isObject(def.analyses)) return out;
   for (const [analysisId, slot] of Object.entries(def.analyses)) {
-    const minted = mintedBy(analysisId, slot, def);
+    const minted = mintedBy(analysisId, slot, def, kinds);
     // WHY first-declared wins: two acts claiming one name is a question for the act door (the
     // session refuses landing a table whose name is already taken), not for a reader of the def
     if (minted !== undefined && !out.has(minted.name)) out.set(minted.name, minted.table);
   }
   return out;
+}
+
+/** {@link tablesMintedBy} for a page: one that brings kinds of its own hands them in here too. Kinds that no door would take are left out. */
+export function mintedTables(def: unknown, { analyses }: BringsAnalyses = {}): ReadonlyMap<string, MintedTable> {
+  return tablesMintedBy(def, kindsFrom(analyses, []));
 }
 
 /** A usable name in a raw record — the guard every list read here shares. */
@@ -114,8 +120,8 @@ const DECLARABLE_TYPES: ReadonlySet<string> = new Set(['number', 'string', 'bool
  * table's declared type, and a measure is resolved from the parent's types by
  * the one reader that owns that rule (`../../derive/resultType.ts`).
  */
-function mintedBy(analysisId: string, slot: unknown, def: Record<string, unknown>): { readonly name: string; readonly table: MintedTable } | undefined {
-  const cut = isBuiltinRecord(slot) ? kindOf(slot).cuts?.(slot) : undefined;
+function mintedBy(analysisId: string, slot: unknown, def: Record<string, unknown>, kinds: Kinds): { readonly name: string; readonly table: MintedTable } | undefined {
+  const cut = isBuiltinRecord(slot) ? kinds.of(slot).cuts?.(slot) : undefined;
   if (cut === undefined) return undefined;
   const decl = cut as unknown as Record<string, unknown>; // the definition may not be judged yet, so nothing in it is certain
   const name = decl['name'];

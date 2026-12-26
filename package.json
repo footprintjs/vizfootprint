@@ -437,6 +437,7 @@
     "examples/measure-data.mjs",
     "examples/selection-history.mjs",
     "examples/session-record.mjs",
+    "examples/own-calculation.mjs",
     "examples/nearby.mjs",
     "examples/directed-network.mjs",
     "examples/network-inside.mjs",

@@ -5,10 +5,13 @@ import { formulaAnalysis } from '../../analysis/formula.js';
 import { layoutAnalysis } from '../../analysis/layout.js';
 import { rankAnalysis } from '../../analysis/rank.js';
 import type { AnalysisModule, AnalysisOutput } from '../../analysis/types.js';
-import { kindOf } from './kinds/index.js';
+import { madeBy } from './brought/index.js';
+import type { KindFacts } from './kind.js';
+import { BUILT_IN_KINDS, type Kinds } from './kinds/index.js';
+import { onItsTable } from './kinds/shared.js';
 import type { BuiltinAnalysisDecl, BuiltinAnalysisName } from './names.js';
 import { absenceOf, absenceRead, keyOf, type BuiltinAnalysisContext } from './context.js';
-import { validateBuiltinAnalysis, BuiltinAnalysisError } from './validate.js';
+import { judgeRecord, BuiltinAnalysisError } from './validate.js';
 import { deepFreeze } from '../../detach/deepFreeze.js';
 import { optionsOf } from './options.js';
 import { endsFor, joinsFor, tiesFor } from './ties.js';
@@ -29,8 +32,15 @@ import { deriveAnalysis, aggregateAnalysis, keyedColumnAnalysis, rollupAnalysis 
  * when their text is the same (`../../session/runtime/analysis/declaration.ts`), so a
  * definition that starts to say `by` still declares what its saved sessions ran.
  */
-export function settledRecord(decl: BuiltinAnalysisDecl, context: BuiltinAnalysisContext): BuiltinAnalysisDecl {
-  return kindOf(decl).settled?.(decl, context) ?? decl;
+export function settledRecord(decl: BuiltinAnalysisDecl, context: BuiltinAnalysisContext, kinds: Kinds): BuiltinAnalysisDecl {
+  const kind = kinds.of(decl);
+  if (kind.settled !== undefined) return kind.settled(decl, context);
+  return mayNameNoTable(kind) ? (onItsTable(decl as { readonly table?: string }, context) as BuiltinAnalysisDecl) : decl;
+}
+
+/** Its records may leave out which table their columns are for, and the kind has none of its own. */
+function mayNameNoTable({ lands, ownTable, takes }: KindFacts): boolean {
+  return lands === 'columns' && ownTable === undefined && Object.hasOwn(takes.optional, 'table');
 }
 
 /**
@@ -44,13 +54,13 @@ export function settledRecord(decl: BuiltinAnalysisDecl, context: BuiltinAnalysi
  * building one analysis by hand has no dashboard to take it from.
  */
 export function buildBuiltinAnalysis(decl: BuiltinAnalysisDecl, context: BuiltinAnalysisContext = {}): AnalysisModule<readonly DataRow[], AnalysisOutput> {
-  judgeBuiltin(decl);
-  return buildJudged(decl, context);
+  judgeBuiltin(decl, BUILT_IN_KINDS);
+  return buildJudged(decl, context, BUILT_IN_KINDS);
 }
 
-function judgeBuiltin(decl: unknown): void {
+function judgeBuiltin(decl: unknown, kinds: Kinds): void {
   const problems: string[] = [];
-  validateBuiltinAnalysis(decl, 'builtin analysis', problems);
+  judgeRecord(decl, 'builtin analysis', problems, kinds);
   if (problems.length > 0) throw new BuiltinAnalysisError(problems);
 }
 
@@ -62,8 +72,8 @@ function judgeBuiltin(decl: unknown): void {
  * keeps its object and changes it afterwards (a keyed column's `values`, a
  * receipt's `parameters`) changes nothing any act ran or any commit says.
  */
-export function detachedRecord(decl: BuiltinAnalysisDecl): BuiltinAnalysisDecl {
-  judgeBuiltin(decl);
+export function detachedRecord(decl: BuiltinAnalysisDecl, kinds: Kinds): BuiltinAnalysisDecl {
+  judgeBuiltin(decl, kinds);
   let copy: BuiltinAnalysisDecl;
   try {
     copy = structuredClone(decl);
@@ -74,14 +84,14 @@ export function detachedRecord(decl: BuiltinAnalysisDecl): BuiltinAnalysisDecl {
 }
 
 /** A record {@link detachedRecord} judged and copied, built without judging it again. */
-export function buildDetached(decl: BuiltinAnalysisDecl, context: BuiltinAnalysisContext = {}): AnalysisModule<readonly DataRow[], AnalysisOutput> {
-  return buildJudged(decl, context);
+export function buildDetached(decl: BuiltinAnalysisDecl, context: BuiltinAnalysisContext, kinds: Kinds): AnalysisModule<readonly DataRow[], AnalysisOutput> {
+  return buildJudged(decl, context, kinds);
 }
 
 type Made = AnalysisModule<readonly DataRow[], AnalysisOutput>;
 
 /**
- * How each kind is made. `builtin` names the factory; every OTHER key is that factory's own option, which is what makes
+ * How each kind of the library is made. `builtin` names the factory; every OTHER key is that factory's own option, which is what makes
  * this a rest-spread rather than a per-field copy. What a record cannot say comes from the dashboard: its relations, its
  * declared keys and its words for a missing cell. A dashboard that declares none passes none, and the act then refuses in a
  * sentence when it is declared, or, for the missing cells, keeps the first half of the law: `null` is absent, nothing else is.
@@ -114,6 +124,13 @@ const MAKERS: { readonly [K in BuiltinAnalysisName]: (record: Extract<BuiltinAna
   },
 };
 
-function buildJudged(decl: BuiltinAnalysisDecl, context: BuiltinAnalysisContext): Made {
+/** A kind that the page brought makes its own, and is held to what it says of itself (`./brought/`). */
+function buildJudged(decl: BuiltinAnalysisDecl, context: BuiltinAnalysisContext, kinds: Kinds): Made {
+  const brought = kinds.brought(decl.builtin);
+  if (brought !== undefined) {
+    const made = madeBy(brought, decl, context);
+    if ('problem' in made) throw new BuiltinAnalysisError([made.problem]);
+    return made;
+  }
   return (MAKERS[decl.builtin] as (record: BuiltinAnalysisDecl, context: BuiltinAnalysisContext) => Made)(decl, context);
 }

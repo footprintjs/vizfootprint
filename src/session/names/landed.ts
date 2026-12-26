@@ -1,5 +1,5 @@
 import { columnsLandedBy } from '../../def/builtin/columns.js';
-import { kindOf } from '../../def/builtin/kinds/index.js';
+import { kindsIn } from '../../def/builtin/kinds/index.js';
 import type { BuiltinAnalysisDecl } from '../../def/builtin/names.js';
 import { tableFilledBy } from '../../def/filledBy.js';
 import type { DashboardRuntime } from '../../def/types.js';
@@ -15,16 +15,17 @@ import { ownTableOf, type LandedName } from './rule.js';
  * saved session without opening it (`../../record/`): it needs the definition and the commit, and no session.
  */
 export function landedWhereMade(
-  { def, tables, relations }: Pick<DashboardRuntime, 'def' | 'tables' | 'relations'>,
+  dashboard: Pick<DashboardRuntime, 'def' | 'tables' | 'relations' | 'kinds'>,
   analysisId: string,
   record: BuiltinAnalysisDecl | undefined,
   act: AnalysisAct | undefined,
 ): readonly LandedName[] {
+  const kinds = kindsIn(dashboard);
   const columns = (names: readonly string[], table: string): LandedName[] => names.map((name) => ({ kind: 'column', name, table }));
   if (act?.lands !== undefined && act.lands.length > 0) return columns(act.lands, act.landsOn ?? act.table);
-  if (record !== undefined && kindOf(record).lands === 'columns') return columns(columnsLandedBy(record, relations), ownTableOf(record));
-  const cut = record === undefined ? undefined : kindOf(record).cuts?.(record);
-  const table = cut?.name ?? tableFilledBy(def, analysisId);
+  if (record !== undefined && kinds.of(record).lands === 'columns') return columns(columnsLandedBy(record, dashboard.relations, kinds), ownTableOf(record, kinds));
+  const cut = record === undefined ? undefined : kinds.of(record).cuts?.(record);
+  const table = cut?.name ?? tableFilledBy(dashboard.def, analysisId);
   // where the dashboard has come to declare a table that this act cut, the declared one is read
-  return table === undefined || (cut !== undefined && tables.includes(table)) ? [] : [{ kind: 'table', name: table, table }];
+  return table === undefined || (cut !== undefined && dashboard.tables.includes(table)) ? [] : [{ kind: 'table', name: table, table }];
 }

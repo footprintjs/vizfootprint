@@ -86,8 +86,3 @@ function cellForCell(handed: readonly Row[], table: readonly Row[], columns: rea
   }
   return { columns, leftOut: [...leftOut], whole: inOrder && leftOut.size === 0 };
 }
-
-/** The rows of a table as an app handed them in for an act: with these columns only, in this order (`AnalysisAct.rows`). */
-export function withColumns(rows: readonly Row[], columns: readonly string[]): readonly Row[] {
-  return rows.map((row) => Object.fromEntries(columns.filter((name) => Object.hasOwn(row, name)).map((name) => [name, row[name]])));
-}

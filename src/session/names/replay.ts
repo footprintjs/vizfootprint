@@ -21,7 +21,7 @@
  * is taken at its word: what was in force may be the host's, which no log shows.
  * Read in log order, one analysis commit at a time ({@link ReplayNames.step}).
  */
-import { kindOf } from '../../def/builtin/kinds/index.js';
+import type { Kinds } from '../../def/builtin/kinds/index.js';
 import type { BuiltinAnalysisDecl } from '../../def/builtinAnalyses.js';
 import { escapeQuote } from '../../name/quote.js';
 import { namesDeclaredBy, type LandedName } from './rule.js';
@@ -42,10 +42,10 @@ export interface ReplayedAct {
 }
 
 /** The names a record says its act lands, or `'unknown'` where a default or a module decides them only when it runs. */
-function landsOf(record: BuiltinAnalysisDecl | undefined): readonly LandedName[] | 'unknown' {
+function landsOf(record: BuiltinAnalysisDecl | undefined, kinds: Kinds): readonly LandedName[] | 'unknown' {
   if (record === undefined) return 'unknown';
-  const kind = kindOf(record);
-  return kind.cuts !== undefined || kind.names?.(record).all === true ? namesDeclaredBy(record) : 'unknown';
+  const kind = kinds.of(record);
+  return kind.cuts !== undefined || kind.names?.(record).all === true ? namesDeclaredBy(record, kinds) : 'unknown';
 }
 
 const isLandedName = (value: unknown): value is LandedName & { readonly heldBy: string } => {
@@ -60,7 +60,7 @@ export class ReplayNames {
   /** commit id → its parent, and what an analysis commit lands and whether an agent's declaration stood behind it. */
   private readonly commits = new Map<string, { readonly parent: string | null; readonly analysisId?: string; readonly lands?: readonly LandedName[] | 'unknown'; readonly agent?: boolean }>();
 
-  constructor(declarations: Iterable<{ readonly id: string; readonly record: BuiltinAnalysisDecl | undefined; readonly agent: boolean }>) {
+  constructor(declarations: Iterable<{ readonly id: string; readonly record: BuiltinAnalysisDecl | undefined; readonly agent: boolean }>, private readonly kinds: Kinds) {
     for (const { id, record, agent } of declarations) this.inForce.set(id, { json: record === undefined ? undefined : JSON.stringify(record), agent });
   }
 
@@ -90,7 +90,7 @@ export class ReplayNames {
     }
     // the rule of `adoptDeclaration` (`../runtime/analysis/declaration.ts`)
     if (json !== undefined && (act.declares !== false || before === undefined) && (act.adopts === true || before?.json !== json)) this.inForce.set(act.analysisId, { json, agent: act.actor === 'agent' });
-    this.commits.set(act.commitId, { parent: act.parent, analysisId: act.analysisId, lands: landsOf(act.record), agent: this.inForce.get(act.analysisId)?.agent ?? false });
+    this.commits.set(act.commitId, { parent: act.parent, analysisId: act.analysisId, lands: landsOf(act.record, this.kinds), agent: this.inForce.get(act.analysisId)?.agent ?? false });
     return undefined;
   }
 

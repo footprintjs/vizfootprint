@@ -1,7 +1,6 @@
 import { CLUSTER_COLUMN } from '../../../analysis/landedNames.js';
 import type { ClusteringDecl } from '../analyses.js';
 import type { KindFacts } from '../kind.js';
-import { onItsTable } from './shared.js';
 
 /** Bins of one column, cut at its quantiles. */
 export const clustering: KindFacts<ClusteringDecl> = {
@@ -11,5 +10,4 @@ export const clustering: KindFacts<ClusteringDecl> = {
   reads: ({ column }) => ({ own: [column] }),
   names: ({ outColumn }) => (outColumn === undefined ? { columns: [], all: false } : { columns: [outColumn], all: true }),
   columns: ({ outColumn = CLUSTER_COLUMN }) => [outColumn],
-  settled: onItsTable,
 };

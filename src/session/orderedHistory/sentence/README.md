@@ -9,7 +9,7 @@ One owner of the words for every act the ordered history records, below the Reac
 | `sortWords.ts` | THE ONE OWNER of a sort's words: `sortWords` says a sort commit (`commitWords` says it for every sort commit, a labelled view named as a chart is), `sortOrderWords` says one order (a table with several keys says the same words), `sortAskWords` says a sort about to be asked in the sentence its commit will be said in (the adapter's default words). Each door turns the caller's strategy into the shared words once (`wordsFor`), so every label and column name is isolated exactly once |
 | `clearAllWords.ts` | the words of a clear of several selections in one commit: "cleared 3 selections: price, region, date" (`clearAllWords`, the list cut by `listed`; a list it cannot read every field of, its count alone), and the count it cleared (`clearedCount`) |
 | `actSentence.ts` | one act in one line, `who: what` (`actSentence`, `actWords`, `whoWords`), the steps of one request together (`groupedSentences`), and the reasons an act's part can be named as omitted (`OMISSION_REASONS`) |
-| `options.ts` | what a host may add to the words, one shape for every function here (`WordsOptions`: `labels`, `listed`, `meanings`), read as JSON |
+| `options.ts` | what a host may add to the words, one shape for every function here (`WordsOptions`: `labels`, `listed`, `meanings`, and `analyses`, the kinds of calculation that the page brings), read as JSON |
 | `declared.ts` | the app's meaning of a selection act, said right after the act's words (`declaredAfterWords`), which selections keep what they name (`keepsPlainly`), and the lookup read from options as JSON (`readMeaningLookup`) |
 | `addedColumn.ts` | the words of an analysis act that adds one named column: its name and what its record holds about how it was made; an analysis whose declaration lands other names says them, by the names ledger's rule (`declaredNamesWords`) |
 | `text.ts` | text from outside, once: cut by the one bound, then escaped by the caller's strategy and set apart in an isolate when it could turn the words round (`wordsFor`; the sentence's own, `SENTENCE_WORDS`); the app's meaning, cut at the table's bound and quoted (`appWords`) |
@@ -49,6 +49,7 @@ One owner of the words for every act the ordered history records, below the Reac
 | a value missing or malformed for its kind | `category (a value these words cannot say)` |
 | analysis, test | `analysis groupby`, `test lift` |
 | an analysis that lands other names | `added column cluster`, `added columns px, py`, `added table counts` |
+| an analysis of a kind that the page brings | with `analyses`, by the kind's own words: `added column calm, the mean of cups over 2 days`; without it, `analysis calm` |
 | right-to-left values | `region in {⁨שלום⁩, ⁨עולם⁩, North}` (each closed in an isolate, U+2068 … U+2069) |
 | an added column | `added column per1000 = cases / population * 1000`, `added column rate from cases, population`, `added column score (its receipt: formula = zscore)` |
 | a long match (default cut) | `category in {a, b, c, d, e, and 3 more}` |

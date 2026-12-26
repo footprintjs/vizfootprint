@@ -226,7 +226,7 @@ export function commitBody(commit: Readonly<Record<string, unknown>>, viewId: st
   if (lane !== undefined) {
     if (commit.field !== ANALYSIS_FIELD) return lane;
     // an analysis is said by what its declaration lands, as the names ledger reads it; by its id only when the record names nothing
-    return addedColumnWords(commit.value, words.bounded, options.listed) ?? declaredNamesWords(commit.value, words.bounded, options.listed) ?? lane;
+    return addedColumnWords(commit.value, words.bounded, options.listed, options.kinds) ?? declaredNamesWords(commit.value, words.bounded, options.listed, options.kinds) ?? lane;
   }
   // a view's window: what the view was asked to show, and that nothing is filtered (`./windowWords.ts`); a labelled view is named as a chart is
   const nameOf = (view: string): string => {

@@ -1,4 +1,4 @@
-import { mintedTables } from '../../../def/builtinAnalyses.js';
+import { kindsIn, tablesMintedBy } from '../../../def/builtinAnalyses.js';
 import type { GapCode } from '../../types.js';
 import type { LiveSession } from '../state.js';
 import { tableFor } from '../read/views.js';
@@ -6,7 +6,7 @@ import { tableFor } from '../read/views.js';
 /**
  * A view may draw a table an ACT mints (an aggregate's landed table — the
  * def door reads that off the declaration, `../../../def/builtinAnalyses.ts` ·
- * `mintedTables`). Such a table exists where its act landed, so whether the
+ * `tablesMintedBy`). Such a table exists where its act landed, so whether the
  * view can be probed is a question about THIS CURSOR, not about the
  * definition: refused before the act, landing after it, refused again after
  * a seek back past it.
@@ -29,7 +29,7 @@ export function tableNotHere(session: LiveSession, viewId: string): { readonly c
 /**
  * Which declared act lands this table name, if any.
  *
- * WHY it reads `mintedTables` — the ONE owner (`../../../def/builtinAnalyses.ts`) —
+ * WHY it reads `tablesMintedBy` — the ONE owner (`../../../def/builtinAnalyses.ts`) —
  * off the def, and not a registry scan of its own: any table a LAYER can name
  * was already accepted by this SAME reader at build (`../../../def/layers.ts`, law
  * 2), so a second, independently-derived answer over `this.runtime.analyses`
@@ -40,5 +40,5 @@ export function tableNotHere(session: LiveSession, viewId: string): { readonly c
  * declared or minted THEN.)
  */
 export function mintingActOf(session: LiveSession, table: string): string | undefined {
-  return mintedTables(session.runtime.def).get(table)?.analysisId;
+  return tablesMintedBy(session.runtime.def, kindsIn(session.runtime)).get(table)?.analysisId;
 }

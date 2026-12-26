@@ -8,10 +8,12 @@ import {
   validateBuiltinAnalysis,
   validateDashboardDef,
 } from './index.js';
-import { kindOf } from './builtinAnalyses.js';
+import { BUILT_IN_KINDS } from './builtinAnalyses.js';
 import { registerAnalysisSlot } from './register.js';
 import { groupByAnalysis } from '../analysis/index.js';
-import type { BuiltinAnalysisDecl, BuiltinAnalysisName, DashboardDef } from './index.js';
+import type { AnalysisSlot, BuiltinAnalysisDecl, BuiltinAnalysisName, DashboardDef } from './index.js';
+
+const register = (id: string, slot: AnalysisSlot) => registerAnalysisSlot(id, slot, {}, BUILT_IN_KINDS);
 
 const problemsOf = (decl: unknown): string[] => {
   const out: string[] = [];
@@ -287,7 +289,7 @@ describe('a builtin record resolves to its factory', () => {
   });
 
   it('registers and RUNS like any other analysis', async () => {
-    const registered = registerAnalysisSlot('byDisease', { builtin: 'groupBy', by: 'disease', measure: 'cases' });
+    const registered = register('byDisease', { builtin: 'groupBy', by: 'disease', measure: 'cases' });
     expect([registered.id, registered.kind]).toEqual(['byDisease', 'transform']);
     const out = await registered.run(ROWS);
     expect(out.result.ok).toBe(true);
@@ -295,20 +297,20 @@ describe('a builtin record resolves to its factory', () => {
   });
 
   it('takes the KEY it was declared under as its id — the name a person will look for', async () => {
-    const named = registerAnalysisSlot('byDisease', { builtin: 'groupBy', by: 'disease', measure: 'cases' });
+    const named = register('byDisease', { builtin: 'groupBy', by: 'disease', measure: 'cases' });
     expect([named.id, named.def.id]).toEqual(['byDisease', 'byDisease']);
     // an explicit id on the record still wins
-    const explicit = registerAnalysisSlot('slot', { builtin: 'groupBy', by: 'disease', measure: 'cases', id: 'chosen' });
+    const explicit = register('slot', { builtin: 'groupBy', by: 'disease', measure: 'cases', id: 'chosen' });
     expect([explicit.id, explicit.def.id]).toEqual(['slot', 'chosen']);
     // a hand-written module keeps its own identity, exactly as before — a developer wrote it
-    const mod = registerAnalysisSlot('slot', groupByAnalysis({ by: 'disease', measure: 'cases' }));
+    const mod = register('slot', groupByAnalysis({ by: 'disease', measure: 'cases' }));
     expect([mod.id, mod.def.id]).toEqual(['slot', 'groupby:disease:cases']);
     // and the factory default is still what the record resolves to on its own
     expect(buildBuiltinAnalysis({ builtin: 'groupBy', by: 'disease', measure: 'cases' }).id).toBe('groupby:disease:cases');
   });
 
   it('so the hypothesis a declared test emits wears the declared name', async () => {
-    const corr = registerAnalysisSlot('casesVsYtd', { builtin: 'correlation', x: 'cases', y: 'ytd' });
+    const corr = register('casesVsYtd', { builtin: 'correlation', x: 'cases', y: 'ytd' });
     const out = await corr.run(ROWS);
     expect(out.hypothesis?.hypothesisId).toBe('casesVsYtd');
   });
@@ -472,12 +474,12 @@ const VALID: Record<BuiltinAnalysisName, BuiltinAnalysisDecl> = {
 describe('which channel each builtin lands — its kind and the factory, pinned to each other', () => {
   for (const name of BUILTIN_ANALYSES) {
     it(`${name}: the column and the factory's own \`produces\` agree`, () => {
-      expect(kindOf({ builtin: name }).lands).toBe(buildBuiltinAnalysis(VALID[name]).def.produces);
+      expect(BUILT_IN_KINDS.of({ builtin: name }).lands).toBe(buildBuiltinAnalysis(VALID[name]).def.produces);
     });
   }
 
   it('exactly three of the twelve land a TABLE — groupBy, aggregate and rank', () => {
-    expect(BUILTIN_ANALYSES.filter((builtin) => kindOf({ builtin }).lands === 'table')).toEqual(['groupBy', 'aggregate', 'rank']);
+    expect(BUILTIN_ANALYSES.filter((builtin) => BUILT_IN_KINDS.of({ builtin }).lands === 'table')).toEqual(['groupBy', 'aggregate', 'rank']);
   });
 });
 
@@ -497,6 +499,6 @@ describe('keysByTable — each table key, by a table of any name', () => {
 describe('a record is detached where it is admitted', () => {
   it('a record that cannot be copied as data — a Proxy where the record holds its pairs — is refused in words', () => {
     const values = new Proxy([['a', 1]], {});
-    expect(() => registerAnalysisSlot('k', { builtin: 'keyedColumn', table: 'cells', name: 'k', values } as never)).toThrow('builtin analysis cannot be copied as data');
+    expect(() => register('k', { builtin: 'keyedColumn', table: 'cells', name: 'k', values } as never)).toThrow('builtin analysis cannot be copied as data');
   });
 });

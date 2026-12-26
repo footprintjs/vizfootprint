@@ -79,7 +79,7 @@ export function openSession(definition: unknown, options: OpenSessionOptions = {
   }
   let parsed: ReturnType<typeof parseDashboardDef>;
   try {
-    parsed = parseDashboardDef(value);
+    parsed = parseDashboardDef(value, options.build);
   } catch (thrown) {
     return { ok: false, refusals: [`the definition could not be read: reading it threw ${quoted(thrownMessage(thrown))}`] };
   }

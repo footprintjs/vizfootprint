@@ -51,7 +51,7 @@ sessionRecord(saved, { to: null }); // the start alone, before any step
 
 The names of paths are not in the log. An open session has them: `session.paths()` answers each path with its last commit, `tip`.
 
-`log` may be the records of the log or the text that `serializeLog` wrote. If the session was opened with a default table of its own, name it here too: `sessionRecord({ def, log, defaultTable })`. A `SessionRecordError` says why no record can be made: the log does not hold the commit, or it is out of order, or the definition or a commit cannot be read.
+`log` may be the records of the log or the text that `serializeLog` wrote. If the session was opened with a default table of its own, name it here too: `sessionRecord({ def, log, defaultTable })`. The same goes for the [kinds of calculation that the page brings](../def/builtin/brought/README.md): `sessionRecord({ def, log, analyses })`. A `SessionRecordError` says why no record can be made: the log does not hold the commit, or it is out of order, or the definition or a commit cannot be read.
 
 ## The keys
 
@@ -100,7 +100,7 @@ do-warm-days-earn (analyze#3) [wrote: analysis:link]
 | The page handed in rows of its own. A step that a version before 11.8.0 recorded does not say so, also where the session was saved again since: it is read as any other over the rows of its table, and it gets no sentence and no mark for that. | `args` |
 | The page's own code ran. Its commit says which columns the code made, and not which ones it read, or whether it read another table. For a test that left no column, it does not say either whether a pick narrowed its rows. The picks that may have done so stay in its list. | `silent` |
 | The page's own code ran before version 11.8.0. Then the commit does not say which columns it made either. A later step that may have read one of them is marked too. Where your definition declares a calculation of the library under the same id, such a step is read as that calculation, without a sentence or a mark. A session opens it so too, unless the page registers its code first. | `silent` |
-| This version cannot read what a calculation ran, or its commit names no table. A later step that may have read what it made is marked too. | `silent` |
+| This version cannot read what a calculation ran, for example because its kind is one of the page's own and was not handed in as `analyses`. Or its commit names no table. A later step that may have read what it made is marked too. | `silent` |
 | A pick is on a column that neither the definition nor a step names for a table, or on one that its own table no longer has. The pick stays in the list, though it may not have narrowed the rows. | `silent` |
 | A step reads a table that this definition does not have and no earlier step made. Or a pick, an axis, a chart that an assistant proposed, or words name such a column. | `silent` |
 | Words or a note name a step that is not an earlier one of this path, one that changed nothing here, or one of which later steps have set or cleared all that this record holds. Or words name a saved selection, or a bookmark whose commit does not say at which step it stood. | `silent` |

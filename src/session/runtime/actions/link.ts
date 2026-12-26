@@ -3,6 +3,7 @@ import type { AgentCallIdentity } from '../../../log/index.js';
 import { rememberLinkLanding } from '../../orderedHistory/recording.js';
 import { approvalOf, type Approved } from '../../approvedAct.js';
 import { applyLinkOverrides, edgeId, validateLinks, type LinkDecl } from '../../../links/index.js';
+import { kindsIn } from '../../../def/builtin/kinds/index.js';
 import { tableReachOf } from '../../../def/tableReach.js';
 import { stampCause } from '../../stampCause.js';
 import { linkViewId } from '../../namespaces.js';
@@ -26,7 +27,7 @@ export function doLink(session: LiveSession, action: Extract<DispatchAction, { v
     // (`validateDashboardDef`) — the "same sentences" the comment above promises
     // required it. Read off `this.runtime.def` (the ONE reader both doors share,
     // `../../../def/tableReach.ts`), not a second derivation.
-    validateLinks([probe], undefined, session.runtime.links.views, problems, tableReachOf(session.runtime.def));
+    validateLinks([probe], undefined, session.runtime.links.views, problems, tableReachOf(session.runtime.def, kindsIn(session.runtime)));
     if (problems.length > 0) {
       return reject(session, 'link', intent, session.gapLedger.file('guard-failed', 'link', problems.map((p) => p.replace(/^links\[0\]/, `link ${id}`)).join('; '), id), as);
     }

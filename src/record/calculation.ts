@@ -1,8 +1,7 @@
 import { ANALYSIS_VIEW_PREFIX } from '../branches/fold.js';
 import { columnsLandedBy } from '../def/builtin/columns.js';
-import { kindOf } from '../def/builtin/kinds/index.js';
 import type { BuiltinAnalysisDecl } from '../def/builtin/names.js';
-import { isBuiltinRecord, validateBuiltinAnalysis } from '../def/builtin/validate.js';
+import { isBuiltinRecord, judgeRecord } from '../def/builtin/validate.js';
 import { TEST_ANALOG_FIELD } from '../fdr/fromLog.js';
 import type { CommitRecord } from '../log/index.js';
 import { analysisActOf, type AnalysisAct } from '../session/namespaces.js';
@@ -38,7 +37,7 @@ export function calculationOf({ viewId, field, value }: CommitRecord, dashboard:
   const record = act.def ?? (act.lands === undefined ? declaredRecord(id, dashboard) : undefined);
   if (record !== undefined) {
     if (!readable(record, dashboard)) return { id, act, open: 'unreadable', rowsRead: 'untold' };
-    return { id, act, record, rowsRead: kindOf(record).lands === 'columns' ? 'all' : 'picked' };
+    return { id, act, record, rowsRead: dashboard.kinds.of(record).lands === 'columns' ? 'all' : 'picked' };
   }
   if (act.lands === undefined) return { id, act, open: 'older code', rowsRead: 'untold' };
   // only columns go to another table. Code of which no column can land is no step, but for a test, which leaves its p-value
@@ -52,9 +51,9 @@ function declaredRecord(id: string, { def }: Dashboard): BuiltinAnalysisDecl | u
   return isBuiltinRecord(declared) ? declared : undefined;
 }
 
-/** It is a kind that this version knows, with options that this version takes, and what makes columns can name them here: one that brings columns over follows a relation. */
-function readable(record: BuiltinAnalysisDecl, { relations }: Dashboard): boolean {
+/** It is a kind that this version or the page knows, with options that this version takes, and what makes columns can name them here: one that brings columns over follows a relation. */
+function readable(record: BuiltinAnalysisDecl, { relations, kinds }: Dashboard): boolean {
   const problems: string[] = [];
-  validateBuiltinAnalysis(record, 'record', problems);
-  return problems.length === 0 && (kindOf(record).lands !== 'columns' || columnsLandedBy(record, relations).length > 0);
+  judgeRecord(record, 'record', problems, kinds);
+  return problems.length === 0 && (kinds.of(record).lands !== 'columns' || columnsLandedBy(record, relations, kinds).length > 0);
 }

@@ -1,4 +1,5 @@
 import { type HostDeclarations, sealHostLocators } from '../hostLocator/admission.js';
+import { kindsFrom, type BringsAnalyses, type Kinds } from '../builtinAnalyses.js';
 import { isObject } from '../record.js';
 import { validateData } from './data.js';
 import { validateActors } from './actors.js';
@@ -36,20 +37,24 @@ const DEF_KEYS = new Set([
  * Validate a def's declarative shape. Returns the (possibly empty) list of
  * problems — the caller (`buildDashboard`) throws {@link DashboardDefError} when
  * it is non-empty.
+ *
+ * A page that brings kinds of calculation (`options.analyses`) hands in the list that it builds with.
  */
-export function validateDashboardDef(def: unknown): string[] {
-  return collectProblems(def);
+export function validateDashboardDef(def: unknown, { analyses }: BringsAnalyses = {}): string[] {
+  const problems: string[] = [];
+  const kinds = kindsFrom(analyses, problems);
+  return problems.length > 0 ? problems : collectProblems(def, kinds);
 }
 
 /** Internal builder entry. Standalone validation leaves the supplied definition writable. */
-export function validateForBuild(def: unknown): string[] {
+export function validateForBuild(def: unknown, kinds: Kinds): string[] {
   const admitted: HostDeclarations = [];
-  const problems = collectProblems(def, admitted);
+  const problems = collectProblems(def, kinds, admitted);
   if (problems.length === 0) sealHostLocators(admitted, problems);
   return problems;
 }
 
-function collectProblems(def: unknown, admitted?: HostDeclarations): string[] {
+function collectProblems(def: unknown, kinds: Kinds, admitted?: HostDeclarations): string[] {
   const problems: string[] = [];
   if (!isObject(def)) return ['def must be a plain object'];
 
@@ -57,16 +62,16 @@ function collectProblems(def: unknown, admitted?: HostDeclarations): string[] {
     if (!DEF_KEYS.has(key)) problems.push(`unknown key "${key}"`);
   }
 
-  validateData(def, problems, admitted);
-  validateActors(def, problems);
+  validateData(def, problems, kinds, admitted);
+  validateActors(def, problems, kinds);
 
   // The table a LAYERLESS view's columns are declared under — the def's `defaultTable`, or its first table. ONE
   // expression, read by the link graph's reach law below, by the frame's laws, and by the build door, so no two
   // of them can resolve it apart.
   const defaultTableName = isObject(def.data) ? (typeof def.defaultTable === 'string' ? def.defaultTable : Object.keys(def.data)[0]) : undefined;
 
-  validateGraph(def, problems, defaultTableName);
-  validateEncodings(def, problems, defaultTableName);
+  validateGraph(def, problems, defaultTableName, kinds);
+  validateEncodings(def, problems, defaultTableName, kinds);
   validatePolicy(def, problems);
 
   return problems;
@@ -90,8 +95,8 @@ export type ParsedDashboardDef =
  * caller that wants to HOLD a typed definition before building one (an
  * authoring wizard checking a draft, a server validating a posted def).
  */
-export function parseDashboardDef(value: unknown): ParsedDashboardDef {
-  const problems = validateDashboardDef(value);
+export function parseDashboardDef(value: unknown, options?: BringsAnalyses): ParsedDashboardDef {
+  const problems = validateDashboardDef(value, options);
   return problems.length === 0 ? { ok: true, def: value as DashboardDef } : { ok: false, problems };
 }
 

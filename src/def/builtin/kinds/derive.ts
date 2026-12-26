@@ -3,7 +3,7 @@ import { isObject } from '../../record.js';
 import { absenceRead } from '../context.js';
 import type { KindFacts } from '../kind.js';
 import type { DeriveDecl } from '../transforms.js';
-import { onItsTable, withStates } from './shared.js';
+import { withStates } from './shared.js';
 
 /** A column written as a tree of operations. */
 export const derive: KindFacts<DeriveDecl> = {
@@ -21,7 +21,6 @@ export const derive: KindFacts<DeriveDecl> = {
   },
   reads: (record, context) => ({ own: withStates(readsOfColumn(record.column).reads, absenceRead(record, context)) }),
   names: ({ name }) => ({ columns: [name], all: true }),
-  settled: onItsTable,
   keepsAbsence: true,
   madeOf({ column }, say) {
     const reads = readsOf(isObject(column) ? column['expr'] : undefined, []);

@@ -7,6 +7,7 @@ import type { InteractionSession } from '../../session/session.js';
 import type { EncodingProblem, FrameNote, EncodingPorts } from '../../encoding/index.js';
 import type { ProseProblem } from '../../prose/index.js';
 import type { WasmLimits } from '../wasmLimits.js';
+import type { BringsAnalyses, CalculationKind } from '../builtinAnalyses.js';
 
 /** The offline dashboard handle. `createSession()` opens one live, stateful session. */
 export interface Dashboard {
@@ -20,6 +21,8 @@ export interface Dashboard {
    * for what it can and cannot cover.
    */
   readonly revision: string;
+  /** The kinds of calculation that the page brought, as it handed them in (`BuildDashboardOptions.analyses`). **Experimental.** */
+  readonly analyses?: readonly CalculationKind[];
   /** The resolved engine each table routed to (D24 audit). */
   readonly engines: Readonly<Record<string, Engine>>;
   /** What each declared source vouched for when it was read — the table's provenance. */
@@ -143,7 +146,7 @@ export interface BuildDashboardAsyncOptions extends BuildDashboardOptions {
 }
 
 /** What a host brings to a build that the def cannot carry: the engines it has, the encoding plane's ports, and its own providers. */
-export interface BuildDashboardOptions {
+export interface BuildDashboardOptions extends BringsAnalyses {
   /**
    * Engines available to `auto`. Defaults to memory only. An explicit engine
    * is honoured whether or not it is listed here.

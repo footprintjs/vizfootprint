@@ -1,5 +1,6 @@
 import { ANALYSIS_VIEW_PREFIX } from '../../../branches/index.js';
 import type { Actor, Cause } from '../../../cause/index.js';
+import { kindsIn } from '../../../def/builtin/kinds/index.js';
 import { registerAnalysisSlot } from '../../../def/register.js';
 import type { RegisteredAnalysis } from '../../../def/types.js';
 import type { CommitRecord } from '../../../log/index.js';
@@ -54,7 +55,7 @@ export function stepTold(session: LiveSession, { id: commitId, parent: madeOn, v
   const analysisId = viewId.slice(ANALYSIS_VIEW_PREFIX.length);
   const act = analysisActOf(value);
   const code = session.ranCode.get(commitId);
-  const analysis = act?.def === undefined ? code?.analysis : registerAnalysisSlot(analysisId, act.def, builtinContext(session));
+  const analysis = act?.def === undefined ? code?.analysis : registerAnalysisSlot(analysisId, act.def, builtinContext(session), kindsIn(session.runtime));
   return { commitId, analysisId, act, analysis, table: act?.table ?? session.defaultTable, lands: landedWhereMade(session.runtime, analysisId, analysis?.record, act), madeOn, ranHere: code?.here === true };
 }
 

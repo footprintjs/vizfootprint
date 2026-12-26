@@ -29,7 +29,8 @@ import type { Row } from '../../data/index.js';
  *     `defineAnalysis` at build time and re-firewalled by `validateAnalysisDef`;
  *   - a `builtin` name  ⇒ a {@link BuiltinAnalysisDecl} — the factory's own
  *     options AS DATA (`{ builtin: 'groupBy', by: 'disease', measure: 'cases' }`),
- *     resolved to the factory at registration.
+ *     resolved to the factory at registration. A page that brings kinds of its own
+ *     (`BuildDashboardOptions.analyses`) names those here too (`analysisRecord`).
  *
  * Anything else is refused in a sentence. SPEC §7's
  * `analyses?: Record<id, AnalysisDef>` is widened to accept all three (flagged
@@ -136,6 +137,8 @@ export interface RegisteredAnalysis {
    * is data, so a commit can hold it and a replay can rebuild the analysis from
    * bytes alone (`../../session/README.md`, law 6). A module or a raw def cannot
    * ride, which is not a policy but a fact about functions.
+   *
+   * A record of a kind that the page brought is here too, and its `builtin` is then a name of the page's own.
    */
   readonly record?: BuiltinAnalysisDecl;
 }

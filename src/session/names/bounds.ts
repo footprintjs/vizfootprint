@@ -7,7 +7,7 @@
  * `dispatch`, a host handing the session an agent-actor act). A person's and
  * the host's declarations are not bounded by this file.
  */
-import { kindOf } from '../../def/builtin/kinds/index.js';
+import type { Kinds } from '../../def/builtin/kinds/index.js';
 import type { BuiltinAnalysisDecl } from '../../def/builtinAnalyses.js';
 
 /**
@@ -41,7 +41,7 @@ export function declarationSizeRefusal(id: string, record: BuiltinAnalysisDecl):
 }
 
 /** The sentence refusing a record that is more than its table can take (a keyed column with more pairs than there are rows), or `undefined`. */
-export function pairsRefusal(id: string, record: BuiltinAnalysisDecl, rows: number): string | undefined {
-  const problem = kindOf(record).tooLarge?.(record, rows);
+export function pairsRefusal(id: string, record: BuiltinAnalysisDecl, rows: number, kinds: Kinds): string | undefined {
+  const problem = kinds.of(record).tooLarge?.(record, rows);
   return problem === undefined ? undefined : `analysis "${id}": ${problem}`;
 }

@@ -15,7 +15,7 @@
  * malformed relation is skipped here and refused by name on its own line
  * (`./relations.ts`).
  */
-import { mintedColumnNames, mintedTables } from './builtinAnalyses.js';
+import { mintedColumnNames, tablesMintedBy, type Kinds } from './builtinAnalyses.js';
 import type { ReachRelation, TableReach } from '../links/index.js';
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -27,7 +27,7 @@ function endOf(raw: unknown): { table: string; column: string } | undefined {
 }
 
 /** {@link TableReach} off a definition — see the file's WHY for who asks and when. */
-export function tableReachOf(def: unknown): TableReach {
+export function tableReachOf(def: unknown, kinds: Kinds): TableReach {
   const relations: ReachRelation[] = [];
   if (isObject(def) && Array.isArray(def.relations)) {
     for (const raw of def.relations) {
@@ -42,7 +42,7 @@ export function tableReachOf(def: unknown): TableReach {
   // — the group columns then the measures), which is the one list this reader can
   // trust in full. NAMES only: reach is a question about which columns EXIST and
   // which relation ties two tables, and a type has no bearing on either answer.
-  if (isObject(def)) for (const [table, minted] of mintedTables(def)) columns[table] = mintedColumnNames(minted);
+  if (isObject(def)) for (const [table, minted] of tablesMintedBy(def, kinds)) columns[table] = mintedColumnNames(minted);
   // …and a DECLARED table is judged by its declared `columns` when it has them —
   // the same conditional the relation door already applies (`./relations.ts`, law
   // 2: a table that declares no columns is judged post-build, never here).

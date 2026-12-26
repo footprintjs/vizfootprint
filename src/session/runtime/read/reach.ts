@@ -1,3 +1,4 @@
+import { kindsIn } from '../../../def/builtin/kinds/index.js';
 import { tableReachOf } from '../../../def/tableReach.js';
 import type { TableReach } from '../../../links/index.js';
 import { narrowedByDef } from '../../clausesReaching.js';
@@ -68,7 +69,7 @@ export interface ReachAt extends TableReach {
  * `rows` table is known here as it always was.
  */
 export function tableReachAt(session: LiveSession): ReachAt {
-  const base = tableReachOf(session.runtime.def);
+  const base = tableReachOf(session.runtime.def, kindsIn(session.runtime));
   const columns: Record<string, readonly string[]> = { ...base.columns };
   for (const table of derivedTablesAt(session).values()) {
     columns[table.name] = [...table.groupBy, ...table.measures.map((m) => m.as)];

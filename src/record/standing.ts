@@ -192,7 +192,7 @@ export class Standing {
         this.#columns.delete(name);
         this.#unnamed.delete(name);
         this.#newSince.add(name);
-        const cut = columnsCutBy(record);
+        const cut = columnsCutBy(record, this.dashboard.kinds);
         this.#tables.set(name, { madeBy: commitId, columns: cut.length > 0 ? { names: new Set(cut), whole: true } : this.dashboard.columnsOf(name) });
         changes.push([tableKey(name), { kind, name, analysisId: id, commitId }]);
       } else if (this.#holds(table) && !this.#own(table).names.has(name)) {

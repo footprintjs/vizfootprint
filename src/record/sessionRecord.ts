@@ -1,3 +1,4 @@
+import { kindsFrom, type Kinds } from '../def/builtin/kinds/index.js';
 import { escapeQuote as q } from '../name/quote.js';
 import { calculationOf } from './calculation.js';
 import { Dashboard } from './dashboard.js';
@@ -40,10 +41,11 @@ import { RecordWriter } from './writer.js';
  *   session is opened and the column cannot be made again. No step says that it went, and so a later step is read here as
  *   if the column were there.
  */
-export function sessionRecord({ def, log, defaultTable }: SavedSession, { to }: SessionRecordOptions = {}): SessionRecord {
+export function sessionRecord({ def, log, defaultTable, analyses }: SavedSession, { to }: SessionRecordOptions = {}): SessionRecord {
   const { steps, isCommit } = pathOf(log, to);
+  const kinds = kindsBrought(analyses);
   const { dashboard, start } = inWords(() => 'the definition cannot be read. `buildDashboard` says what is wrong with a definition', () => {
-    const dashboard = new Dashboard(def, defaultTable);
+    const dashboard = new Dashboard(def, defaultTable, kinds);
     return { dashboard, start: startOf(dashboard) };
   });
   const standing = new Standing(dashboard, start);
@@ -63,6 +65,13 @@ export function sessionRecord({ def, log, defaultTable }: SavedSession, { to }: 
     });
   }
   return { record: writer.record, reads, unknown, commitOf };
+}
+
+function kindsBrought(analyses: SavedSession['analyses']): Kinds {
+  const problems: string[] = [];
+  const kinds = kindsFrom(analyses, problems);
+  if (problems.length > 0) throw new SessionRecordError(problems.join('; '));
+  return kinds;
 }
 
 /** Nobody has judged the definition here, nor what a commit holds: of a log, only the envelope of each commit is. A file may have been damaged. */

@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Keep 11.x as the stable launch line. Existing import paths and prepared chart inputs remain supported. Only additions explicitly marked experimental may change outside the stable contract. See the [compatibility policy](CONTRIBUTING.md#compatibility).
+- Bring a kind of calculation of your own, beside the twelve of the library. **Experimental.** `buildDashboard(def, { analyses: [runningMean] })`, and a definition, `declareAnalysis` or an assistant names it as data: `{ builtin: 'runningMean', column: 'cups', name: 'calm', days: 2 }`. The record is judged by the options that your kind takes, its commit carries it, and a saved session runs it again. The same list goes to `buildDashboardAsync`, `openSession`, `validateDashboardDef`, `parseDashboardDef`, `sessionRecord` and the words of the history. The library compares what your kind says with what its calculation does, and nothing lands where the two differ. Without such a list, everything answers as before. [How to write one](src/def/builtin/brought/README.md).
 - Fixed: `validateDashboardDef` and `parseDashboardDef` threw a `TypeError` for an analysis whose `builtin` is a name that every JavaScript object has, such as `"constructor"`. It is refused in words now, like any other name that is not a builtin analysis.
 
 ## 11.9.0 — 2026-12-26

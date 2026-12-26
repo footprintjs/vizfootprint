@@ -19,6 +19,7 @@ The `profile-assertion.mjs` example also needs `npm install contextfootprint@0.1
 | [nearby.mjs](nearby.mjs) | Find the closest other locations, keep tied marks and select an area. |
 | [network-inside.mjs](network-inside.mjs) | Go inside a box of a network, and see another table follow. |
 | [network-layouts.mjs](network-layouts.mjs) | Lay a network out from top to bottom, on shelves and by distance, each in its own columns. |
+| [own-calculation.mjs](own-calculation.mjs) | Bring a kind of calculation of your own, name it as data like one of the library, and open the saved session again. |
 | [profile-assertion.mjs](profile-assertion.mjs) | Check a statistic against a claim with the optional ContextFootprint peer. |
 | [profile-data.mjs](profile-data.mjs) | Summarize observed request data without a database. |
 | [profile-semantics.mjs](profile-semantics.mjs) | Discover supported analyses and report their limits. |

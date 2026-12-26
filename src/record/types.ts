@@ -1,10 +1,11 @@
 import type { CommitBundle } from 'foottrace';
 import type { FoldEntry } from '../branches/types.js';
+import type { BringsAnalyses } from '../def/builtin/brought/contract.js';
 import type { DashboardDef } from '../def/types.js';
 import type { CommitRecord } from '../log/index.js';
 
-/** The two things a page already saves: the definition and the log. */
-export interface SavedSession {
+/** The two things a page already saves: the definition and the log. Its code may bring kinds of calculation beside them, and those no file can hold. */
+export interface SavedSession extends BringsAnalyses {
   /** The definition that the dashboard is built from. */
   readonly def: DashboardDef;
   /** The log: `session.log.records` of an open session, or a saved one, as records or as the text that `serializeLog` wrote. */

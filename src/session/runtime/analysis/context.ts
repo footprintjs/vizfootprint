@@ -1,5 +1,5 @@
 import { recordById } from '../../../log/log.js';
-import { absenceByTable, absenceRead, keysByTable, kindOf, unnamedTable, type BuiltinAnalysisContext } from '../../../def/builtinAnalyses.js';
+import { absenceByTable, absenceRead, keysByTable, kindsIn, unnamedTable, type BuiltinAnalysisContext } from '../../../def/builtinAnalyses.js';
 import { registerAnalysisSlot } from '../../../def/register.js';
 import type { RegisteredAnalysis } from '../../../def/types.js';
 import type { NameWorld } from '../../names/decide.js';
@@ -47,11 +47,12 @@ export function broughtContext(session: LiveSession, table: string = session.def
  */
 export function analysisOver(session: LiveSession, analysis: RegisteredAnalysis, table: string): RegisteredAnalysis {
   const { record } = analysis;
-  if (record === undefined || kindOf(record).keepsAbsence === undefined) return analysis;
+  const kinds = kindsIn(session.runtime);
+  if (record === undefined || kinds.of(record).keepsAbsence === undefined) return analysis;
   const context = builtinContext(session);
   const over = { ...context, reads: table };
   const about = record as { readonly table?: string };
-  return absenceRead(about, context) === absenceRead(about, over) ? analysis : registerAnalysisSlot(analysis.id, record, over);
+  return absenceRead(about, context) === absenceRead(about, over) ? analysis : registerAnalysisSlot(analysis.id, record, over, kinds);
 }
 
 /**
@@ -74,6 +75,7 @@ export function analysisOver(session: LiveSession, analysis: RegisteredAnalysis,
 export function nameWorld(session: LiveSession): NameWorld {
   const landedBy = (commitId: string): string => recordById(session.log, commitId)!.viewId.slice(ANALYSIS_VIEW_PREFIX.length);
   const world: NameWorld = {
+    kinds: kindsIn(session.runtime),
     declarations: () => session.analysisIds().map((id) => ({ id, record: session.analysis(id)!.record, declarer: world.declarerOf(id) })),
     declarerOf: (id) => session.analysisDeclaredBy(id),
     held: (kind, table) => {

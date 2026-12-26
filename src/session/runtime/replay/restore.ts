@@ -2,6 +2,7 @@ import { COMMIT_ID_PREFIX, raiseMinted } from '../../../def/recordIds.js';
 import { CauseSelectionSession, parseCommitLog, type CommitRecord } from '../../../log/index.js';
 import { placementDisagreement, rewrittenPlacement, type RewrittenPlacement } from '../../rowPlacement.js';
 import { replayInput } from '../../../log/log.js';
+import { kindsIn } from '../../../def/builtin/kinds/index.js';
 import { tableFilledBy } from '../../../def/filledBy.js';
 import type { RegisteredAnalysis } from '../../../def/types.js';
 import { messageOf } from '../../gapLedger.js';
@@ -22,7 +23,7 @@ import { markNotMade, otherColumnsWords, readsNotMade, readsNotMadeWords, rowsGi
 import { placementFor } from '../analysis/placement.js';
 import { foldEveryLanding } from '../relations/fold.js';
 import { engineHere, loadEngine } from '../../../analysis/engine/index.js';
-import { withColumns } from '../analysis/handedRows.js';
+import { withColumns } from '../../../data/rowRecord.js';
 import { resolveAnalysisInput } from '../analysis/rows.js';
 import { columnsToLand, writeColumns } from '../analysis/columns.js';
 import { writeTable, writeFilledTable } from '../analysis/tables.js';
@@ -78,7 +79,7 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
   const cuts = new CutTables();
   // WHAT THE LOG SAYS ABOUT NAMES is read from the log, not judged again (`../../names/replay.ts`): only
   // an `adopts` or a `supersedes` the log itself contradicts refuses the replay
-  const replayNames = new ReplayNames(session.analysisIds().map((id) => ({ id, record: session.analysis(id)!.record, agent: isAgentDeclarer(session.analysisDeclaredBy(id)) })));
+  const replayNames = new ReplayNames(session.analysisIds().map((id) => ({ id, record: session.analysis(id)!.record, agent: isAgentDeclarer(session.analysisDeclaredBy(id)) })), kindsIn(session.runtime));
   for (const [index, rec] of records.entries()) {
     const input = inputs[index]!;
     try {

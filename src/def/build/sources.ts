@@ -1,7 +1,9 @@
 import type { DashboardDef } from '../types.js';
 import type { BuildDashboardAsyncOptions, Dashboard } from './contract.js';
-import { validateForBuild, DashboardDefError } from '../validate.js';
-import { judgeProviders, judgeAvailableEngines, buildProvider, learnLanded, versionOf } from './providers.js';
+import { DashboardDefError } from '../validate.js';
+import type { Kinds } from '../builtinAnalyses.js';
+import { admit } from './admit.js';
+import { buildProvider, learnLanded, versionOf } from './providers.js';
 import { wasmBackend, type WasmBackend, wasmRowBytes } from '../wasmBackend.js';
 import { AsyncResourceBytes } from '../asyncResourceBytes.js';
 import { sealDefinition } from '../seal.js';
@@ -32,20 +34,17 @@ import { assemble } from './assemble.js';
  * retrieval time, row count — is kept as the table's provenance.
  */
 export async function buildDashboardAsync(def: DashboardDef, options: BuildDashboardAsyncOptions = {}): Promise<Dashboard> {
-  const problems = validateForBuild(def);
-  if (problems.length) throw new DashboardDefError(problems);
-  const hostProblems = [...judgeProviders(def, options.providers), ...judgeAvailableEngines(options.availableEngines)];
-  if (hostProblems.length) throw new DashboardDefError(hostProblems);
+  const kinds = admit(def, options);
   const wasm = wasmBackend(options.openSqlConnection, undefined, options.wasmLimits);
   try {
-    return await assembleAsync(def, options, wasm);
+    return await assembleAsync(def, options, kinds, wasm);
   } catch (error) {
     await wasm.close();
     throw error;
   }
 }
 
-async function assembleAsync(def: DashboardDef, options: BuildDashboardAsyncOptions, wasm: WasmBackend): Promise<Dashboard> {
+async function assembleAsync(def: DashboardDef, options: BuildDashboardAsyncOptions, kinds: Kinds, wasm: WasmBackend): Promise<Dashboard> {
   // An async build keeps the named inline bytes for its final comparison across adapter waits.
   const namedBytes = new AsyncResourceBytes();
   const revision = sealDefinition(def, namedBytes.remember);
@@ -166,7 +165,7 @@ async function assembleAsync(def: DashboardDef, options: BuildDashboardAsyncOpti
   const filled = filledTableSlots(providers);
   const landing = { def, store, providers, engines, sources, journal, derived, derivedTables, filled, landedColumns };
   const refresh = createRefresh({ ...landing, adapters, refusedLanding, growingPrefixes });
-  const dashboard = assemble({ ...landing, revision, options, notes, wasm, refresh });
+  const dashboard = assemble({ ...landing, revision, options, kinds, notes, wasm, refresh });
   namedBytes.verify(def);
   return dashboard;
 }

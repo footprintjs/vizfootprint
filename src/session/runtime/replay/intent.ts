@@ -1,6 +1,7 @@
 import { changed } from '../../../def/changeSignal.js';
 import type { CommitRecord } from '../../../log/index.js';
 import type { TableCut } from '../../../def/builtin/kind.js';
+import { kindsIn } from '../../../def/builtin/kinds/index.js';
 import { tableFilledBy } from '../../../def/filledBy.js';
 import { registerAnalysisSlot } from '../../../def/register.js';
 import type { RegisteredAnalysis } from '../../../def/types.js';
@@ -80,7 +81,7 @@ export function actToReperform(session: LiveSession, record: CommitRecord, cuts:
       // joins the session it is landing in permits — and follows none where
       // none are declared — and a replayed derived column keeps the silence
       // this dashboard declares rather than one a log could have carried in.
-      module = registerAnalysisSlot(analysisId, carried, builtinContext(session));
+      module = registerAnalysisSlot(analysisId, carried, builtinContext(session), kindsIn(session.runtime));
     } catch (error) {
       return { unperformable: `analysis "${analysisId}" carries a declaration this library cannot build: ${messageOf(error)}` };
     }
@@ -106,7 +107,7 @@ export function actToReperform(session: LiveSession, record: CommitRecord, cuts:
       return { unperformable: `analysis "${analysisId}" read table "${act.table}", which this dashboard does not declare and no earlier step of its path cut — the tables there are ${[...session.runtime.tables, ...cut].join(', ')}` };
     }
   }
-  const cut = cutOf(analysis);
+  const cut = cutOf(session, analysis);
   return { ...(module !== undefined ? { module } : {}), performs: { table: act.table, analysis, ...(cut !== undefined ? { cut } : {}) } };
 }
 
@@ -129,5 +130,5 @@ export function actToReperform(session: LiveSession, record: CommitRecord, cuts:
 export function landsOutsideTheLog(session: LiveSession, analysis: RegisteredAnalysis): boolean {
   if (analysis.def.produces === 'columns') return true;
   if (analysis.def.produces !== 'table') return false;
-  return cutOf(analysis) !== undefined || tableFilledBy(session.runtime.def, analysis.id) !== undefined;
+  return cutOf(session, analysis) !== undefined || tableFilledBy(session.runtime.def, analysis.id) !== undefined;
 }

@@ -5,10 +5,11 @@ import { picturedViews } from '../pictures.js';
 import { wellFormedSurfaces } from './surfaces.js';
 import { ownRowsOf, declaredLayerAddresses, layerLinkViewsOf } from '../layers.js';
 import { validateGrains, wellFormedGrains } from './grains.js';
+import type { Kinds } from '../builtinAnalyses.js';
 import { tableReachOf } from '../tableReach.js';
 import { validateRelations } from '../relations.js';
 
-export function validateGraph(def: Record<string, unknown>, problems: string[], defaultTableName: string | undefined): void {
+export function validateGraph(def: Record<string, unknown>, problems: string[], defaultTableName: string | undefined, kinds: Kinds): void {
   // ── links (optional) — layer 4: the edges between views, refused at declaration in sentences ──
   if (isObject(def.actors)) {
     const capabilityByView = new Map<string, { canProbe: boolean; encodings?: readonly EmissionKind[] }>();
@@ -46,7 +47,7 @@ export function validateGraph(def: Record<string, unknown>, problems: string[], 
     // a layer is a node of the graph under its address, so a declared edge may name one — and the grain declared THERE rides it (src/def/layers.ts)
     const layerViews = layerLinkViewsOf(encodingsRaw, (viewId) => linkViews.find((v) => v.viewId === viewId)?.voice, (address) => grainAt.get(address));
     // the reach law's evidence, read off the def ONCE by the owner both doors share (../tableReach.ts)
-    validateLinks(def.links, def.linkDefault, [...linkViews, ...layerViews], problems, tableReachOf(def));
+    validateLinks(def.links, def.linkDefault, [...linkViews, ...layerViews], problems, tableReachOf(def, kinds));
   }
 
   // ── relations (optional) — the edges between TABLES: a column pointing at another table's key (src/def/relations.ts) ──

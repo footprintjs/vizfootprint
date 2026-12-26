@@ -1,4 +1,3 @@
-import { kindOf } from '../../def/builtin/kinds/index.js';
 import { columnsOfRows } from '../../session/namespaces.js';
 import type { Calculation } from '../calculation.js';
 import { code, handedIn, noTable, olderCode, unreadable } from '../unknown.js';
@@ -24,7 +23,7 @@ export function readCalculation(used: Used, { act, record, open, rowsRead }: Cal
     if (open === undefined) used.open(code(table, used.standing.madeOn(table).filter(seen), anyPick && rowsRead === 'untold'), 'silent');
     return;
   }
-  const { own, beside } = kindOf(record).reads(record, used.dashboard.contextOver(table));
+  const { own, beside } = used.dashboard.kinds.of(record).reads(record, used.dashboard.contextOver(table));
   for (const name of own.filter(seen)) used.column(table, name);
   if (beside === undefined) return;
   used.table(beside.table);

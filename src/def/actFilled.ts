@@ -39,7 +39,7 @@
  * (`../session/tablesInfo.ts`).
  */
 import { OUTPUT_CHANNELS, type OutputChannel } from '../analysis/index.js';
-import { isBuiltinRecord, kindOf, mintedTables } from './builtinAnalyses.js';
+import { isBuiltinRecord, tablesMintedBy, type Kinds } from './builtinAnalyses.js';
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isNonEmpty = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
@@ -95,17 +95,19 @@ export const withdrawnTableRefusal = (table: string, act: string, refreshed: str
  * on its own line by the analyses pass (`./validate.ts`), and a second sentence
  * about the same slot would be noise (the `formula.expression` precedent).
  */
-function channelOf(slot: unknown): OutputChannel | undefined {
+function channelOf(slot: unknown, kinds: Kinds): OutputChannel | undefined {
   if (!isObject(slot)) return undefined;
-  if (isBuiltinRecord(slot)) return kindOf(slot).lands;
+  if (isBuiltinRecord(slot)) return kinds.of(slot).lands;
   // a module carries its def; a raw def is one — one line, so this file never becomes a third copy of the module predicate
   const def = isObject(slot['def']) ? slot['def'] : slot;
   const produces = def['produces'];
   return typeof produces === 'string' && (OUTPUT_CHANNELS as readonly string[]).includes(produces) ? (produces as OutputChannel) : undefined;
 }
 
-/** Does this slot cut a table of its own, and therefore never fill a declared one? */
-const cutsItsOwn = (slot: unknown): boolean => isBuiltinRecord(slot) && kindOf(slot).cuts !== undefined;
+/** The kind of a slot that cuts a table of its own, and therefore never fills a declared one. */
+const cutter = (slot: unknown, kinds: Kinds): string | undefined => (isBuiltinRecord(slot) && kinds.of(slot).cuts !== undefined ? slot.builtin : undefined);
+
+const withArticle = (word: string): string => `${/^[aeiou]/i.test(word) ? 'an' : 'a'} ${word}`;
 
 /**
  * Push problems for every `data[t].filledBy` onto `problems`; `def` is the raw
@@ -124,24 +126,25 @@ const cutsItsOwn = (slot: unknown): boolean => isBuiltinRecord(slot) && kindOf(s
  *     it) — a door that can never answer for this one;
  *  3. it is a DECLARED analysis — a name nothing declares can never fill
  *     anything, and the table would wait forever;
- *  4. it is not an AGGREGATE — that act mints its own table, with its own key
- *     and its own relation to its parent, so naming it here asks for both
- *     doors at once and the loser would be decided by which ran first;
+ *  4. it is not of a kind that CUTS A TABLE OF ITS OWN (an aggregate) — that act
+ *     mints it, with its own key and its own relation to its parent, so naming
+ *     it here asks for both doors at once and the loser would be decided by
+ *     which ran first;
  *  5. its channel is `table` — a columns / scalar / geometry act lands no rows,
  *     so nothing would ever arrive;
  *  6. ONE act fills at most ONE table — two tables naming one act is two
  *     tables' rows decided by a race;
- *  7. its name is not also MINTED by an aggregate — one name, one owner;
+ *  7. its name is not also MINTED by such an act — one name, one owner;
  *  8. its `engine`, if it declares one, can receive the act's rows.
  *
  * Every sentence names BOTH SIDES (the table and the act), because either one
  * may be the mistake.
  */
-export function validateActFilled(def: unknown, problems: string[]): void {
+export function validateActFilled(def: unknown, problems: string[], kinds: Kinds): void {
   if (!isObject(def) || !isObject(def['data'])) return;
   const analyses = isObject(def['analyses']) ? def['analyses'] : {};
   const ids = Object.keys(analyses);
-  const minted = mintedTables(def);
+  const minted = tablesMintedBy(def, kinds);
   /** act → the first table that named it, for law 5. */
   const claimed = new Map<string, string>();
   for (const [table, decl] of Object.entries(def['data'])) {
@@ -178,11 +181,12 @@ export function validateActFilled(def: unknown, problems: string[]): void {
       continue;
     }
     const slot = analyses[act];
-    if (cutsItsOwn(slot)) {
-      problems.push(`data["${table}"].filledBy "${act}" is an aggregate — an aggregate mints the table it lands, with its own key and its own relation to its parent, so it never fills a declared one`);
+    const cuts = cutter(slot, kinds);
+    if (cuts !== undefined) {
+      problems.push(`data["${table}"].filledBy "${act}" is ${withArticle(cuts)} — ${withArticle(cuts)} mints the table it lands, with its own key and its own relation to its parent, so it never fills a declared one`);
       continue;
     }
-    const channel = channelOf(slot);
+    const channel = channelOf(slot, kinds);
     if (channel !== undefined && channel !== 'table') {
       problems.push(`data["${table}"].filledBy "${act}" produces the ${channel} channel, not a table — only a table-channel act can fill a table`);
       continue;
@@ -195,7 +199,7 @@ export function validateActFilled(def: unknown, problems: string[]): void {
     claimed.set(act, table);
     const mintedBy = minted.get(table)?.analysisId;
     if (mintedBy !== undefined) {
-      problems.push(`data["${table}"] is filled by the act "${act}", and the aggregate "${mintedBy}" mints a table of the same name — one name, one owner`);
+      problems.push(`data["${table}"] is filled by the act "${act}", and the ${cutter(analyses[mintedBy], kinds)!} "${mintedBy}" mints a table of the same name — one name, one owner`);
       continue;
     }
     // THE RULING behind the one engine word: the act's answer is rows in this

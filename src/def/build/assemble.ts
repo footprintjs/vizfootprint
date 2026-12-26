@@ -19,7 +19,7 @@ import type { WasmBackend } from '../wasmBackend.js';
 import { relationEdges } from '../relations.js';
 import { declaredViews, grainsByAddress } from '../views.js';
 import { registerAnalysisSlot } from '../register.js';
-import { absenceByTable, keysByTable } from '../builtinAnalyses.js';
+import { absenceByTable, keysByTable, type Kinds } from '../builtinAnalyses.js';
 import { voiceOf, materializeLinks } from '../../links/index.js';
 import { ownRowsOf, layerLinkViewOf } from '../layers.js';
 import { layerAddress } from '../layerAddress.js';
@@ -55,6 +55,7 @@ function makeFdrStepperFactory(def: DashboardDef): () => FdrStepper {
 interface Assembly extends Landing {
   readonly revision: string;
   readonly options: BuildDashboardOptions;
+  readonly kinds: Kinds;
   readonly notes: readonly string[];
   readonly wasm: WasmBackend;
   readonly refresh?: Dashboard['refresh'];
@@ -71,7 +72,7 @@ interface Assembly extends Landing {
  * that way.
  */
 export function assemble(input: Assembly): Dashboard {
-  const { def, revision, options, providers, engines, sources, store, notes, journal,
+  const { def, revision, options, kinds, providers, engines, sources, store, notes, journal,
     derived, derivedTables, filled, landedColumns, wasm, refresh } = input;
   const saved: SavedStore = { list: [], minted: 0 }; // saved selections: logic beside the log, shared by every session (the counter rides the store: it outlives every session)
   const bookmarks: BookmarkStore = { list: [], minted: 0 }; // bookmarks: names on moments beside the log, shared by every session
@@ -93,7 +94,7 @@ export function assemble(input: Assembly): Dashboard {
     // the def's relations ride along: a `bringOver` record reads its joins off
     // them (law 6), and a `derive` record reads its table's absence vocabulary
     // off the same context for the same reason
-    analyses.set(id, registerAnalysisSlot(id, slot, { relations, absence: absenceByTable(def.data), keys: keysByTable(def.data) }));
+    analyses.set(id, registerAnalysisSlot(id, slot, { relations, absence: absenceByTable(def.data), keys: keysByTable(def.data) }, kinds));
   }
 
   // ── declared views + capability envelope + encoding surface ──
@@ -123,7 +124,7 @@ export function assemble(input: Assembly): Dashboard {
   const voiceByView = new Map(linkViews.map((lv) => [lv.viewId, lv.voice] as const)); // read once per layer: the voice is already computed, never re-derived
   const layerViews = [...views.values()].flatMap((v) => (v.layers ?? []).map((layer) => layerLinkViewOf(v.viewId, layer, voiceByView.get(v.viewId)!, grainAt.get(layerAddress(v.viewId, layer.layerId)))));
   // the reach law's evidence, read off the def ONCE by the owner both doors share (../tableReach.ts)
-  const links = materializeLinks([...linkViews, ...layerViews], def.links ?? [], def.linkDefault ?? 'crossfilter', tableReachOf(def));
+  const links = materializeLinks([...linkViews, ...layerViews], def.links ?? [], def.linkDefault ?? 'crossfilter', tableReachOf(def, kinds));
 
   const info = engineInfo(engines, notes, () => wasm.startupFailure, wasmLazyNote);
   const runtime: DashboardRuntime = {
@@ -135,6 +136,7 @@ export function assemble(input: Assembly): Dashboard {
     providerFor: (table) => providers.get(table),
     get engines() { return info().engines; },
     analyses,
+    kinds,
     views,
     links,
     encoding: {
@@ -175,6 +177,7 @@ export function assemble(input: Assembly): Dashboard {
   return {
     def,
     revision,
+    ...(options.analyses === undefined ? {} : { analyses: options.analyses }),
     get engines() { return info().engines; },
     // `sources` is the one build-time record that MOVES — `refresh()` replaces
     // a table's entry — so a reader gets a frozen COPY, not the live object.

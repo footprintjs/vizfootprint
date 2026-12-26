@@ -2,6 +2,7 @@
  * WHO HOLDS A NAME — the rule for one name and one holder, every row of it.
  */
 import { describe, expect, it } from 'vitest';
+import { BUILT_IN_KINDS } from '../../def/builtinAnalyses.js';
 import { judgeName, whose, namesDeclaredBy, namesIntroducedBy, fixedTableOf, ownTableOf, takesAsAgent, type NameHolder, type NameTaker, type SessionName } from './rule.js';
 import type { AnalysisDeclarer } from '../types.js';
 
@@ -124,11 +125,11 @@ describe('what a record says about its names and its table', () => {
     // a kind this version does not know, in a record read as JSON
     [{ builtin: 'later', name: 'x' }, []],
   ] as const)('namesDeclaredBy %j', (record, names) => {
-    expect(namesDeclaredBy(record as never)).toEqual(names);
+    expect(namesDeclaredBy(record as never, BUILT_IN_KINDS)).toEqual(names);
   });
 
   it('an aggregate introduces its measures as the columns of its table', () => {
-    expect(namesIntroducedBy({ builtin: 'aggregate', name: 't', ops: 1, groupBy: ['g'], measures: [{ as: 'total', expr: { op: 'sum', args: [{ col: 'x' }] } }] } as never)).toEqual([
+    expect(namesIntroducedBy({ builtin: 'aggregate', name: 't', ops: 1, groupBy: ['g'], measures: [{ as: 'total', expr: { op: 'sum', args: [{ col: 'x' }] } }] } as never, BUILT_IN_KINDS)).toEqual([
       { kind: 'table', name: 't', table: 't' },
       { kind: 'column', name: 'total', table: 't' },
     ]);
@@ -142,8 +143,8 @@ describe('what a record says about its names and its table', () => {
     [{ builtin: 'aggregate', name: 't', ops: 1, groupBy: ['g'], measures: [], table: 'cells' }, 'cells'],
     [{ builtin: 'correlation', x: 'a', y: 'b' }, 'data'],
   ] as const)('%j lands its declared names on %s, and fixes that table only when it names one or its builtin has one', (record, own) => {
-    expect(ownTableOf(record as never)).toBe(own);
-    expect(fixedTableOf(record as never)).toBe(own === 'data' ? undefined : own);
+    expect(ownTableOf(record as never, BUILT_IN_KINDS)).toBe(own);
+    expect(fixedTableOf(record as never, BUILT_IN_KINDS)).toBe(own === 'data' ? undefined : own);
   });
 });
 

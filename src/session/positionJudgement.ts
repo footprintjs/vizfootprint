@@ -1,6 +1,6 @@
 /** The table reads behind cursor-relative judgements, shared by overview, view windows and claim reads. */
 import { actFilledTables } from '../def/filledBy.js';
-import { mintedTables } from '../def/builtinAnalyses.js';
+import { kindsIn, tablesMintedBy } from '../def/builtinAnalyses.js';
 import type { DashboardRuntime } from '../def/types.js';
 import type { CommitRecord } from '../log/index.js';
 import { rowsAt, type PositionRows, type TableData } from './positionRows.js';
@@ -54,7 +54,7 @@ export class PositionJudgement {
     const { def } = this.runtime;
     const read = new Set([...this.runtime.views].flatMap(([viewId, v]) => [this.reads.tableFor(viewId), ...(v.layers ?? []).map((l) => l.table)]));
     for (const r of this.runtime.relations) read.add(r.from.table).add(r.to.table);
-    const [minted, filled] = [mintedTables(def), actFilledTables(def)];
+    const [minted, filled] = [tablesMintedBy(def, kindsIn(this.runtime)), actFilledTables(def)];
     const declared = (t: string): unknown => (def.analyses as Record<string, { table?: unknown }> | undefined)?.[minted.get(t)?.analysisId ?? filled.get(t) ?? '']?.table;
     const parentOf = (t: string): string | undefined => {
       const p = declared(t);

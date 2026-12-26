@@ -5,7 +5,10 @@
  * judged yet.
  */
 import { describe, expect, it } from 'vitest';
-import { tableReachOf } from './tableReach.js';
+import { BUILT_IN_KINDS } from './builtinAnalyses.js';
+import { tableReachOf as reachOf } from './tableReach.js';
+
+const tableReachOf = (def: unknown) => reachOf(def, BUILT_IN_KINDS);
 
 const sum = { op: 'sum', args: [{ col: 'radius' }] };
 

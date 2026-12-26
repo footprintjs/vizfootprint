@@ -5,7 +5,7 @@
  * only when the row owns it.
  */
 import { describe, expect, it } from 'vitest';
-import { cellOf, cellReader, cellWriter, copyRow, hasCell, isInheritedName, nameRecord, rowFromEntries, setCell } from './rowRecord.js';
+import { cellOf, cellReader, cellWriter, copyRow, hasCell, isInheritedName, nameRecord, rowFromEntries, setCell, withColumns } from './rowRecord.js';
 
 const INHERITED = Object.getOwnPropertyNames(Object.prototype);
 const NAMES = ['__proto__', 'constructor', 'prototype', 'toString', 'valueOf', 'hasOwnProperty', 'isPrototypeOf', '__defineGetter__', 'plain', 'x'];
@@ -127,5 +127,16 @@ describe('setCell on a row with an existing own cell replaces it', () => {
     expect(cellOf(row, '__proto__')).toBe(2);
     expect(cellOf(row, 'plain')).toBe(2);
     expect(Object.keys(row)).toEqual(['__proto__', 'plain']);
+  });
+});
+
+describe('withColumns takes these columns only', () => {
+  it('in this order, without a cell that a row has not', () => {
+    const rows = withColumns([{ id: 'a', n: 1, zone: 'x' }, { id: 'b', zone: 'y' }], ['zone', 'n', 'gone', 'toString']);
+    expect(rows.map((row) => Object.entries(row))).toEqual([[['zone', 'x'], ['n', 1]], [['zone', 'y']]]);
+  });
+  it('and a cell of any name, one of a class row too, as a plain cell of the copy', () => {
+    const [parsed, made] = withColumns([JSON.parse('{"__proto__": 5, "id": "b"}') as Record<string, unknown>, new ClassRow('a') as unknown as Record<string, unknown>], ['__proto__', 'x']);
+    expect([Object.entries(parsed!), Object.entries(made!)]).toEqual([[['__proto__', 5]], [['x', 1]]]);
   });
 });

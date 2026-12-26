@@ -25,6 +25,7 @@ import type { SavedStore, BookmarkStore, CommitIdStore } from './saved.js';
 import type { RelationEdge } from './relations.js';
 import type { DispatchVerb, IntentClass } from './intents.js';
 import type { EncodingRules, EncodingPorts } from '../../encoding/types.js';
+import type { Kinds } from '../builtin/kinds/index.js';
 
 export interface ViewDecl {
   readonly viewId: string;
@@ -70,6 +71,8 @@ export interface DashboardRuntime {
   providerFor(table: string): DataProvider | undefined;
   readonly engines: Readonly<Record<string, Engine>>; // resolved engine per table (D24 audit)
   readonly analyses: ReadonlyMap<string, RegisteredAnalysis>;
+  /** Which kinds of calculation a record may name here. Optional, so a runtime built by hand still compiles and runs: absent, those of the library. */
+  readonly kinds?: Kinds;
   readonly views: ReadonlyMap<string, ViewDecl>;
   /** Layer 4: the MATERIALIZED link graph — the default rule written out as edges, declared edges overriding in place. */
   readonly links: LinkGraph;

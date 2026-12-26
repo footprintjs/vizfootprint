@@ -10,7 +10,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { mintedColumnNames, mintedTables } from './builtinAnalyses.js';
+import { BUILT_IN_KINDS, mintedColumnNames, mintedTables } from './builtinAnalyses.js';
 import { tableReachOf } from './tableReach.js';
 import { validateDashboardDef } from './validate.js';
 import { columnStanding } from '../links/index.js';
@@ -169,7 +169,7 @@ describe('the frame’s shared-scale law reads a minted type too (law 10)', () =
 
 describe('reach still answers about EXISTENCE', () => {
   it('tableReachOf carries the minted column NAMES, and columnStanding reads them as before', () => {
-    const reach = tableReachOf(makeDef([]));
+    const reach = tableReachOf(makeDef([]), BUILT_IN_KINDS);
     expect(reach.columns['per_planet']).toEqual(['planet', 'sightings', 'total_radius', 'first_seen', 'widest_murk']);
     expect(columnStanding('per_planet', 'total_radius', reach)).toBe('present');
     expect(columnStanding('per_planet', 'ghost', reach)).toBe('absent');
