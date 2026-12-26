@@ -5,12 +5,13 @@ import type { RegisteredAnalysis } from '../../../def/types.js';
 import type { CommitRecord } from '../../../log/index.js';
 import { recordById } from '../../../log/log.js';
 import { escapeQuote } from '../../../name/quote.js';
+import { landedWhereMade } from '../../names/landed.js';
 import { isAgentDeclarer, whose } from '../../names/rule.js';
 import { analysisActOf, columnsOfRows } from '../../namespaces.js';
 import type { GapCode, GapOp, GapRow } from '../../types.js';
 import { noteRefused } from '../changes/refusal.js';
 import type { AbsentName } from '../read/derived.js';
-import { absentAt, landedWhereMade, picksHere, readsAbsent, readsAbsentWords, type ActReading, type MissingRead } from '../replay/notMade.js';
+import { absentAt, picksHere, readsAbsent, readsAbsentWords, type ActReading, type MissingRead } from '../replay/notMade.js';
 import type { LiveSession } from '../state.js';
 import { builtinContext } from './context.js';
 
@@ -54,7 +55,7 @@ export function stepTold(session: LiveSession, { id: commitId, parent: madeOn, v
   const act = analysisActOf(value);
   const code = session.ranCode.get(commitId);
   const analysis = act?.def === undefined ? code?.analysis : registerAnalysisSlot(analysisId, act.def, builtinContext(session));
-  return { commitId, analysisId, act, analysis, table: act?.table ?? session.defaultTable, lands: landedWhereMade(session, analysisId, analysis?.record, act), madeOn, ranHere: code?.here === true };
+  return { commitId, analysisId, act, analysis, table: act?.table ?? session.defaultTable, lands: landedWhereMade(session.runtime, analysisId, analysis?.record, act), madeOn, ranHere: code?.here === true };
 }
 
 /** Why a step is not carried. */

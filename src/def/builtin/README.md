@@ -6,7 +6,7 @@ The relations that a record follows are the dashboard's, never the record's own:
 
 [outputs.ts](outputs.ts) derives table names and columns directly from declarations. This lets the dashboard validate a layer without running an analysis. `outputs.test.ts` exercises that path.
 
-[columns.ts](columns.ts) answers two more questions without a run: which columns an act of a record lands, and which ones it reads on the table beside its own. `columns.test.ts` compares both with what a run does.
+[columns.ts](columns.ts) answers four more questions without a run: which columns an act of a record lands, which ones it reads on its own table, which table it reads beside that, and which columns there. `columns.test.ts` compares each with what the analysis declares and with what a run does.
 
 ## A factory selected by name
 

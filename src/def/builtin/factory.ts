@@ -6,14 +6,13 @@ import { layoutAnalysis } from '../../analysis/layout.js';
 import { rankAnalysis } from '../../analysis/rank.js';
 import type { AnalysisModule, AnalysisOutput } from '../../analysis/types.js';
 import type { BuiltinAnalysisDecl } from './names.js';
-import { absenceOf, absenceRead, type BuiltinAnalysisContext } from './context.js';
+import { absenceOf, absenceRead, keyOf, type BuiltinAnalysisContext } from './context.js';
 import { validateBuiltinAnalysis, BuiltinAnalysisError } from './validate.js';
 import { deepFreeze } from '../../detach/deepFreeze.js';
 import { optionsOf } from './options.js';
 import { endsFor, joinsFor, tiesFor } from './ties.js';
 import { deriveAnalysis, aggregateAnalysis, keyedColumnAnalysis, rollupAnalysis } from '../../derive/index.js';
 import { relationFollowed } from '../../derive/rollup/relation.js';
-import { cellOf } from '../../data/rowRecord.js';
 
 /**
  * The record with what this dashboard settles for it written in, so the commit says it
@@ -136,7 +135,7 @@ function buildJudged(decl: BuiltinAnalysisDecl, context: BuiltinAnalysisContext)
     // The third: the join column is the def's declared key. A table that declares
     // none passes none, and the act refuses in a sentence when it is declared.
     case 'keyedColumn': {
-      const key = context.keys === undefined ? undefined : (cellOf(context.keys, decl.table) as string | undefined);
+      const key = keyOf(context, decl.table);
       return keyedColumnAnalysis({ ...optionsOf(decl), ...(key !== undefined ? { key } : {}) });
     }
   }
