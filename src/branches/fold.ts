@@ -29,6 +29,7 @@ import { CLEAR_ALL_FIELD, CLEAR_ALL_VIEW_ID, type ClearedSelection } from '../lo
 import type { CommitRecord } from '../log/index.js';
 import { PROSE_VIEW_PREFIX } from '../log/proseLane.js';
 export { PROSE_VIEW_PREFIX } from '../log/proseLane.js';
+import { analysisKey, encodingKey, linkKey, proseKey, selectionKey } from './keys.js';
 import type { DiffChange, DiffOnly, FoldDiffResult, FoldEntry, FoldState } from './types.js';
 import { chainToRoot, indexById, lcaOf } from './walk.js';
 
@@ -147,14 +148,14 @@ export function keyOf(record: CommitRecord): string | null {
   // a clear of several selections touches one key PER VIEW, never one of its own: see `keysOf`
   if (isClearAll(record)) return null;
   if (record.viewId.startsWith(ENCODING_VIEW_PREFIX)) {
-    return `encoding:${record.viewId.slice(ENCODING_VIEW_PREFIX.length)}:${record.field}`;
+    return encodingKey(record.viewId.slice(ENCODING_VIEW_PREFIX.length), record.field);
   }
   if (record.viewId.startsWith(ANALYSIS_VIEW_PREFIX)) {
-    return `analysis:${record.viewId.slice(ANALYSIS_VIEW_PREFIX.length)}`;
+    return analysisKey(record.viewId.slice(ANALYSIS_VIEW_PREFIX.length));
   }
-  if (record.viewId.startsWith(LINK_VIEW_PREFIX)) return record.viewId; // `link:<edgeId>` is its own key
-  if (record.viewId.startsWith(PROSE_VIEW_PREFIX)) return `prose:${record.viewId.slice(PROSE_VIEW_PREFIX.length)}:${record.field}`;
-  return `selection:${record.viewId}`;
+  if (record.viewId.startsWith(LINK_VIEW_PREFIX)) return linkKey(record.viewId.slice(LINK_VIEW_PREFIX.length));
+  if (record.viewId.startsWith(PROSE_VIEW_PREFIX)) return proseKey(record.viewId.slice(PROSE_VIEW_PREFIX.length), record.field);
+  return selectionKey(record.viewId);
 }
 
 /**
@@ -206,7 +207,7 @@ export type StateChange = readonly [key: string, entry: FoldEntry | undefined];
  */
 export function changesOf(rec: CommitRecord): readonly StateChange[] {
   // one act, several selections: every view it cleared drops its selection (one clear rule, per view)
-  if (isClearAll(rec)) return clearsOf(rec).map(({ viewId }) => [`selection:${viewId}`, undefined]);
+  if (isClearAll(rec)) return clearsOf(rec).map(({ viewId }) => [selectionKey(viewId), undefined]);
   const key = keyOf(rec);
   if (key === null) return []; // annotations are inert — never state
   const commitId = rec.id;
@@ -214,7 +215,7 @@ export function changesOf(rec: CommitRecord): readonly StateChange[] {
     const viewId = rec.viewId.slice(ENCODING_VIEW_PREFIX.length);
     // one act, several channels: every channel gets its own entry, all pointing at the one commit
     const bound = isEncodingSet(rec) ? Object.entries(encodingSetOf(rec)) : [[rec.field, String(rec.value)] as const];
-    return bound.map(([channel, field]) => [`encoding:${viewId}:${channel}`, { kind: 'encoding', viewId, channel, field, commitId }]);
+    return bound.map(([channel, field]) => [encodingKey(viewId, channel), { kind: 'encoding', viewId, channel, field, commitId }]);
   }
   if (rec.viewId.startsWith(PROSE_VIEW_PREFIX)) {
     // null = back to the def's own words: the key drops and the declaration shows through
