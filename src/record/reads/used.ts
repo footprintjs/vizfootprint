@@ -1,0 +1,75 @@
+import type { UntrackedSource } from 'foottrace';
+import type { Dashboard } from '../dashboard.js';
+import { columnKey, tableKey } from '../keys.js';
+import type { Standing } from '../standing.js';
+import { columnMayBeMade, pickMayReach, tableNotHere } from '../unknown.js';
+
+/**
+ * WHAT ONE STEP USED, collected while its commit is read: the keys, what cannot be said of them, and foottrace's own mark for a
+ * step whose keys may not be all. It is asked before the step lands, so everything it finds was there when the step was made.
+ */
+export class Used {
+  readonly #keys = new Set<string>();
+  readonly #sentences = new Set<string>();
+  readonly #marks = new Set<UntrackedSource>();
+
+  constructor(
+    readonly dashboard: Dashboard,
+    readonly standing: Standing,
+  ) {}
+
+  /** Each key once, in the order in which they were found. */
+  get keys(): readonly string[] {
+    return [...this.#keys];
+  }
+
+  get sentences(): readonly string[] {
+    return [...this.#sentences];
+  }
+
+  get marks(): ReadonlySet<UntrackedSource> {
+    return this.#marks;
+  }
+
+  key(key: string): void {
+    this.#keys.add(key);
+  }
+
+  /** Something that this record cannot say. With a mark where a key may be missing for it. */
+  open(sentence: string, mark?: UntrackedSource): void {
+    this.#sentences.add(sentence);
+    if (mark !== undefined) this.#marks.add(mark);
+  }
+
+  /** A table, where a step made its rows. */
+  table(name: string): void {
+    if (this.standing.makerOf(name) !== undefined) this.key(tableKey(name));
+    else if (!this.dashboard.tables.includes(name)) this.open(tableNotHere(name), 'silent');
+  }
+
+  /** A column, where a step made it. */
+  column(table: string, name: string): void {
+    const stands = this.standing.column(table, name);
+    if (stands === 'made') this.key(columnKey(table, name));
+    if (stands === 'untold' && this.standing.mayHoldUnnamed(table)) this.open(columnMayBeMade(table, name), 'silent');
+  }
+
+  /**
+   * The picks that narrowed the rows of a table: each that reaches it and is on columns it has, with those columns.
+   * `except` is a chart whose own pick does not count.
+   */
+  picksOn(table: string, except?: string): void {
+    for (const pick of this.standing.picks) {
+      const atHome = pick.table === table;
+      if (pick.viewId === except || (!atHome && this.dashboard.keepsToItsTable(pick.viewId))) continue;
+      // a pick lands only on columns that are there, so on the rows it was made on nobody has to ask
+      const known = atHome && pick.madeBy === this.standing.makerOf(table);
+      if (!known && pick.fields.some((name) => this.standing.column(table, name) === 'absent')) continue;
+      this.key(pick.key);
+      for (const name of pick.fields) {
+        if (known || this.standing.column(table, name) !== 'untold') this.column(table, name);
+        else this.open(pickMayReach(pick.viewId, table, name), 'silent');
+      }
+    }
+  }
+}
