@@ -60,6 +60,12 @@ describe('the builtin analysis record — what it refuses', () => {
     ]);
   });
 
+  it('refuses one whose name every object has', () => {
+    const names = ['toString', 'constructor', '__proto__'];
+    const record = JSON.parse(`{"builtin":"correlation","x":"cases","y":"ytd",${names.map((name) => `"${name}":1`).join()}}`) as unknown;
+    expect(problemsOf(record)).toEqual(names.map((name) => `analyses["a"].${name} is not an option of the "correlation" analysis — it takes x, y, id, branchId`));
+  });
+
   it('refuses a missing required option, naming the analysis that needs it', () => {
     expect(problemsOf({ builtin: 'groupBy' })).toEqual([
       'analyses["a"].by must be a non-empty string (the "groupBy" analysis needs it)',

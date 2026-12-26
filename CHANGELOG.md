@@ -4,6 +4,7 @@
 
 - Keep 11.x as the stable launch line. Existing import paths and prepared chart inputs remain supported. Only additions explicitly marked experimental may change outside the stable contract. See the [compatibility policy](CONTRIBUTING.md#compatibility).
 - Fixed: `validateDashboardDef` and `parseDashboardDef` threw a `TypeError` for an analysis whose `builtin` is a name that every JavaScript object has, such as `"constructor"`. It is refused in words now, like any other name that is not a builtin analysis.
+- Fixed: an option of a builtin analysis was let through, and did nothing, when its name is one that every JavaScript object has, such as `"toString"`. It is refused in words now, like any other option that the analysis does not take. A saved definition that carries one opens again once that option is taken out.
 
 ## 11.9.0 — 2026-12-26
 
