@@ -37,6 +37,7 @@ The table lists the core module entries and the manifest. The [package guide](sr
 | `vizfootprint/prose` | mentions, refs, prose slots |
 | `vizfootprint/log` | the TRACE: `CommitRecord`, the append-only log, the parser |
 | `vizfootprint/branches` | git-style named branching over the log |
+| `vizfootprint/record` | one path of a session as a Foottrace record, made from the definition and the log (`sessionRecord`). Experimental. It brings Foottrace and no engine, see Law 3 |
 | `vizfootprint/renderer` | the runtime-free chart-spec shape gate |
 | `vizfootprint/browser` | register the two read-only routes on a host-owned Viz port |
 | `vizfootprint/mcp` | the MCP server — the ONLY place the optional SDK peer is imported |
@@ -166,7 +167,9 @@ would change what the barrel costs to load.** Not for a symbol that feels
 internal, not for one that feels heavy — for one that pulls a runtime, a peer,
 or a dependency the barrel promises not to need. `vizfootprint/mcp` is the same
 rule at folder scale (the optional MCP SDK), and so is `vizfootprint/mosaic`
-(the optional Mosaic peers).
+(the optional Mosaic peers). `vizfootprint/record` is too: it needs Foottrace as
+soon as it loads, and a page that only opens a session loads Foottrace
+[with its first calculation](src/analysis/engine/README.md) and not before.
 
 ### The third optional peer, and the one that needs no subpath at all
 

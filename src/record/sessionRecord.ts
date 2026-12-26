@@ -26,7 +26,7 @@ import { RecordWriter } from './writer.js';
  *
  * **Experimental.** The shape may still change in a minor release.
  *
- * **For the host only, like `session.log`.** The record holds picked values, rows that an assistant wrote into a column, and
+ * **For the host only, like `session.log`.** The record holds picked values, values that an assistant wrote into a column, and
  * people's own words. No assistant tool answers it. Never hand it to a reader that may not see all of the log.
  *
  * **It holds commits only.** A step back in time, a change of path, a refused act and a bookmark are none. The ordered history
@@ -35,8 +35,9 @@ import { RecordWriter } from './writer.js';
  * Two things are true of every record:
  *
  * - Its start values are those of the definition that you hand in. No commit names the definition it was made under.
- * - A column stands as the step made it. When a source brings new rows, an open session loses the columns that were computed
- *   from the old ones, and no step says so.
+ * - A column stands as the step made it. An open session may have lost it since: when a source brings new rows, or when a saved
+ *   session is opened and the column cannot be made again. No step says so, and so a later step is read here as if the column
+ *   were there.
  */
 export function sessionRecord({ def, log, defaultTable }: SavedSession, { to }: SessionRecordOptions = {}): SessionRecord {
   const { steps, isCommit } = pathOf(log, to);

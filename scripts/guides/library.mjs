@@ -27,6 +27,7 @@ const tasks = {
   'vizfootprint/meaning': ['Explain an interaction', 'readMeanings'],
   'vizfootprint/mosaic': ['Connect Mosaic', 'mosaicSelection'],
   'vizfootprint/prose': ['Resolve citations', 'mentionsToRefs'],
+  'vizfootprint/record': ['Read one path of a session with Foottrace', 'sessionRecord', 'examples/session-record.mjs'],
   'vizfootprint/renderer': ['Check a chart specification', 'gateChartSpec'],
   'vizfootprint/interaction': ['Find nearby marks or select a region', 'createPointIndex', 'examples/nearby.mjs'],
   'vizfootprint/theme': ['Style JavaScript and D3 charts', 'tokensToCSSVars'],

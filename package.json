@@ -116,6 +116,10 @@
       "types": "./dist/branches/index.d.ts",
       "default": "./dist/branches/index.js"
     },
+    "./record": {
+      "types": "./dist/record/index.d.ts",
+      "default": "./dist/record/index.js"
+    },
     "./renderer": {
       "types": "./dist/renderer/index.d.ts",
       "default": "./dist/renderer/index.js"
@@ -432,6 +436,7 @@
     "examples/profile-data.mjs",
     "examples/measure-data.mjs",
     "examples/selection-history.mjs",
+    "examples/session-record.mjs",
     "examples/nearby.mjs",
     "examples/directed-network.mjs",
     "examples/network-inside.mjs",
