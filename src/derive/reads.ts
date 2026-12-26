@@ -2,7 +2,7 @@
  * WHICH COLUMNS A DECLARATION READS, without a table and without a run: of a tree, of a derived column, of an aggregate.
  *
  * The acts fold these columns out of the rows (`./analysis.ts`, `./aggregate.ts`). Whoever asks what a saved record reads
- * (`../def/builtin/columns.ts`) gets the same list here, and does not load what runs an act for it.
+ * (`../def/builtin/kinds/`) gets the same list here, and does not load what runs an act for it.
  */
 import type { DerivedColumnDecl, Expr, Measure } from './types.js';
 

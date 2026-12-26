@@ -163,7 +163,7 @@ describe('the def door: a table declared with no carrier', () => {
 
   it('an act on another CHANNEL lands no rows, and is refused by the channel it does land — all three forms of a slot', () => {
     const wrong = (analyses: unknown): string[] => validateDashboardDef({ ...(withTable({ filledBy: 'act' }) as Record<string, unknown>), analyses }) as string[];
-    // a builtin RECORD: the channel is read off the one spec table, before any factory runs
+    // a builtin RECORD: the channel is read off its kind, before any factory runs
     expect(wrong({ act: { builtin: 'formula', expression: 'size / 2', name: 'half' } })).toContain('data["by_group"].filledBy "act" produces the columns channel, not a table — only a table-channel act can fill a table');
     expect(wrong({ act: { builtin: 'correlation', x: 'size', y: 'size' } })).toContain('data["by_group"].filledBy "act" produces the scalar channel, not a table — only a table-channel act can fill a table');
     expect(wrong({ act: { builtin: 'regression', x: 'size', y: 'size' } })).toContain('data["by_group"].filledBy "act" produces the geometry channel, not a table — only a table-channel act can fill a table');

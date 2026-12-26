@@ -13,7 +13,7 @@
 | `tooLarge` | why it is too much for a table with so many rows |
 | `madeOf` | how the history says that a column was made |
 
-A kind leaves out the questions it has nothing to say to. Whoever has to know something about a record asks `kindOf(record)`, and nobody asks for a kind by its name. `../../record/` reads a saved session with these answers alone, so no file in [kinds/](kinds/) may load what runs a calculation.
+A kind leaves out the questions it has nothing to say to. A kind that lands columns has to answer `names`, also when its record names none. Whoever has to know something about a record asks `kindOf(record)`. Two places look for a name on purpose, because they are about that one calculation: `../../agent/compactAnalysis.ts` for `rank`, and `../../session/columnHistory/joinProfile.ts` for `groupBy`. `../../record/` reads a saved session with these answers alone, so no file in [kinds/](kinds/) may load what runs a calculation.
 
 How a calculation is made stands apart, in [factory.ts](factory.ts). [validate.ts](validate.ts) and [options.ts](options.ts) reject a malformed record before the factory builds an analysis.
 
@@ -23,7 +23,7 @@ The relations that a record follows are the dashboard's, never the record's own:
 
 ### Add a kind
 
-1. Write its record type and add it to `BuiltinAnalysisDecl` in [names.ts](names.ts).
+1. Write its record type. In [names.ts](names.ts), add it to `BuiltinAnalysisDecl` and its name to `BUILTIN_ANALYSES`.
 2. Write its file in [kinds/](kinds/) and list it in [kinds/index.ts](kinds/index.ts).
 3. Say in [factory.ts](factory.ts) how it is made.
 

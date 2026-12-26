@@ -6,7 +6,7 @@ import type { BringOverDecl, RollupDecl } from './transforms.js';
 
 /**
  * WHICH DECLARED RELATIONS A RECORD FOLLOWS. No record may name a join of its own, so whoever builds its act
- * (`./factory.ts`) and whoever asks which columns it reads (`./columns.ts`) find them here, among the dashboard's.
+ * (`./factory.ts`) and whoever asks which columns it reads (`./kinds/`) find them here, among the dashboard's.
  */
 
 /** The ties a `bringOver` record follows: one per declared relation pointing from its table at the related one. */

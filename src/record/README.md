@@ -160,6 +160,6 @@ It holds commits only. Going back in time, a change of path, an act that was ref
 | [`writer.ts`](writer.ts) | The one place that writes, with foottrace's own writer. |
 | [`keys.ts`](keys.ts) | How the key of a column and of a table is spelled. |
 
-The rules are not written twice. The keys of a step come from the fold (`../branches/fold.ts`), the columns that a calculation reads and makes from the calculation itself (`../def/builtin/columns.ts`), and what a step landed from the rule that a replay goes by (`../session/names/landed.ts`).
+The rules are not written twice. The keys of a step come from the fold (`../branches/fold.ts`), the columns that a calculation reads and makes from the calculation itself (`../def/builtin/kinds/`), and what a step landed from the rule that a replay goes by (`../session/names/landed.ts`).
 
 The folder must reach neither FootPrintJS nor DuckDB, so that a page can ask for a record without loading an engine. [`alone.test.ts`](alone.test.ts) asks a bundler. The random sessions in [`sessionRecord.property.test.ts`](sessionRecord.property.test.ts) hold every record against the open session, step by step. They ask whether each step used what it names, and whether every sentence is so.
