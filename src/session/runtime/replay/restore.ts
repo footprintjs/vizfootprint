@@ -5,6 +5,7 @@ import { replayInput } from '../../../log/log.js';
 import { tableFilledBy } from '../../../def/filledBy.js';
 import type { RegisteredAnalysis } from '../../../def/types.js';
 import { messageOf } from '../../gapLedger.js';
+import { landedWhereMade } from '../../names/landed.js';
 import { ReplayNames } from '../../names/replay.js';
 import { isAgentDeclarer } from '../../names/rule.js';
 import { analysisActOf, columnsOfRows } from '../../namespaces.js';
@@ -17,7 +18,7 @@ import { seekTo } from '../navigation/move.js';
 import { replayRefusal, actToReperform, type ToPerform } from './intent.js';
 import { CutTables } from './cutTables.js';
 import { carryErrorBudget } from './errorBudget.js';
-import { landedWhereMade, markNotMade, otherColumnsWords, readsNotMade, readsNotMadeWords, rowsGivenWords, type MissingRead } from './notMade.js';
+import { markNotMade, otherColumnsWords, readsNotMade, readsNotMadeWords, rowsGivenWords, type MissingRead } from './notMade.js';
 import { placementFor } from '../analysis/placement.js';
 import { foldEveryLanding } from '../relations/fold.js';
 import { engineHere, loadEngine } from '../../../analysis/engine/index.js';
@@ -183,7 +184,7 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
       const ran = { commitId: rec.id, analysisId };
       const recorded = analysisActOf(rec.value);
       const act = acts.get(rec.id);
-      let lands = landedWhereMade(session, analysisId, act?.analysis.record ?? recorded?.def, recorded);
+      let lands = landedWhereMade(session.runtime, analysisId, act?.analysis.record ?? recorded?.def, recorded);
       /** The act stands in the log, but what it landed is not here, and this gap is why. */
       const failed = async (code: GapCode, detail: string): Promise<void> => {
         session.gapLedger.file(code, 'replay', detail, analysisId);

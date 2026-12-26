@@ -1,12 +1,10 @@
 import { ANALYSIS_VIEW_PREFIX } from '../../../branches/index.js';
 import { clauseFields } from '../../../data/index.js';
-import { tableFilledBy } from '../../../def/filledBy.js';
-import { columnsLandedBy, columnsReadBeside } from '../../../def/builtin/columns.js';
-import { builtinChannel, type BuiltinAnalysisDecl } from '../../../def/builtinAnalyses.js';
+import { columnsReadBeside } from '../../../def/builtin/columns.js';
 import type { RegisteredAnalysis } from '../../../def/types.js';
 import { recordById } from '../../../log/log.js';
 import { escapeQuote } from '../../../name/quote.js';
-import { ownTableOf, spoken, type LandedName } from '../../names/rule.js';
+import { spoken, type LandedName } from '../../names/rule.js';
 import { analysisActOf, columnsOfRows, type AnalysisAct } from '../../namespaces.js';
 import type { LiveSession } from '../state.js';
 import { builtinContext } from '../analysis/context.js';
@@ -19,27 +17,9 @@ import { clauseReaches } from '../read/selections.js';
  * WHAT A REPLAY COULD NOT MAKE AGAIN.
  *
  * An act's answer is missing where the app handed in its rows, as no log carries rows, where making it again failed, and
- * where it reads an answer that is missing itself. Nothing stands under its names then (`../read/derived.ts` ·
- * `NotMadeName`). A later act that found an older column of that name there would compute on it, and nobody would see it.
+ * where it reads an answer that is missing itself. Nothing stands under its names (`../../names/landed.ts`) then
+ * (`../read/derived.ts` · `NotMadeName`). A later act that found an older column of that name there would compute on it, and nobody would see it.
  */
-
-/**
- * What an act landed where it was made: the columns of its code, as its commit says them (`AnalysisAct.lands`), or
- * the names its record gives, or the table that the definition says it fills. An older commit of code does not name its
- * columns, and then nobody can tell. Empty for an act that is wholly in its own answer.
- */
-export function landedWhereMade(session: LiveSession, analysisId: string, record: BuiltinAnalysisDecl | undefined, act: AnalysisAct | undefined): readonly LandedName[] {
-  const columns = (names: readonly string[], table: string): LandedName[] => names.map((name) => ({ kind: 'column', name, table }));
-  if (act?.lands !== undefined && act.lands.length > 0) return columns(act.lands, act.landsOn ?? act.table);
-  if (record !== undefined && builtinChannel(record.builtin) === 'columns') return columns(columnsLandedBy(record, session.runtime.relations), ownTableOf(record));
-  const table = record?.builtin === 'aggregate' ? cutBy(session, record.name) : tableFilledBy(session.runtime.def, analysisId);
-  return table === undefined ? [] : [{ kind: 'table', name: table, table }];
-}
-
-/** The table an aggregate cuts, or none where this dashboard has come to declare a table of that name: the declared one is read then. */
-function cutBy(session: LiveSession, name: string): string | undefined {
-  return session.runtime.tables.includes(name) ? undefined : name;
-}
 
 /**
  * From this commit on, nothing stands under these names. Answers the ones that are really missing: a column that the

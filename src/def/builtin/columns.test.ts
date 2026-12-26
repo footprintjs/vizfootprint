@@ -1,7 +1,7 @@
 /**
- * The columns of a record, without a run (`./columns.ts`), against what a run of that record does. A replay leaves out an
- * act that reads what is not here, and an act over rows without a column that it does not read says nothing of it
- * (`../../session/runtime/`). Both go by what stands here, so what stands here has to be all of it.
+ * The columns of a record, without a run (`./columns.ts`), against what its analysis declares and what a run of it does. A
+ * replay leaves out an act that reads what is not here, and an act over rows without a column that it does not read says
+ * nothing of it (`../../session/runtime/`). Both go by what stands here, so what stands here has to be all of it.
  */
 import { describe, expect, it } from 'vitest';
 import type { DataRow } from '../../analysis/index.js';
@@ -9,7 +9,7 @@ import type { Row } from '../../data/index.js';
 import type { RelationEdge } from '../types.js';
 import type { BuiltinAnalysisContext } from './context.js';
 import { buildBuiltinAnalysis } from './factory.js';
-import { columnsLandedBy, columnsReadBeside } from './columns.js';
+import { columnsLandedBy, columnsRead, columnsReadBeside, tablesReadBeside } from './columns.js';
 import type { BuiltinAnalysisDecl } from './names.js';
 
 const TIES: readonly RelationEdge[] = [
@@ -102,6 +102,7 @@ describe('the columns of a record, without a run', () => {
 
   it.each(CASES)('reads on its own table: %s', async (_, record, context) => {
     const plain = await answer(record, context);
+    expect(columnsRead(record, context)).toEqual(plain.inputs);
     expect(plain.inputs.filter((name) => !lookedAt(record).includes(name)).sort()).toEqual(await wentBy(record, context, 'own', tableOf(record)));
     // …and no list of the columns there: rows with those alone, or with one more, give the same answer
     const alone: Change = (rows) => rows.map((row) => Object.fromEntries(plain.inputs.map((name) => [name, row[name]])));
@@ -111,6 +112,7 @@ describe('the columns of a record, without a run', () => {
 
   it.each(CASES)('reads beside its own table: %s', async (_, record, context) => {
     const { reads, values } = await answer(record, context);
+    expect(tablesReadBeside(record)).toEqual(reads);
     const said = columnsReadBeside(record, context);
     if (reads.length === 0) return expect(said).toEqual([]);
     expect(said.filter((name) => !lookedAt(record).includes(name)).sort()).toEqual(await wentBy(record, context, 'beside', besideOf(record)));
@@ -120,6 +122,12 @@ describe('the columns of a record, without a run', () => {
 
   it('a rollup that no one relation is settled for reads its measures alone: it has no column that ties', () => {
     const record = { builtin: 'rollup', table: 'nodes', from: 'edges', measures: [pull('pull', 'weight')] } as const;
-    expect([TIES, []].map((relations) => columnsReadBeside(record, { relations }))).toEqual([['weight'], ['weight']]);
+    expect([TIES, []].map((relations) => [columnsRead(record, { relations }), columnsReadBeside(record, { relations })])).toEqual([[[], ['weight']], [[], ['weight']]]);
+  });
+
+  it('reads nothing on its own table where nothing says what: values for a table without a key, a formula that is none', () => {
+    const [keyed, formula] = [RECORDS.keyedColumn[0]![0], { builtin: 'formula', expression: 'size *', name: 'twice' } as const];
+    expect([{}, { keys: { edges: 'id' } }].map((context) => [columnsRead(keyed, context), buildBuiltinAnalysis(keyed, context).def.inputs])).toEqual([[[], []], [[], []]]);
+    expect(columnsRead(formula, {})).toEqual([]);
   });
 });

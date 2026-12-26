@@ -86,6 +86,11 @@ export function absenceOf({ absence = {} }: BuiltinAnalysisContext, table: strin
   return cellOf(absence, table) as AbsenceDecl | readonly AbsenceDecl[] | undefined;
 }
 
+/** The column whose value names a row of a table, or nothing where the definition declares none. */
+export function keyOf({ keys = {} }: BuiltinAnalysisContext, table: string): string | undefined {
+  return cellOf(keys, table) as string | undefined;
+}
+
 /**
  * The absence vocabulary a derived column or an aggregate keeps: that of the table its
  * record names, else of the table the act reads.
