@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { CommitRecord } from '../log/index.js';
-import { changesOf, foldStateAt, keysOf } from './fold.js';
+import { changesOf, foldStateAt, keyOf, keysOf } from './fold.js';
 
 const rec = (over: Partial<CommitRecord>): CommitRecord => ({
   id: 'c7',
@@ -49,6 +49,13 @@ describe('what one commit changes', () => {
     const commit = rec(over);
     expect(changesOf(commit)).toEqual(changes);
     expect(keysOf(commit)).toEqual(changes.map(([key]) => key));
+  });
+
+  it('has one key of its own, `keyOf`, or none: a clear of several picks touches one key of each view', () => {
+    for (const [name, over, changes] of SHAPES) {
+      const own = name === 'two axes at once' ? 'encoding:scatter:*' : changes.length === 1 ? changes[0]![0] : null;
+      expect(keyOf(rec(over)), name).toBe(own);
+    }
   });
 
   it('is what the fold of a path is made of, one commit after the other', () => {
