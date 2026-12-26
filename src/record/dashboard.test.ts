@@ -25,6 +25,8 @@ describe('the columns of a table', () => {
     // what a host calls its rows is a name, also where it looks like rows
     expect(columnsOf({ source: { via: 'host', format: 'json', at: JSON.stringify(ROWS) }, columns: { cups: {} } })).toEqual(some);
     expect(columnsOf({ filledBy: 'cut', columns: { cups: {} } })).toEqual(some);
+    // the engine takes a first row that is none for a row without a cell, and a session goes on
+    expect(columnsOf({ rows: [null, ...ROWS] as never, columns: { cups: {} } })).toEqual(some);
   });
 
   it('are not known where nothing names them, where the rows cannot be read, and for a table that is not declared', () => {
