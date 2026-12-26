@@ -97,9 +97,9 @@ do-warm-days-earn (analyze#3) [wrote: analysis:link]
 
 | When | The mark |
 | --- | --- |
-| The page handed in rows of its own. A log from before version 11.8.0 does not say so: there such a step is read as any other over the rows of its table, and it gets no sentence and no mark. | `args` |
+| The page handed in rows of its own. A step that a version before 11.8.0 recorded does not say so, also where the session was saved again since: it is read as any other over the rows of its table, and it gets no sentence and no mark for that. | `args` |
 | The page's own code ran. Its commit says which columns the code made, and not which ones it read, or whether it read another table. For a test that left no column, it does not say either whether a pick narrowed its rows. The picks that may have done so stay in its list. | `silent` |
-| The page's own code ran before version 11.8.0. Then the commit does not say which columns it made either. A later step that may have read one of them is marked too. | `silent` |
+| The page's own code ran before version 11.8.0. Then the commit does not say which columns it made either. A later step that may have read one of them is marked too. Where your definition declares a calculation of the library under the same id, such a step is read as that calculation, without a sentence or a mark: a session opens it so too. | `silent` |
 | This version cannot read what a calculation ran, or its commit names no table. A later step that may have read what it made is marked too. | `silent` |
 | A pick is on a column that neither the definition nor a step names for a table, or on one that its own table no longer has. The pick stays in the list, though it may not have narrowed the rows. | `silent` |
 | A step reads a table that this definition does not have and no earlier step made. Or a pick, an axis, a chart that an assistant proposed, or words name such a column. | `silent` |
@@ -130,7 +130,7 @@ do-warm-days-earn (analyze#3) [wrote: analysis:link]
 | | `why` | the record |
 | --- | --- | --- |
 | What it needs | an open session | the definition and the log |
-| The picks that a calculation was run under | yes | the same ones, and a sentence where its commit does not settle it |
+| The picks that a calculation was run under | yes | the same ones, and a sentence where its commit says that something is open |
 | The step that made a column it read | when you ask about that column | on the same way back |
 | The steps inside a calculation | yes | no |
 | Why a chart shows these rows | yes | no: a chart is not a step |
