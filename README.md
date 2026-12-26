@@ -429,6 +429,8 @@ await session.dispatch({ verb: 'analyze', analysisId: 'revenue', cause: person('
 
 Twelve kinds of analysis can be declared by name. [`src/def/README.md`](src/def/README.md) lists them, from `groupBy` and `regression` to `formula` and `rank`. A `formula` is arithmetic a person types, such as `units * price`. A `derive` column is the same idea written as a tree of named operations. A tree can also hold comparisons, conditions, text and dates. A `keyedColumn` lands values a host computed (a score, a rank, a cluster) as a real column, joined on the table's declared key, and says how many rows got a value and which keys no row holds. A `rollup` puts a number from another table on each row, such as how many loans each book had. A `derive` or `keyedColumn` record may carry a small receipt of how its values were made, which rides the commit and is served back unchanged.
 
+Every dashboard has the twelve. From version 12 on it will have the ones that its page brings along by name, and no others: `import { formula } from 'vizfootprint/calculations'`. You can write that line today. It is experimental. [`src/calculations/README.md`](src/calculations/README.md) says which pages will need it.
+
 Details: [`src/analysis/README.md`](src/analysis/README.md) (analyses and the formula), [`src/derive/README.md`](src/derive/README.md) (the operations) and [`src/encoding/README.md`](src/encoding/README.md) (which column fits which axis).
 
 ### Notes that cite the record, and a story from bookmarks and notes

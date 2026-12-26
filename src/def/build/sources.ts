@@ -1,7 +1,8 @@
 import type { DashboardDef } from '../types.js';
 import type { BuildDashboardAsyncOptions, Dashboard } from './contract.js';
 import { validateForBuild, DashboardDefError } from '../validate.js';
-import { judgeProviders, judgeAvailableEngines, buildProvider, learnLanded, versionOf } from './providers.js';
+import { judgeHostOptions } from './hostOptions.js';
+import { buildProvider, learnLanded, versionOf } from './providers.js';
 import { wasmBackend, type WasmBackend, wasmRowBytes } from '../wasmBackend.js';
 import { AsyncResourceBytes } from '../asyncResourceBytes.js';
 import { sealDefinition } from '../seal.js';
@@ -34,7 +35,7 @@ import { assemble } from './assemble.js';
 export async function buildDashboardAsync(def: DashboardDef, options: BuildDashboardAsyncOptions = {}): Promise<Dashboard> {
   const problems = validateForBuild(def);
   if (problems.length) throw new DashboardDefError(problems);
-  const hostProblems = [...judgeProviders(def, options.providers), ...judgeAvailableEngines(options.availableEngines)];
+  const hostProblems = judgeHostOptions(def, options);
   if (hostProblems.length) throw new DashboardDefError(hostProblems);
   const wasm = wasmBackend(options.openSqlConnection, undefined, options.wasmLimits);
   try {

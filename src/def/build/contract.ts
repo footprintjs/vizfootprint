@@ -7,6 +7,7 @@ import type { InteractionSession } from '../../session/session.js';
 import type { EncodingProblem, FrameNote, EncodingPorts } from '../../encoding/index.js';
 import type { ProseProblem } from '../../prose/index.js';
 import type { WasmLimits } from '../wasmLimits.js';
+import type { Calculation } from '../builtinAnalyses.js';
 
 /** The offline dashboard handle. `createSession()` opens one live, stateful session. */
 export interface Dashboard {
@@ -144,6 +145,13 @@ export interface BuildDashboardAsyncOptions extends BuildDashboardOptions {
 
 /** What a host brings to a build that the def cannot carry: the engines it has, the encoding plane's ports, and its own providers. */
 export interface BuildDashboardOptions {
+  /**
+   * The calculations that this page brings along, from `vizfootprint/calculations`: `{ analyses: [formula] }`. **Experimental.**
+   *
+   * Version 11 has all twelve on every dashboard, with this list or without it, so it changes no answer. From version 12 on a
+   * dashboard has the ones that are brought, and no others. Something else in the list is refused in a sentence.
+   */
+  readonly analyses?: readonly Calculation[];
   /**
    * Engines available to `auto`. Defaults to memory only. An explicit engine
    * is honoured whether or not it is listed here.

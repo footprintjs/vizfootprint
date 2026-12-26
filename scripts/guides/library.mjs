@@ -12,6 +12,7 @@ const tasks = {
   'vizfootprint/analysis': ['Declare an analysis', 'defineAnalysis'],
   'vizfootprint/branches': ['Compare paths', 'commonAncestor'],
   'vizfootprint/browser': ['Register browser reads', 'registerVizFrontendTools'],
+  'vizfootprint/calculations': ['Bring the calculations of the library along', 'formula', 'examples/bring-calculations.mjs'],
   'vizfootprint/cause': ['Validate authorship', 'parseCause'],
   'vizfootprint/conversation': ['Collect authorized results by conversation', 'createConversationDashboard', 'examples/conversation.mjs'],
   'vizfootprint/dashboard-charts': ['Propose a chart change', 'dashboardChartTools', 'skills/vizfootprint/examples/history.mjs'],
