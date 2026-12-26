@@ -4,6 +4,7 @@
  * step before had made, set or picked is asked of an open session that stands where the step was made.
  */
 import { analysisKey, encodingKey, proseKey, selectionKey } from '../branches/keys.js';
+import { splitLayerAddress } from '../def/layerAddress.js';
 import { sameData } from '../prose/status.js';
 import { usedBy, type Found, type RecordOf } from './checks.coverage.helpers.js';
 import { columnKey, sessionRecord, tableKey } from './index.js';
@@ -14,7 +15,7 @@ import type { RandomSession } from './sessions.coverage.helpers.js';
 type Named = readonly string[];
 
 const TABLE_OF: Readonly<Record<string, string>> = { edges: 'edges', nodes: 'nodes', made: 'made', cut: 'cutA' };
-const tableOf = (viewId: string): string => TABLE_OF[viewId.split('~')[1] ?? 'nodes']!;
+const tableOf = (viewId: string): string => TABLE_OF[splitLayerAddress(viewId).layerId ?? 'nodes']!;
 
 /** The columns among these that steps made there, and the table where a step made its rows. */
 function onTable(place: Place, table: string, names: readonly unknown[]): readonly Named[] {

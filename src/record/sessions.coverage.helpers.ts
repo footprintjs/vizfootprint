@@ -10,6 +10,7 @@ import { defineAnalysis } from '../analysis/index.js';
 import type { Cause } from '../cause/index.js';
 import { memoryProvider, type DataProvider, type PredicateClause, type Row } from '../data/index.js';
 import { buildDashboard, type AnalysisSlot, type BuiltinAnalysisDecl, type DashboardDef, type DataSourceDef } from '../def/index.js';
+import { splitLayerAddress } from '../def/layerAddress.js';
 import { serializeLog, type CommitRecord } from '../log/index.js';
 import type { DeclareAnalysisOptions } from '../session/index.js';
 import type { LiveSession } from '../session/runtime/state.js';
@@ -273,7 +274,7 @@ function withUncounted(log: readonly CommitRecord[], { chance, pick }: Random): 
     const [viewId, field] = pick([['pie', 'size'], ['sheet', 'pValue'], ['map', 'pValue'], ['net~edges', 'pValue'], ['list~nodes', 'pValue']] as const);
     const id = `x${behind.size + 1}`;
     behind.set(commit.id, id);
-    return [its, { id, parent: commit.id, viewId, field, kind: 'point', value: pick([null, 'x', 1]), actorMeta: { actor: 'user', label: viewId.split('~').at(-1)! }, clientViewIds: [viewId], predicateSQL: '', cause, ts: commit.ts } satisfies CommitRecord];
+    return [its, { id, parent: commit.id, viewId, field, kind: 'point', value: pick([null, 'x', 1]), actorMeta: { actor: 'user', label: splitLayerAddress(viewId).layerId ?? viewId }, clientViewIds: [viewId], predicateSQL: '', cause, ts: commit.ts } satisfies CommitRecord];
   });
   return { saved, uncounted: [...behind.values()] };
 }

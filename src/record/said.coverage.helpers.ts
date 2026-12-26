@@ -4,6 +4,7 @@
  * page handed in, of a step that no session counts, and of words that state what does not stand there. The sentences are spelled here
  * once more, so that nobody changes one without asking again whether it is so.
  */
+import { holdsLayerMarker, splitLayerAddress } from '../def/layerAddress.js';
 import type { CommitRecord } from '../log/index.js';
 import { sameData } from '../prose/status.js';
 import { RESERVED_PROBE_FIELDS } from '../session/namespaces.js';
@@ -62,7 +63,7 @@ const CLAIMS = {
       return fields.includes(column) && !isNamed(place, table!, column!) && !derivedAt(place.at, table!).has(column!);
     },
   ],
-  chartNotHere: [/^The definition has no chart "(.+)", so a session shows nothing of this step\.$/, ({ step, one, touched }, viewId) => !(viewId!.split('~')[0]! in one.def.actors) && touched.get(step.commit.id)!.size === 0],
+  chartNotHere: [/^The definition has no chart "(.+)", so a session shows nothing of this step\.$/, ({ step, one, touched }, viewId) => !(splitLayerAddress(viewId!).viewId in one.def.actors) && touched.get(step.commit.id)!.size === 0],
   nameKept: [/^A session keeps the name "(.+)" for itself, so it does not count this step\.$/, ({ step, touched }, name) => step.commit.field === name && RESERVED_PROBE_FIELDS.has(name!) && touched.get(step.commit.id)!.size === 0],
   notOnPath: [/^It names commit "(.+)", which is no earlier step of this path\.$/, (place, id) => !hasStep(place, id!)],
   leavesNothing: [/^It names commit "(.+)"\. That step changed nothing that this record holds, so the way back does not lead to it\.$/, (place, id) => hasStep(place, id!) && place.touched.get(id!)!.size === 0],
@@ -79,7 +80,7 @@ function askedOf(place: Place): readonly (readonly [claim: Claim, ...names: read
   const { one, step: { commit } } = place;
   const citing = (id: string) => (['notOnPath', 'leavesNothing', 'overwritten'] as const).map((claim) => [claim, id] as const);
   const { viewId, field, value } = commit;
-  if (one.uncounted.has(commit.id)) return [viewId in one.def.actors || viewId.includes('~') ? ['nameKept', field] : ['chartNotHere', viewId]];
+  if (one.uncounted.has(commit.id)) return [viewId in one.def.actors || holdsLayerMarker(viewId) ? ['nameKept', field] : ['chartNotHere', viewId]];
   if (viewId.startsWith('analysis:')) {
     const { table, def, rows } = actOf(commit);
     const ofCode = isOlderCode(commit) ? (['olderCode'] as const) : ([mayBePicked(place) ? 'codeUnderPicks' : 'code', table] as const);
