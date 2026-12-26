@@ -3,7 +3,9 @@ import { read, readme } from './fixture.mjs';
 
 /** What an example may import, by the name a consumer types, resolved to source. */
 const MODULES = {
+  foottrace: () => import('foottrace'),
   vizfootprint: () => import('vizfootprint'),
+  'vizfootprint/record': () => import('vizfootprint/record'),
   'vizfootprint/ui': () => import('../../ui/src/index.ts'),
   'vizfootprint/ui/story': () => import('../../ui/src/story/index.ts'),
 };
@@ -54,7 +56,7 @@ describe('README.md: the examples are one script, and it runs', () => {
   });
 
   it('holds exactly the checks it was written with — one that loses its arrow or its line is a check nobody runs', () => {
-    expect(checks.length, 'a `// →` line was added or removed: change this number on purpose').toBe(25);
+    expect(checks.length, 'a `// →` line was added or removed: change this number on purpose').toBe(27);
     expect(new Set(checks).size, 'two identical check lines would share one result').toBe(checks.length);
     const afterCode = lines.filter((line) => /\S.*\/\/ /.test(line) && !line.trim().startsWith('//') && !CHECK.test(line));
     expect(afterCode, 'a comment after an expression must be a `// →` check; put any other comment on its own line').toEqual([]);

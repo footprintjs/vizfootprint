@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
-import { here, read, section, word } from './fixture.mjs';
+import { capital, here, read, section, word } from './fixture.mjs';
 
 /** Every non-test source file under a folder: its path from the repository root, and its text. */
 const sources = (folder) =>
@@ -9,19 +9,23 @@ const sources = (folder) =>
     .map((entry) => `${entry.parentPath}/${entry.name}`)
     .filter((path) => !/\/(node_modules|dist)\//.test(path))
     .map((path) => ({ path: path.slice(here('./').pathname.length), text: readFileSync(path, 'utf8') }));
-const importsFoottrace = ({ text }) => /(from|import\(|require\()\s*['"]foottrace/.test(text);
+/** A statement of the file's own: an example in its comment is none. */
+const importsFoottrace = ({ text }) => /^(?:import|export)\b[^;]*?\bfrom\s*['"]foottrace|\b(?:import|require)\(\s*['"]foottrace/m.test(text);
 
 describe('README boundaries', () => {
   const notYet = section('Not yet');
-  it('foottrace is used in the two places the line names, and imported only where the line says both take it from', () => {
-    expect(notYet).toContain('**The record is this library\'s own format.**');
+  it('foottrace is used in the places the line names, and imported only where the line says they take it from', () => {
+    expect(notYet).toContain('**The log is this library\'s own format.**');
     const files = ['./src', './ui/src', './studio/src', './bridges'].flatMap(sources);
-    expect(files.filter(importsFoottrace).map(({ path }) => path)).toEqual(['src/analysis/engine/parts.ts']);
+    const ofTheRecord = ({ path }) => path.startsWith('src/record/');
+    expect(files.filter(importsFoottrace).filter((file) => !ofTheRecord(file)).map(({ path }) => path)).toEqual(['src/analysis/engine/parts.ts']);
+    expect(files.filter(importsFoottrace).some(ofTheRecord)).toBe(true);
+    expect(notYet).toContain('[`vizfootprint/record`](src/record/README.md) makes a foottrace record of one path of it when your app asks for one.');
     const readers = /export \{([^}]+)\} from 'foottrace'/.exec(read('./src/analysis/engine/parts.ts'))[1].split(',').map((name) => name.trim());
-    const users = files.filter(({ path, text }) => !path.startsWith('src/analysis/engine/') && readers.some((name) => text.includes(`${name}(`))).map(({ path }) => path).sort();
+    const users = files.filter((file) => !file.path.startsWith('src/analysis/engine/') && !ofTheRecord(file) && readers.some((name) => file.text.includes(`${name}(`))).map(({ path }) => path).sort();
     expect(users).toEqual(['src/analysis/scalarProvenance/index.ts', 'src/why/resolvers.ts']);
-    expect(notYet).toContain(`Today foottrace is used in ${word(users.length)} places, \`src/why\` and \`src/analysis/scalarProvenance\``);
-    expect(notYet).toContain('Both take it from `src/analysis/engine`, which loads it with the first calculation.');
+    expect(notYet).toContain(`${capital(word(users.length))} other places read those, \`src/why\` and \`src/analysis/scalarProvenance\`.`);
+    expect(notYet).toContain('Both take foottrace from `src/analysis/engine`, which loads it with the first calculation.');
   });
 
   it('intent routing is behind no package door', () => {

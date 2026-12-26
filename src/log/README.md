@@ -2,7 +2,9 @@
 
 The MAP is what could happen. The WALKER moves through it. **This folder is the
 TRACE: the append-only record of what happened and why.** The FOLD is derived
-from it, and a LENS serves a bounded view of that fold to a reader.
+from it, and a LENS serves a bounded view of that fold to a reader. To walk one
+path of it with foottrace, or back from an answer, make
+[a record of that path](../record/README.md).
 
 Everything this library claims rests on one property of this folder: *the trace
 is tamper-evident*. If a commit — or the cause on a commit — can be edited

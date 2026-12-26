@@ -7,7 +7,7 @@ import { section, word, smallSession, person } from './fixture.mjs';
 describe('README.md: "What you can do today" keeps one example and one README link per capability', () => {
   const capabilities = section('What you can do today').split('\n### ').slice(1);
 
-  it('has the six capabilities', () => {
+  it('has the seven capabilities', () => {
     expect(capabilities.map((text) => text.split('\n')[0])).toEqual([
       'A dashboard is data',
       'Linked views',
@@ -15,6 +15,7 @@ describe('README.md: "What you can do today" keeps one example and one README li
       'What an agent can read and do',
       'Analyses and new columns without writing code',
       'Notes that cite the record, and a story from bookmarks and notes',
+      'What led to an answer',
     ]);
   });
 
