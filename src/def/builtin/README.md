@@ -17,7 +17,7 @@ A kind leaves out the questions it has nothing to say to. A kind that lands colu
 
 How a calculation is made stands apart, in [factory.ts](factory.ts). [validate.ts](validate.ts) and [options.ts](options.ts) reject a malformed record before the factory builds an analysis.
 
-A page can bring the kinds along by name (`{ analyses: [formula] }`). [calculations.ts](calculations.ts) holds the object for each name and refuses anything else, without running it. Nothing else asks for that list before version 12 ([why it is there](../../calculations/README.md)).
+A page can bring the kinds along by name (`{ analyses: [formula] }`). [calculations.ts](calculations.ts) holds the object for each name, and refuses anything else without a look into it. Nothing else asks for that list before version 12 ([why it is there](../../calculations/README.md)).
 
 The relations that a record follows are the dashboard's, never the record's own: [ties.ts](ties.ts) finds them, for the factory and for the kinds.
 

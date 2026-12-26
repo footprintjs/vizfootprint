@@ -172,7 +172,7 @@ rule at folder scale (the optional MCP SDK), and so is `vizfootprint/mosaic`
 soon as it loads, and a page that only opens a session loads Foottrace
 [with its first calculation](src/analysis/engine/README.md) and not before.
 `vizfootprint/calculations` is for version 12: FootPrintJS becomes an optional
-peer then, and this is the door that needs it.
+peer then, and a page that calculates brings it along through this door.
 
 ### The third optional peer, and the one that needs no subpath at all
 

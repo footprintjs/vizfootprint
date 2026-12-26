@@ -6,7 +6,7 @@ description: Use the twelve ready-made calculations, and see what version 12 wil
 import Snippet from '../../docs/Snippet.astro';
 import calculate from '../../snippets/calculate.ts?raw';
 
-A calculation is one more recorded step. You name it as data, the library runs it, and the new column or number is there for every chart. A saved session keeps what was asked, and works the numbers out again when you open it.
+A calculation is one more recorded step. You name it as data, the library runs it, and the new column or number is there for every chart. A saved session keeps what was asked. When you open it, the added columns and tables are made again, from the rows that your page has then. A test, such as `correlation`, keeps the result it had.
 
 ## Use a ready-made one
 
@@ -18,7 +18,8 @@ There are twelve of them:
 
 - **New columns:** `formula`, `derive`, `rollup`, `bringOver`, `keyedColumn`, `clustering`, `layout`
 - **A new table:** `aggregate`
-- **An answer beside the charts:** `groupBy`, `rank`, `correlation`, `regression`
+- **A line to draw:** `regression`
+- **An answer beside the charts:** `groupBy`, `rank`, `correlation`
 
 [What each one does](https://github.com/footprintjs/vizfootprint/blob/main/src/calculations/README.md)
 

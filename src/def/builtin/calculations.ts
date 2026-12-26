@@ -14,8 +14,8 @@ export const CALCULATIONS = Object.fromEntries(BUILTIN_ANALYSES.map((builtin) =>
 const OF_THE_LIBRARY: ReadonlySet<unknown> = new Set(Object.values(CALCULATIONS));
 
 /**
- * Judge the calculations that a page brings along: a sentence for each one that is not the library's own. It looks at which object it
- * is and never into it, so no code of the page runs here.
+ * Judge the calculations that a page brings along: a sentence for each one that is not the library's own. It goes by which object
+ * one is, and never looks into it.
  *
  * Version 11 has all twelve on every dashboard, so the list changes nothing yet. It is judged all the same, so that a mistake in it
  * shows today and not in version 12, where a dashboard has the ones that are brought (`../../calculations/README.md`).
@@ -23,7 +23,8 @@ const OF_THE_LIBRARY: ReadonlySet<unknown> = new Set(Object.values(CALCULATIONS)
 export function judgeCalculations(analyses: unknown): string[] {
   if (analyses === undefined) return [];
   if (!Array.isArray(analyses)) return ['options.analyses must be a list of calculations from "vizfootprint/calculations"'];
-  // by its entries, which a hole in the list is one of
-  return [...analyses.entries()].filter(([, one]) => !OF_THE_LIBRARY.has(one)).map(([at]) =>
+  // by its places, so that a hole in the list is one too
+  const places = Array.from({ length: analyses.length }, (_, at) => at);
+  return places.filter((at) => !OF_THE_LIBRARY.has(analyses[at])).map((at) =>
     `options.analyses[${at}] is not a calculation of the library — import it by name from "vizfootprint/calculations", of the same copy of the library, and hand it in as it is. One of your own goes into the definition, under analyses`);
 }
