@@ -68,8 +68,8 @@ describe('a log that is no log', () => {
     expect(() => pathOf('{}', undefined)).toThrow(/^vizfootprint record: .+/);
     expect(() => pathOf([{ ...first!, kind: 'some' }], undefined)).toThrow(SessionRecordError);
     expect(() => pathOf([second!], undefined)).toThrow(/s1/); // its parent is not in the log
-    expect(() => pathOf([second!, first!], undefined)).toThrow('commit "s2" stands before its parent "s1", so this log is not in the order in which its steps landed');
-    expect(() => pathOf(LOG, 's17')).toThrow('the log has no commit "s17", so no path ends there');
+    expect(() => pathOf([second!, first!], undefined)).toThrow(new SessionRecordError('commit "s2" stands before its parent "s1", so this log is not in the order in which its steps landed'));
+    expect(() => pathOf(LOG, 's17')).toThrow(new SessionRecordError('the log has no commit "s17", so no path ends there'));
   });
 
   it('may be the text that a page saved', () => {

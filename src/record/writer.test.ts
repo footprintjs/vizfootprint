@@ -27,8 +27,8 @@ describe('the writer of a record', () => {
   });
 
   it('refuses a key that foottrace could not find again', () => {
-    const words = 'the name behind "selection:a\\u001fb" holds a character (U+001F) that a record cannot carry in a key';
-    expect(() => new RecordWriter(new Map([['selection:a\u001fb', axis('day')]]))).toThrow(SessionRecordError);
+    const words = new SessionRecordError('the name behind "selection:a\\u001fb" holds a character (U+001F) that a record cannot carry in a key');
+    expect(() => new RecordWriter(new Map([['selection:a\u001fb', axis('day')]]))).toThrow(words);
     expect(() => new RecordWriter(START).step({ ...step, changes: [['selection:a\u001fb', axis('day')]] })).toThrow(words);
   });
 });
