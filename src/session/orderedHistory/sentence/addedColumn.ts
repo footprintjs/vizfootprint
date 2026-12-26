@@ -4,7 +4,7 @@
  *
  * An `__analysis__` commit carries the act (`{ id, table, def? }`, `../../namespaces.ts`
  * · `AnalysisAct`). When `def` is the declaration of ONE named column, the
- * words say it:
+ * words say it, each kind its own (`../../../def/builtin/kind.ts` · `madeOf`):
  *
  * | declaration | words |
  * |---|---|
@@ -32,7 +32,7 @@
  * which analysis, by its id, as before. A record that holds less says less,
  * never more.
  */
-import { readsOf } from '../../../derive/reads.js';
+import { kindNamed } from '../../../def/builtin/kinds/index.js';
 import type { BuiltinAnalysisDecl } from '../../../def/builtinAnalyses.js';
 import { namesDeclaredBy } from '../../names/rule.js';
 import { listed } from '../../../prose/listed.js';
@@ -75,20 +75,13 @@ function receiptWords(def: Readonly<Record<string, unknown>>, text: Text, shown:
 /** The words of an analysis act that lands one named column, or `undefined` when its record does not say one. */
 export function addedColumnWords(value: unknown, text: Text, shown: unknown): string | undefined {
   const def = isRecord(value) ? value.def : undefined;
-  if (!isRecord(def) || typeof def.name !== 'string') return undefined;
-  const added = `added column ${textWords(def.name, text)}`;
-  switch (def.builtin) {
-    case 'formula':
-      return typeof def.expression === 'string' && def.expression !== '' ? `${added} = ${textWords(def.expression, text)}` : added;
-    case 'derive': {
-      const reads = readsOf(isRecord(def.column) ? def.column.expr : undefined, []);
-      return `${added}${reads.length === 0 ? '' : ` from ${listed(reads.map((read) => textWords(read, text)), ', ', shown)}`}${receiptWords(def, text, shown)}`;
-    }
-    case 'keyedColumn':
-      return `${added}${receiptWords(def, text, shown)}`;
-    default:
-      return undefined;
-  }
+  if (!isRecord(def) || typeof def.name !== 'string' || typeof def.builtin !== 'string') return undefined;
+  const madeOf = kindNamed(def.builtin)?.madeOf?.(def, {
+    text: (value) => textWords(value, text),
+    list: (parts) => listed(parts, ', ', shown),
+    receipt: () => receiptWords(def, text, shown),
+  });
+  return madeOf === undefined ? undefined : `added column ${textWords(def.name, text)}${madeOf}`;
 }
 
 /**
@@ -101,8 +94,6 @@ export function addedColumnWords(value: unknown, text: Text, shown: unknown): st
 export function declaredNamesWords(value: unknown, text: Text, shown: unknown): string | undefined {
   const def = isRecord(value) ? value.def : undefined;
   if (!isRecord(def) || typeof def.builtin !== 'string') return undefined;
-  // a record read as JSON: a rollup's names stand in its measures, so a record without a list of them names nothing
-  if (def.builtin === 'rollup' && !(Array.isArray(def.measures) && def.measures.every(isRecord))) return undefined;
   // a record read as JSON: only a name that is text, and not empty, is said
   const names = namesDeclaredBy(def as unknown as BuiltinAnalysisDecl).filter((declared) => typeof declared.name === 'string' && declared.name !== '');
   const said = (kind: 'column' | 'table'): string | undefined => {

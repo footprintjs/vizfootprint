@@ -7,6 +7,7 @@
  * `dispatch`, a host handing the session an agent-actor act). A person's and
  * the host's declarations are not bounded by this file.
  */
+import { kindOf } from '../../def/builtin/kinds/index.js';
 import type { BuiltinAnalysisDecl } from '../../def/builtinAnalyses.js';
 
 /**
@@ -39,8 +40,8 @@ export function declarationSizeRefusal(id: string, record: BuiltinAnalysisDecl):
   return `analysis "${id}": an agent's declaration is at most ${String(AGENT_DECLARATION_MAX_BYTES)} bytes as JSON, and this one is ${String(bytes)} — every run of it carries it again; declare less`;
 }
 
-/** The sentence refusing a keyed column with more pairs than its table has rows, or `undefined`. */
+/** The sentence refusing a record that is more than its table can take (a keyed column with more pairs than there are rows), or `undefined`. */
 export function pairsRefusal(id: string, record: BuiltinAnalysisDecl, rows: number): string | undefined {
-  if (record.builtin !== 'keyedColumn' || record.values.length <= rows) return undefined;
-  return `analysis "${id}": a keyed column has at most one value per row, and table "${record.table}" has ${String(rows)} row${rows === 1 ? '' : 's'} — this one brings ${String(record.values.length)} pairs`;
+  const problem = kindOf(record).tooLarge?.(record, rows);
+  return problem === undefined ? undefined : `analysis "${id}": ${problem}`;
 }

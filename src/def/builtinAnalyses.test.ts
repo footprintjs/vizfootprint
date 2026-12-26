@@ -8,7 +8,7 @@ import {
   validateBuiltinAnalysis,
   validateDashboardDef,
 } from './index.js';
-import { builtinChannel } from './builtinAnalyses.js';
+import { kindOf } from './builtinAnalyses.js';
 import { registerAnalysisSlot } from './register.js';
 import { groupByAnalysis } from '../analysis/index.js';
 import type { BuiltinAnalysisDecl, BuiltinAnalysisName, DashboardDef } from './index.js';
@@ -44,6 +44,14 @@ describe('the builtin analysis record — what it refuses', () => {
     expect(problemsOf({ builtin: 'kmeans', column: 'cases' })).toEqual([
       'analyses["a"].builtin "kmeans" is not a builtin analysis — one of groupBy | correlation | regression | clustering | formula | layout | bringOver | derive | aggregate | rank | keyedColumn | rollup',
     ]);
+  });
+
+  it('refuses the name of something that every object has, in the same words', () => {
+    for (const builtin of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) {
+      expect(problemsOf({ builtin })).toEqual([
+        `analyses["a"].builtin "${builtin}" is not a builtin analysis — one of ${BUILTIN_ANALYSES.join(' | ')}`,
+      ]);
+    }
   });
 
   it('refuses an option the analysis does not take, and lists the ones it does', () => {
@@ -430,14 +438,13 @@ describe('the aggregate record — a derived table, named as data', () => {
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
- * THE CHANNEL COLUMN, PINNED AGAINST THE FACTORIES (`./builtinAnalyses.ts` ·
- * `SPECS[name].channel`, read through `builtinChannel`).
+ * THE CHANNEL OF A KIND, PINNED AGAINST THE FACTORIES (`./builtin/kind.ts` · `lands`).
  *
  * The def door has to know which channel a builtin lands BEFORE anything is
  * built — a table declared with no carrier may only be filled by a
  * table-channel act (`./actFilled.ts`), and that judgement runs no factory and
  * executes none of the def's functions. So the channel is written down twice:
- * on the spec table here, and by the factory itself (`produces:` in
+ * on the kind, and by the factory itself (`produces:` in
  * `../analysis/*.ts`). Two places is two places that can drift, and this is the
  * test that makes drift impossible: every builtin name is BUILT and its
  * module's own `produces` is compared with the column. A `Record` over the
@@ -465,12 +472,12 @@ const VALID: Record<BuiltinAnalysisName, BuiltinAnalysisDecl> = {
 describe('which channel each builtin lands — the spec table and the factory, pinned to each other', () => {
   for (const name of BUILTIN_ANALYSES) {
     it(`${name}: the column and the factory's own \`produces\` agree`, () => {
-      expect(builtinChannel(name)).toBe(buildBuiltinAnalysis(VALID[name]).def.produces);
+      expect(kindOf({ builtin: name }).lands).toBe(buildBuiltinAnalysis(VALID[name]).def.produces);
     });
   }
 
   it('exactly three of the twelve land a TABLE — groupBy, aggregate and rank', () => {
-    expect(BUILTIN_ANALYSES.filter((name) => builtinChannel(name) === 'table')).toEqual(['groupBy', 'aggregate', 'rank']);
+    expect(BUILTIN_ANALYSES.filter((builtin) => kindOf({ builtin }).lands === 'table')).toEqual(['groupBy', 'aggregate', 'rank']);
   });
 });
 

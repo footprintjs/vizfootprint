@@ -570,7 +570,7 @@ describe('a view may DRAW the minted table, and the door says why it cannot spea
 
   it('a minted name that collides with a declared table is still refused by the session', async () => {
     // the act door's law, unmoved: the def may now NAME a minted table, and a computed table may still
-    // never take a declared one's name — one name, one owner (`aggregateOf`, the landing door)
+    // never take a declared one's name — one name, one owner (`cutOf`, the landing door)
     const s = buildDashboard(defWith({ shadow: { builtin: 'aggregate', table: 'cells', name: 'cells', ops: 1, groupBy: ['disease'], measures: [TOTAL] } })).createSession();
     const made = await s.declareAnalysis('shadow', { cause });
     expect(made.gap!.detail).toBe('analysis "shadow" would land the derived table "cells" over the declared table "cells" — a computed table may not take a declared table\'s name');

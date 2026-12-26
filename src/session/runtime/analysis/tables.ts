@@ -1,6 +1,7 @@
 import type { TableOutput } from '../../../analysis/index.js';
 import { canNameSlot, mintDerivedTable, mintFilledTable, type Row } from '../../../data/index.js';
-import type { AggregateDecl } from '../../../def/builtinAnalyses.js';
+import type { TableCut } from '../../../def/builtin/kind.js';
+import { kindOf } from '../../../def/builtin/kinds/index.js';
 import { notTheDeclaredTable } from '../../../def/declaredTable.js';
 import type { RegisteredAnalysis } from '../../../def/types.js';
 import { judgeSource } from '../../names/decide.js';
@@ -58,7 +59,7 @@ export function filledTableRefusal(session: LiveSession, analysisId: string, nam
 export function writeTable(session: LiveSession,
   analysisId: string,
   out: TableOutput,
-  decl: AggregateDecl,
+  cut: TableCut,
   parent: string,
   commitId: string,
   op: 'declareAnalysis' | 'replay',
@@ -78,9 +79,9 @@ export function writeTable(session: LiveSession,
       name: out.name,
       commitId,
       of: parent,
-      groupBy: decl.groupBy,
-      measures: decl.measures,
-      ...(decl.where === undefined ? {} : { where: decl.where }),
+      groupBy: cut.groupBy,
+      measures: cut.measures,
+      ...(cut.where === undefined ? {} : { where: cut.where }),
       ...(version === undefined ? {} : { dataVersion: version }),
     }),
     out.rows,
@@ -130,7 +131,7 @@ export function writeFilledTable(session: LiveSession, analysisId: string, out: 
 }
 
 /**
- * The aggregate declaration an analysis carries, or nothing.
+ * The table that the record of an analysis says it cuts, or nothing.
  *
  * WHY a table output lands only with one: the slot, the key, the relation and
  * the replay all come from the RECORD — the group columns and the measures
@@ -138,6 +139,6 @@ export function writeFilledTable(session: LiveSession, analysisId: string, out: 
  * has no act to belong to, so its rows stay in its own answer, exactly where
  * they have always been.
  */
-export function aggregateOf(session: LiveSession, analysis: RegisteredAnalysis): AggregateDecl | undefined {
-  return analysis.record?.builtin === 'aggregate' ? analysis.record : undefined;
+export function cutOf({ record }: RegisteredAnalysis): TableCut | undefined {
+  return record === undefined ? undefined : kindOf(record).cuts?.(record);
 }

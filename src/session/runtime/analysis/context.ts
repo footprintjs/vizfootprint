@@ -1,5 +1,5 @@
 import { recordById } from '../../../log/log.js';
-import { absenceByTable, absenceRead, keysByTable, unnamedTable, type BuiltinAnalysisContext } from '../../../def/builtinAnalyses.js';
+import { absenceByTable, absenceRead, keysByTable, kindOf, unnamedTable, type BuiltinAnalysisContext } from '../../../def/builtinAnalyses.js';
 import { registerAnalysisSlot } from '../../../def/register.js';
 import type { RegisteredAnalysis } from '../../../def/types.js';
 import type { NameWorld } from '../../names/decide.js';
@@ -38,8 +38,8 @@ export function broughtContext(session: LiveSession, table: string = session.def
 }
 
 /**
- * `analysis` as it runs over `table`: itself, or — for a derived column or an aggregate
- * whose record names no table — built again where these rows keep another absence
+ * `analysis` as it runs over `table`: itself, or — for a kind that keeps
+ * a table's missing cells, and a record that names no table — built again where these rows keep another absence
  * vocabulary than the one it was registered with (`absenceRead`). The record is the same
  * one, so the commit carries the same bytes and the declaration in force does not move.
  *
@@ -47,10 +47,11 @@ export function broughtContext(session: LiveSession, table: string = session.def
  */
 export function analysisOver(session: LiveSession, analysis: RegisteredAnalysis, table: string): RegisteredAnalysis {
   const { record } = analysis;
-  if (record?.builtin !== 'derive' && record?.builtin !== 'aggregate') return analysis;
+  if (record === undefined || kindOf(record).keepsAbsence === undefined) return analysis;
   const context = builtinContext(session);
   const over = { ...context, reads: table };
-  return absenceRead(record, context) === absenceRead(record, over) ? analysis : registerAnalysisSlot(analysis.id, record, over);
+  const about = record as { readonly table?: string };
+  return absenceRead(about, context) === absenceRead(about, over) ? analysis : registerAnalysisSlot(analysis.id, record, over);
 }
 
 /**

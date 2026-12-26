@@ -1,6 +1,6 @@
 /**
  * The rank builtin at the DASHBOARD's doors: a declaration the analysis refuses
- * is refused at build in the analysis's own words (`builtinAnalyses.ts` · `SPECS.rank`),
+ * is refused at build in the analysis's own words (`builtin/kinds/rank.ts`),
  * and an analysis that requires the complete input refuses a provider that answers a
  * count without its rows (`session.ts` · `allRows`).
  */

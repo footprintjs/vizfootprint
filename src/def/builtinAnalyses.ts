@@ -6,7 +6,7 @@ export type { BringOverDecl, DeriveDecl, KeyedColumnDecl, AggregateDecl, RankDec
 export { BuiltinAnalysisError, isBuiltinRecord, validateBuiltinAnalysis } from './builtin/validate.js';
 export { absenceByTable, absenceRead, keysByTable, unnamedTable } from './builtin/context.js';
 export type { BuiltinAnalysisContext } from './builtin/context.js';
-export { builtinChannel } from './builtin/channels.js';
+export { kindOf } from './builtin/kinds/index.js';
 export { mintedTables, mintedColumnNames } from './builtin/outputs.js';
 export type { MintedTable } from './builtin/outputs.js';
 export { buildBuiltinAnalysis, detachedRecord, buildDetached, settledRecord } from './builtin/factory.js';

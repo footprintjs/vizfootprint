@@ -39,7 +39,7 @@
  * (`../session/tablesInfo.ts`).
  */
 import { OUTPUT_CHANNELS, type OutputChannel } from '../analysis/index.js';
-import { builtinChannel, isBuiltinRecord, mintedTables } from './builtinAnalyses.js';
+import { isBuiltinRecord, kindOf, mintedTables } from './builtinAnalyses.js';
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isNonEmpty = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
@@ -86,7 +86,7 @@ export const withdrawnTableRefusal = (table: string, act: string, refreshed: str
  * here can say — the three slot forms, read as data:
  *
  *  - a builtin RECORD names a factory, and the factory's channel is fixed
- *    (`./builtinAnalyses.ts` · `builtinChannel`, off the one spec table);
+ *    (`./builtin/kind.ts` · `lands`);
  *  - a built MODULE carries its own def, so the channel is `slot.def.produces`;
  *  - a raw `AnalysisDef` IS that def, so it is `slot.produces`.
  *
@@ -97,15 +97,15 @@ export const withdrawnTableRefusal = (table: string, act: string, refreshed: str
  */
 function channelOf(slot: unknown): OutputChannel | undefined {
   if (!isObject(slot)) return undefined;
-  if (isBuiltinRecord(slot)) return builtinChannel(slot.builtin);
+  if (isBuiltinRecord(slot)) return kindOf(slot).lands;
   // a module carries its def; a raw def is one — one line, so this file never becomes a third copy of the module predicate
   const def = isObject(slot['def']) ? slot['def'] : slot;
   const produces = def['produces'];
   return typeof produces === 'string' && (OUTPUT_CHANNELS as readonly string[]).includes(produces) ? (produces as OutputChannel) : undefined;
 }
 
-/** Is this slot an aggregate record — the act that mints its own table, and therefore never fills a declared one? */
-const isAggregate = (slot: unknown): boolean => isObject(slot) && isBuiltinRecord(slot) && slot.builtin === 'aggregate';
+/** Does this slot cut a table of its own, and therefore never fill a declared one? */
+const cutsItsOwn = (slot: unknown): boolean => isBuiltinRecord(slot) && kindOf(slot).cuts !== undefined;
 
 /**
  * Push problems for every `data[t].filledBy` onto `problems`; `def` is the raw
@@ -178,7 +178,7 @@ export function validateActFilled(def: unknown, problems: string[]): void {
       continue;
     }
     const slot = analyses[act];
-    if (isAggregate(slot)) {
+    if (cutsItsOwn(slot)) {
       problems.push(`data["${table}"].filledBy "${act}" is an aggregate — an aggregate mints the table it lands, with its own key and its own relation to its parent, so it never fills a declared one`);
       continue;
     }

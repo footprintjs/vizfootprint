@@ -1,6 +1,7 @@
 import type { ColumnInfo, ColumnType } from '../../data/types.js';
 import { isObject } from '../record.js';
 import { nameRecord } from '../../data/rowRecord.js';
+import { kindOf } from './kinds/index.js';
 import { isBuiltinRecord } from './validate.js';
 import { resultTypeOf } from '../../derive/index.js';
 
@@ -106,23 +107,25 @@ function declaredTypesOf(def: Record<string, unknown>, table: string): Readonly<
 const DECLARABLE_TYPES: ReadonlySet<string> = new Set(['number', 'string', 'boolean', 'date', 'unknown']);
 
 /**
- * The one analysis form that lands a table, read for the three things a reader
- * needs. An aggregate whose `name` is unusable mints nothing nameable.
+ * A record that cuts a table, read for the three things a reader needs. One
+ * whose `name` is unusable mints nothing nameable.
  *
  * `def` is here for the TYPES and nothing else: a group column keeps the parent
  * table's declared type, and a measure is resolved from the parent's types by
  * the one reader that owns that rule (`../../derive/resultType.ts`).
  */
 function mintedBy(analysisId: string, slot: unknown, def: Record<string, unknown>): { readonly name: string; readonly table: MintedTable } | undefined {
-  if (!isBuiltinRecord(slot) || slot.builtin !== 'aggregate') return undefined;
-  const decl = slot as unknown as Record<string, unknown>;
+  const cut = isBuiltinRecord(slot) ? kindOf(slot).cuts?.(slot) : undefined;
+  if (cut === undefined) return undefined;
+  const decl = cut as unknown as Record<string, unknown>; // the definition may not be judged yet, so nothing in it is certain
   const name = decl['name'];
   if (typeof name !== 'string' || name.length === 0) return undefined;
   const groupBy = Array.isArray(decl['groupBy']) ? decl['groupBy'].filter(isNonEmpty) : [];
   const measures = Array.isArray(decl['measures']) ? decl['measures'] : [];
   // the parent the record names, else `data`. Which table an act will read is not the definition's to know:
   // a type this reads is evidence, and one it cannot find is `unknown`, never a refusal
-  const parent = isNonEmpty(decl['table']) ? decl['table'] : 'data';
+  const { table } = slot as { readonly table?: unknown };
+  const parent = isNonEmpty(table) ? table : 'data';
   const types = declaredTypesOf(def, parent);
   const landed: ColumnInfo[] = [];
   for (const measure of measures) {

@@ -15,7 +15,7 @@ export interface Computed {
   /** The table the act read. */
   readonly reads: string;
   readonly takenAsAgent: boolean;
-  /** The act cuts a derived table from its own record (`./tables.ts` · `aggregateOf`). */
+  /** The act cuts a derived table from its own record (`./tables.ts` · `cutOf`). */
   readonly cuts: boolean;
   /** The declared table the definition says the act fills. */
   readonly fills: string | undefined;
