@@ -18,6 +18,7 @@ import { holdsView, tableFor, metaFor } from '../read/views.js';
 import { noteTravel } from '../relations/versions.js';
 import { travelFor } from '../relations/fold.js';
 import { probeGuard } from '../actions/capabilities.js';
+import { takesBackPick } from './takeBack.js';
 import { missingView, missingColumn, reject } from '../changes/refusal.js';
 
 /**
@@ -50,7 +51,8 @@ export async function doCellProbe(session: LiveSession,
     }
     // 2. the view's own door (R14, the two codes of `probeGuard`) — a cell must be a
     //    DECLARED emission kind (the classic charts honestly do not emit cells).
-    const guard = probeGuard(session, viewId, 'cell');
+    const takesBack = fields.every((field) => takesBackPick(session, viewId, field, values)); // then nothing about the data is asked (step 3)
+    const guard = probeGuard(session, viewId, 'cell', takesBack);
     if (guard) return reject(session, verb, intent, session.gapLedger.file(guard.code, verb, guard.detail, viewId), as);
     // 2b. a cell is a TWO-field gesture — the same field twice is almost
     //     certainly a caller bug, refused honestly rather than landing a
@@ -83,12 +85,14 @@ export async function doCellProbe(session: LiveSession,
     //    / needs-backend-data) — the doProbe guard, applied to each side.
     const table = tableFor(session, viewId); // a layer's own table; the default for a view
     const cols = await effectiveColumnsOf(session, table);
-    if ('rejected' in cols) {
-      return reject(session, verb, intent, session.gapLedger.file('needs-backend-data', verb, cols.rejected, fields[0]), as);
-    }
-    for (const field of fields) {
-      if (!cols.some((c) => c.name === field)) {
-        return reject(session, verb, intent, missingColumn(session, verb, field, table, cols), as);
+    if (!takesBack) {
+      if ('rejected' in cols) {
+        return reject(session, verb, intent, session.gapLedger.file('needs-backend-data', verb, cols.rejected, fields[0]), as);
+      }
+      for (const field of fields) {
+        if (!cols.some((c) => c.name === field)) {
+          return reject(session, verb, intent, missingColumn(session, verb, field, table, cols), as);
+        }
       }
     }
     // 3b. the cell TRAVELS the relations its edges carry, before the commit — the point door's step, the same law

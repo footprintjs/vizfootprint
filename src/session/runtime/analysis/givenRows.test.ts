@@ -64,10 +64,10 @@ describe('code over rows that the app handed in', () => {
     ['the texts of those numbers', own().map((row) => ({ ...row, cases: String(row['cases']) })), 'given'],
   ])('%s', async (_, input, word) => {
     const columns = await buildDashboard(defOf({ code: code(tenfold) })).createSession().declareAnalysis('code', { input, cause });
-    // the commit of code also says which columns it lands, because no record says it
+    // the commit of code also says which columns it lands, because no record says it, and that it lands none
     expect(columns.commit!.value).toEqual({ id: 'code', table: 'data', ...(word === undefined ? {} : { rows: word }), lands: ['landed'] });
     const one = await buildDashboard(defOf({ code: number(total) })).createSession().declareAnalysis('code', { input, cause });
-    expect(one.commit!.value).toEqual({ id: 'code', table: 'data', ...(word === undefined ? {} : { rows: word }) });
+    expect(one.commit!.value).toEqual({ id: 'code', table: 'data', ...(word === undefined ? {} : { rows: word }), lands: [] });
   });
 
   it('that reads the table says no word, and which columns it lands', async () => {

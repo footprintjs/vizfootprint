@@ -252,8 +252,8 @@ export async function performGated(session: LiveSession,
   // …and the commit of an act over rows that a replay would not read from the table says what they were (`AnalysisAct.rows`)
   const telling: RowsTold | Promise<RowsTold> = askRows === undefined || barred.length > 0 ? { ...(columns === undefined ? {} : { rows: { columns } }), picks: [] } : askRows({ output, snapshot: run.snapshot, placing });
   const { picks: ownPicks, ...brought } = telling instanceof Promise ? await telling : telling;
-  // …and one of code says which columns it lands, as no record says it (`AnalysisAct.lands`)
-  const named = analysis.record === undefined && output.as === 'columns' ? { lands: columnsToLand(session, { analysisId: id, out: output, snapshot: run.snapshot, analysis, takenAsAgent: gate.agent }) } : {};
+  // …and one of code says which columns it lands, none among them, as no record says it (`AnalysisAct.lands`)
+  const named = analysis.record !== undefined ? {} : { lands: output.as !== 'columns' ? [] : columnsToLand(session, { analysisId: id, out: output, snapshot: run.snapshot, analysis, takenAsAgent: gate.agent }) };
   // an approval's position is judged again here, with nothing awaited before the commit and before the budget is
   // spent: the reads and the run above may have let another act land (`positionGuard` says the same of every door)
   const shownAt = approved?.asOf;

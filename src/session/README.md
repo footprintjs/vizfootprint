@@ -2417,7 +2417,7 @@ that made it"). So a replay re-performs the acts it can:
 | re-running it threw | `effect-failed` — an outbound effect of an act that already landed |
 | re-running it produced no columns on this data | `guard-failed` |
 | its code computes other columns than its commit says | `guard-failed` |
-| it reads a column, or a table, of an act that is in this list | `needs-column`, or `needs-backend-data` |
+| it reads a column, or a table, of an act that is in this list, or is code whose rows had that column | `needs-column`, or `needs-backend-data` |
 
 The first is the one to understand, because its consequence is what makes the
 whole thing honest. The record still lands — the act really did happen — and
@@ -2527,8 +2527,9 @@ not make again, for this reason or for one in the table of gaps above, leaves it
 names empty from its own step on. A read says `needs-column`, `why` answers
 `no-such-target`, and the name stays the analysis's own, so an assistant cannot
 take it. A pick on such a column filters nothing, as on any column that a table
-does not have, and `narrowed` says so at the view it reaches. An act that lands the
-name again ends this.
+does not have, and `narrowed` says so at the view it reaches. It can be cleared and
+undone like any other pick ([`takeBack`](runtime/selection/takeBack.ts)), but an undo
+that would bring it back is refused. An act that lands the name again ends this.
 
 **A later act that reads such a name** is not made either: beside the answer, with
 `reason: 'reads-not-made'` and the commit in `because`, or with a gap of its own
@@ -2537,18 +2538,23 @@ that name, or on nothing.
 
 - A calculation of the library reads what its record says. An act under a pick on
   such a column reads it too, because the pick chose its rows.
-- Code is run, and each missing column stands on its rows as a cell without a
-  value that notes who asks for it ([codeRows](runtime/replay/codeRows.ts)). Code
-  that asks is not made again. Code that does not ask answers as it did. To copy a
-  row (`{ ...row }`, `structuredClone(rows)`) is to ask for every cell of it, so
-  code that copies its rows is not made again beside a missing column, also where it
-  never looks at that column afterwards.
+- Code may have read any column of its rows, whatever its `inputs` say, because
+  nobody holds it to them. So where a column that its rows had is missing, code is
+  not run again, and what it landed is missing too. Some of that would have come
+  back right. But nothing comes back wrong, and the sentence says why it is not
+  here: *its answer may depend on it*. The same goes for a table that code reads
+  beside its own.
+
+**To have them back,** run the act whose column is missing, with its rows, and then
+the ones after it, in that order. Code that the app runs before the column is back
+gets the rows as they are now, without it, and answers for such rows. The next
+replay leaves that answer out too.
 
 **Code says which columns it lands.** A record says which names its act lands and
-code cannot, so a commit of code that computed columns names them:
-`lands: ['risk']`. Without the code here, a replay still knows what is missing.
-With other code under the id, which computes none of these names, the step is a
-gap and not another column. A column that came out without values is not in the
+code cannot, so every commit of code says it: `lands: ['risk']`, or `lands: []` where
+the code computed no column. Without the code here, a replay still knows what is
+missing. With other code under the id, which computes none of these names, the step
+is a gap and not another column. A column that came out without values is not in the
 list: it never landed, and an older one of its name is still the one in force. The
 names are said before the values are written, so one that an engine then turns down
 is in the list, and the act's `gap` says so.
@@ -2559,7 +2565,9 @@ answer otherwise there, and nothing says so.
 
 A log of an earlier version has neither word. An act over handed-in rows is made
 again over the table there, as it always was, and nobody can tell that it was
-one. Where its code is missing, nobody can say which columns are.
+one. Where its code is missing, nobody can say which columns are. And code after
+an act that failed is run again, as it always was, unless its `inputs`, or a pick
+that chose its rows, name a column that is missing.
 
 ### The error budget comes with the log
 
@@ -3122,9 +3130,30 @@ Rows that the app handed in are on no commit. Where the table gave the same answ
 the step is carried like any other, and where they were its own rows with some of
 its columns, over this path's rows with those columns. Else the commit says
 `rows: 'given'` and the step is refused in words: run it again on this path, with
-the rows it is to have. `adoptPath` goes on with the steps after it, as after any
-step that it cannot carry, and they read what this path holds under that name. Its
-answer names the step that is not here (`steps`, `skippedReason`).
+the rows it is to have. The step is refused as well where it read a column or a
+table that a replay did not make again here, by the rule of a replay (*A later act
+that reads such a name*, above): run the missing act again, and then bring the step
+over. The same goes for a walk along the ties of a network
+([`walkAgain`](runtime/navigation/walkAgain.ts)). It is asked again where it is
+carried to, and where an undo brings it back, so where a pick on those ties names a
+missing column it would reach other nodes.
+
+`adoptPath` leaves such a step behind and goes on
+([`leftBehind`](runtime/navigation/leftBehind.ts)). So it does with a step whose code
+nobody here knows. What the step landed is not here then, and a later step of that
+path stays behind with it:
+
+- where it read that, code whose rows had the column among them. Over nothing, or
+  over a column of that name that this path happens to have, it would give another
+  answer;
+- where a pick on that column had chosen its rows, or the ties of its walk. The pick
+  cannot be made here, so its view picks otherwise here than there, until a pick of
+  that view or the clear of one comes over.
+
+Once this path has what the step is to read, `bringOver` carries that one step. After
+a step that is not carried for a reason of its own, such as one that this agent may
+not bring over, the later ones read what this path holds. The answer names every step
+that is not here, with the reason (`steps`, `skippedReason`).
 
 Its id may have been declared again since. That declaration stays in force and
 stays its declarer's, so an assistant whose path a person adopted can still

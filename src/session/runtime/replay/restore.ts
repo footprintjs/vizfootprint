@@ -7,7 +7,7 @@ import type { RegisteredAnalysis } from '../../../def/types.js';
 import { messageOf } from '../../gapLedger.js';
 import { ReplayNames } from '../../names/replay.js';
 import { isAgentDeclarer } from '../../names/rule.js';
-import { analysisActOf } from '../../namespaces.js';
+import { analysisActOf, columnsOfRows } from '../../namespaces.js';
 import { ANALYSIS_VIEW_PREFIX } from '../../../branches/index.js';
 import type { GapCode, NotMadeAct, ReplayResult } from '../../types.js';
 import type { LiveSession } from '../state.js';
@@ -17,11 +17,9 @@ import { seekTo } from '../navigation/move.js';
 import { replayRefusal, actToReperform, type ToPerform } from './intent.js';
 import { CutTables } from './cutTables.js';
 import { carryErrorBudget } from './errorBudget.js';
-import { watchedInput } from './codeRows.js';
-import { landedWhereMade, markNotMade, otherColumnsWords, readsNotMade, readsNotMadeWords, rowsGivenWords } from './notMade.js';
+import { landedWhereMade, markNotMade, otherColumnsWords, readsNotMade, readsNotMadeWords, rowsGivenWords, type MissingRead } from './notMade.js';
 import { placementFor } from '../analysis/placement.js';
 import { foldEveryLanding } from '../relations/fold.js';
-import type { NotMadeName } from '../read/derived.js';
 import { engineHere, loadEngine } from '../../../analysis/engine/index.js';
 import { withColumns } from '../analysis/handedRows.js';
 import { resolveAnalysisInput } from '../analysis/rows.js';
@@ -192,9 +190,9 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
         await markNotMade(session, ran, lands, false);
       };
       /** …or it reads what is not here itself, and is no more made again than that. */
-      const leaveOut = async (absent: NotMadeName): Promise<void> => {
+      const leaveOut = async (absent: MissingRead): Promise<void> => {
         const names = await markNotMade(session, ran, lands, absent.given);
-        const words = readsNotMadeWords(rec.id, analysisId, names, absent);
+        const words = readsNotMadeWords(rec.id, analysisId, names, absent, act!.analysis.record === undefined);
         if (absent.given) notMade.push({ commitId: rec.id, analysisId, names, reason: 'reads-not-made', because: absent.commitId, words });
         else session.gapLedger.file(absent.kind === 'column' ? 'needs-column' : 'needs-backend-data', 'replay', words, analysisId);
       };
@@ -237,9 +235,11 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
       // at the tip would answer it with columns the act never saw.
       seekTo(session, rec.id);
       // …and never over what is not here: an older act's column of that name is another column
-      const columns = recorded?.rows?.columns; // the ones its rows had, where the app handed in the table's own (`AnalysisAct.rows`)
-      const absent = readsNotMade(session, performing, act.table, lands, columns);
-      if (absent !== undefined) {
+      const columns = columnsOfRows(recorded);
+      const absent = await readsNotMade(session, { analysis: performing, table: act.table, lands, act: recorded });
+      /** An older commit of code does not say which columns it landed. Its answer does, so it is asked for them also where it is not to land. */
+      const unnamed = performing.record === undefined && performing.def.produces === 'columns' && recorded?.lands === undefined;
+      if (absent !== undefined && !(unnamed && absent.kind === 'column')) {
         await leaveOut(absent);
         continue;
       }
@@ -257,23 +257,21 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
         await failed('needs-backend-data', `commit ${rec.id} ran analysis "${analysisId}", but its input could not be read back: ${input.rejected}`);
         continue;
       }
-      // …with the columns its rows had, and for code with a cell that tells when it asks for a column that is not here
-      const had = columns === undefined ? input : { ...input, rows: withColumns(input.rows, columns) };
-      const { rows, related, asked } = performing.record === undefined ? watchedInput(session, act.table, had, columns) : { ...had, asked: () => undefined };
+      // …with the columns its rows had
+      const rows = columns === undefined ? input.rows : withColumns(input.rows, columns);
       let run: Awaited<ReturnType<typeof performing.run>>;
       try {
-        run = await performing.run(rows, { related });
+        run = await performing.run(rows, { related: input.related });
       } catch (error) {
-        await (asked() === undefined ? threw(error) : leaveOut(asked()!));
+        await (absent === undefined ? threw(error) : leaveOut(absent));
         continue;
       }
       const output = run.result.ok ? run.result.output : undefined;
-      // an older commit of code does not say which columns it landed, and its answer does
-      if (output?.as === 'columns' && performing.record === undefined && recorded?.lands === undefined) {
+      if (output?.as === 'columns' && unnamed) {
         lands = columnsToLand(session, { analysisId, out: output, snapshot: run.snapshot, analysis: performing, takenAsAgent: false }).map((name) => ({ kind: 'column', name, table: output.table }));
       }
-      if (asked() !== undefined) {
-        await leaveOut(asked()!);
+      if (absent !== undefined) {
+        await leaveOut(absent);
         continue;
       }
       if (output === undefined) {

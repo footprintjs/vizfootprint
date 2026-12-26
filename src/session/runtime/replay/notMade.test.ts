@@ -6,10 +6,10 @@
  */
 import { flowChart } from 'footprintjs';
 import { describe, expect, it } from 'vitest';
-import { correlationAnalysis, defineAnalysis, formulaAnalysis, type AnalysisModule, type ColumnsOutput, type RelatedRows } from '../../../analysis/index.js';
+import { correlationAnalysis, defineAnalysis, formulaAnalysis, type AnalysisModule, type ColumnsOutput, type RelatedRows, type TableOutput } from '../../../analysis/index.js';
 import type { Cause } from '../../../cause/index.js';
 import { memoryProvider, reject, type DataProvider, type Row } from '../../../data/index.js';
-import { buildDashboard, type AnalysisSlot, type BuildDashboardOptions, type BuiltinAnalysisDecl, type DashboardDef } from '../../../def/index.js';
+import { buildDashboard, layerAddress, type AnalysisSlot, type BuildDashboardOptions, type BuiltinAnalysisDecl, type DashboardDef } from '../../../def/index.js';
 import { aggregateAnalysis } from '../../../derive/index.js';
 import { openOrderedHistory, restoreOrderedHistory, type DeclareAnalysisOptions, type InteractionSession } from '../../index.js';
 
@@ -133,10 +133,10 @@ describe('an act over rows that the app handed in', () => {
     expect(await again.viewQuery({ table: 'made' })).toMatchObject({ ok: false });
   });
 
-  it('needs no code here: the commit says what it landed', async () => {
-    const live = open({ K: formulaAnalysis({ expression: 'minutes * 5', name: 'five', table: 'stops' }) });
-    await run(live, 'K', { input: other('stops') });
-    expect(await open().replay(log(live))).toMatchObject({ ok: true, filed: 0, notMade: [{ analysisId: 'K', names: [{ kind: 'column', name: 'five', table: 'stops' }], reason: 'rows-given' }] });
+  it.each(['stops', 'fares'])('needs no code here: the commit says what it landed, and on which table: %s', async (table) => {
+    const live = open({ K: formulaAnalysis({ expression: 'minutes * 5', name: 'five', table }) });
+    await run(live, 'K', { table: 'stops', input: other('stops') });
+    expect(await open().replay(log(live))).toMatchObject({ ok: true, filed: 0, notMade: [{ analysisId: 'K', names: [{ kind: 'column', name: 'five', table }], reason: 'rows-given' }] });
   });
 
   it('counts a name that the table itself holds as the table\'s: it is not missing', async () => {
@@ -149,6 +149,17 @@ describe('an act over rows that the app handed in', () => {
     expect(opened).toMatchObject({ ok: true, reran: 1, filed: 0 });
     expect('notMade' in opened).toBe(false);
     expect([await column(again, 'twice'), await column(again, 'more')]).toEqual([[7, 7, 7], [8, 8, 8]]);
+  });
+
+  it('counts a table that the dashboard has come to declare as the declared one: it is not missing', async () => {
+    const live = open();
+    await land(live, cut('by_zone', 'minutes'), { input: other('stops') });
+    await land(live, formula('half', 'total / 2', 'by_zone'));
+    const again = open({}, { data: { ...defOf().data, by_zone: { rows: [{ zone: 'n', total: 100 }, { zone: 's', total: 50 }], key: 'zone' } } });
+    const opened = await again.replay(log(live));
+    expect(opened).toMatchObject({ ok: true, reran: 1, filed: 0 });
+    expect('notMade' in opened).toBe(false);
+    expect(await column(again, 'half', 'by_zone')).toEqual([50, 25]);
   });
 
   it('keeps a saved history whole: it opens, and says the same', async () => {
@@ -200,6 +211,21 @@ const seeing = (look: Look, { table = 'stops', inputs = [], reads = [] }: { read
     readOutput: () => ({ ok: true, output: { as: 'columns', table, columns: { seen: { type: 'float' } } } }),
   });
 
+/** Code that fills the declared table `made` with these rows. */
+function filling(rowsFor: (rows: readonly Row[], related: RelatedRows) => readonly Row[], reads: readonly string[] = []): AnalysisModule<readonly Row[], TableOutput> {
+  let filled: readonly Row[] = [];
+  return defineAnalysis<readonly Row[], TableOutput>({
+    id: 'filling',
+    kind: 'transform',
+    produces: 'table',
+    inputs: [],
+    ...(reads.length === 0 ? {} : { reads }),
+    build: () => flowChart<Record<string, unknown>>('look', (scope) => scope.$setValue('done', true), 'look').build(),
+    toRunInput: (rows, related) => { filled = rowsFor(rows, related); return {}; },
+    readOutput: () => ({ ok: true, output: { as: 'table', name: 'made', schema: { id: 'string', minutes: 'float', twice: 'float' }, rows: filled } }),
+  });
+}
+
 /**
  * One act that is missing after an opening, and an act that reads it. The missing one is `first`; `second` answers the
  * names that are then missing too, as `kind name on table`.
@@ -209,6 +235,10 @@ interface Pair {
   readonly first: (session: InteractionSession, given: boolean) => Promise<string>;
   readonly second: (session: InteractionSession) => Promise<string>;
   readonly names: readonly string[];
+  /** The second act is code: nobody can say that it read the column, only that its rows had it. */
+  readonly code?: true;
+  /** The second act read it through a pick on it, which had chosen its rows. */
+  readonly picked?: true;
 }
 /** The first act: a column or a table, over handed-in rows, or in code under the id `K` that the opening dashboard does not have. */
 const columnOn = (name: string, expression: string, table: string) => (session: InteractionSession, given: boolean): Promise<string> =>
@@ -218,7 +248,7 @@ const pick = (session: InteractionSession, field: string): Promise<unknown> => s
 const PAIRS: Record<string, Pair> = {
   'a formula over the column': { missing: 'column "twice" on table "stops"', first: columnOn('twice', 'minutes * 2', 'stops'), second: (s) => land(s, formula('more', 'twice + 1')), names: ['column more on stops'] },
   'a summary of the rows that a pick on the column leaves': {
-    missing: 'column "twice" on table "stops"', first: columnOn('twice', 'minutes * 2', 'stops'), names: ['table by_zone on by_zone'],
+    picked: true, missing: 'column "twice" on table "stops"', first: columnOn('twice', 'minutes * 2', 'stops'), names: ['table by_zone on by_zone'],
     second: async (s) => { await pick(s, 'twice'); return land(s, cut('by_zone', 'minutes')); },
   },
   'a column brought over from the other table': { missing: 'column "wide" on table "zones"', first: columnOn('wide', 'size * 2', 'zones'), second: (s) => run(s, 'over', { def: { builtin: 'bringOver', table: 'stops', from: 'zones', columns: ['wide'] } }), names: ['column zone_wide on stops'] },
@@ -231,23 +261,29 @@ const PAIRS: Record<string, Pair> = {
     second: (s) => run(s, 'up', { table: 'zones', def: { builtin: 'rollup', table: 'zones', from: 'stops', by: 'zone', where: { op: 'gt', args: [{ col: 'twice' }, { lit: 5 }] }, measures: [{ as: 'pull', expr: { op: 'sum', args: [{ col: 'minutes' }] } }] } }),
   },
   'a rollup of the rows that a pick on the column leaves': {
-    missing: 'column "twice" on table "stops"', first: columnOn('twice', 'minutes * 2', 'stops'), names: ['column pull on zones'],
+    picked: true, missing: 'column "twice" on table "stops"', first: columnOn('twice', 'minutes * 2', 'stops'), names: ['column pull on zones'],
     second: async (s) => {
       await pick(s, 'twice');
       return run(s, 'up', { table: 'zones', def: { builtin: 'rollup', table: 'zones', from: 'stops', by: 'zone', measures: [{ as: 'pull', expr: { op: 'sum', args: [{ col: 'minutes' }] } }] } });
     },
   },
-  'code that reads the column, whatever it says': { missing: 'column "twice" on table "stops"', first: columnOn('twice', 'minutes * 2', 'stops'), second: (s) => run(s, 'reader'), names: ['column seen on stops'] },
-  'code that reads the column on the table beside its own': { missing: 'column "twice" on table "stops"', first: columnOn('twice', 'minutes * 2', 'stops'), second: (s) => run(s, 'beside', { table: 'zones' }), names: ['column seen on zones'] },
+  'code over a table that had the column': { code: true, missing: 'column "twice" on table "stops"', first: columnOn('twice', 'minutes * 2', 'stops'), second: (s) => run(s, 'reader'), names: ['column seen on stops'] },
+  'code that reads a table beside its own, which had the column': { code: true, missing: 'column "twice" on table "stops"', first: columnOn('twice', 'minutes * 2', 'stops'), second: (s) => run(s, 'beside', { table: 'zones' }), names: ['column seen on zones'] },
 };
 const DECLARED = {
   reader: seeing((rows) => rows.map((row) => Number(row['twice']) + 1)),
   beside: seeing((rows, { stops }) => rows.map((_, at) => Number(stops![at]?.['twice'])), { table: 'zones', reads: ['stops'] }),
 };
 const spell = (names: readonly { readonly kind: string; readonly name: string; readonly table: string }[]): string[] => names.map(({ kind, name, table }) => `${kind} ${name} on ${table}`);
+/** What the second act of a pair is said to have run over, and what follows from it. */
+const saysOf = ({ missing, names, code, picked }: Pair, because: string): string => {
+  const [, kind, name, table] = /^(\w+) (\w+) on (\w+)$/.exec(names[0]!)!;
+  return `${picked ? 'under a pick on' : code ? 'over rows with' : 'over'} ${missing}, which commit ${because} landed and which is not here: ${code ? 'its answer may depend on it, so ' : ''}${kind} "${name}"${kind === 'table' ? '' : ` on table "${table}"`} is not here either`;
+};
 
 describe('an act that reads what is not here', () => {
-  it.each(Object.entries(PAIRS))('is not made either, and says because of which act: %s', async (_, { missing, first, second, names }) => {
+  it.each(Object.entries(PAIRS))('is not made either, and says because of which act: %s', async (_, pair) => {
+    const { first, second, names } = pair;
     const live = open(DECLARED);
     const [because, at] = [await first(live, true), await second(live)];
     const opened = await open(DECLARED).replay(log(live));
@@ -255,18 +291,18 @@ describe('an act that reads what is not here', () => {
     const entry = opened.ok ? opened.notMade!.at(-1)! : undefined;
     expect(entry).toMatchObject({ commitId: at, reason: 'reads-not-made', because });
     expect(spell(entry!.names)).toEqual(names);
-    expect(entry!.words).toContain(`commit ${at} ran analysis "${entry!.analysisId}" over ${missing}, which commit ${because} landed and which is not here: ${names[0]!.replace(/ (\w+) on (\w+)/, (__, name: string, table: string) => (name === table ? ` "${name}"` : ` "${name}" on table "${table}"`))} is not here either`);
+    expect(entry!.words).toBe(`commit ${at} ran analysis "${entry!.analysisId}" ${saysOf(pair, because)}`);
   });
 
-  it.each(Object.entries(PAIRS))('files a gap where the act before it failed: %s', async (_, { missing, first, second }) => {
+  it.each(Object.entries(PAIRS))('files a gap where the act before it failed: %s', async (_, pair) => {
     const live = open(DECLARED);
-    const [because, at] = [await first(live, false), await second(live)];
+    const [because, at] = [await pair.first(live, false), await pair.second(live)];
     const again = open(DECLARED);
     const opened = await again.replay(log(live));
     expect(opened).toMatchObject({ ok: true, reran: 0, filed: 2 });
     expect('notMade' in opened).toBe(false);
     expect(again.gaps()).toMatchObject([{ code: 'needs-analysis-kind', target: 'K' }, { code: 'needs-column', op: 'replay', detail: expect.stringContaining(`commit ${at} ran analysis `) as unknown as string }]);
-    expect(again.gaps()[1]!.detail).toContain(`over ${missing}, which commit ${because} landed and which is not here`);
+    expect(again.gaps()[1]!.detail).toContain(saysOf(pair, because));
   });
 
   it.each<[string, (session: InteractionSession) => Promise<string>, string, string]>([
@@ -306,6 +342,51 @@ describe('an act that reads what is not here', () => {
     expect(await open(DECLARED).replay(log(second))).toMatchObject({ ok: true, reran: 1, filed: 0, notMade: [{ names: [{ name: 'twice' }] }] });
   });
 
+  // a cell of `minutes` and `wide`, picked on the stops
+  it.each<[string, readonly Row[], boolean, unknown]>([
+    ['is made under a pick that never chose its rows, as its table has only the missing one of the two columns', ZONES, true, [1, 2, 3]],
+    ['is not made under one that did, as its table has them both', ZONES.map((row, at) => ({ ...row, minutes: at * 3 })), false, [1, 2]],
+  ])('%s', async (_, zones, made, live) => {
+    const rest: Partial<DashboardDef> = { data: { ...defOf().data, zones: { rows: zones, key: 'id' } }, capabilities: [{ viewId: 'sheet', canProbe: true, encodings: ['cell'] }] };
+    const session = open({}, rest);
+    await land(session, formula('wide', 'minutes * 1'));
+    const missing = await land(session, formula('wide', 'size * 1', 'zones'), { input: other('zones') });
+    expect(await session.dispatch({ verb: 'select', viewId: 'sheet', fields: ['minutes', 'wide'], values: [[0, 3], [0, 25]], cause } as never)).toMatchObject({ ok: true });
+    const at = await land(session, cut('sizes', 'size', 'zones', 'id'));
+    expect(await column(session, 'total', 'sizes')).toEqual(live);
+    const again = open({}, rest);
+    const opened = await again.replay(log(session));
+    expect(opened).toMatchObject({ ok: true, filed: 0, reran: made ? 2 : 1 });
+    expect(opened.ok && opened.notMade!.map(({ commitId }) => commitId)).toEqual(made ? [missing] : [missing, at]);
+    if (made) expect(await column(again, 'total', 'sizes')).toEqual(live);
+  });
+
+  it('is made under the pick of a layer on another table: that one reaches its own table only, whatever its column is called', async () => {
+    const rest = {
+      actors: { sheet: { actor: 'user' }, net: { actor: 'user' } },
+      encodings: [{ viewId: 'net', chartKind: 'network', channels: ['x'], layers: [{ layerId: 'zones', table: 'zones', chartKind: 'bar', channels: ['x'], initial: {} }] }],
+    } as unknown as Partial<DashboardDef>;
+    const live = open({}, rest);
+    const missing = await land(live, formula('size', 'minutes * 1'), { input: other('stops') });
+    expect(await live.dispatch({ verb: 'filter', viewId: layerAddress('net', 'zones'), field: 'size', range: [0, 1], cause })).toMatchObject({ ok: true });
+    await land(live, cut('by_zone', 'minutes'));
+    const again = open({}, rest);
+    expect(await again.replay(log(live))).toMatchObject({ ok: true, reran: 1, filed: 0, notMade: [{ commitId: missing }] });
+    for (const session of [live, again]) expect(await column(session, 'total', 'by_zone')).toEqual([2, 10]);
+  });
+
+  it('is not made under a pick on it where no engine can say whether that pick chose its rows', async () => {
+    const live = open();
+    const because = await land(live, TWICE, { input: other('stops') });
+    await pick(live, 'twice');
+    const at = await land(live, cut('by_zone', 'minutes'));
+    const real = memoryProvider(STOPS.map((row) => ({ ...row })), { tableName: 'stops' });
+    const again = open({}, {}, { providers: { stops: { ...real, columns: async () => reject('server', 'columns', 'no-backend-connection', 'not today') } } });
+    const opened = await again.replay(log(live));
+    expect(opened).toMatchObject({ ok: true, reran: 0, filed: 0 });
+    expect(opened.ok && opened.notMade!.map(({ commitId, because: of }) => [commitId, of])).toEqual([[because, undefined], [at, because]]);
+  });
+
   it('passes it on: whoever reads that one is not made either, and the reason stays what it was', async () => {
     const live = open();
     const one = await land(live, TWICE, { input: other('stops') });
@@ -324,23 +405,31 @@ describe('an act that reads what is not here', () => {
     const TABLES: Record<'cut' | 'filled', { readonly name: string; readonly def: Parameters<typeof open>; readonly first: (session: InteractionSession) => Promise<string> }> = {
       cut: { name: 'by_id', def: [], first: (s) => land(s, cut('by_id', 'minutes', 'stops', 'id'), { input: other('stops') }) },
       filled: {
-        name: 'made', def: [{ fill: aggregateAnalysis({ ...cut('ignored', 'minutes', 'stops', 'id') }) }, { data: { ...defOf().data, made: { columns: { id: {}, total: {} }, key: 'id', filledBy: 'fill' } } }],
+        name: 'made', def: [{ fill: aggregateAnalysis({ ...cut('ignored', 'minutes', 'stops', 'id') }) }, { data: { ...defOf().data, made: { columns: { id: {}, total: {} }, key: 'id', filledBy: 'fill' } }, relations: [{ from: { table: 'stops', column: 'id' }, to: { table: 'made', column: 'id' } }] }],
         first: (s) => run(s, 'fill', { input: other('stops') }),
       },
     };
+    /** The second act: what it runs over which table, and the column it lands there or elsewhere. */
+    const READERS: Record<string, (name: string) => { readonly def: BuiltinAnalysisDecl; readonly table: string; readonly lands: readonly [column: string, table: string, values: readonly number[]] }> = {
+      'runs over it': (name) => ({ def: formula('half', 'total / 2', name), table: name, lands: ['half', name, [10, 20, 30]] }),
+      'lands on it': (name) => ({ def: formula('half', 'minutes / 2', name), table: 'stops', lands: ['half', name, [1, 2, 3]] }),
+      'reads it beside its own': (name) => ({ def: { builtin: 'bringOver', table: 'stops', from: name, columns: ['total'] }, table: 'stops', lands: ['id_total', 'stops', [20, 40, 60]] }),
+    };
     it.each([
-      ['cut', 'runs over it', (name: string) => ({ table: name })],
-      ['cut', 'lands on it', () => ({ table: 'stops' })],
-      ['filled', 'runs over it', (name: string) => ({ table: name })],
-      ['filled', 'lands on it', () => ({ table: 'stops' })],
-    ] as const)('takes with it an act that %s table: %s', async (kind, how, over) => {
+      ['cut', 'runs over it'],
+      ['cut', 'lands on it'],
+      ['filled', 'runs over it'],
+      ['filled', 'lands on it'],
+      ['filled', 'reads it beside its own'], // no relation can name a table that an act cuts
+    ] as const)('that an act %s takes with it an act that %s', async (kind, how) => {
       const { name, def, first } = TABLES[kind];
+      const { lands: [landed, on, values], ...second } = READERS[how]!(name);
       const live = open(...def);
       const because = await first(live);
-      const at = await run(live, 'half', { def: formula('half', how === 'lands on it' ? 'minutes / 2' : 'total / 2', name), ...over(name) });
-      expect(await column(live, 'half', name)).toEqual(how === 'lands on it' ? [1, 2, 3] : [10, 20, 30]);
+      const at = await run(live, 'second', second);
+      expect(await column(live, landed, on)).toEqual(values);
       const opened = await open(...def).replay(log(live));
-      expect(opened).toMatchObject({ ok: true, reran: 0, filed: 0, notMade: [{ commitId: because }, { commitId: at, because, names: [{ kind: 'column', name: 'half', table: name }], words: expect.stringContaining(`over table "${name}", which commit ${because} landed and which is not here`) }] });
+      expect(opened).toMatchObject({ ok: true, reran: 0, filed: 0, notMade: [{ commitId: because }, { commitId: at, because, names: [{ kind: 'column', name: landed, table: on }], words: expect.stringContaining(`over table "${name}", which commit ${because} landed and which is not here`) }] });
     });
 
     it('is a gap of its own kind where the act that made it failed', async () => {
@@ -360,17 +449,17 @@ describe('an act that reads what is not here', () => {
 describe('an act that could not be made again leaves its name empty, and no older column takes its place', () => {
   type Broken = readonly [code: string, words: string, there: () => InteractionSession, options: Omit<DeclareAnalysisOptions, 'cause'>];
   const notToday = (op: 'evaluate' | 'materializeColumn') => reject('server', op, 'no-backend-connection', 'not today');
-  /** A dashboard whose engine refuses the second time it is asked to read, or to write a column. */
-  const refusing = (what: 'evaluate' | 'materializeColumn', analyses: Record<string, AnalysisSlot> = {}) => (): InteractionSession => {
+  /** A dashboard whose engine refuses once when it is asked to read, or to write a column: the second time, or the one named. */
+  const refusing = (what: 'evaluate' | 'materializeColumn', analyses: Record<string, AnalysisSlot> = {}, nth = 2, rest: Partial<DashboardDef> = {}) => (): InteractionSession => {
     const real = memoryProvider(STOPS.map((row) => ({ ...row })), { tableName: 'stops' });
     let asked = 0;
-    const second = (op: typeof what): boolean => op === what && (asked += 1) === 2;
+    const refused = (op: typeof what): boolean => op === what && (asked += 1) === nth;
     const provider: DataProvider = {
       ...real,
-      evaluate: async (...args) => (second('evaluate') ? notToday('evaluate') : real.evaluate(...args)),
-      materializeColumn: async (...args) => (second('materializeColumn') ? notToday('materializeColumn') : real.materializeColumn(...args)),
+      evaluate: async (...args) => (refused('evaluate') ? notToday('evaluate') : real.evaluate(...args)),
+      materializeColumn: async (...args) => (refused('materializeColumn') ? notToday('materializeColumn') : real.materializeColumn(...args)),
     };
-    return open(analyses, {}, { providers: { stops: provider } });
+    return open(analyses, rest, { providers: { stops: provider } });
   };
   const code = (values: unknown[], name = 'twice'): AnalysisModule => ({
     ...formulaAnalysis({ expression: 'minutes * 9', name, table: 'stops' }),
@@ -452,161 +541,193 @@ describe('an act that could not be made again leaves its name empty, and no olde
     expect(again.gaps()[0]!.detail).toContain(`commit ${second} ran analysis "K"`);
   });
 
-  describe('an older commit of code whose code is here', () => {
-    /** The log as an older version wrote it: no commit of code says which columns it lands. */
-    const older = (session: InteractionSession): string => log(session).replaceAll(/,"lands":\["\w+"\]/g, '');
+  describe('in a log of 11.7.0 or before, whose commits of code do not say what they landed', () => {
+    /** The log as that version wrote it. */
+    const older = (session: InteractionSession): string => {
+      const wire = log(session).replaceAll(/,"lands":\[[^\]]*\]/g, '');
+      expect(wire).not.toContain('"lands"');
+      return wire;
+    };
 
-    it('has its names from the answer: the column that the engine refuses is missing, and not the older one', async () => {
+    it('code that is here says it by its answer: the column that the engine refuses is missing, and not the older one', async () => {
       const live = open({ K });
       const first = await land(live, TWICE);
       const second = await run(live, 'K');
       const third = await land(live, formula('more', 'twice + 1'));
-      const wire = older(live);
-      expect(wire).not.toContain('"lands"');
       const again = refusing('materializeColumn', { K })();
-      expect(await again.replay(wire)).toMatchObject({ ok: true, filed: 2 });
+      expect(await again.replay(older(live))).toMatchObject({ ok: true, filed: 2 });
       expect(again.gaps()).toMatchObject([{ code: 'needs-backend-data', detail: expect.stringContaining('not today') as unknown as string }, { code: 'needs-column', detail: expect.stringContaining(`commit ${third} ran analysis "more" over column "twice" on table "stops", which commit ${second} landed`) as unknown as string }]);
       expect(await column(again, 'twice')).toBe(none('twice'));
       again.seek(first);
       expect(await column(again, 'twice')).toEqual([4, 8, 12]);
     });
 
-    it.each<[string, AnalysisSlot, Omit<DeclareAnalysisOptions, 'cause'>, readonly string[], string]>([
-      ['has its names from its answer, which is not landed', formulaAnalysis({ expression: 'twice + 1', name: 'more', table: 'stops' }), {}, ['more'], 'column "more" on table "stops" is not here either'],
-      ['that asks for what is not here and then throws: nobody can say what it landed', seeing((rows) => rows.map((row) => (row['twice'] as { toFixed: () => string }).toFixed())), {}, [], 'what it landed is not here either'],
-    ])('%s', async (_, analysis, options, names, words) => {
-      const live = open({ K: analysis });
-      const first = await land(live, TWICE, { input: other('stops') });
-      const second = await run(live, 'K', options);
-      const again = open({ K: analysis });
-      const opened = await again.replay(older(live));
-      expect(opened).toMatchObject({
-        ok: true, reran: 0, filed: 0,
-        notMade: [
-          { commitId: first, reason: 'rows-given' },
-          { commitId: second, reason: 'reads-not-made', because: first, words: `commit ${second} ran analysis "K" over column "twice" on table "stops", which commit ${first} landed and which is not here: ${words}` },
-        ],
-      });
-      expect(opened.ok && opened.notMade![1]!.names.map(({ name }) => name)).toEqual(names);
-      for (const name of ['more', 'seen']) expect(await column(again, name)).toBe(none(name));
+    /** What the code lands: the next number, or something that it can only say of the missing column. */
+    const next = (rows: readonly Row[]): unknown => rows.map((row) => Number(row['minutes']) + 1);
+    const long = (rows: readonly Row[]): unknown => rows.map((row) => (row['twice'] as { toFixed: () => string }).toFixed().length);
+    const MADE: Partial<DashboardDef> = { data: { ...defOf().data, made: { columns: { id: {}, minutes: {} }, filledBy: 'code' } } };
+
+    it.each<[string, AnalysisSlot, string, string, Partial<DashboardDef>]>([
+      ['lands a column', seeing(next), 'seen', 'stops', {}],
+      ['fills a table', filling((rows) => rows.slice(1)), 'minutes', 'made', MADE],
+    ])('code beside a column whose act fails is made again as that version did: it %s', async (_, code, name, table, rest) => {
+      const live = open({ code }, rest);
+      await land(live, TWICE);
+      await run(live, 'code');
+      const again = refusing('materializeColumn', { code }, 1, rest)();
+      expect(await again.replay(older(live))).toMatchObject({ ok: true, reran: 2, filed: 1 });
+      expect(again.gaps()).toMatchObject([{ code: 'needs-backend-data', target: 'twice' }]);
+      expect(await column(again, 'twice')).toBe(none('twice'));
+      expect(await column(again, name, table)).toEqual(await column(live, name, table));
+      // …and this version says more: its log is not made again beside that column
+      const now = refusing('materializeColumn', { code }, 1, rest)();
+      expect(await now.replay(log(live))).toMatchObject({ ok: true, filed: 2 });
+      expect(now.gaps()[1]!.detail).toContain('its answer may depend on it');
+      expect(await now.viewQuery({ table, columns: [name] })).toMatchObject({ ok: false });
+    });
+
+    it.each<[string, Look, string]>([
+      ['it has its names from its answer, which is not landed', next, 'column "seen" on table "stops" is not here either'],
+      ['it throws where that column is not: nobody can say what it landed', long, 'what it landed is not here either'],
+    ])('…unless it says that it reads that column: %s', async (_, look, words) => {
+      const code = seeing(look, { inputs: ['twice'] });
+      const live = open({ code });
+      const first = await land(live, TWICE);
+      const second = await run(live, 'code');
+      const again = refusing('materializeColumn', { code }, 1)();
+      expect(await again.replay(older(live))).toMatchObject({ ok: true, filed: 2 });
+      expect(again.gaps()).toMatchObject([{ code: 'needs-backend-data', target: 'twice' }, { code: 'needs-column', target: 'code', detail: `commit ${second} ran analysis "code" over rows with column "twice" on table "stops", which commit ${first} landed and which is not here: its answer may depend on it, so ${words}` }]);
+      expect(await column(again, 'seen')).toBe(none('seen'));
     });
   });
 });
 
 /**
- * Nobody holds code to what it says that it reads (`AnalysisDef.inputs`). So its rows tell which cells it asks for
- * (`./codeRows.ts`), and where it asks for none that is missing it answers as it did.
+ * Nobody holds code to what it says that it reads (`AnalysisDef.inputs`), and nobody sees what it reads. So no code is made
+ * again over a table with a missing column. Some of it would have answered as it did, and is missing all the same: that is the price.
  */
-describe('code, run again beside a column that is not here', () => {
-  const EXTRA = formula('extra', 'minutes + 100');
-  /** One session: a column over handed-in rows, one over the table's, and the code. Its answer live and opened again, or why it is not here. */
-  async function seen(look: Look, options: Parameters<typeof seeing>[1] = {}, given = true) {
+describe('code over a table with a column that is not here', () => {
+  const given = (session: InteractionSession): Promise<string> => land(session, TWICE, { input: other('stops') });
+  /** One session: an act, and code after it. The code's answer live and opened again, and what the opening says. */
+  async function after(before: (session: InteractionSession) => Promise<string>, look: Look, options: Parameters<typeof seeing>[1] = {}) {
     const table = options.table ?? 'stops';
     const def = { code: seeing(look, options) };
     const live = open(def);
-    const because = given ? await land(live, TWICE, { input: other('stops') }) : await run(live, 'K', { def: formulaAnalysis({ expression: 'minutes * 2', name: 'twice', table: 'stops' }), table: 'stops' });
-    await land(live, EXTRA);
-    await run(live, 'code', { table });
+    const because = await before(live);
+    const at = await run(live, 'code', { table });
     const again = open(def);
     const opened = await again.replay(log(live));
     if (!opened.ok) throw new Error('the log does not open');
-    return { because, live: await column(live, 'seen', table), again: await column(again, 'seen', table), notMade: (opened.notMade ?? []).map(({ analysisId }) => analysisId), opened, gaps: again.gaps() };
+    return { because, at, live: await column(live, 'seen', table), again: await column(again, 'seen', table), notMade: opened.notMade ?? [], gaps: again.gaps() };
   }
 
   it.each<[string, Look, Parameters<typeof seeing>[1]]>([
-    ['says that it reads nothing', (rows) => rows.map((row) => Number(row['twice']) + 1), {}],
-    ['says that it reads another column', (rows) => rows.map((row) => Number(row['twice']) + 1), { inputs: ['minutes'] }],
-    ['asks for it on one row only', (rows) => rows.map((row, at) => (at === 2 ? row['twice'] : 0)), {}],
-    ['spreads its rows, and so asks for every cell', (rows) => rows.map((row) => ({ ...row })).map(({ minutes }) => minutes), {}],
-    ['clones them', (rows) => structuredClone(rows).map(({ minutes }) => minutes), {}],
-    ['writes them out', (rows) => rows.map((row) => JSON.stringify(row).length), {}],
-    ['asks on the table beside its own', (rows, { stops }) => rows.map(() => stops!.reduce((sum, row) => sum + Number(row['twice']), 0)), { table: 'zones', reads: ['stops'] }],
-  ])('is not made again where it asks for that column: it %s', async (_, look, options) => {
-    const { because, live, again, notMade, opened, gaps } = await seen(look, options);
-    expect(live).not.toContain(null);
-    expect([again, notMade, gaps]).toEqual([none('seen', options?.table), ['twice', 'code'], []]);
-    expect(opened.notMade![1]).toMatchObject({ reason: 'reads-not-made', because, words: expect.stringContaining('over column "twice" on table "stops"') as unknown as string });
+    ['reads it, and says that it reads nothing', (rows) => rows.map((row) => Number(row['twice']) + 1), {}],
+    ['reads it on one row, and says that it reads another column', (rows) => rows.map((row, at) => (at === 2 ? row['twice'] : 0)), { inputs: ['minutes'] }],
+    ['writes its rows out whole', (rows) => rows.map((row) => JSON.stringify(row)), {}],
+    ['looks which columns there are', (rows) => rows.map((row) => Object.keys(row).join()), {}],
+    ['reads it on the table beside its own', (rows, { stops }) => rows.map(() => stops!.reduce((sum, row) => sum + Number(row['twice']), 0)), { table: 'zones', reads: ['stops'] }],
+    ['reads something else', (rows) => rows.map((row) => Number(row['minutes']) + 1), { inputs: ['minutes'] }],
+    ['reads something else on the table beside its own', (rows, { stops }) => rows.map(() => stops!.length), { table: 'zones', reads: ['stops'] }],
+  ])('is not made again, and says because of which act: it %s', async (_, look, options) => {
+    let runs = 0;
+    const { because, live, again, notMade, gaps } = await after(given, (rows, related) => { runs += 1; return look(rows, related); }, options);
+    expect([live, runs]).toEqual([expect.any(Array), 1]); // it ran in the live session, and not to throw its answer away
+    const table = options?.table ?? 'stops';
+    expect([again, gaps]).toEqual([none('seen', table), []]);
+    expect(notMade).toMatchObject([
+      { analysisId: 'twice', reason: 'rows-given' },
+      { analysisId: 'code', reason: 'reads-not-made', because, names: [{ kind: 'column', name: 'seen', table }], words: expect.stringContaining('over rows with column "twice" on table "stops"') as unknown as string },
+    ]);
   });
 
-  it.each<[string, Look, Parameters<typeof seeing>[1]]>([
-    ['says that it reads that column, and does not', (rows) => rows.map((row) => Number(row['minutes']) + 1), { inputs: ['twice'] }],
-    ['reads a column that landed after it', (rows) => rows.map((row) => row['extra']), {}],
-    ['looks which columns there are, and where', (rows) => rows.map((row) => `${Object.keys(row).join()} ${String('twice' in row)} ${String(Object.hasOwn(row, 'twice'))}`), {}],
-    ['puts a value of its own there', (rows) => rows.map((row) => { (row as Record<string, unknown>)['twice'] = 5; return Object.values(row).join(); }), {}],
-    ['adds a cell', (rows) => rows.map((row) => { (row as Record<string, unknown>)['own'] = 5; return Number(row['own']) + Number(row['minutes']); }), {}],
-    ['knows its rows as objects', (rows) => { const held = new Map(rows.map((row, at) => [row, at])); return [...rows].reverse().map((row) => held.get(row)); }, {}],
-    ['reads other columns on the table beside its own', (rows, { stops }) => rows.map(() => stops!.reduce((sum, row) => sum + Number(row['extra']), 0)), { table: 'zones', reads: ['stops'] }],
-  ])('answers as it did where it does not: it %s', async (_, look, options) => {
-    const { live, again, notMade, gaps } = await seen(look, options);
-    expect(live).toHaveLength(3);
-    expect([again, notMade, gaps]).toEqual([live, ['twice'], []]);
+  it.each<[string, AnalysisSlot, string]>([
+    ['its own table', filling((rows) => rows.filter((row) => Number(row['minutes']) > 2)), 'stops'],
+    ['the table beside its own', filling((_, { stops }) => stops!.slice(1), ['stops']), 'zones'],
+  ])('is not made again where it fills a table with the very rows it was handed, of %s: that table is missing, and not one column of it', async (_, code, table) => {
+    const there = () => open({ code }, { data: { ...defOf().data, made: { columns: { id: {}, minutes: {}, twice: {} }, filledBy: 'code' } } });
+    const live = there();
+    const because = await given(live);
+    const at = await run(live, 'code', { table });
+    expect(live.log.records[1]!.value).toEqual({ id: 'code', table, lands: [] });
+    expect(await column(live, 'twice', 'made')).toEqual([80, 120]);
+    const again = there();
+    expect(await again.replay(log(live))).toMatchObject({ ok: true, reran: 0, filed: 0, notMade: [{ commitId: because }, { commitId: at, because, names: [{ kind: 'table', name: 'made', table: 'made' }] }] });
+    expect(await again.viewQuery({ table: 'made' })).toMatchObject({ ok: false });
   });
 
-  it('that throws is a gap, unless it asked for what is not here first', async () => {
-    let live = true;
-    const throws = (asks: boolean): Look => (rows) => {
-      const values = rows.map((row) => row[asks ? 'twice' : 'minutes']);
-      if (!live) throw new Error('not today');
-      return values;
-    };
-    for (const asks of [true, false]) {
-      live = true;
-      const def = { code: seeing(throws(asks)) };
-      const session = open(def);
-      await land(session, TWICE, { input: other('stops') });
-      await run(session, 'code');
-      live = false;
-      const again = open(def);
-      expect(await again.replay(log(session))).toMatchObject({ ok: true, reran: 0, filed: asks ? 0 : 1 });
-      expect(again.gaps().map(({ code, detail }) => [code, detail])).toEqual(asks ? [] : [['effect-failed', expect.stringContaining('re-running it threw: not today')]]);
-      expect(await column(again, 'seen')).toBe(none('seen'));
-    }
+  it.each<[string, (session: InteractionSession) => Promise<string>]>([
+    ['the missing column stands on another table', (s) => land(s, formula('wide', 'size * 2', 'zones'), { input: other('zones') })],
+    ['a later act landed that column anew', async (s) => { const because = await given(s); await land(s, TWICE); return because; }],
+    ['it stands on another path', async (s) => {
+      const start = await land(s, formula('half', 'minutes / 2'));
+      const because = await given(s);
+      s.seek(start);
+      return because;
+    }],
+  ])('is made again, over rows as plain as they were, where %s', async (_, before) => {
+    const plain: Look = (rows) => rows.map((row) => { if (Object.getPrototypeOf(row) !== Object.prototype) throw new Error('not a plain object'); return JSON.stringify(row); });
+    const { because, live, again, notMade, gaps } = await after(before, plain);
+    expect(again).toEqual(live);
+    expect([notMade.map(({ commitId }) => commitId), gaps]).toEqual([[because], []]);
   });
 
-  it('that asks for a column whose act failed is a gap of its own', async () => {
-    const { because, again, notMade, gaps } = await seen((rows) => rows.map((row) => Number(row['twice'])), {}, false);
-    expect([again, notMade]).toEqual([none('seen'), []]);
-    expect(gaps).toMatchObject([{ code: 'needs-analysis-kind', target: 'K' }, { code: 'needs-column', target: 'code', detail: expect.stringContaining(`over column "twice" on table "stops", which commit ${because} landed`) as unknown as string }]);
-  });
-
-  it('names the first missing column that it asked for', async () => {
-    const def = { code: seeing((rows) => rows.map((row) => Number(row['thrice']) + Number(row['twice']))) };
-    const live = open(def);
-    await land(live, TWICE, { input: other('stops') });
-    const thrice = await land(live, formula('thrice', 'minutes * 3'), { input: other('stops') });
-    await run(live, 'code');
-    expect(await open(def).replay(log(live))).toMatchObject({ ok: true, filed: 0, notMade: [{}, {}, { because: thrice, words: expect.stringContaining('over column "thrice"') as unknown as string }] });
-  });
-
-  it('reads its rows inside its flowchart as well as before it', async () => {
-    /** Hands its rows on whole, and reads one cell of each in a stage. */
-    const inside = (name: string) => defineAnalysis<readonly Row[], ColumnsOutput>({
-      ...seeing(() => []).def,
-      build: () => flowChart<Record<string, unknown>>('look', (scope) => scope.$setValue('seen', scope.$getArgs<{ rows: readonly Row[] }>().rows.map((row) => Number(row[name]))), 'look').build(),
-      toRunInput: (rows) => ({ rows }),
-    });
-    for (const [name, values, missing] of [['minutes', [2, 4, 6], ['twice']], ['twice', none('seen'), ['twice', 'code']]] as const) {
-      const def = { code: inside(name) };
-      const live = open(def);
-      await land(live, TWICE, { input: other('stops') });
-      await run(live, 'code');
-      const again = open(def);
-      const opened = await again.replay(log(live));
-      expect(opened.ok && opened.notMade!.map(({ analysisId }) => analysisId), name).toEqual(missing);
-      expect(await column(again, 'seen'), name).toEqual(values);
-    }
-  });
-
-  it('opens a saved history, and says what is not here beside it', async () => {
+  it('keeps a saved history open, where its code accepts plain objects only', async () => {
     const identity = { stream: 'steps', generation: 'one', dataRevision: 'rows' };
-    const def = { code: seeing((rows) => rows.map((row) => Number(row['twice']) + 1)) };
+    const def = { code: seeing((rows) => rows.map((row) => { if (Object.getPrototypeOf(row) !== Object.prototype) throw new Error('not a plain object'); return row['minutes']; })) };
     const history = openOrderedHistory(open(def), identity);
-    await land(history.session, TWICE, { input: other('stops') });
+    await run(history.session, 'code');
+    await given(history.session);
     await run(history.session, 'code');
     const saved = await history.checkpoint();
     const again = await restoreOrderedHistory(() => open(def), identity, saved.body, saved.sha256);
     expect(again.notMade!.map(({ analysisId, reason }) => [analysisId, reason])).toEqual([['twice', 'rows-given'], ['code', 'reads-not-made']]);
     expect(await column(again.session, 'seen')).toBe(none('seen'));
+    again.session.seek(again.session.log.records[0]!.id);
+    expect(await column(again.session, 'seen')).toEqual([2, 4, 6]);
+  });
+
+  it('is a gap of its own where the act of that column failed', async () => {
+    const failing = (session: InteractionSession): Promise<string> => run(session, 'K', { def: formulaAnalysis({ expression: 'minutes * 2', name: 'twice', table: 'stops' }) });
+    const { because, at, again, notMade, gaps } = await after(failing, (rows) => rows.map((row) => Number(row['twice'])));
+    expect([again, notMade]).toEqual([none('seen'), []]);
+    expect(gaps).toMatchObject([
+      { code: 'needs-analysis-kind', target: 'K' },
+      { code: 'needs-column', target: 'code', detail: `commit ${at} ran analysis "code" over rows with column "twice" on table "stops", which commit ${because} landed and which is not here: its answer may depend on it, so column "seen" on table "stops" is not here either` },
+    ]);
+  });
+
+  it.each<[string, readonly string[], 'twice' | 'thrice']>([
+    ['the one that it says it reads', ['thrice'], 'thrice'],
+    ['else the one that landed first', [], 'twice'],
+  ])('names one missing column of two: %s', async (_, inputs, named) => {
+    const def = { code: seeing((rows) => rows.map((row) => Number(row['thrice']) + Number(row['twice'])), { inputs }) };
+    const live = open(def);
+    const because = { twice: await given(live), thrice: await land(live, formula('thrice', 'minutes * 3'), { input: other('stops') }) };
+    await run(live, 'code');
+    expect(await open(def).replay(log(live))).toMatchObject({ ok: true, filed: 0, notMade: [{}, {}, { because: because[named], words: expect.stringContaining(`over rows with column "${named}"`) as unknown as string }] });
+  });
+
+  // a known limit: what the page runs is the page's own act, and the library does not stop it
+  it('that the page runs itself after an opening gets the rows as they are, and is missing with them after the next one', async () => {
+    const def = { code: seeing((rows) => rows.map((row) => Number(row['twice'] ?? 0) + 1)) };
+    const live = open(def);
+    await given(live);
+    await run(live, 'code');
+    const again = open(def);
+    await again.replay(log(live));
+    await run(again, 'code');
+    expect([await column(live, 'seen'), await column(again, 'seen')]).toEqual([[41, 81, 121], [1, 1, 1]]);
+    // …while with the missing column run first it is what it was
+    await land(again, TWICE, { input: other('stops') });
+    const last = await run(again, 'code');
+    expect(await column(again, 'seen')).toEqual([41, 81, 121]);
+    const third = open(def);
+    const opened = await third.replay(log(again));
+    expect(opened).toMatchObject({ ok: true, reran: 0, filed: 0 });
+    expect(opened.ok && opened.notMade!.map(({ analysisId }) => analysisId)).toEqual(['twice', 'code', 'code', 'twice', 'code']);
+    third.seek(last);
+    expect(await column(third, 'seen')).toBe(none('seen'));
   });
 });
 
@@ -663,13 +784,13 @@ describe('an act over the table\'s own rows with some of their columns', () => {
   it('is asked about the columns that its rows had, and no others', async () => {
     const twice = seeing((rows) => rows.map((row) => row['twice'] ?? 'none'));
     // the first column is not here after an opening
-    const withIt: readonly Row[] = STOPS.map((row) => ({ ...row, twice: Number(row['minutes']) * 20 }));
+    const withIt: readonly Row[] = STOPS.map(({ zone: _, ...row }) => ({ ...row, twice: Number(row['minutes']) * 20 }));
     for (const [analysis, input, missing, values] of [
       [twice, own(), ['twice'], ['none', 'none', 'none']],
-      [twice, withIt.map(({ zone: _, ...row }) => row), ['twice', 'code'], none('seen')],
-      [names, withIt.map(({ minutes, ...row }) => ({ ...row, minutes })), ['twice'], ['id,zone,twice,minutes', 'id,zone,twice,minutes', 'id,zone,twice,minutes']],
-      [formula('seen', 'minutes + 1'), withIt.map(({ zone: _, ...row }) => row), ['twice'], [3, 5, 7]],
-      [formula('seen', 'twice + 1'), withIt.map(({ zone: _, ...row }) => row), ['twice', 'code'], none('seen')],
+      [twice, withIt, ['twice', 'code'], none('seen')],
+      [names, withIt, ['twice', 'code'], none('seen')],
+      [formula('seen', 'minutes + 1'), withIt, ['twice'], [3, 5, 7]],
+      [formula('seen', 'twice + 1'), withIt, ['twice', 'code'], none('seen')],
       [formula('seen', 'twice + 1'), own(), ['twice'], [null, null, null]],
     ] as const) {
       const def = { code: analysis as AnalysisSlot };

@@ -16,9 +16,13 @@ export const EMPTY_FILLED_TABLES: ReadonlyMap<string, FilledTable> = new Map();
  * (`../replay/notMade.ts`). On the path of that act the name stands for its answer. So nothing is under the name there,
  * and never what an older act left under it.
  */
-export interface NotMadeName extends LandedName {
+export interface NotMadeName extends AbsentName {
   /** Where its values would be: the slot of the table they are for ({@link physicalTableOf}), and for a table its own name. */
   readonly slot: string;
+}
+
+/** What an act landed elsewhere and what is missing at a place, with that act. */
+export interface AbsentName extends LandedName {
   readonly analysisId: string;
   readonly commitId: string;
   /** Nothing failed: the app handed in the rows of that act, or it read an answer that is missing for that reason. */
