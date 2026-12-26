@@ -12,6 +12,8 @@ import type { LiveSession } from '../state.js';
 import { offerStamp, movedSince } from '../changes/guards.js';
 import { refusedElsewhere, lifecycleGap } from './paths.js';
 import { executePlan } from './applyRecipe.js';
+import { LeftBehind } from './leftBehind.js';
+import { refuseCarried } from '../analysis/carriedStep.js';
 import { noteRefused } from '../changes/refusal.js';
 
 export async function adoptPath(session: LiveSession, name: string, opts: { as?: Actor; agentCall?: AgentCallIdentity; correlationId?: string; approval?: StatedApproval } = {}): Promise<AdoptPathResult> {
@@ -40,11 +42,15 @@ export async function adoptPath(session: LiveSession, name: string, opts: { as?:
   const originTip = session._cursor;
 
   const report: AdoptStep[] = [];
+  const left = new LeftBehind(session);
   let movedUnder: string | undefined;
   // AN ADOPT IS BOUND TO THE POSITION IT READ (`heldGuard`): each step lands only where the adopt's own last
   // step left the session. A move between steps stops it — that step and every later one are not sent
   let standsAt = originTip;
   for (const step of steps) {
+    // asked before the position is judged, as it may read
+    const asked = movedUnder === undefined ? left.why(step) : undefined;
+    const stays = asked instanceof Promise ? await asked : asked;
     if (movedUnder !== undefined) {
       report.push({ commitId: step.id, applied: false, conflicts: [], skippedReason: movedUnder });
       continue;
@@ -91,7 +97,7 @@ export async function adoptPath(session: LiveSession, name: string, opts: { as?:
     let landed: BringOverResult | { readonly ok: true; readonly commit: { readonly id: string } };
     const filedBefore = session.gapLedger.size;
     try {
-      landed = await executePlan(session, plan, { replayedFrom: step.id }, 'adoptPath', opts.as, {
+      landed = stays !== undefined ? { ok: false, gap: refuseCarried(session, 'adoptPath', stays, refusedFor) } : await executePlan(session, plan, { replayedFrom: step.id }, 'adoptPath', opts.as, {
         ...opts,
         ...(approved !== undefined ? { approval: { ...approved.approval, ...(expected !== undefined ? { asOf: expected } : {}) } } : {}),
       });
@@ -107,6 +113,7 @@ export async function adoptPath(session: LiveSession, name: string, opts: { as?:
     }
     if (!landed.ok) {
       report.push({ commitId: step.id, applied: false, conflicts: plan.conflicts, skippedReason: landed.gap.detail });
+      left.refused(step, stays);
       // the session moved under the step while it read: nothing more is sent (the step's own refusal is its record)
       if (landed.gap.code === 'stale-offer' && session._cursor !== standsAt) movedUnder = landed.gap.detail;
       continue;
@@ -114,6 +121,7 @@ export async function adoptPath(session: LiveSession, name: string, opts: { as?:
     // the next step lands only where this one left the session
     if (landed.commit) {
       standsAt = landed.commit.id;
+      left.carried(step);
       if (expected !== undefined) expected = offerStampOf(landed.commit.id);
     }
     report.push({

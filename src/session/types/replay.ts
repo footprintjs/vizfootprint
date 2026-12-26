@@ -28,7 +28,8 @@ export interface NotMadeAct {
   readonly names: readonly LandedName[];
   /**
    * - `rows-given`: the app handed the rows in, and no log carries rows;
-   * - `reads-not-made`: it read what another act of this list landed (`because`).
+   * - `reads-not-made`: it read what another act of this list landed (`because`). An analysis
+   *   written in code counts as reading every column that its rows had.
    */
   readonly reason: 'rows-given' | 'reads-not-made';
   /** The commit of that other act. Present only for `reads-not-made`. */
@@ -111,10 +112,11 @@ export type ReplayResult =
       /**
        * The acts whose columns or tables are not here although nothing failed, in log
        * order. The app handed the rows in, and no log carries rows; or the act read what
-       * such an act landed. Nothing stands under those names on their path, and never an
-       * older column of the same name. These are not gaps: a gap says that something went
-       * wrong. Present only when there is one. A log written before commits said that
-       * their rows were handed in cannot tell: such an act is made again over the table.
+       * such an act landed, or may have, as code does. Nothing stands under those names on
+       * their path, and never an older column of the same name. These are not gaps: a gap
+       * says that something went wrong. Present only when there is one. A log written before
+       * commits said that their rows were handed in cannot tell: such an act is made again
+       * over the table.
        */
       readonly notMade?: readonly NotMadeAct[];
       /** How many gaps this replay filed — one per act it could not re-perform. */

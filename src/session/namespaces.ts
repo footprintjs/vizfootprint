@@ -105,8 +105,10 @@ export interface AnalysisAct {
    * names its act lands and code cannot, so a replay without that code would not know
    * which names are missing. A column without values is not among them, nor one whose name
    * the table is known to hold itself. They are named before they are written, so one that
-   * the engine then refuses is among them, and the act's `gap` says so. Present only on an
-   * act of code that computed columns.
+   * the engine then refuses is among them, and the act's `gap` says so.
+   *
+   * On every act of code, and empty where it computed no such column (a number, a table).
+   * An act of code without it was recorded by a version before 11.8.0.
    */
   readonly lands?: readonly string[];
   /**
@@ -178,6 +180,11 @@ export function analysisActOf(value: unknown): AnalysisAct | undefined {
     ...(Array.isArray(supersedes) ? { supersedes: supersedes as readonly SupersededName[] } : {}),
     ...(adopts === true ? { adopts } : {}),
   };
+}
+
+/** The columns that the rows of an act had, where the app handed in the table's own rows with these columns only. */
+export function columnsOfRows(act: AnalysisAct | undefined): readonly string[] | undefined {
+  return act?.rows === undefined || act.rows === 'given' ? undefined : act.rows.columns;
 }
 
 /** What a record says of the rows that its act was handed. A word this version does not know says that they were not simply the table's: nobody makes that act again by guessing. */

@@ -24,6 +24,7 @@ import { holdsView, tableFor, metaFor } from '../read/views.js';
 import { noteTravel } from '../relations/versions.js';
 import { travelFor } from '../relations/fold.js';
 import { probeGuard } from '../actions/capabilities.js';
+import { takesBackPick } from './takeBack.js';
 import { missingView, missingColumn, reject } from '../changes/refusal.js';
 
 export async function doProbe(session: LiveSession,
@@ -48,7 +49,8 @@ export async function doProbe(session: LiveSession,
     }
     // 2. the view's own door (R14): what it DECLARES (`guard-failed`) and whether the table it draws is
     //    here yet (`needs-act`) — one guard, and it says which code it is refused under.
-    const guard = probeGuard(session, viewId, kind);
+    const takesBack = takesBackPick(session, viewId, field, value); // then nothing about the data is asked (steps 3 and 3c)
+    const guard = probeGuard(session, viewId, kind, takesBack);
     if (guard) return reject(session, verb, intent, session.gapLedger.file(guard.code, verb, guard.detail, viewId), as);
     // 2b. a probe may not target a reserved session field (R6: keep the log's
     //     test-analog channel uncorruptible by an ordinary select/filter).
@@ -74,32 +76,34 @@ export async function doProbe(session: LiveSession,
     //    branch fold is honestly `needs-column` here — branch isolation.
     const table = tableFor(session, viewId); // a layer's own table; the default for a view
     const cols = await effectiveColumnsOf(session, table);
-    if ('rejected' in cols) {
-      return reject(session, verb, intent, session.gapLedger.file('needs-backend-data', verb, cols.rejected, field), as);
-    }
-    const column = cols.find((c) => c.name === field);
-    if (column === undefined) {
-      return reject(session, verb, intent, missingColumn(session, verb, field, table, cols), as);
-    }
-    // 3c. …AND THE VALUES MUST BE ABLE TO ADDRESS IT. A clause of the wrong quantity keeps no row, and
-    //     until this step it LANDED: a drag across a band drawn over a column of numbers emitted a set
-    //     of SPELLINGS, the door took it, the commit went on the record and every picture emptied — 4
-    //     commits before the drag and 5 after, the refusal ledger unchanged, 185 marks in force and
-    //     then 0. A landed clause that kept nothing is worse than a refusal AND worse than the dead
-    //     gesture it replaced, because the record now claims the question was answered. So it is
-    //     refused BY NAME, under a code an agent can branch on, with the column and what it was
-    //     handed (`unaddressableClause` / `unaddressableValueRefusal`, `../../../encoding/frame.ts` — the
-    //     value-level tier of law 13, whose own interval sentence this quotes verbatim). The scale is
-    //     the column's own through `frameScaleOf`, never re-derived; a type nothing folds from, and a
-    //     column folded as CATEGORIES (whose fold names every cell it meets, so a column reported as
-    //     text may honestly hold numbers), are not judged at all — refused on evidence, never on
-    //     ignorance. The chart tier lands the column's own values now (`slotValues`,
-    //     `vizfootprint/ui/primitives`), so this fence is what the NEXT one meets.
-    const scale = frameScaleOf(column.type);
-    const unaddressable = unaddressableClause(kind, value, scale);
-    if (unaddressable !== null) {
-      // `scale` is defined here by construction: `unaddressableClause` answers null for an unfolded one
-      return reject(session, verb, intent, session.gapLedger.file('unaddressable-value', verb, unaddressableValueRefusal(`view "${viewId}"`, field, kind, scale!, unaddressable.delivered), field), as);
+    if (!takesBack) {
+      if ('rejected' in cols) {
+        return reject(session, verb, intent, session.gapLedger.file('needs-backend-data', verb, cols.rejected, field), as);
+      }
+      const column = cols.find((c) => c.name === field);
+      if (column === undefined) {
+        return reject(session, verb, intent, missingColumn(session, verb, field, table, cols), as);
+      }
+      // 3c. …AND THE VALUES MUST BE ABLE TO ADDRESS IT. A clause of the wrong quantity keeps no row, and
+      //     until this step it LANDED: a drag across a band drawn over a column of numbers emitted a set
+      //     of SPELLINGS, the door took it, the commit went on the record and every picture emptied — 4
+      //     commits before the drag and 5 after, the refusal ledger unchanged, 185 marks in force and
+      //     then 0. A landed clause that kept nothing is worse than a refusal AND worse than the dead
+      //     gesture it replaced, because the record now claims the question was answered. So it is
+      //     refused BY NAME, under a code an agent can branch on, with the column and what it was
+      //     handed (`unaddressableClause` / `unaddressableValueRefusal`, `../../../encoding/frame.ts` — the
+      //     value-level tier of law 13, whose own interval sentence this quotes verbatim). The scale is
+      //     the column's own through `frameScaleOf`, never re-derived; a type nothing folds from, and a
+      //     column folded as CATEGORIES (whose fold names every cell it meets, so a column reported as
+      //     text may honestly hold numbers), are not judged at all — refused on evidence, never on
+      //     ignorance. The chart tier lands the column's own values now (`slotValues`,
+      //     `vizfootprint/ui/primitives`), so this fence is what the NEXT one meets.
+      const scale = frameScaleOf(column.type);
+      const unaddressable = unaddressableClause(kind, value, scale);
+      if (unaddressable !== null) {
+        // `scale` is defined here by construction: `unaddressableClause` answers null for an unfolded one
+        return reject(session, verb, intent, session.gapLedger.file('unaddressable-value', verb, unaddressableValueRefusal(`view "${viewId}"`, field, kind, scale!, unaddressable.delivered), field), as);
+      }
     }
     // 3d. THE RULE FOR A NEW ACT'S TWO ENDS (`../../../data/rangeEnd.ts` · `newRangeIssue`): finite numbers or
     //     documented moments, one kind, the low end not above the high end — the rule the agent's admission

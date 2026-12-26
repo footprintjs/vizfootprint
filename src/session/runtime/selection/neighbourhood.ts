@@ -23,6 +23,7 @@ import { clausesOn } from '../read/selections.js';
 import { noteTravel } from '../relations/versions.js';
 import { travelFor } from '../relations/fold.js';
 import { probeGuard } from '../actions/capabilities.js';
+import { takesBackPick } from './takeBack.js';
 import { missingView, missingColumn, reject } from '../changes/refusal.js';
 
 /**
@@ -67,7 +68,8 @@ export async function doNeighbourhoodProbe(session: LiveSession,
     }
     // 2. the view's own door (R14, the two codes of `probeGuard`) — a walk is a DECLARED
     //    emission kind, implied by nothing (`../../../links/voice.ts`).
-    const guard = probeGuard(session, viewId, 'neighbourhood');
+    const takesBack = takesBackPick(session, viewId, field, seed); // then nothing about the data is asked (step 4)
+    const guard = probeGuard(session, viewId, 'neighbourhood', takesBack);
     if (guard) return reject(session, verb, intent, session.gapLedger.file(guard.code, verb, guard.detail, viewId), as);
     // 2b. a walk may not start from a reserved session field (R6), like every other probe.
     if (RESERVED_PROBE_FIELDS.has(field)) {
@@ -105,12 +107,14 @@ export async function doNeighbourhoodProbe(session: LiveSession,
     // 4. BOTH endpoint columns must be VISIBLE on this branch (R14: needs-column
     //    / needs-backend-data) — the doProbe guard, applied to the pair the map named.
     const cols = await effectiveColumnsOf(session, table);
-    if ('rejected' in cols) {
-      return reject(session, verb, intent, session.gapLedger.file('needs-backend-data', verb, cols.rejected, field), as);
-    }
-    for (const end of fields) {
-      if (!cols.some((c) => c.name === end)) {
-        return reject(session, verb, intent, missingColumn(session, verb, end, table, cols), as);
+    if (!takesBack) {
+      if ('rejected' in cols) {
+        return reject(session, verb, intent, session.gapLedger.file('needs-backend-data', verb, cols.rejected, field), as);
+      }
+      for (const end of fields) {
+        if (!cols.some((c) => c.name === end)) {
+          return reject(session, verb, intent, missingColumn(session, verb, end, table, cols), as);
+        }
       }
     }
     // 5. the WALK — once, now, at the cursor. A clear reads no rows: there is no

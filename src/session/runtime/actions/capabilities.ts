@@ -61,8 +61,10 @@ export function silenceOf(session: LiveSession, cap: { canProbe: boolean; silent
  * or an act changes the answer. WHY before the capability: the frame's
  * voice is its layers' voice, so what it emits is moot at its own address,
  * and the layer list is the one repair that is true whatever kind was asked.
+ *
+ * `takesBack`: the act clears the pick in force (`../selection/takeBack.ts`), so it reads no table and none has to be here.
  */
-export function probeGuard(session: LiveSession, viewId: string, kind: EmissionKind): { readonly code: GapCode; readonly detail: string } | null {
+export function probeGuard(session: LiveSession, viewId: string, kind: EmissionKind, takesBack = false): { readonly code: GapCode; readonly detail: string } | null {
   const refuse = (detail: string): { readonly code: GapCode; readonly detail: string } => ({ code: 'guard-failed', detail });
   const frame = frameOf(session, viewId);
   if (frame !== undefined) return refuse(`view "${viewId}" reads only through its layers — a gesture lands under one of them: ${frame.join(', ')}`);
@@ -82,5 +84,5 @@ export function probeGuard(session: LiveSession, viewId: string, kind: EmissionK
   } else if (cap.encodings !== undefined && !impliedKinds(cap.encodings).includes(kind)) {
     return refuse(`view "${viewId}" does not encode a ${kind} selection`);
   }
-  return tableNotHere(session, viewId);
+  return takesBack ? null : tableNotHere(session, viewId);
 }

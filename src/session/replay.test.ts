@@ -413,23 +413,27 @@ describe('what a replay could not rebuild, it says', () => {
     const def = defWith({
       boom: columnAnalysis({ id: 'boom', from: 'price', k: 2, out: 'risk' }),
       byRating: columnAnalysis({ id: 'byRating', from: 'rating', k: 2, out: 'grade' }),
+      tenfold: { builtin: 'formula', expression: 'rating * 10', name: 'tenfold', table: 'data' },
     });
     const source = buildDashboard(def).createSession();
-    await source.declareAnalysis('boom');
-    await source.declareAnalysis('byRating');
+    for (const id of ['boom', 'byRating', 'tenfold']) await source.declareAnalysis(id);
+    const opened = async (wire: string) => {
+      const s = buildDashboard(def).createSession();
+      s.registerAnalysis('boom', {
+        ...columnAnalysis({ id: 'boom', from: 'price', k: 2, out: 'risk' }),
+        run: async () => { throw new Error('the kernel fell over'); },
+      });
+      const res = await s.replay(wire);
+      return { gaps: s.gaps().map(({ code, target, detail }) => [code, target, detail]), reran: res.ok && res.reran, grade: await columnAt(s, 'grade'), tenfold: await columnAt(s, 'tenfold') };
+    };
+    const [grade, tenfold] = [await columnAt(source, 'grade'), await columnAt(source, 'tenfold')];
+    const fell = ['effect-failed', 'boom', expect.stringContaining('the kernel fell over')];
 
-    const s = buildDashboard(def).createSession();
-    s.registerAnalysis('boom', {
-      ...columnAnalysis({ id: 'boom', from: 'price', k: 2, out: 'risk' }),
-      run: async () => { throw new Error('the kernel fell over'); },
-    });
-    const res = await s.replay(source.log.records);
-    expect(res.ok).toBe(true);
-    if (!res.ok) return;
-    expect({ reran: res.reran, filed: res.filed }).toEqual({ reran: 1, filed: 1 });
-    expect(s.gaps().at(-1)).toMatchObject({ code: 'effect-failed', op: 'replay', target: 'boom' });
-    expect(s.gaps().at(-1)!.detail).toContain('the kernel fell over');
-    expect(await columnAt(s, 'grade')).not.toContain('REJECTED'); // the other act came back
+    // code after it had that column on its rows, so nobody can say that its answer is the same without it: it is missing too, and says so
+    const wire = serializeLog(source.log.records);
+    expect(await opened(wire)).toEqual({ gaps: [fell, ['needs-column', 'byRating', expect.stringContaining('its answer may depend on it')]], reran: 1, grade: [expect.stringContaining('REJECTED')], tenfold });
+    // …but a log of 11.7.0 or before, whose commits of code do not name their columns, comes back as it did
+    expect(await opened(wire.replaceAll(/,"lands":\["\w+"\]/g, ''))).toEqual({ gaps: [fell], reran: 2, grade, tenfold });
   });
 
   it('a re-run that produces no columns on this data is a gap, both ways it can happen', async () => {
