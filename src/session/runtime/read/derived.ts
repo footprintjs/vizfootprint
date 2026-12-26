@@ -55,6 +55,11 @@ export function columnsGoneAt(session: LiveSession, table: string, at = session.
   return gone(session, session.runtime.derived.forTable(slot), columnsNotMade(session, slot), at);
 }
 
+/** Every table that the acts before a position cut, here or not, in the order in which they first cut it. */
+export function tablesCutAt(session: LiveSession, at = session._cursor): readonly string[] {
+  return [...standing(session, session.runtime.derivedTables.all(), tablesNotMade(session), at).keys()];
+}
+
 /** The table names that are not here at a position: one an act cut, or one it filled. */
 export function tablesGoneAt(session: LiveSession, at = session._cursor): ReadonlyMap<string, NotMadeName> {
   return gone(session, [...session.runtime.derivedTables.all(), ...session.runtime.filledTables.all()], tablesNotMade(session), at);

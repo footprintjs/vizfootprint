@@ -2,13 +2,14 @@ import type { RuntimeSnapshot } from 'footprintjs';
 import type { AnalysisOutput, RelatedRows } from '../../../analysis/index.js';
 import { copyRow, isRejection, type Row } from '../../../data/index.js';
 import type { RegisteredAnalysis } from '../../../def/types.js';
-import { sameRows, type Placing } from '../../rowPlacement.js';
+import { isPlainContainer } from '../../../detach/index.js';
+import type { AnalysisAct } from '../../namespaces.js';
+import type { Placing } from '../../rowPlacement.js';
 import type { LiveSession } from '../state.js';
-import { derivedAt } from '../read/derived.js';
 import { allRows } from '../read/engine.js';
 import { providerOf } from '../read/providers.js';
 import { picksOn } from '../read/selections.js';
-import { heldRow } from './heldRows.js';
+import { ownRowsHanded, plainCopies } from './handedRows.js';
 import { placementFor } from './placement.js';
 import { WHOLE } from './rows.js';
 
@@ -37,56 +38,66 @@ interface OwnRows {
   readonly picks: readonly string[];
 }
 
-/** Yes, and the picks that the table was read under for it: `why` names them, as it will once a saved session is opened. Or no. */
-export type TableAnswer = readonly string[] | undefined;
+/** What the act's commit says of its rows, and the picks that `why` names for them: those that the table was read under, as once a saved session is opened. */
+export interface RowsTold {
+  readonly rows?: NonNullable<AnalysisAct['rows']>;
+  readonly picks: readonly string[];
+}
+
+const GIVEN: RowsTold = { rows: 'given', picks: [] };
 
 /**
- * DOES THE TABLE GIVE THIS ANSWER TOO? (`AnalysisAct.rows`)
+ * HOW CAN A REPLAY MAKE THIS ACT AGAIN? (`AnalysisAct.rows`)
  *
- * No log carries the rows that an app hands in. A replay reads the table, so it can make such an act again only where the
- * table gives the same answer. That is asked here, where the act is made, and its commit says when it does not:
+ * No log carries the rows that an app hands in, and a replay reads the table. So it is asked here, where the act is made,
+ * what the table has to do with those rows, and the commit says it:
  *
- * - The rows are the table's own, cell for cell and in its order. Yes, for code too.
- * - Other rows, and a calculation of the library. It is made a second time, over the table's rows, and the two answers
- *   are compared. So the table's rows in another order, or without the ones that count for nothing, still say yes.
- * - Other rows, and code. No: nobody can say, and an app's code is not run twice to find out.
+ * - They are the table's own, as they are. A replay that reads the table hands over the same: the commit says nothing.
+ * - They are the table's own with some of its columns only, or in another order within the rows. The commit names their
+ *   columns, and a replay hands over those.
+ * - They are other rows. For a calculation of the library the answer is what counts. So it is made a second time, over the
+ *   table's rows, and the commit says nothing where that gives the same: the table's rows in another order, or without
+ *   the ones that count for nothing. For code nobody can say, and an app's code is not run twice to find out. Then the
+ *   commit says that the rows were `'given'`, and no replay makes the act again.
  *
- * Called before the run, and the question is asked after it. Code may write on the rows it is handed, so they are kept
- * as they were. A table that has to be read for this is read beside the run, and an act over that table's own rows waits
- * for nothing else.
+ * What code says it reads (`AnalysisDef.inputs`) decides nothing here, as nobody holds it to that. A calculation of the
+ * library reads just those columns, so columns that it does not read may be left out without a word.
+ *
+ * Called before the run, and the question is asked after it. A table that has to be read for this is read beside the run,
+ * and an act over that table's own rows waits for nothing else.
  */
-export function givenRows(session: LiveSession, act: GivenAct): (answered: Answered) => TableAnswer | Promise<TableAnswer> {
+export function givenRows(session: LiveSession, act: GivenAct): (answered: Answered) => RowsTold | Promise<RowsTold> {
   const { analysis, table } = act;
   const code = analysis.record === undefined;
-  const handed = code ? asHanded(act.rows) : act.rows;
+  const handed = plainCopies(act.rows);
+  const reads = new Set(analysis.def.inputs.map(({ column }) => column));
   const beside = analysis.def.produces === 'columns' ? undefined : ahead(ownRows(session, act));
 
-  const judge = (answered: Answered, own: OwnRows | undefined): TableAnswer | Promise<TableAnswer> => {
-    if (own === undefined || handed === undefined) return undefined;
-    const said = (same: boolean): TableAnswer => (same ? own.picks : undefined);
-    if (code) return said(sameRows(handed, own.rows, landedSince(session, act)));
-    return sameRows(handed, own.rows) ? own.picks : sameOver(session, act, answered, own.rows).then(said, () => undefined);
+  const told = (answered: Answered, own: OwnRows | undefined): RowsTold | Promise<RowsTold> => {
+    if (own === undefined) return GIVEN;
+    const { picks } = own;
+    const owned = handed === undefined ? undefined : ownRowsHanded(handed, own.rows);
+    if (owned !== undefined) {
+      const same = (code ? owned.whole : !owned.leftOut.some((name) => reads.has(name))) && !leavesRowOut(answered, table);
+      return { ...(same ? {} : { rows: { columns: owned.columns } }), picks };
+    }
+    return code ? GIVEN : sameOver(session, act, answered, own.rows).then((same) => (same ? { picks } : GIVEN), () => GIVEN);
   };
   return (answered) => {
     const { output, placing } = answered;
-    // its columns land on the table itself, whose rows were read just now to place them (`./placement.ts`): without a
-    // placing the rows are a keyless table's own, or there is no such table
-    if (output.as === 'columns' && output.table === table) {
-      if (placing === undefined) return session.tablesAt().includes(table) ? [] : undefined;
-      return judge(answered, { rows: placing.onto, picks: [] });
-    }
+    // its columns land on the table itself, whose rows were read just now to place them (`./placement.ts`)
+    if (output.as === 'columns' && output.table === table && placing !== undefined) return told(answered, { rows: placing.onto, picks: [] });
     const own = beside === undefined ? ownRows(session, act) : beside();
-    return own instanceof Promise ? own.then((read) => judge(answered, read)) : judge(answered, own);
+    return own instanceof Promise ? own.then((read) => told(answered, read)) : told(answered, own);
   };
 }
 
-/** The rows as they were before the app's code ran, or `undefined` for a list that cannot be read here. */
-function asHanded(rows: readonly Row[]): readonly Row[] | undefined {
-  try {
-    return Array.from(rows, heldRow);
-  } catch {
-    return undefined;
-  }
+/**
+ * Did a row of the act's own table get no value? The values of rows that were handed in are placed by key, and a row whose
+ * key is empty gets none. Read from the table, it would get one by its place. So a replay has to know that they were handed in.
+ */
+function leavesRowOut({ output, placing }: Answered, table: string): boolean {
+  return output.as === 'columns' && output.table === table && placing !== undefined && placing.placement.missing > 0;
 }
 
 /** What a promise came to, without a wait where it is there already. */
@@ -108,22 +119,17 @@ async function ownRows(session: LiveSession, { analysis, table, rows, leavesTabl
   const [inMemory, columns] = [provider?.engine === 'memory', analysis.def.produces === 'columns'];
   if (provider === undefined || !(inMemory || columns || leavesTable)) return undefined;
   try {
-    const { clauses, commits } = columns ? WHOLE : await picksOn(session, table);
+    const under = columns ? WHOLE : await picksOn(session, table);
+    const clauses = under.map(({ clause }) => clause);
     if (!inMemory) {
       const counted = await session.ask(table, provider, clauses, { mode: 'count' });
       if (isRejection(counted) || counted.count !== rows.length) return undefined;
     }
     const own = await allRows(session, table, clauses);
-    return 'rejected' in own ? undefined : { rows: own, picks: commits };
+    return 'rejected' in own ? undefined : { rows: own, picks: under.map(({ commit }) => commit) };
   } catch {
     return undefined; // an engine that throws has not said that these are its rows
   }
-}
-
-/** The columns that other steps landed on the table and that this code does not say it reads: the app's own list of rows never holds them. */
-function landedSince(session: LiveSession, { analysis, table }: GivenAct): ReadonlySet<string> {
-  const reads = new Set(analysis.def.inputs.map(({ column }) => column));
-  return new Set([...derivedAt(session, table).keys()].filter((name) => !reads.has(name)));
 }
 
 /** The same calculation over the table's own rows, as a replay makes it: is the answer the same? */
@@ -147,7 +153,19 @@ function valuesOf({ output, snapshot, placing }: Answered): unknown {
   return output.as === 'scalar' ? output.value : output.features;
 }
 
-/** A value as text. Rows in another order can give a sum another last digit, so a number counts to twelve digits. */
+/** A value as text, each kind in its own way: a number and the text of that number are two values. It throws for one that does not show what it holds, as a `Set` does not: whether two of those are the same nobody can say here. */
 function textOf(value: unknown): string {
-  return JSON.stringify(value, (_, held: unknown) => (typeof held === 'number' ? held.toPrecision(12) : typeof held === 'bigint' ? `${held}n` : held));
+  return JSON.stringify(value, function (this: Readonly<Record<string, unknown>>, name, held: unknown) {
+    const cell = this[name]; // `held` is a date's text already
+    if (cell instanceof Date) return `date ${cell.getTime()}`;
+    if (typeof held === 'number') return `number ${numberText(held)}`;
+    if (typeof held === 'bigint' || typeof held === 'string') return `${typeof held} ${held}`;
+    if (typeof cell === 'object' && cell !== null && !isPlainContainer(cell) && Object.keys(cell).length === 0) throw new TypeError('a cell that does not show what it holds');
+    return held;
+  });
+}
+
+/** Rows in another order can give a sum another last digit, so a number counts to twelve digits. A larger whole number counts in full: it is a moment in time or a name, and the next one is another. */
+function numberText(value: number): string {
+  return Number.isInteger(value) && Math.abs(value) >= 1e12 ? String(value) : value.toPrecision(12);
 }

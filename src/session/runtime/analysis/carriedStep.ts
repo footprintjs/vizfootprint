@@ -22,12 +22,19 @@ import { builtinContext } from './context.js';
  * the step's, the commit says so (`AnalysisAct.declares`).
  */
 
+/** What a step ran, for the act that carries it to another path. */
+export interface CarriedStep {
+  readonly analysis: RegisteredAnalysis;
+  /** The columns of the rows it was handed, where they were the table's own rows with these columns only (`AnalysisAct.rows`). The act hands over the same from its own path's table. */
+  readonly columns?: readonly string[];
+}
+
 /**
  * What such an act runs, by the cause that was made for it. Private to the library and
  * used once: a `replayedFrom` is a caller's to write, and decides nothing. (So a host that
  * wraps `dispatch` hands on the cause it was given: the act of a copy is a plain run.)
  */
-const carried = new WeakMap<Cause, RegisteredAnalysis>();
+const carried = new WeakMap<Cause, CarriedStep>();
 
 /** Have the act of `cause` run what the step it carries ran — or say why nobody here can: its rows are on no log, or nobody knows what it ran. */
 export function carryStep(session: LiveSession, id: string, cause: Cause): { readonly code: GapCode; readonly detail: string } | undefined {
@@ -41,15 +48,15 @@ export function carryStep(session: LiveSession, id: string, cause: Cause): { rea
   if (module === undefined) {
     return { code: 'needs-analysis-kind', detail: `commit ${from} does not say what it ran under analysis ${escapeQuote(id)}, as a commit cannot carry code, and this session declared nothing there when it replayed the log — declare it and replay again` };
   }
-  carried.set(cause, module);
+  carried.set(cause, { analysis: module, ...act?.rows });
   return undefined;
 }
 
 /** What the act of `cause` runs in place of what is in force under its id, once. */
-export function takeCarried(cause: Cause): RegisteredAnalysis | undefined {
-  const module = carried.get(cause);
+export function takeCarried(cause: Cause): CarriedStep | undefined {
+  const step = carried.get(cause);
   carried.delete(cause);
-  return module;
+  return step;
 }
 
 /** Why an agent does not carry a step that ran another declaration than the one in force under `id`: no agent declared that one. */

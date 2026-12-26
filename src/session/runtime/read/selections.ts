@@ -8,15 +8,15 @@ import { sessionPlace, tableFor } from './views.js';
 import { labelledFrom, travelledSets } from '../relations/resolve.js';
 import { currentGraph } from './graph.js';
 
-/** The picks that apply to one table: the clauses a read there asks its engine, and the commits that landed those clauses. */
-export interface PicksOn {
-  readonly clauses: PredicateClause[];
-  readonly commits: readonly string[];
+/** A pick that applies to one table: the clause that a read there asks its engine, and the commit that landed it. */
+export interface PickOn {
+  readonly clause: PredicateClause;
+  readonly commit: string;
 }
 
 /**
- * The live clauses a count or a window over `table` may apply, with the commit
- * of each. WHY: a view declares no table, so its clause was always applied to
+ * The live clauses a count or a window over `table` may apply, each with its
+ * commit. WHY: a view declares no table, so its clause was always applied to
  * whichever table was asked (the single-default-table limit, kept
  * byte-for-byte); a layer's clause names ITS table's columns — applied to
  * another it would be an unknown column, not a filter.
@@ -25,10 +25,8 @@ export interface PicksOn {
  * computed under. A pick that this rule leaves out shaped nothing here, and
  * naming it would credit a brush the rows never saw.
  */
-export async function picksOn(session: LiveSession, table: string): Promise<PicksOn> {
-  const reaching = reachingOn(session, table);
-  // the promise is handed on and not awaited: acts that start together land in the order these reads end
-  return judgeableOn(session, table, reaching.map(({ clause }) => clause)).then((clauses) => ({ clauses, commits: reaching.filter(({ clause }) => clauses.includes(clause)).map(({ commit }) => commit) }));
+export async function picksOn(session: LiveSession, table: string): Promise<readonly PickOn[]> {
+  return judged(session, table, reachingOn(session, table), ({ clause }) => clause);
 }
 
 /** The clauses of {@link picksOn}, for a read that answers no `why`. */
@@ -37,7 +35,7 @@ export async function clausesOn(session: LiveSession, table: string): Promise<Pr
 }
 
 /** Every live clause whose place reaches the table, whether or not the table can judge it. The two live maps are written together. */
-function reachingOn(session: LiveSession, table: string): readonly { readonly clause: PredicateClause; readonly commit: string }[] {
+function reachingOn(session: LiveSession, table: string): PickOn[] {
   return [...session.activeFilters].filter(([from]) => clauseReaches(session, from, table)).map(([from, clause]) => ({ clause, commit: session.activeFilterCommits.get(from)! }));
 }
 
@@ -45,7 +43,12 @@ function reachingOn(session: LiveSession, table: string): readonly { readonly cl
  * The clauses reaching `table` that it can JUDGE — the same narrowing for live counts, claims and comparisons.
  * A comparison resolves column names at each recorded tip, even when the cursor is elsewhere.
  */
-export async function judgeableOn(session: LiveSession, table: string, reaching: PredicateClause[], at?: string): Promise<PredicateClause[]> {
+export function judgeableOn(session: LiveSession, table: string, reaching: PredicateClause[], at?: string): Promise<PredicateClause[]> {
+  return judged(session, table, reaching, (clause) => clause, at);
+}
+
+/** …for whatever holds a clause. What it answers needs no step after it: acts that start together land in the order in which these reads end. */
+async function judged<T>(session: LiveSession, table: string, reaching: T[], clauseOf: (one: T) => PredicateClause, at?: string): Promise<T[]> {
   if (reaching.length === 0) return reaching; // nothing to judge, so nothing to ask the table about
   // LAW 2, from the ONE owner (`../../clausesReaching.ts` · `unjudgeableColumn`): a
   // clause naming a column this table does not have is not a claim about these
@@ -56,7 +59,7 @@ export async function judgeableOn(session: LiveSession, table: string, reaching:
   // authoritative `needs-backend-data` refusal for the same failure.
   if ('rejected' in cols) return reaching;
   const names = new Set(cols.map((c) => c.name));
-  return reaching.filter((c) => unjudgeableColumn(c, names) === undefined);
+  return reaching.filter((one) => unjudgeableColumn(clauseOf(one), names) === undefined);
 }
 
 /** THE per-table rule itself, named once: a view's clause reaches every table; a LAYER's reaches only its own. */

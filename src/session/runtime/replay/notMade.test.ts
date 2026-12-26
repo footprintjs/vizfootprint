@@ -6,7 +6,7 @@
  */
 import { flowChart } from 'footprintjs';
 import { describe, expect, it } from 'vitest';
-import { correlationAnalysis, defineAnalysis, formulaAnalysis, type AnalysisModule, type ColumnsOutput } from '../../../analysis/index.js';
+import { correlationAnalysis, defineAnalysis, formulaAnalysis, type AnalysisModule, type ColumnsOutput, type RelatedRows } from '../../../analysis/index.js';
 import type { Cause } from '../../../cause/index.js';
 import { memoryProvider, reject, type DataProvider, type Row } from '../../../data/index.js';
 import { buildDashboard, type AnalysisSlot, type BuildDashboardOptions, type BuiltinAnalysisDecl, type DashboardDef } from '../../../def/index.js';
@@ -186,11 +186,19 @@ describe('an act over rows that the app handed in', () => {
   });
 });
 
-/** Code that lands `seen`, and says which columns it reads and which tables beside its own. */
-const reader = (inputs: readonly string[], reads: readonly string[] = [], table = 'stops'): AnalysisModule<readonly Row[], ColumnsOutput> => {
-  const made = formulaAnalysis({ expression: table === 'stops' ? 'minutes + 1' : 'size + 1', name: 'seen', table });
-  return { ...made, def: { ...made.def, inputs: inputs.map((name) => ({ column: name })), ...(reads.length > 0 ? { reads } : {}) } } as unknown as AnalysisModule<readonly Row[], ColumnsOutput>;
-};
+type Look = (rows: readonly Row[], related: RelatedRows) => unknown;
+/** Code that lands `seen`: one value for each of its rows. It says that it reads no column of its own table, unless `inputs` names one. */
+const seeing = (look: Look, { table = 'stops', inputs = [], reads = [] }: { readonly table?: string; readonly inputs?: readonly string[]; readonly reads?: readonly string[] } = {}): AnalysisModule<readonly Row[], ColumnsOutput> =>
+  defineAnalysis<readonly Row[], ColumnsOutput>({
+    id: 'seeing',
+    kind: 'transform',
+    produces: 'columns',
+    inputs: inputs.map((column) => ({ column })),
+    ...(reads.length === 0 ? {} : { reads }),
+    build: () => flowChart<Record<string, unknown>>('look', (scope) => scope.$setValue('seen', scope.$getArgs<{ values: unknown }>().values), 'look').build(),
+    toRunInput: (rows, related) => ({ values: look(rows, related) }),
+    readOutput: () => ({ ok: true, output: { as: 'columns', table, columns: { seen: { type: 'float' } } } }),
+  });
 
 /**
  * One act that is missing after an opening, and an act that reads it. The missing one is `first`; `second` answers the
@@ -229,10 +237,13 @@ const PAIRS: Record<string, Pair> = {
       return run(s, 'up', { table: 'zones', def: { builtin: 'rollup', table: 'zones', from: 'stops', by: 'zone', measures: [{ as: 'pull', expr: { op: 'sum', args: [{ col: 'minutes' }] } }] } });
     },
   },
-  'code that says it reads the column': { missing: 'column "twice" on table "stops"', first: columnOn('twice', 'minutes * 2', 'stops'), second: (s) => run(s, 'reader'), names: ['column seen on stops'] },
-  'code that reads the table of the column beside its own': { missing: 'column "twice" on table "stops"', first: columnOn('twice', 'minutes * 2', 'stops'), second: (s) => run(s, 'beside', { table: 'zones' }), names: ['column seen on zones'] },
+  'code that reads the column, whatever it says': { missing: 'column "twice" on table "stops"', first: columnOn('twice', 'minutes * 2', 'stops'), second: (s) => run(s, 'reader'), names: ['column seen on stops'] },
+  'code that reads the column on the table beside its own': { missing: 'column "twice" on table "stops"', first: columnOn('twice', 'minutes * 2', 'stops'), second: (s) => run(s, 'beside', { table: 'zones' }), names: ['column seen on zones'] },
 };
-const DECLARED = { reader: reader(['twice']), beside: reader(['size'], ['stops'], 'zones') };
+const DECLARED = {
+  reader: seeing((rows) => rows.map((row) => Number(row['twice']) + 1)),
+  beside: seeing((rows, { stops }) => rows.map((_, at) => Number(stops![at]?.['twice'])), { table: 'zones', reads: ['stops'] }),
+};
 const spell = (names: readonly { readonly kind: string; readonly name: string; readonly table: string }[]): string[] => names.map(({ kind, name, table }) => `${kind} ${name} on ${table}`);
 
 describe('an act that reads what is not here', () => {
@@ -256,6 +267,23 @@ describe('an act that reads what is not here', () => {
     expect('notMade' in opened).toBe(false);
     expect(again.gaps()).toMatchObject([{ code: 'needs-analysis-kind', target: 'K' }, { code: 'needs-column', op: 'replay', detail: expect.stringContaining(`commit ${at} ran analysis `) as unknown as string }]);
     expect(again.gaps()[1]!.detail).toContain(`over ${missing}, which commit ${because} landed and which is not here`);
+  });
+
+  it.each<[string, (session: InteractionSession) => Promise<string>, string, string]>([
+    ['a summary of its own table', (s) => land(s, cut('by_zone', 'minutes')), 'total', 'by_zone'],
+    ['a rollup of the table beside its own', (s) => run(s, 'pull', { table: 'zones', def: { builtin: 'rollup', table: 'zones', from: 'stops', by: 'zone', measures: [{ as: 'pull', expr: { op: 'sum', args: [{ col: 'minutes' }] } }] } }), 'pull', 'zones'],
+  ])('is not made either where the missing column says which cells hold a value: %s', async (_, second, name, table) => {
+    // the column that tells is one that an act lands (`AbsenceDecl`)
+    const def = [
+      { state: seeing((rows) => rows.map(({ minutes }) => (Number(minutes) >= 40 ? 'present' : 'unknown'))) },
+      { data: { ...defOf().data, stops: { ...defOf().data['stops']!, absence: { field: 'seen', states: ['present', 'unknown'], governs: ['minutes'] } } } },
+    ] as const;
+    const live = open(...def);
+    const because = await run(live, 'state', { input: other('stops') });
+    const at = await second(live);
+    expect(((await column(live, name, table)) as unknown[]).slice(0, 2)).toEqual([null, 10]);
+    const again = open(...def);
+    expect(await again.replay(log(live))).toMatchObject({ ok: true, reran: 0, filed: 0, notMade: [{ commitId: because }, { commitId: at, because, words: expect.stringContaining('over column "seen" on table "stops"') as unknown as string }] });
   });
 
   it('is made where it reads something else, or something that was there before', async () => {
@@ -443,21 +471,227 @@ describe('an act that could not be made again leaves its name empty, and no olde
       expect(await column(again, 'twice')).toEqual([4, 8, 12]);
     });
 
-    it('is not run over what is not here, and nobody can say what it would have landed', async () => {
-      const def = { K: formulaAnalysis({ expression: 'twice + 1', name: 'more', table: 'stops' }) };
-      const live = open(def);
+    it.each<[string, AnalysisSlot, Omit<DeclareAnalysisOptions, 'cause'>, readonly string[], string]>([
+      ['has its names from its answer, which is not landed', formulaAnalysis({ expression: 'twice + 1', name: 'more', table: 'stops' }), {}, ['more'], 'column "more" on table "stops" is not here either'],
+      ['that asks for what is not here and then throws: nobody can say what it landed', seeing((rows) => rows.map((row) => (row['twice'] as { toFixed: () => string }).toFixed())), {}, [], 'what it landed is not here either'],
+    ])('%s', async (_, analysis, options, names, words) => {
+      const live = open({ K: analysis });
       const first = await land(live, TWICE, { input: other('stops') });
-      const second = await run(live, 'K');
-      const again = open(def);
-      expect(await again.replay(older(live))).toMatchObject({
+      const second = await run(live, 'K', options);
+      const again = open({ K: analysis });
+      const opened = await again.replay(older(live));
+      expect(opened).toMatchObject({
         ok: true, reran: 0, filed: 0,
         notMade: [
           { commitId: first, reason: 'rows-given' },
-          { commitId: second, names: [], reason: 'reads-not-made', because: first, words: `commit ${second} ran analysis "K" over column "twice" on table "stops", which commit ${first} landed and which is not here: what it landed is not here either` },
+          { commitId: second, reason: 'reads-not-made', because: first, words: `commit ${second} ran analysis "K" over column "twice" on table "stops", which commit ${first} landed and which is not here: ${words}` },
         ],
       });
-      expect(await column(again, 'more')).toBe(none('more'));
+      expect(opened.ok && opened.notMade![1]!.names.map(({ name }) => name)).toEqual(names);
+      for (const name of ['more', 'seen']) expect(await column(again, name)).toBe(none(name));
     });
+  });
+});
+
+/**
+ * Nobody holds code to what it says that it reads (`AnalysisDef.inputs`). So its rows tell which cells it asks for
+ * (`./codeRows.ts`), and where it asks for none that is missing it answers as it did.
+ */
+describe('code, run again beside a column that is not here', () => {
+  const EXTRA = formula('extra', 'minutes + 100');
+  /** One session: a column over handed-in rows, one over the table's, and the code. Its answer live and opened again, or why it is not here. */
+  async function seen(look: Look, options: Parameters<typeof seeing>[1] = {}, given = true) {
+    const table = options.table ?? 'stops';
+    const def = { code: seeing(look, options) };
+    const live = open(def);
+    const because = given ? await land(live, TWICE, { input: other('stops') }) : await run(live, 'K', { def: formulaAnalysis({ expression: 'minutes * 2', name: 'twice', table: 'stops' }), table: 'stops' });
+    await land(live, EXTRA);
+    await run(live, 'code', { table });
+    const again = open(def);
+    const opened = await again.replay(log(live));
+    if (!opened.ok) throw new Error('the log does not open');
+    return { because, live: await column(live, 'seen', table), again: await column(again, 'seen', table), notMade: (opened.notMade ?? []).map(({ analysisId }) => analysisId), opened, gaps: again.gaps() };
+  }
+
+  it.each<[string, Look, Parameters<typeof seeing>[1]]>([
+    ['says that it reads nothing', (rows) => rows.map((row) => Number(row['twice']) + 1), {}],
+    ['says that it reads another column', (rows) => rows.map((row) => Number(row['twice']) + 1), { inputs: ['minutes'] }],
+    ['asks for it on one row only', (rows) => rows.map((row, at) => (at === 2 ? row['twice'] : 0)), {}],
+    ['spreads its rows, and so asks for every cell', (rows) => rows.map((row) => ({ ...row })).map(({ minutes }) => minutes), {}],
+    ['clones them', (rows) => structuredClone(rows).map(({ minutes }) => minutes), {}],
+    ['writes them out', (rows) => rows.map((row) => JSON.stringify(row).length), {}],
+    ['asks on the table beside its own', (rows, { stops }) => rows.map(() => stops!.reduce((sum, row) => sum + Number(row['twice']), 0)), { table: 'zones', reads: ['stops'] }],
+  ])('is not made again where it asks for that column: it %s', async (_, look, options) => {
+    const { because, live, again, notMade, opened, gaps } = await seen(look, options);
+    expect(live).not.toContain(null);
+    expect([again, notMade, gaps]).toEqual([none('seen', options?.table), ['twice', 'code'], []]);
+    expect(opened.notMade![1]).toMatchObject({ reason: 'reads-not-made', because, words: expect.stringContaining('over column "twice" on table "stops"') as unknown as string });
+  });
+
+  it.each<[string, Look, Parameters<typeof seeing>[1]]>([
+    ['says that it reads that column, and does not', (rows) => rows.map((row) => Number(row['minutes']) + 1), { inputs: ['twice'] }],
+    ['reads a column that landed after it', (rows) => rows.map((row) => row['extra']), {}],
+    ['looks which columns there are, and where', (rows) => rows.map((row) => `${Object.keys(row).join()} ${String('twice' in row)} ${String(Object.hasOwn(row, 'twice'))}`), {}],
+    ['puts a value of its own there', (rows) => rows.map((row) => { (row as Record<string, unknown>)['twice'] = 5; return Object.values(row).join(); }), {}],
+    ['adds a cell', (rows) => rows.map((row) => { (row as Record<string, unknown>)['own'] = 5; return Number(row['own']) + Number(row['minutes']); }), {}],
+    ['knows its rows as objects', (rows) => { const held = new Map(rows.map((row, at) => [row, at])); return [...rows].reverse().map((row) => held.get(row)); }, {}],
+    ['reads other columns on the table beside its own', (rows, { stops }) => rows.map(() => stops!.reduce((sum, row) => sum + Number(row['extra']), 0)), { table: 'zones', reads: ['stops'] }],
+  ])('answers as it did where it does not: it %s', async (_, look, options) => {
+    const { live, again, notMade, gaps } = await seen(look, options);
+    expect(live).toHaveLength(3);
+    expect([again, notMade, gaps]).toEqual([live, ['twice'], []]);
+  });
+
+  it('that throws is a gap, unless it asked for what is not here first', async () => {
+    let live = true;
+    const throws = (asks: boolean): Look => (rows) => {
+      const values = rows.map((row) => row[asks ? 'twice' : 'minutes']);
+      if (!live) throw new Error('not today');
+      return values;
+    };
+    for (const asks of [true, false]) {
+      live = true;
+      const def = { code: seeing(throws(asks)) };
+      const session = open(def);
+      await land(session, TWICE, { input: other('stops') });
+      await run(session, 'code');
+      live = false;
+      const again = open(def);
+      expect(await again.replay(log(session))).toMatchObject({ ok: true, reran: 0, filed: asks ? 0 : 1 });
+      expect(again.gaps().map(({ code, detail }) => [code, detail])).toEqual(asks ? [] : [['effect-failed', expect.stringContaining('re-running it threw: not today')]]);
+      expect(await column(again, 'seen')).toBe(none('seen'));
+    }
+  });
+
+  it('that asks for a column whose act failed is a gap of its own', async () => {
+    const { because, again, notMade, gaps } = await seen((rows) => rows.map((row) => Number(row['twice'])), {}, false);
+    expect([again, notMade]).toEqual([none('seen'), []]);
+    expect(gaps).toMatchObject([{ code: 'needs-analysis-kind', target: 'K' }, { code: 'needs-column', target: 'code', detail: expect.stringContaining(`over column "twice" on table "stops", which commit ${because} landed`) as unknown as string }]);
+  });
+
+  it('names the first missing column that it asked for', async () => {
+    const def = { code: seeing((rows) => rows.map((row) => Number(row['thrice']) + Number(row['twice']))) };
+    const live = open(def);
+    await land(live, TWICE, { input: other('stops') });
+    const thrice = await land(live, formula('thrice', 'minutes * 3'), { input: other('stops') });
+    await run(live, 'code');
+    expect(await open(def).replay(log(live))).toMatchObject({ ok: true, filed: 0, notMade: [{}, {}, { because: thrice, words: expect.stringContaining('over column "thrice"') as unknown as string }] });
+  });
+
+  it('reads its rows inside its flowchart as well as before it', async () => {
+    /** Hands its rows on whole, and reads one cell of each in a stage. */
+    const inside = (name: string) => defineAnalysis<readonly Row[], ColumnsOutput>({
+      ...seeing(() => []).def,
+      build: () => flowChart<Record<string, unknown>>('look', (scope) => scope.$setValue('seen', scope.$getArgs<{ rows: readonly Row[] }>().rows.map((row) => Number(row[name]))), 'look').build(),
+      toRunInput: (rows) => ({ rows }),
+    });
+    for (const [name, values, missing] of [['minutes', [2, 4, 6], ['twice']], ['twice', none('seen'), ['twice', 'code']]] as const) {
+      const def = { code: inside(name) };
+      const live = open(def);
+      await land(live, TWICE, { input: other('stops') });
+      await run(live, 'code');
+      const again = open(def);
+      const opened = await again.replay(log(live));
+      expect(opened.ok && opened.notMade!.map(({ analysisId }) => analysisId), name).toEqual(missing);
+      expect(await column(again, 'seen'), name).toEqual(values);
+    }
+  });
+
+  it('opens a saved history, and says what is not here beside it', async () => {
+    const identity = { stream: 'steps', generation: 'one', dataRevision: 'rows' };
+    const def = { code: seeing((rows) => rows.map((row) => Number(row['twice']) + 1)) };
+    const history = openOrderedHistory(open(def), identity);
+    await land(history.session, TWICE, { input: other('stops') });
+    await run(history.session, 'code');
+    const saved = await history.checkpoint();
+    const again = await restoreOrderedHistory(() => open(def), identity, saved.body, saved.sha256);
+    expect(again.notMade!.map(({ analysisId, reason }) => [analysisId, reason])).toEqual([['twice', 'rows-given'], ['code', 'reads-not-made']]);
+    expect(await column(again.session, 'seen')).toBe(none('seen'));
+  });
+});
+
+/**
+ * An app that keeps its own list of rows hands in the table's own, without what the steps of the session land there. The
+ * commit names the columns it had (`AnalysisAct.rows`), and a replay hands over the same.
+ */
+describe('an act over the table\'s own rows with some of their columns', () => {
+  const own = (): Row[] => STOPS.map((row) => ({ ...row }));
+  const names = seeing((rows) => rows.map((row) => Object.keys(row).join()));
+
+  it.each<[string, () => Row[], string]>([
+    ['without a column that an act landed', own, 'id,zone,minutes'],
+    ['without one that it does not need', () => own().map(({ zone: _, ...row }) => row), 'id,minutes'],
+    ['with its cells in another order', () => own().map(({ id, zone, minutes }) => ({ minutes, zone, id, twice: Number(minutes) * 2 })), 'minutes,zone,id,twice'],
+  ])('is made again over the same: %s', async (_, input, columns) => {
+    const def = { code: names };
+    const live = open(def);
+    await land(live, TWICE);
+    await run(live, 'code', { input: input() });
+    expect(live.log.records[1]!.value).toMatchObject({ rows: { columns: columns.split(',') } });
+    const again = open(def);
+    const opened = await again.replay(log(live));
+    expect(opened).toMatchObject({ ok: true, reran: 2, filed: 0 });
+    expect('notMade' in opened).toBe(false);
+    for (const session of [live, again]) expect(await column(session, 'seen')).toEqual([columns, columns, columns]);
+  });
+
+  it('has each row as it was, also where the first row lacks a cell that a later one has', async () => {
+    const uneven = (): Row[] => own().map(({ id, zone, minutes }, at) => (at === 1 ? { id, zone, minutes } : { id, minutes }));
+    const there = () => open({ code: seeing((rows) => rows.map((row) => Object.entries(row).join())) }, { data: { ...defOf().data, stops: { rows: uneven(), key: 'id' } }, relations: [] });
+    const live = there();
+    await land(live, TWICE);
+    await run(live, 'code', { input: uneven() });
+    expect(live.log.records[1]!.value).toMatchObject({ rows: { columns: ['id', 'zone', 'minutes'] } });
+    const again = there();
+    expect(await again.replay(log(live))).toMatchObject({ ok: true, reran: 2, filed: 0 });
+    for (const session of [live, again]) expect(await column(session, 'seen')).toEqual(['id,a,minutes,2', 'id,b,zone,s,minutes,4', 'id,c,minutes,6']);
+  });
+
+  it.each<[string, () => AnalysisSlot]>([
+    ['code', () => seeing((rows) => rows.map((row) => Number(row['minutes'])))],
+    ['a calculation of the library', () => formula('seen', 'minutes * 1')],
+  ])('leaves a row without a key without a value, as it was: %s', async (_, analysis) => {
+    const rows = (): Row[] => own().map((row, at) => (at === 1 ? { ...row, id: null } : row));
+    const there = () => open({ code: analysis() }, { data: { ...defOf().data, stops: { rows: rows(), key: 'id' } } });
+    const live = there();
+    await run(live, 'code', { input: rows() });
+    const again = there();
+    expect(await again.replay(log(live))).toMatchObject({ ok: true, reran: 1, filed: 0 });
+    for (const session of [live, again]) expect(await column(session, 'seen')).toEqual([2, null, 6]);
+  });
+
+  it('is asked about the columns that its rows had, and no others', async () => {
+    const twice = seeing((rows) => rows.map((row) => row['twice'] ?? 'none'));
+    // the first column is not here after an opening
+    const withIt: readonly Row[] = STOPS.map((row) => ({ ...row, twice: Number(row['minutes']) * 20 }));
+    for (const [analysis, input, missing, values] of [
+      [twice, own(), ['twice'], ['none', 'none', 'none']],
+      [twice, withIt.map(({ zone: _, ...row }) => row), ['twice', 'code'], none('seen')],
+      [names, withIt.map(({ minutes, ...row }) => ({ ...row, minutes })), ['twice'], ['id,zone,twice,minutes', 'id,zone,twice,minutes', 'id,zone,twice,minutes']],
+      [formula('seen', 'minutes + 1'), withIt.map(({ zone: _, ...row }) => row), ['twice'], [3, 5, 7]],
+      [formula('seen', 'twice + 1'), withIt.map(({ zone: _, ...row }) => row), ['twice', 'code'], none('seen')],
+      [formula('seen', 'twice + 1'), own(), ['twice'], [null, null, null]],
+    ] as const) {
+      const def = { code: analysis as AnalysisSlot };
+      const live = open(def);
+      await land(live, TWICE, { input: other('stops') });
+      await run(live, 'code', { input });
+      const again = open(def);
+      const opened = await again.replay(log(live));
+      expect(opened.ok && opened.notMade!.map(({ analysisId }) => analysisId)).toEqual(missing);
+      expect(await column(again, 'seen')).toEqual(values);
+      if (typeof values !== 'string') expect(await column(live, 'seen')).toEqual(values);
+    }
+  });
+
+  it('that a calculation of the library reads, where the rows had it not, is as empty as it was', async () => {
+    const live = open();
+    await land(live, TWICE);
+    await land(live, formula('seen', 'twice + 1'), { input: own() });
+    expect(live.log.records[1]!.value).toMatchObject({ rows: { columns: ['id', 'zone', 'minutes'] } });
+    const again = open();
+    expect(await again.replay(log(live))).toMatchObject({ ok: true, reran: 2, filed: 0 });
+    for (const session of [live, again]) expect(await column(session, 'seen')).toEqual([null, null, null]);
   });
 });
 
@@ -492,6 +726,18 @@ describe('a column that never landed is not one that is missing', () => {
       expect([await column(again, 'twice'), await column(again, 'plus')]).toEqual([[4, 8, 12], [5, 9, 13]]);
     }
   });
+
+  it('one whose name the table itself holds is the table\'s, and the commit does not say that the act lands it', async () => {
+    const H = code(['minutes', 'more'], { minutes: [7, 8, 9], more: [1, 2, 3] });
+    const live = open({ H });
+    const act = await live.declareAnalysis('H', { cause });
+    expect([act.gap?.detail, (act.commit!.value as { lands?: unknown }).lands]).toEqual([expect.stringContaining('"minutes"'), ['more']]);
+    // …so without that code just the other one is missing
+    const again = open();
+    expect(await again.replay(log(live))).toMatchObject({ ok: true, filed: 1 });
+    await land(again, formula('plus', 'minutes + 1'));
+    expect([await column(again, 'plus'), await column(again, 'more')]).toEqual([[3, 5, 7], none('more')]);
+  });
 });
 
 describe('why', () => {
@@ -523,6 +769,16 @@ describe('why', () => {
     expect(asked(again)).toEqual(both('no-such-target'));
   });
 
+  it('says nothing of rows that were the table\'s own, with some of their columns', async () => {
+    const live = await started();
+    await land(live, formula('more', 'minutes + 1'));
+    const at = await run(live, 'T', { input: STOPS.map((row) => ({ ...row })) });
+    expect(live.log.records.at(-1)!.value).toMatchObject({ rows: { columns: ['id', 'zone', 'minutes'] } });
+    const again = open({ T: test('minutes * 2') });
+    expect(await again.replay(log(live))).toMatchObject({ ok: true, reran: 2, filed: 0 });
+    for (const session of [live, again]) expect(asked(session)).toEqual(both({ tier: 'viz', id: at, kind: 'declaring' }));
+  });
+
   it('of an act that is here is not changed by another act that is not', async () => {
     const live = await started();
     const first = await run(live, 'T');
@@ -531,6 +787,27 @@ describe('why', () => {
     expect(await again.replay(log(live))).toMatchObject({ ok: true, reran: 1, notMade: [{ analysisId: 'more' }] });
     expect(asked(again)).toEqual(both({ tier: 'viz', id: first, kind: 'declaring' }));
     expect(again.why({ kind: 'column', column: 'more' })).toMatchObject({ ok: false, missing: 'no-such-target' });
+  });
+
+  it('of a column that two tables have stays about the same one: the other table does not answer in its place', async () => {
+    /** The act that `why` names for the column. */
+    const by = (session: InteractionSession, name: string): unknown => { const why = session.why({ kind: 'column', column: name }); return why.ok ? why.commits[0]!.id : why.missing; };
+    const live = await started();
+    // the tables are asked in the order of the definition, and after them the cut ones in the order they were cut
+    await land(live, formula('twice', 'size * 2', 'zones'));
+    const twice = await land(live, TWICE, { input: other('stops') });
+    const wide = await land(live, formula('wide', 'minutes * 3'));
+    await land(live, formula('wide', 'size * 3', 'zones'), { input: other('zones') });
+    await land(live, cut('one', 'minutes'), { input: other('stops') });
+    await land(live, cut('two', 'minutes'));
+    const half = await land(live, formula('half', 'total / 2', 'one'));
+    await run(live, 'half of two', { def: formula('half', 'total / 2', 'two'), table: 'two' });
+    expect(['twice', 'wide', 'half'].map((name) => by(live, name))).toEqual([twice, wide, half]);
+
+    const again = open();
+    expect(await again.replay(log(live))).toMatchObject({ ok: true, reran: 4, filed: 0 });
+    expect(['twice', 'wide', 'half'].map((name) => by(again, name))).toEqual(['no-such-target', wide, 'no-such-target']);
+    expect([await column(again, 'twice', 'zones'), await column(again, 'half', 'two')]).toEqual([[2, 4, 6], [1, 5]]);
   });
 
   it('answers from another path where one act made the name, and it is here', async () => {
@@ -553,8 +830,12 @@ describe('what a commit says of its rows and columns, read back', () => {
     expect(live.log.records[0]!.value).toMatchObject({ id: 'test', rows: 'given', lands: ['twice'], pValue: 0.01 });
     const again = open();
     expect(await again.replay(log(live))).toMatchObject({ ok: true, filed: 0, tests: { carried: 1 }, notMade: [{ commitId: at }] });
-    // …and a word that is not one says nothing
-    const odd = log(live).replace('"rows":"given"', '"rows":"taken"').replace('"lands":["twice"]', '"lands":[7]');
-    expect(await open().replay(odd)).toMatchObject({ ok: true, filed: 1 });
+    // …names that are none say nothing, and a word of rows that nobody here knows says that they were not simply the table's
+    for (const word of ['"taken"', 'null', '7', '{}', '{"columns":"id"}', '{"columns":["id",7]}']) {
+      const odd = log(live).replace('"rows":"given"', `"rows":${word}`).replace('"lands":["twice"]', '"lands":[7]');
+      expect(await open().replay(odd), word).toMatchObject({ ok: true, filed: 0, reran: 0 });
+      const known = log(live).replace('"rows":"given"', `"rows":${word}`);
+      expect(await open().replay(known), word).toMatchObject({ ok: true, filed: 0, reran: 0, notMade: [{ commitId: at, reason: 'rows-given' }] });
+    }
   });
 });

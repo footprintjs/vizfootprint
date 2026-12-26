@@ -85,7 +85,7 @@ export interface TierCommit {
   /**
    * `'given'` on the `declaring` row of an act whose rows the app handed in, where they are not known to be the
    * table's own (`AnalysisAct.rows`). No pick is named for such rows, because nobody can say what chose them.
-   * Absent = the act read the table, or the table gives the same answer.
+   * Absent = the act read the table, or rows of the table that the app handed in, or the table gives the same answer.
    */
   readonly rows?: 'given';
 }

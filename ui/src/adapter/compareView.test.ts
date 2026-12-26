@@ -44,6 +44,15 @@ describe('entryLabel / entryDetail — plain language for each fold-entry kind',
     expect(entryDetail({ kind: 'analysis', analysisId: 'corr', field: 'pValue', value: { id: 'corr', table: 'data', rows: 'given', pValue: 0.004 } })).toBe('test ran (p = 0.0040) over rows that the app handed in');
   });
 
+  it.each<[string, unknown, string]>([
+    ['the columns that its rows had, where they were the table\'s with some of them left out', { columns: ['id', 'cases'] }, 'ran over the table\'s rows with only these columns: id, cases'],
+    ['that they had none', { columns: [] }, 'ran over the table\'s rows with no columns'],
+    ['nothing for a word that is none', { columns: 'id' }, 'ran'],
+    ['nothing where it read the table itself', undefined, 'ran'],
+  ])('a run says %s', (_, rows, words) => {
+    expect(entryDetail({ kind: 'analysis', analysisId: 'cluster', field: '__analysis__', value: { id: 'cluster', table: 'data', rows } })).toBe(words);
+  });
+
   it('defensive wire arms: missing viewId/analysisId/clause/channel and non-scalar values stay safe words', () => {
     expect(entryLabel({ kind: 'selection' })).toBe('view');
     expect(entryLabel({ kind: 'analysis' })).toBe('analysis');

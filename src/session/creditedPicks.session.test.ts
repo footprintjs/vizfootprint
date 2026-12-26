@@ -64,6 +64,8 @@ describe('the picks that why names', () => {
     ['are not the ones on a column that its table has not', ['bar', 'edges'], 'perWeight', { table: 'edges' }, ['edges']],
     ['are the ones on a table read beside a table that is read whole', ['nodes', 'edges'], 'pull', {}, ['edges']],
     ['are none where the app handed in rows that give another answer than the table', ['nodes'], 'trend', { input: nodes }, []],
+    ['are the table\'s where the app handed in the rows that they leave', ['nodes', 'edges'], 'trend', { input: nodes.slice(1).map((row) => ({ ...row })) }, ['nodes']],
+    ['…or those rows without a column', ['nodes', 'edges'], 'trend', { input: nodes.slice(1).map(({ size, mass }) => ({ size, mass })) }, ['nodes']],
     ['are the table\'s where it gives the same answer', ['nodes', 'edges'], 'trend', { input: nodes.slice(1).reverse() }, ['nodes']],
   ])('%s', async (_what, picks, id, options, expected) => {
     const session = newSession();

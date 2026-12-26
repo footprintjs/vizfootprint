@@ -400,6 +400,7 @@ describe('foldDiff — the structured state diff computed from the log ALONE (la
     const run = (id: string, value: unknown): CommitRecord => rec(id, 'c1', { viewId: `${ANALYSIS_VIEW_PREFIX}score`, field: '__analysis__', value });
     const act = { id: 'score', table: 'stops' };
     const [lands, both, given] = [{ ...act, lands: ['score'] }, { ...act, lands: ['score', 'rank'] }, { ...act, rows: 'given' }];
+    const [some, fewer] = [{ ...act, rows: { columns: ['id', 'minutes'] } }, { ...act, rows: { columns: ['id'] } }];
 
     it.each<[string, unknown, unknown, boolean]>([
       ['the same act', act, act, false],
@@ -408,6 +409,10 @@ describe('foldDiff — the structured state diff computed from the log ALONE (la
       ['the columns of its code on one side alone, as 11.7.0 did not write them', act, lands, false],
       ['rows that the app handed in on one side alone', act, given, true],
       ['rows that the app handed in on both sides, which no log carries', given, given, true],
+      ['the same columns of its table\'s rows', some, { ...some, rows: { columns: [...some.rows.columns] } }, false],
+      ['other columns of them', some, fewer, true],
+      ['some of their columns on one side alone', act, some, true],
+      ['some of their columns, and other rows', some, given, true],
       ['a value that is no act', 'done', 'done', false],
     ])('%s: a change or not', (_, a, b, changed) => {
       const diff = foldDiff([rec('c1', null), run('a1', a), run('b1', b)], 'a1', 'b1');

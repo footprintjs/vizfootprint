@@ -78,8 +78,6 @@ function open(session: InteractionSession, identity: StreamIdentity, rows: Entry
   const witness = (position: number) => position === 0 ? lineage : rows[position - 1]?.witness;
   const history = {
     session, identity:scope, lineage,
-    /** What opening it could not make again although nothing failed (`ReplayResult.notMade`). Present only when there is something. */
-    ...(notMade === undefined ? {} : { notMade }),
     get complete() { return complete(session); },
     witness,
     get length() { return rows.length; },
@@ -110,7 +108,11 @@ function open(session: InteractionSession, identity: StreamIdentity, rows: Entry
     get length() { return rows.length; },
     at(index: number) { return projectAct(log, rows[index]); },
   }));
-  return history;
+  const opened: {
+    /** What opening it could not make again although nothing failed (`ReplayResult.notMade`). Present only when there is something. */
+    readonly notMade?: readonly NotMadeAct[];
+  } = notMade === undefined ? {} : { notMade };
+  return Object.assign(history, opened);
 }
 export type OrderedHistory = ReturnType<typeof open>;
 

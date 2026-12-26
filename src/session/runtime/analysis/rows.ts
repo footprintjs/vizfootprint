@@ -3,7 +3,7 @@ import { copyRow, type Row } from '../../../data/index.js';
 import type { ReadRefusal } from '../../viewReadTypes.js';
 import type { LiveSession } from '../state.js';
 import { allRows } from '../read/engine.js';
-import { picksOn, type PicksOn } from '../read/selections.js';
+import { picksOn, type PickOn } from '../read/selections.js';
 
 /** The picks an act's rows were read under, by the commits that landed them: each once, its own table's first. `why` names these and no others. */
 export interface ReadUnder {
@@ -11,7 +11,7 @@ export interface ReadUnder {
 }
 
 /** A table that is read whole is read under no pick. */
-export const WHOLE: PicksOn = { clauses: [], commits: [] };
+export const WHOLE: readonly PickOn[] = [];
 
 /**
  * Resolve a declared analysis's input rows, surfacing a backend rejection
@@ -50,11 +50,11 @@ export async function resolveAnalysisInput(session: LiveSession,
   // read keeps: a layer's clause on another table names columns this table has not, and a provider
   // handed one refuses the read — reported as a degenerate fit, a claim about the data.
   const own = producesColumns ? WHOLE : await picksOn(session, table);
-  const rows = await allRows(session, table, own.clauses, requireComplete);
+  const rows = await allRows(session, table, own.map(({ clause }) => clause), requireComplete);
   if ('rejected' in rows) return rows;
   const beside = await resolveRelatedRows(session, reads);
   if ('rejected' in beside) return beside;
-  return { rows: rows.map(copyRow), related: beside.related, picks: [...new Set([...own.commits, ...beside.picks])] };
+  return { rows: rows.map(copyRow), related: beside.related, picks: [...new Set([...own.map(({ commit }) => commit), ...beside.picks])] };
 }
 
 /**
@@ -79,14 +79,14 @@ export async function resolveRelatedRows(session: LiveSession, reads: readonly s
   const related: Record<string, readonly Row[]> = {};
   const picks = new Set<string>();
   for (const table of reads) {
-    const { clauses, commits } = await picksOn(session, table);
-    const rows = await allRows(session, table, clauses);
+    const under = await picksOn(session, table);
+    const rows = await allRows(session, table, under.map(({ clause }) => clause));
     // the refusal is carried WHOLE and only its sentence widened — the engine's own
     // rejection is what tells UNAVAILABLE from a judge's answer, and it is not this
     // door's to drop just because it is quoting the read one table along
     if ('rejected' in rows) return { ...rows, rejected: `related table "${table}": ${rows.rejected}` };
     related[table] = rows.map(copyRow);
-    for (const commit of commits) picks.add(commit);
+    for (const { commit } of under) picks.add(commit);
   }
   return { related, picks: [...picks] };
 }

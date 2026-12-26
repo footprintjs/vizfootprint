@@ -14,7 +14,7 @@ import { type Declaring, unknownAnalysis } from './contract.js';
 import { broughtContext, nameWorld } from './context.js';
 import { firstLandedDeclarer } from './registry.js';
 import { sameDeclaration, declarationOf, actorStated } from './declaration.js';
-import { barredToAgents } from './carriedStep.js';
+import { barredToAgents, type CarriedStep } from './carriedStep.js';
 import { performAnalysis } from './perform.js';
 
 /**
@@ -55,9 +55,9 @@ export function declaringHow(session: LiveSession, id: string, module: Registere
  * `carried` is what a step carried to this path ran (`./carriedStep.ts`): the
  * act runs it, registers nothing and declares nothing.
  */
-export function otherAct(session: LiveSession, id: string, opts: DeclareAnalysisOptions, agentCall: AgentCallIdentity | undefined, approved: Approved | undefined, publication: PublicationScope, built: RegisteredAnalysis | undefined, carried: RegisteredAnalysis | undefined): Promise<AnalysisCommit> {
+export function otherAct(session: LiveSession, id: string, opts: DeclareAnalysisOptions, agentCall: AgentCallIdentity | undefined, approved: Approved | undefined, publication: PublicationScope, built: RegisteredAnalysis | undefined, carried: CarriedStep | undefined): Promise<AnalysisCommit> {
   let how: Declaring | 'run' = 'run';
-  let module = carried;
+  let module = carried?.analysis;
   if (opts.def) {
     module = built ?? registerAnalysisSlot(id, opts.def, broughtContext(session, opts.table));
     how = declaringHow(session, id, module, false);
@@ -77,7 +77,7 @@ export function otherAct(session: LiveSession, id: string, opts: DeclareAnalysis
       const decided = decideTaking(nameWorld(session), declaration(how === 'new' || how === 'adopts' ? 'this act' : undefined), lands);
       const supersedes = (decided as { readonly supersedes: readonly SupersededName[] }).supersedes;
       // it adopts only if its declaration is still the one in force when its commit lands
-      return { supersedes, adopts: how === 'adopts' && session.localAnalyses.get(id) === module, declares: carried?.record === undefined || sameDeclaration(session, id, carried) };
+      return { supersedes, adopts: how === 'adopts' && session.localAnalyses.get(id) === module, declares: carried?.analysis.record === undefined || sameDeclaration(session, id, carried.analysis) };
     },
     confirm: (commitId) => {
       if (how !== 'run' && how !== 'same' && session.localAnalyses.get(id) === module) session.localDeclaredBy.set(id, commitId);
@@ -87,7 +87,7 @@ export function otherAct(session: LiveSession, id: string, opts: DeclareAnalysis
       const brought = session.broughtBy.get(id);
       if (module !== undefined && brought?.module === module) brought.ended = true;
     },
-  });
+  }, carried?.columns);
 }
 
 /**
@@ -106,7 +106,7 @@ export function otherAct(session: LiveSession, id: string, opts: DeclareAnalysis
  * as a declaration the act brings, unless it is what is in force; it is not
  * registered when it lands.
  */
-export function agentAct(session: LiveSession, id: string, opts: DeclareAnalysisOptions, agentCall: AgentCallIdentity | undefined, approved: Approved | undefined, publication: PublicationScope, built: RegisteredAnalysis | undefined, rowsFixedByHostDoor: boolean, carried: RegisteredAnalysis | undefined): Promise<AnalysisCommit> {
+export function agentAct(session: LiveSession, id: string, opts: DeclareAnalysisOptions, agentCall: AgentCallIdentity | undefined, approved: Approved | undefined, publication: PublicationScope, built: RegisteredAnalysis | undefined, rowsFixedByHostDoor: boolean, carried: CarriedStep | undefined): Promise<AnalysisCommit> {
   // the act's actor as its commit will name it: a cause the library cannot read throws here, before anything is done
   stampCause(opts.cause ?? { requestedBy: opts.as ?? session.defaultActor, computedBy: 'system' }, 'analyze', opts.as);
   // every refusal of an agent's act says how to name the actor when nobody did (`decideTaking` adds it to its own)
@@ -117,7 +117,7 @@ export function agentAct(session: LiveSession, id: string, opts: DeclareAnalysis
     result: { ok: false, reason: 'guard-failed', detail },
     gap: session.gapLedger.file('guard-failed', 'declareAnalysis', detail, id),
   });
-  let module = carried;
+  let module = carried?.analysis;
   if (opts.def !== undefined) {
     module = built ?? registerAnalysisSlot(id, opts.def, broughtContext(session, opts.table));
     const tooLarge = module.record === undefined ? undefined : declarationSizeRefusal(id, module.record);
@@ -125,9 +125,9 @@ export function agentAct(session: LiveSession, id: string, opts: DeclareAnalysis
   }
   /** What the act runs: its own new declaration, or the one in force (a plain run, the same record brought again, or a carried step that ran its very code). */
   const inForce = session.analysis(id);
-  const how: Declaring | 'run' = module === undefined || (carried !== undefined && sameCode(carried, inForce!)) ? 'run' : declaringHow(session, id, module, true);
+  const how: Declaring | 'run' = module === undefined || (carried !== undefined && sameCode(carried.analysis, inForce!)) ? 'run' : declaringHow(session, id, module, true);
   const barred = carried !== undefined && how === 'new' ? barredToAgents(session, id) : undefined;
-  if (barred !== undefined) return Promise.resolve(refuse(carried!.kind, barred));
+  if (barred !== undefined) return Promise.resolve(refuse(carried!.analysis.kind, barred));
   const analysis = how === 'new' ? module : inForce;
   const declaration = declarationOf(session, id, analysis, opts, rowsFixedByHostDoor);
   // an id nothing declares: the act throws where it always did, naming it
@@ -147,7 +147,7 @@ export function agentAct(session: LiveSession, id: string, opts: DeclareAnalysis
       // a run of the declaration in force lands only if it still is: its commit carries the record it ran
       else if (session.analysis(id) !== inForce) return { refusal: refusalFor(`analysis "${id}" was declared again while this act ran — nothing landed; run it again to run the declaration now in force`, stated) };
       const decided = decideTaking(nameWorld(session), declaration(landing === 'new' ? 'this act' : undefined), lands);
-      return 'refusal' in decided ? decided : { supersedes: decided.supersedes, adopts: false, declares: carried?.record === undefined || landing !== 'new' };
+      return 'refusal' in decided ? decided : { supersedes: decided.supersedes, adopts: false, declares: carried?.analysis.record === undefined || landing !== 'new' };
     },
     confirm: (commitId) => {
       if (firstLandedDeclarer(session, id, analysis)) session.localDeclaredBy.set(id, commitId);
@@ -155,5 +155,5 @@ export function agentAct(session: LiveSession, id: string, opts: DeclareAnalysis
       session.localAnalyses.set(id, module!);
       session.localDeclaredBy.set(id, commitId);
     },
-  });
+  }, carried?.columns);
 }

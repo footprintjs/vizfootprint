@@ -17,10 +17,13 @@ import { seekTo } from '../navigation/move.js';
 import { replayRefusal, actToReperform, type ToPerform } from './intent.js';
 import { CutTables } from './cutTables.js';
 import { carryErrorBudget } from './errorBudget.js';
+import { watchedInput } from './codeRows.js';
 import { landedWhereMade, markNotMade, otherColumnsWords, readsNotMade, readsNotMadeWords, rowsGivenWords } from './notMade.js';
 import { placementFor } from '../analysis/placement.js';
 import { foldEveryLanding } from '../relations/fold.js';
+import type { NotMadeName } from '../read/derived.js';
 import { engineHere, loadEngine } from '../../../analysis/engine/index.js';
+import { withColumns } from '../analysis/handedRows.js';
 import { resolveAnalysisInput } from '../analysis/rows.js';
 import { columnsToLand, writeColumns } from '../analysis/columns.js';
 import { writeTable, writeFilledTable } from '../analysis/tables.js';
@@ -188,7 +191,14 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
         session.gapLedger.file(code, 'replay', detail, analysisId);
         await markNotMade(session, ran, lands, false);
       };
-      // NO LOG CARRIES ROWS, so an act over rows that the app handed in is not made again. Nothing failed: it is said beside
+      /** …or it reads what is not here itself, and is no more made again than that. */
+      const leaveOut = async (absent: NotMadeName): Promise<void> => {
+        const names = await markNotMade(session, ran, lands, absent.given);
+        const words = readsNotMadeWords(rec.id, analysisId, names, absent);
+        if (absent.given) notMade.push({ commitId: rec.id, analysisId, names, reason: 'reads-not-made', because: absent.commitId, words });
+        else session.gapLedger.file(absent.kind === 'column' ? 'needs-column' : 'needs-backend-data', 'replay', words, analysisId);
+      };
+      // NO LOG CARRIES ROWS, so an act over other rows than the table's is not made again. Nothing failed: it is said beside
       // the answer (`ReplayResult.notMade`) and never as a gap, because an ordered history opens only without one.
       if (recorded?.rows === 'given') {
         const names = await markNotMade(session, ran, lands, true);
@@ -227,12 +237,10 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
       // at the tip would answer it with columns the act never saw.
       seekTo(session, rec.id);
       // …and never over what is not here: an older act's column of that name is another column
-      const absent = readsNotMade(session, performing, act.table, lands);
+      const columns = recorded?.rows?.columns; // the ones its rows had, where the app handed in the table's own (`AnalysisAct.rows`)
+      const absent = readsNotMade(session, performing, act.table, lands, columns);
       if (absent !== undefined) {
-        const names = await markNotMade(session, ran, lands, absent.given);
-        const words = readsNotMadeWords(rec.id, analysisId, names, absent);
-        if (absent.given) notMade.push({ commitId: rec.id, analysisId, names, reason: 'reads-not-made', because: absent.commitId, words });
-        else session.gapLedger.file(absent.kind === 'column' ? 'needs-column' : 'needs-backend-data', 'replay', words, analysisId);
+        await leaveOut(absent);
         continue;
       }
       // …and over THE TABLE IT READ, off the record itself, never assumed.
@@ -249,14 +257,25 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
         await failed('needs-backend-data', `commit ${rec.id} ran analysis "${analysisId}", but its input could not be read back: ${input.rejected}`);
         continue;
       }
+      // …with the columns its rows had, and for code with a cell that tells when it asks for a column that is not here
+      const had = columns === undefined ? input : { ...input, rows: withColumns(input.rows, columns) };
+      const { rows, related, asked } = performing.record === undefined ? watchedInput(session, act.table, had, columns) : { ...had, asked: () => undefined };
       let run: Awaited<ReturnType<typeof performing.run>>;
       try {
-        run = await performing.run(input.rows, { related: input.related });
+        run = await performing.run(rows, { related });
       } catch (error) {
-        await threw(error);
+        await (asked() === undefined ? threw(error) : leaveOut(asked()!));
         continue;
       }
       const output = run.result.ok ? run.result.output : undefined;
+      // an older commit of code does not say which columns it landed, and its answer does
+      if (output?.as === 'columns' && performing.record === undefined && recorded?.lands === undefined) {
+        lands = columnsToLand(session, { analysisId, out: output, snapshot: run.snapshot, analysis: performing, takenAsAgent: false }).map((name) => ({ kind: 'column', name, table: output.table }));
+      }
+      if (asked() !== undefined) {
+        await leaveOut(asked()!);
+        continue;
+      }
       if (output === undefined) {
         await failed('guard-failed', `commit ${rec.id} ran analysis "${analysisId}", but re-running it found no honest answer on this data — what it landed could not be rebuilt`);
         continue;
@@ -266,13 +285,9 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
       // the slot it had, with the key and the relation minted from the record again.
       let slots: ReadonlyMap<string, string> = EMPTY_SLOTS;
       if (output.as === 'columns') {
-        // an older commit of code does not say which columns it landed, and its answer does
-        if (performing.record === undefined && recorded?.lands === undefined) {
-          lands = columnsToLand(session, { analysisId, out: output, snapshot: run.snapshot, analysis: performing, takenAsAgent: false }).map((name) => ({ kind: 'column', name, table: output.table }));
-        }
         // placed the way the act placed them: by row key when it ran over another table, refused when it cannot be —
         // and CHECKED against what the record says the act did (`../../rowPlacement.ts` · `placementDisagreement`)
-        const pending = placementFor(session, analysisId, act.table, input.rows, output, false);
+        const pending = placementFor(session, analysisId, act.table, rows, output, columns !== undefined);
         const disagrees = placementDisagreement(rec.id, analysisId, act.table, recorded, output.table === act.table ? undefined : output.table);
         if (disagrees !== undefined) {
           await failed('guard-failed', disagrees);
