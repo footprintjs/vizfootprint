@@ -94,6 +94,17 @@ describe('the page’s own code', () => {
     expect(says).toEqual([code('sales', ' Steps before it made these columns there: "more".')]);
   });
 
+  it('is a step also where it is a test of which no column could land. It read every row then, and else those that the picks left: nobody can tell which', () => {
+    const test = (act: object = {}) => ran('own', { lands: [], ...act }, { field: 'pValue' });
+    const orPicked = `This step ran the page's own code over table "sales". Its commit does not say which columns the code read, whether it read another table, or whether a pick narrowed its rows.`;
+    expect(lastOf(SHOPS, MONDAY, test())).toEqual({ keys: ['selection:bars'], says: [orPicked], marks: ['silent'] });
+    expect(lastOf(SHOPS, DOUBLE, MONDAY, test()).says).toEqual([`${orPicked} Steps before it made these columns there: "twice".`]);
+    // where no pick reaches its table there is nothing to ask
+    for (const before of [[], [picked('map~shops', 'city', 'Rome')], [MONDAY, picked('bars', 'day', null)]]) expect(lastOf(SHOPS, ...before, test())).toEqual({ keys: [], says: [code('sales')], marks: ['silent'] });
+    // …and what it made, or the table that it went to, says that it read every row
+    for (const made of [{ lands: ['rank'] }, { landsOn: 'shops' }]) expect(lastOf(SHOPS, MONDAY, test(made))).toEqual({ keys: [], says: [code('sales')], marks: ['silent'] });
+  });
+
   it('says less in a commit of an older version: also a pick may have narrowed its rows', () => {
     expect(lastOf(SHOPS, MONDAY, ran('own'))).toEqual({
       keys: ['selection:bars'],

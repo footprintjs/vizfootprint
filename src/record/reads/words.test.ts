@@ -6,6 +6,7 @@ const words = (more: object = {}) => ({ text: 'Cups by day', author: KIM, ...mor
 const at = (commit: string) => ({ span: [0, 4], commit });
 const open = (...says: readonly string[]) => ({ keys: [], says, marks: ['silent'] });
 const MONDAY = picked('bars', 'day', 'Mon');
+const OVERWRITTEN = 'It names commit "s1". Later steps have set or cleared the same things since, so the way back does not lead to it.';
 
 describe('words that name a step', () => {
   it('stand on what that step wrote', () => {
@@ -15,11 +16,16 @@ describe('words that name a step', () => {
   it('stand on what of it is left: a record leads back by keys, and each key to its last step', () => {
     const later = ran('double', { def: undefined, lands: [] });
     expect(lastOf(SHOPS, DOUBLE, later, said('dots', words({ refs: [at('s1')] })))).toEqual(uses('column:sales:twice'));
-    expect(lastOf(SHOPS, MONDAY, picked('bars', 'day', 'Tue'), said('dots', words({ refs: [at('s1')] })))).toEqual(open('It names commit "s1". Later steps have replaced what that step set, so the way back does not lead to it.'));
+    expect(lastOf(SHOPS, MONDAY, picked('bars', 'day', 'Tue'), said('dots', words({ refs: [at('s1')] })))).toEqual(open(OVERWRITTEN));
+    // a clear sets nothing, and somebody may have picked again since
+    expect(lastOf(SHOPS, picked('dots', 'day', 'Mon'), picked('dots', 'day', null), picked('dots', 'day', 'Tue'), said('dots', words({ refs: [at('s2')] })))).toEqual(open(OVERWRITTEN.replace('s1', 's2')));
   });
 
   it('say so where that step changed nothing that a record holds', () => {
-    expect(lastOf(SHOPS, { viewId: 'layout:dashboard', field: 'columns', value: '2' }, said('dots', words({ refs: [at('s1')] })))).toEqual(open('It names commit "s1". That step changed nothing that this record holds, so the way back does not lead to it.'));
+    const arranged = { viewId: 'layout:dashboard', field: 'columns', value: '2' };
+    for (const step of [arranged, picked('pie', 'day', 'Mon'), picked('bars', 'pValue', 'x'), picked('bars', 'pValue', null)]) {
+      expect(lastOf(SHOPS, step, said('dots', words({ refs: [at('s1')] })))).toEqual(open('It names commit "s1". That step changed nothing that this record holds, so the way back does not lead to it.'));
+    }
   });
 
   it('say so where it is no earlier step of this path', () => {
@@ -51,10 +57,17 @@ describe('what words were written against', () => {
     expect(lastOf(SHOPS, MONDAY, said('bars', words({ basis })))).toEqual(open(
       'It was written against a pick on "bars" that is not the one in force at this step.',
       'It was written against a pick on "dots" that is not the one in force at this step.',
-      'It was written against "heat" on "x", and neither the definition nor a step of this path put that column there.',
-      'It was written against "cups" on "size", and neither the definition nor a step of this path put that column there.',
+      'It was written against "heat" on "x", and that is not the column there at this step.',
+      'It was written against "cups" on "size", and that is not the column there at this step.',
       'It was written against the calculation "link", which no step of this path had run.',
     ));
+  });
+
+  it('is said to be nowhere where it is a column that nobody has here', () => {
+    const on = (subject: string) => said(subject, words({ basis: { columns: ['rain', 'cups'] } }));
+    expect(lastOf(SHOPS, on('bars'))).toEqual(open('As far as this definition and the steps before it say, table "sales" has no column "rain" at this step.'));
+    // …and nothing is said where the definition does not name every column of the table
+    expect(lastOf(SHOPS, on('map~shops'))).toEqual(uses());
   });
 
   it('is the words before them, where a person edited an assistant’s', () => {

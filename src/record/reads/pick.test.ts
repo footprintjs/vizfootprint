@@ -18,15 +18,20 @@ describe('a pick', () => {
     expect(lastOf(SHOPS, DOUBLE, pair)).toEqual(uses('column:sales:twice'));
   });
 
-  it('is on a column that this definition lacks: the record says so', () => {
-    expect(lastOf(SHOPS, picked('bars', 'rain', 'yes'))).toEqual({ keys: [], says: ['In this definition table "sales" has no column "rain", and no step of this path made one.'], marks: ['silent'] });
+  it('is on a column that nobody has here: the record says so', () => {
+    expect(lastOf(SHOPS, picked('bars', 'rain', 'yes'))).toEqual({ keys: [], says: ['As far as this definition and the steps before it say, table "sales" has no column "rain" at this step.'], marks: ['silent'] });
     // …and says nothing where the definition does not name every column of the table
     expect(lastOf(SHOPS, picked('map~shops', 'size', [1, 5]))).toEqual(uses());
   });
 
-  it('is on a chart that this definition lacks, or under a name that a session keeps: a session shows nothing of it', () => {
-    expect(lastOf(SHOPS, picked('pie', 'day', 'Mon'))).toEqual({ keys: [], says: ['The definition has no chart "pie", so a session shows nothing of this step.'], marks: [] });
-    expect(lastOf(SHOPS, picked('bars', 'pValue', 'low'))).toEqual({ keys: [], says: ['A session keeps the name "pValue" for itself, so it does not count this pick.'], marks: [] });
+});
+
+describe('a pick or a clear that no session counts', () => {
+  it('stands on nothing, and a sentence says why it does not count', () => {
+    for (const value of ['Mon', null]) {
+      expect(lastOf(SHOPS, DOUBLE, picked('pie', 'twice', value))).toEqual({ keys: [], says: ['The definition has no chart "pie", so a session shows nothing of this step.'], marks: [] });
+      expect(lastOf(SHOPS, DOUBLE, picked('bars', 'pValue', value))).toEqual({ keys: [], says: ['A session keeps the name "pValue" for itself, so it does not count this step.'], marks: [] });
+    }
   });
 });
 

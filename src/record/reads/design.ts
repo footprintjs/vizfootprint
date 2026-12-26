@@ -13,7 +13,7 @@ export function readAxes(used: Used, commit: CommitRecord): void {
   const viewId = commit.viewId.slice(ENCODING_VIEW_PREFIX.length);
   if (!used.dashboard.holds(viewId)) return used.open(chartNotHere(viewId));
   const axes = changesOf(commit) as readonly (readonly [key: string, axis: Extract<FoldEntry, { readonly kind: 'encoding' }>])[];
-  for (const [, { field }] of axes) used.column(used.dashboard.tableAt(viewId), field);
+  for (const [, { field }] of axes) used.required(used.dashboard.tableAt(viewId), field);
 }
 
 /** A link names columns where it carries a pick from one column to another. The door does not ask whether they exist, so only one that is there counts. */
@@ -31,7 +31,7 @@ export function readLink(used: Used, { value }: CommitRecord): void {
 
 /** The chart that an assistant proposed, from the picture its commit carries. The commit of its claim carries none. */
 export function readChart(used: Used, { value }: CommitRecord): void {
-  for (const name of analyzeSpecShape(pictureIn(value)).encodedFields) used.column(used.dashboard.defaultTable, name);
+  for (const name of analyzeSpecShape(pictureIn(value)).encodedFields) used.required(used.dashboard.defaultTable, name);
 }
 
 function pictureIn(value: unknown): unknown {

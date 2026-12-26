@@ -78,10 +78,12 @@ describe('the picks in force', () => {
     expect([...standing.picks]).toMatchObject([{ fields: ['day', 'cups'] }]);
   });
 
-  it('are none on a chart that the definition lacks, and none under a name that a session keeps for itself', () => {
-    const { standing, changes } = after(picked('pie', 'day', 'Mon'), picked('bars', 'pValue', 'x'));
-    expect(changes).toEqual([['selection:pie'], ['selection:bars']]);
-    expect([...standing.picks]).toEqual([]);
+  it('stay as they are after a pick or a clear that no session counts: on a chart that the definition lacks, or on a name that a session keeps', () => {
+    const { standing, changes } = after(picked('bars', 'day', 'Mon'), ...(['x', null] as const).flatMap((value) => [picked('bars', 'pValue', value), picked('pie', 'day', value)]));
+    expect(changes).toEqual([['selection:bars'], [], [], [], []]);
+    expect([...standing.picks]).toMatchObject([{ viewId: 'bars', fields: ['day'] }]);
+    expect(standing.at('selection:bars')).toMatchObject({ commitId: 's1' });
+    expect(standing.wroteLast('s1', 'selection:bars')).toBe(true);
   });
 });
 

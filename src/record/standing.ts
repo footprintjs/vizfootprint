@@ -3,10 +3,10 @@ import { canNameSlot } from '../data/derivedColumns.js';
 import { isPairKind } from '../data/types/clauses.js';
 import type { CommitRecord } from '../log/index.js';
 import { landedWhereMade } from '../session/names/landed.js';
-import { RESERVED_PROBE_FIELDS } from '../session/namespaces.js';
 import type { Calculation } from './calculation.js';
 import type { Dashboard, KnownColumns } from './dashboard.js';
 import { columnKey, columnsOf, tableKey } from './keys.js';
+import { leftOut } from './leftOut.js';
 import type { RecordEntry, StartEntry } from './types.js';
 
 /** What a step puts under a key, or `undefined` where the key goes. */
@@ -104,9 +104,11 @@ export class Standing {
   /**
    * Lands a step and answers everything it changes, in order. What the definition declares comes back where an edit is taken
    * back. To clear what is not there, or to take back what nobody edited, changes nothing, and foottrace keeps no row of it either.
+   * A pick or a clear that no session counts changes nothing too.
    */
   land(commit: CommitRecord, calculation: Calculation | undefined): readonly Change[] {
-    const changes = changesOf(commit).map(([key, entry]): Change => [key, entry ?? this.start.get(key)]).filter(([key, entry]) => this.#values.get(key) !== entry);
+    const folded = leftOut(commit, this.dashboard) === undefined ? changesOf(commit) : [];
+    const changes = folded.map(([key, entry]): Change => [key, entry ?? this.start.get(key)]).filter(([key, entry]) => this.#values.get(key) !== entry);
     this.#pick(commit, changes);
     if (calculation !== undefined) changes.push(...this.#made(calculation, commit.id));
     for (const [key, entry] of changes) {
@@ -123,11 +125,10 @@ export class Standing {
     return this.#tables.get(table)?.columns ?? this.dashboard.columnsOf(table);
   }
 
-  /** …as the live fold counts picks (`../session/runtime/navigation/fold.ts`): none on a chart the definition lacks, and none under a name that a session keeps for itself. */
   #pick({ viewId, kind, field, fields }: CommitRecord, changes: readonly Change[]): void {
     for (const [key, entry] of changes) {
       if (entry === undefined) this.#picks.delete(key);
-      else if (entry.kind === 'selection' && this.dashboard.holds(viewId) && !RESERVED_PROBE_FIELDS.has(field)) {
+      else if (entry.kind === 'selection') {
         const table = this.dashboard.tableAt(viewId);
         this.#picks.set(key, { key, viewId, fields: isPairKind(kind) ? fields! : [field], table, madeBy: this.makerOf(table) });
       }

@@ -2,7 +2,7 @@ import type { UntrackedSource } from 'foottrace';
 import type { Dashboard } from '../dashboard.js';
 import { columnKey, tableKey } from '../keys.js';
 import type { Standing } from '../standing.js';
-import { columnMadeAgain, columnMayBeMade, pickMayReach, tableMadeAgain, tableMayBeMade, tableNotHere } from '../unknown.js';
+import { columnMadeAgain, columnMayBeMade, columnNotHere, pickMayReach, tableMadeAgain, tableMayBeMade, tableNotHere } from '../unknown.js';
 
 /**
  * WHAT ONE STEP USED, collected while its commit is read: the keys, what cannot be said of them, and foottrace's own mark for a
@@ -54,6 +54,12 @@ export class Used {
     if (stands === 'untold' && this.standing.mayHoldUnnamed(table)) this.open(columnMayBeMade(table, name), 'silent');
   }
 
+  /** …and one that a session asks for before it takes such a step. Where nobody has it, the step was made on another definition, or before something was taken back. */
+  required(table: string, name: string): void {
+    this.column(table, name);
+    if (this.standing.column(table, name) === 'absent') this.open(columnNotHere(table, name), 'silent');
+  }
+
   #made(key: string, orAgain: string): void {
     this.key(key);
     if (this.standing.mayBeMadeAgain(key)) this.open(orAgain, 'silent');
@@ -61,20 +67,23 @@ export class Used {
 
   /**
    * The picks that narrowed the rows of a table: each that reaches it and is on columns it has, with those columns.
-   * `except` is a chart whose own pick does not count.
+   * `except` is a chart whose own pick does not count. It answers whether there is one.
    */
-  picksOn(table: string, except?: string): void {
+  picksOn(table: string, except?: string): boolean {
+    let anyPick = false;
     for (const pick of this.standing.picks) {
       const atHome = pick.table === table;
       if (pick.viewId === except || (!atHome && this.dashboard.keepsToItsTable(pick.viewId))) continue;
       // a pick lands only on columns that are there, so on the rows it was made on nobody has to ask
       const known = atHome && pick.madeBy === this.standing.makerOf(table);
       if (!known && pick.fields.some((name) => this.standing.column(table, name) === 'absent')) continue;
+      anyPick = true;
       this.key(pick.key);
       for (const name of pick.fields) {
         if (known || this.standing.column(table, name) !== 'untold') this.column(table, name);
         else this.open(pickMayReach(pick.viewId, table, name), 'silent');
       }
     }
+    return anyPick;
   }
 }
