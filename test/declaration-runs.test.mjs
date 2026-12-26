@@ -20,6 +20,12 @@ import { NAMED, runDeclarationRuns } from './declaration-runs.twins.mjs';
 // 35). An act may also ask its engine for the table's columns before it commits, here where the scheduler still
 // holds the answer the build asked for; asking changes no answer but which of the overlapping acts commits first
 // (seeds 2, 12, 16, 17, 21, 25, 28, 29, 30, 33, 34, 35, and one order of the first named case).
+// Re-recorded a fourth time for a fourth deliberate change: an act over rows it is handed says `rows: 'given'` on its
+// commit where the table gives another answer. To find out, an analysis that lands no column has its table read beside
+// its run: one more answer that waits at the scheduler, which then draws in another order. So of the runs that hold the
+// refused correlation (it is handed its rows), four settle differently (seeds 1, 8, 22, 35). Everywhere else the word is
+// the only difference: the runs of the person and of the system, and seeds 11, 12, 18, 38. With the reads of that
+// correlation let through at once, on both builds, the word is the only difference in 400 seeds.
 const before = JSON.parse(readFileSync(new URL('./declaration-runs.before.json', import.meta.url), 'utf8'));
 
 describe('for every sequence of acts, overlapping ones included, in which no act has an agent actor, this build answers as the build before the name rule did', async () => {

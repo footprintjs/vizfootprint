@@ -2728,8 +2728,10 @@ unless an agent's analysis is involved — `adopts` and `supersedes`, below. A
 differential test performs the same acts, overlapping ones included, on this
 build and on the build before the name rule, and compares the answers, the
 commits, the tables, the rows and the analyses registered
-(`../../test/declaration-runs.test.mjs`). One answer differs since, for every
-actor: an act that can leave nothing behind is refused before its commit (law 1).
+(`../../test/declaration-runs.test.mjs`). Two answers differ since, for every
+actor: an act that can leave nothing behind is refused before its commit (law 1),
+and one over rows that the app handed in says so on its commit where the table
+gives another answer.
 
 **An agent's act yields.** A declaration an agent's act brings is PRIVATE to
 the act until its commit: the act runs the module it was handed, and nothing
