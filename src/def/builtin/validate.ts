@@ -43,7 +43,7 @@ export function validateBuiltinAnalysis(decl: unknown, where: string, problems: 
     return;
   }
   for (const key of Object.keys(decl)) {
-    if (key !== 'builtin' && !(key in spec.required) && !(key in spec.optional)) {
+    if (key !== 'builtin' && !Object.hasOwn(spec.required, key) && !Object.hasOwn(spec.optional, key)) {
       problems.push(`${where}.${key} is not an option of the "${name}" analysis — it takes ${optionNamesOf(spec)}`);
     }
   }
