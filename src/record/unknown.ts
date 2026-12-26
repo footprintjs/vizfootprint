@@ -52,7 +52,7 @@ export const notOnPath = (commitId: string): string => `It names commit ${q(comm
 
 export const leavesNothing = (commitId: string): string => `It names commit ${q(commitId)}. That step changed nothing that this record holds, so the way back does not lead to it.`;
 
-export const overwritten = (commitId: string): string => `It names commit ${q(commitId)}. Later steps have set or cleared the same things since, so the way back does not lead to it.`;
+export const overwritten = (commitId: string): string => `It names commit ${q(commitId)}. Later steps have set or cleared all that this record holds of it, so the way back does not lead to it.`;
 
 export const savedSelection = (id: string): string => `It names the saved selection ${q(id)}. Saved selections are kept beside the log.`;
 
@@ -63,5 +63,7 @@ export const bookmarkOpen = (id: string): string => `It names the bookmark ${q(i
 export const otherPick = (viewId: string): string => `It was written against a pick on ${q(viewId)} that is not the one in force at this step.`;
 
 export const otherAxis = (channel: string, column: string): string => `It was written against ${q(column)} on ${q(channel)}, and that is not the column there at this step.`;
+
+export const otherWords = "It is a person's edit of other words, and nothing shows that those stand there at this step.";
 
 export const neverRan = (analysisId: string): string => `It was written against the calculation ${q(analysisId)}, which no step of this path had run.`;

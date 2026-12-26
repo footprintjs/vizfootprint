@@ -149,7 +149,7 @@ describe('a record that is wrong on purpose', () => {
     ['a computed column is missing from what it used', (keys: readonly string[]) => keys.filter((key) => !key.startsWith('column:'))],
     ['it used a pick more', (keys: readonly string[]) => [...keys, 'selection:sheet', 'selection:map']],
   ] as const)('%s', async (_, used) => {
-    const { wrong } = await across(100, 200, (one) => usesWhatWasAsked(one, changed({ used })));
+    const { wrong } = await across(100, 260, (one) => usesWhatWasAsked(one, changed({ used })));
     expect(wrong.length).toBeGreaterThan(5);
   });
 
@@ -174,7 +174,7 @@ describe('a record that is wrong on purpose', () => {
     ['it says nothing of code', saying((sentence) => (sentence.startsWith('This step ran') ? undefined : sentence)), 'no sentence says code of nodes'],
     ['it says that a pick may count for any code', saying((sentence) => sentence.replace('or whether it read another table', 'whether it read another table, or whether a pick narrowed its rows')), 'it is not so'],
     ['it names a column that no step made', saying((sentence) => sentence.replace('made these columns there: ', 'made these columns there: "nobody", ')), 'it is not so'],
-    ['it takes a step that changed nothing for one that was changed again', saying((sentence) => sentence.replace('That step changed nothing that this record holds', 'Later steps have set or cleared the same things since')), 'it is not so'],
+    ['it takes a step that changed nothing for one that was changed again', saying((sentence) => sentence.replace('That step changed nothing that this record holds', 'Later steps have set or cleared all that this record holds of it')), 'it is not so'],
     ['it says something that nobody asked about', saying((sentence) => sentence, (id) => (id.endsWith('1') ? ['Nobody knows.'] : [])), 'nobody here can ask'],
     ['it marks nothing', changed({ step: ({ untrackedSources: _, ...step }) => step }), 'and its sentences ask for'],
   ] as const)('%s', async (_, recordOf, complaint) => {

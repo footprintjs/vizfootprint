@@ -4,7 +4,7 @@ import { clauseFromWire } from '../../data/clauseFromWire.js';
 import type { CommitRecord } from '../../log/index.js';
 import { sameData } from '../../prose/status.js';
 import { DASHBOARD_PROSE_ID, PROPOSAL_LANE, isNoteSubject, type ProseBasis, type ProseProposal, type ProseRecord } from '../../prose/types.js';
-import { bookmarkOpen, chartNotHere, leavesNothing, neverRan, notOnPath, otherAxis, otherPick, overwritten, savedSelection } from '../unknown.js';
+import { bookmarkOpen, chartNotHere, leavesNothing, neverRan, notOnPath, otherAxis, otherPick, otherWords, overwritten, savedSelection } from '../unknown.js';
 import type { Used } from './used.js';
 
 /**
@@ -26,7 +26,8 @@ export function readWords(used: Used, { viewId, field, value, bookmarkTargets }:
     else if (bookmark !== undefined) used.open(bookmarkOpen(bookmark), 'silent');
     if (saved !== undefined) used.open(savedSelection(saved), 'silent');
   }
-  if (basis !== undefined) readBasis(used, subject, slot, basis);
+  if (basis !== undefined) readBasis(used, subject, basis);
+  if (author.kind === 'humanEdited') readEdit(used, proseKey(subject, slot), basis?.editedFrom);
 }
 
 /** A step that something names. */
@@ -39,7 +40,7 @@ export function followStep(used: Used, commitId: string): void {
 }
 
 /** …and what the words themselves say they were written against. It counts while the same still stands there. */
-function readBasis(used: Used, subject: string, slot: string, { filters = {}, encodings = {}, columns = [], analysisId, editedFrom }: ProseBasis): void {
+function readBasis(used: Used, subject: string, { filters = {}, encodings = {}, columns = [], analysisId }: ProseBasis): void {
   for (const [viewId, stated] of Object.entries(filters)) {
     const pick = used.standing.at(selectionKey(viewId));
     if (pick?.kind === 'selection' && sameData(stated, clauseFromWire(pick.clause.kind, pick.clause.field, pick.clause.value, pick.clause.fields))) used.key(selectionKey(viewId));
@@ -55,6 +56,12 @@ function readBasis(used: Used, subject: string, slot: string, { filters = {}, en
     if (used.standing.at(analysisKey(analysisId)) !== undefined) used.key(analysisKey(analysisId));
     else used.open(neverRan(analysisId), 'silent');
   }
-  // a person's words over an assistant's: the words they were made from
-  if (editedFrom !== undefined && used.standing.at(proseKey(subject, slot)) !== undefined) used.key(proseKey(subject, slot));
+}
+
+/** The words that a person edited. An edit keeps the basis of the assistant's words that it began with, and so does an edit of that edit: they count while words of that basis stand there. */
+function readEdit(used: Used, key: string, kept: ProseBasis | undefined): void {
+  const there = used.standing.at(key);
+  const basis = there?.kind === 'prose' ? (there.record as { readonly basis?: ProseBasis }).basis : undefined;
+  if (kept !== undefined && sameData(kept, basis?.editedFrom ?? basis)) used.key(key);
+  else used.open(otherWords, 'silent');
 }

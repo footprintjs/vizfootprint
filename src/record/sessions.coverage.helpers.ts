@@ -311,9 +311,10 @@ export async function randomSession(seed: number, steps: number, { told = 'rows'
   };
   /** What was picked whenever somebody wrote words: later ones may state it, as they may state an axis that has changed since. */
   const pickedThen: object[] = [];
-  const words = (viewId: string): object => {
+  const [KIM, ASSISTANT] = [{ kind: 'human', by: 'Kim' }, { kind: 'agent', model: 'm' }] as const;
+  const words = (viewId: string, author: typeof KIM | typeof ASSISTANT = pick([KIM, ASSISTANT])): object => {
     pickedThen.push(Object.fromEntries([...(session as unknown as LiveSession).activeFilters].map(([chart, clause]) => [chart, { ...clause }])));
-    const said = { text: `words ${session.log.records.length}`, author: pick([{ kind: 'human', by: 'Kim' }, { kind: 'agent', model: 'm' }] as const) };
+    const said = { text: `words ${session.log.records.length}`, author };
     const earlier = pick(session.log.records)?.id;
     const analysisId = pick(session.log.records.filter((commit) => commit.viewId.startsWith('analysis:')))?.viewId.slice(9);
     const basis = {
@@ -322,7 +323,7 @@ export async function randomSession(seed: number, steps: number, { told = 'rows'
       ...(analysisId !== undefined && chance(0.6) ? { analysisId } : {}),
       ...(chance(0.4) ? { columns: [pick(['size', 'k1'])] } : {}),
     };
-    return { ...said, ...(chance(0.5) && earlier !== undefined ? { refs: [{ span: [0, 5], commit: earlier }] } : {}), ...(chance(0.5) ? { basis } : {}) };
+    return { ...said, ...(chance(0.5) && earlier !== undefined ? { refs: [{ span: [0, 5], commit: earlier }] } : {}), ...(author.kind === 'agent' || chance(0.5) ? { basis } : {}) }; // an assistant has to state one
   };
   const describe = async (): Promise<void> => {
     const at = { verb: 'describe', viewId: pick(['sheet', 'sheet', 'map', 'dashboard']), slot: pick(['title', 'caption'] as const), cause } as const;
@@ -331,6 +332,18 @@ export async function randomSession(seed: number, steps: number, { told = 'rows'
       const its = { ...at, viewId: draft.viewId.slice('prose:'.length), slot: draft.field.slice(0, -':proposal'.length) as 'title' };
       await session.dispatch(chance(0.6) ? { ...its, accept: draft.id } : { ...its, decline: { proposal: draft.id, reason: 'not yet' } });
     } else await session.dispatch(chance(0.2) ? { ...at, record: null } : { ...at, record: words(at.viewId) as never, ...(chance(0.4) ? { proposal: true, cause: agent } : {}) });
+  };
+  /** A person edits the words of an assistant, or an edit of them, as the library's own editor does it. Some bring their edit to another path at once. */
+  const edit = async (): Promise<void> => {
+    const theirs = () => [...(session as unknown as LiveSession).activeProse].flatMap(([viewId, slots]) => [...slots].filter(([, { author }]) => author.kind === 'agent' || author.kind === 'humanEdited').map(([slot, there]) => ({ viewId, slot, there })));
+    if (theirs().length === 0) await session.dispatch({ verb: 'describe', viewId: 'map', slot: 'title', record: words('map', ASSISTANT) as never, cause });
+    if (theirs().length === 0) return;
+    const { viewId, slot, there: { author: { model }, basis } } = pick(theirs());
+    const record = { text: `edit ${session.log.records.length}`, author: { kind: 'humanEdited', by: 'Kim', ...(model === undefined ? {} : { model }) }, basis };
+    const { commit } = (await session.dispatch({ verb: 'describe', viewId, slot, record: record as never, cause })) as { readonly commit?: CommitRecord };
+    if (commit === undefined || chance(0.6)) return;
+    await session.seek(earlier()!, 'user');
+    await session.bringOver(commit.id, { as: 'user' });
   };
   const probe = async (): Promise<void> => {
     const [viewId, table] = pick(PLACES);
@@ -381,6 +394,7 @@ export async function randomSession(seed: number, steps: number, { told = 'rows'
     [2, () => session.dispatch({ verb: 'reencode', viewId: 'sheet', bindings: { x: pick(['kind', 'k1']), y: pick(['size', 'k2']) }, cause })],
     [3, () => session.dispatch({ verb: 'link', source: 'sheet', kind: 'interval', target: 'map', response: pick(['filter', 'highlight', null]), ...(chance(0.5) ? { mapping: [{ from: pick(['size', 'k1']), to: pick(['slot', 'k2']) }] } : {}), cause })],
     [7, describe],
+    [3, edit],
     [2, () => session.dispatch({ verb: 'annotate', target: chance(0.6) ? earlier() ?? 'sheet' : 'sheet', note: 'a note', cause })],
     [1, () => session.dispatch({ verb: 'navigate', viewId: 'layout:dashboard', field: 'columns', value: pick(['1', '2']), cause })],
     [2, () => session.proposeChart({ id: `chart${session.log.records.length}`, claim: 'they go together', spec: { mark: { type: 'circle' }, params: [{ name: 'b', select: { type: 'interval', encodings: ['x'] } }], encoding: { x: { field: pick(['size', 'k1']), type: 'quantitative' }, y: { field: pick(['slot', 'k2']), type: 'quantitative' } } } })],
