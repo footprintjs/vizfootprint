@@ -114,6 +114,7 @@ do-warm-days-earn (analyze#3) [wrote: analysis:link]
 - **Code that read a second table does not say so.** The picks on that table are not in its list. Its sentence and its mark are there.
 - **A test spends from an error budget.** What was left for it depends on every test before it, on every path. That is not in its list.
 - **An old log is read as this version opens it.** If a version before showed something else, the record has what this one shows.
+- **A record is made anew each time you ask.** The time grows with the number of steps, and faster than that where steps keep bringing new names, such as a new column in every turn. Ask when somebody wants to see the way back, and not after every step.
 
 ## Beside `why`
 

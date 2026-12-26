@@ -12,3 +12,20 @@
 **The arms.** A record from the records of the log, a record from the text that `serializeLog` wrote, the reading of the log alone, foottrace's own writer handed the same entries, and foottrace's walk back from the last answer. The writer's arm must write the same record byte for byte, or the run stops. The clock is `bench/step0-wasm`'s one harness (`measure.ts` · `createHarness`, the 40 ms control read first); the spread is the max under 20 samples.
 
 CI does not run benches.
+
+## What it found (one machine, one run)
+
+`table.md` beside this file is the last run, stamped with the commit it ran against. Medians in milliseconds, from the records of the log:
+
+| Steps | Same names | of it foottrace's writer | New names | of it foottrace's writer |
+| ---: | ---: | ---: | ---: | ---: |
+| 1,000 | 14.8 | 6.7 | 35.1 | 28.0 |
+| 2,000 | 25.2 | 13.0 | 140.3 | 126.1 |
+| 4,000 | 49.4 | 25.3 | 639.9 | 607.8 |
+| 8,000 | 94.6 | 49.0 | 2,719.2 | 2,648.9 |
+
+- **With the same names the time grows with the number of steps.** About half of it is foottrace's writer, and about a fifth is reading the log.
+- **With new names it grows faster than the path.** Twice the steps take four times as long or more. Nearly all of that is foottrace's writer: for every commit it copies every name that stands at the top of the record. The part of this library is what is left between the two columns, 7 ms at 1,000 steps and 70 ms at 8,000.
+- **The walk back is quick**: under 3 ms at every length measured.
+
+So a page asks for a record when somebody wants to see the way back, and not after every step.
