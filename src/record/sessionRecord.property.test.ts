@@ -1,14 +1,15 @@
 /**
  * A RECORD HELD AGAINST SESSIONS THAT NOBODY WROTE BY HAND: random dashboards with random steps of every kind on several paths
- * (`./sessions.coverage.helpers.ts`), and the checks of `./checks.coverage.helpers.ts` and `./said.coverage.helpers.ts`. The oracle is
- * never the record's own rule: it is the library's fold of the log, the open session, the engines that were asked, `why`, and the
- * answer of a calculation that is made a second time.
+ * (`./sessions.coverage.helpers.ts`), and the checks of `./checks.coverage.helpers.ts`, `./named.coverage.helpers.ts` and
+ * `./said.coverage.helpers.ts`. The oracle is never the record's own rule: it is the library's fold of the log, the open session, the
+ * engines that were asked, `why`, and the answer of a calculation that is made a second time.
  */
 import { describe, expect, it } from 'vitest';
 import { BUILTIN_ANALYSES } from '../def/builtin/names.js';
 import type { BuiltinAnalysisDecl } from '../def/index.js';
 import { agreesWithWhy, holdsWhatIsShown, isEnough, isTheSameSaved, usesWhatWasAsked, type Found } from './checks.coverage.helpers.js';
 import { sessionRecord, type SessionRecord } from './index.js';
+import { usesWhatItNames } from './named.coverage.helpers.js';
 import { saysWhatIsSo } from './said.coverage.helpers.js';
 import { asOlder, randomSession, type RandomOptions, type RandomSession } from './sessions.coverage.helpers.js';
 
@@ -41,7 +42,7 @@ describe.each([
     expect(looked).toBeGreaterThan(1000);
   });
 
-  it('has calculations that used exactly the picks that the engines were asked with, over the columns and tables that they were asked for', async () => {
+  it('has calculations and walks that used exactly the picks that the engines were asked with, over the columns and tables that they were asked for', async () => {
     const { looked, wrong, kinds } = await across(100, 220, usesWhatWasAsked, { told });
     expect(wrong).toEqual([]);
     expect(kinds).toEqual(ALL_TWELVE);
@@ -53,6 +54,12 @@ describe.each([
     expect(wrong).toEqual([]);
     expect(kinds).toEqual(ALL_TWELVE);
     expect(looked).toBeGreaterThan(400);
+  });
+
+  it('has picks, axes, links, charts, words and notes that used what they name, and nothing else', async () => {
+    const { looked, wrong } = await across(1000, 1080, usesWhatItNames, { told });
+    expect(wrong).toEqual([]);
+    expect(looked).toBeGreaterThan(100);
   });
 
   it('has the same record before it is saved, from the saved text, and after it was opened', async () => {
@@ -78,7 +85,7 @@ describe.each([
 
 describe('a session that was opened and goes on', () => {
   it.each([5, 12, 20])('is in the record as it is shown, but for what it says itself that it lost: opened after %i steps', async (openedAt) => {
-    for (const check of [holdsWhatIsShown, usesWhatWasAsked, saysWhatIsSo]) {
+    for (const check of [holdsWhatIsShown, usesWhatWasAsked, agreesWithWhy, usesWhatItNames, saysWhatIsSo]) {
       const { looked, wrong } = await across(600, 650, check, { openedAt });
       expect(wrong).toEqual([]);
       expect(looked).toBeGreaterThan(30);
@@ -91,6 +98,7 @@ describe('a session that was opened from a log with picks and clears that no ses
     ['is in the record as it is shown', holdsWhatIsShown, 1000],
     ['has calculations that used the picks that the engines were asked with', usesWhatWasAsked, 60],
     ['has calculations that used the picks that `why` names', agreesWithWhy, 300],
+    ['has other steps that used what they name', usesWhatItNames, 60],
     ['has the same record from the saved text and after it was opened', isTheSameSaved, 1000],
     ['has only sentences that are so', saysWhatIsSo, 300],
   ] as const)('%s', async (_, check, atLeast) => {
@@ -105,6 +113,7 @@ describe('a session as a version before 11.8.0 saved it', () => {
     ['is in the record as it is shown, but for the columns that older code made', holdsWhatIsShown, 1000],
     ['has calculations that used the picks that the engines were asked with, and a sentence where a column may be a later one', usesWhatWasAsked, 60],
     ['has calculations that used the picks that `why` names', agreesWithWhy, 400],
+    ['has other steps that used what they name, or a sentence where older code may have made it', usesWhatItNames, 100],
     ['has the same record from the saved text and after it was opened', isTheSameSaved, 1000],
     ['gives the same answers from the steps on the way back alone, where nothing on it is marked', isEnough, 100],
     ['has only sentences that are so', saysWhatIsSo, 300],
@@ -142,6 +151,15 @@ describe('a record that is wrong on purpose', () => {
   ] as const)('%s', async (_, used) => {
     const { wrong } = await across(100, 200, (one) => usesWhatWasAsked(one, changed({ used })));
     expect(wrong.length).toBeGreaterThan(5);
+  });
+
+  it.each([
+    ['a computed column is missing from what a pick, an axis or words used', (keys: readonly string[]) => keys.filter((key) => !key.startsWith('column:')), 'it names column:'],
+    ['words and notes lead to no calculation', (keys: readonly string[]) => keys.filter((key) => !key.startsWith('analysis:')), 'it names analysis:'],
+    ['everything used an axis', (keys: readonly string[]) => [...keys, 'encoding:sheet:x'], 'it names nothing of the kind'],
+  ] as const)('%s', async (_, used, complaint) => {
+    const { wrong } = await across(1000, 1080, (one) => usesWhatItNames(one, changed({ used })));
+    expect(wrong.filter((one) => one.includes(complaint)).length).toBeGreaterThan(5);
   });
 
   /** The same record, with something else said of each step. */

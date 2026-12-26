@@ -9,9 +9,9 @@ import type { Cause } from '../cause/index.js';
 import type { BuiltinAnalysisDecl } from '../def/index.js';
 import { serializeLog, type CommitRecord } from '../log/index.js';
 import type { LiveSession } from '../session/runtime/state.js';
-import { sessionRecord, type SessionRecord } from './index.js';
+import { columnKey, sessionRecord, type SessionRecord } from './index.js';
 import type { Heard, RandomSession, Session } from './sessions.coverage.helpers.js';
-import { differing, foldedOver, heldIn, lostBy, madeHeard, picksHeard, pickText, shownBy, stateAfter, stepsOf, textOf, type StepOfSession } from './shown.coverage.helpers.js';
+import { TABLES, differing, foldedOver, heldIn, lostBy, madeHeard, picksHeard, pickText, showsNoColumns, shownBy, stateAfter, stepsOf, textOf, type StepOfSession } from './shown.coverage.helpers.js';
 
 export interface Found {
   readonly looked: number;
@@ -57,7 +57,7 @@ export function holdsWhatIsShown(one: RandomSession, recordOf: RecordOf = sessio
   return { looked: steps.length, wrong };
 }
 
-/** A calculation used the picks that the engines were asked with, no more and no fewer, and each table and column of those questions as the step made it that the engine names. */
+/** A calculation or a walk used the picks that the engines were asked with, no more and no fewer, and each table and column of those questions as the step made it that the engine names. */
 export function usesWhatWasAsked({ def, session, heard }: RandomSession, recordOf: RecordOf = sessionRecord): Found {
   const wrong: string[] = [];
   let looked = 0;
@@ -70,14 +70,14 @@ export function usesWhatWasAsked({ def, session, heard }: RandomSession, recordO
     if (inForce.length < picksIn(usedBy(step)).length) wrong.push(`${commit.id}: the record names a pick that is not in force`);
     const named = new Map(inForce.map((key) => [key, pickText((before[key] as { clause: Parameters<typeof pickText>[0] }).clause)]));
     // the page's own code may read a table beside its own, and its commit does not say so: a sentence does
-    const picks = picksHeard(asked, actOf(commit).def === undefined ? actOf(commit).table : undefined);
+    const own = isCalculation(commit) && actOf(commit).def === undefined ? actOf(commit).table : undefined;
+    const picks = picksHeard(asked, own);
     looked += picks.size;
     for (const pick of picks) if (![...named.values()].includes(pick)) wrong.push(`${commit.id}: an engine was asked with ${pick}, and the record does not name it`);
-    session.seek(commit.id, 'user');
-    const onLost = (key: string): boolean => fieldsOf(before[key]).some((name) => [...lostBy(session)].some((one) => one.endsWith(`:${name}`) || one.startsWith('table:')));
-    for (const [key, pick] of named) if (!picks.has(pick) && !readNoRows(asked) && !isPickOpen(step, key) && !onLost(key)) wrong.push(`${commit.id}: the record names ${key}, and no engine was asked with it`);
+    const isOnLost = wasLost(session, commit, asked.map(({ table }) => table.split('@')[0]!));
+    for (const [key, pick] of named) if (!picks.has(pick) && !readNoRows(asked) && !isPickOpen(step, key) && !isOnLost(before[key])) wrong.push(`${commit.id}: the record names ${key}, and no engine was asked with it`);
     for (const [key, maker] of madeHeard(asked)) {
-      if (key.startsWith('column:') && actOf(commit).def === undefined && !key.startsWith(`column:${actOf(commit).table}:`)) continue;
+      if (own !== undefined && key.startsWith('column:') && !key.startsWith(`column:${own}:`)) continue;
       const isSaid = usedBy(step).includes(key) && (before[key] as { readonly commitId?: string } | undefined)?.commitId === maker;
       if (!isSaid && !isOpen(step, key.split(':').at(-1)!)) wrong.push(`${commit.id}: an engine was asked for ${key} as ${maker} made it, and the record does not say so`);
     }
@@ -93,8 +93,16 @@ const fieldsOf = (entry: unknown): readonly string[] => {
   return fields;
 };
 
+/** Is a pick on a column that a session had lost where a step was made? It was opened from a log, and could not make that column again. Then it leaves the pick out on that table, and no commit says so. */
+function wasLost(session: Session, { parent }: CommitRecord, tables: readonly string[]): (pick: unknown) => boolean {
+  if (parent === null) return () => false;
+  session.seek(parent, 'user');
+  const lost = lostBy(session);
+  return (pick) => fieldsOf(pick).some((name) => tables.some((table) => lost.has(columnKey(table, name))));
+}
+
 /** `why` names the same picks for a calculation, as commits. */
-export function agreesWithWhy({ def, session, heard }: RandomSession, recordOf: RecordOf = sessionRecord): Found {
+export async function agreesWithWhy({ def, session }: RandomSession, recordOf: RecordOf = sessionRecord): Promise<Found> {
   const wrong: string[] = [];
   let looked = 0;
   const { whyByColumn, whyByAnalysisId } = session as unknown as LiveSession;
@@ -106,9 +114,12 @@ export function agreesWithWhy({ def, session, heard }: RandomSession, recordOf: 
     looked += 1;
     const before = stateAfter(made, at - 1);
     const named = new Map(picksIn(usedBy(step)).map((key) => [(before[key] as { readonly commitId: string }).commitId, key]));
-    const isCode = actOf(commit).def === undefined;
-    for (const pick of why.inputSelectionCommitIds) if (!named.has(pick) && !isCode) wrong.push(`${commit.id}: why names pick ${pick}, and the record does not`);
-    for (const [pick, key] of named) if (!why.inputSelectionCommitIds.includes(pick) && !isPickOpen(step, key) && !readNoRows(heard.get(commit.id))) wrong.push(`${commit.id}: the record names pick ${pick}, and why does not`);
+    const { def: its, table } = actOf(commit);
+    for (const pick of why.inputSelectionCommitIds) if (!named.has(pick) && its !== undefined) wrong.push(`${commit.id}: why names pick ${pick}, and the record does not`);
+    const read = [table, ...Object.values(its ?? {}).filter((name) => TABLES.includes(name))];
+    const isOnLost = wasLost(session, commit, read);
+    const readsNoRows = named.size > 0 && (await Promise.all(read.map((name) => showsNoColumns(session, name)))).includes(true);
+    for (const [pick, key] of named) if (!why.inputSelectionCommitIds.includes(pick) && !isPickOpen(step, key) && !readsNoRows && !isOnLost(before[key])) wrong.push(`${commit.id}: the record names pick ${pick}, and why does not`);
   }
   return { looked, wrong };
 }

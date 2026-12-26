@@ -28,13 +28,13 @@ export interface RandomOptions {
   readonly uncounted?: boolean;
 }
 
-/** The conditions that an engine was asked with when one calculation read, table by table. Names are those of the engine: `k1@s3` is the column `k1` that step `s3` made. */
+/** The conditions that an engine was asked with when one calculation or walk read, table by table. Names are those of the engine: `k1@s3` is the column `k1` that step `s3` made. */
 export type Heard = readonly { readonly table: string; readonly clauses: readonly PredicateClause[]; readonly noRows: boolean }[];
 
 export interface RandomSession {
   readonly def: DashboardDef;
   readonly session: Session;
-  /** What the engines heard, by the commit of the calculation. Only for one that was asked for here, over the rows of its table. */
+  /** What the engines heard, by the commit of the calculation or of the walk. Only for one that was asked for here, over the rows of its table. */
   readonly heard: ReadonlyMap<string, Heard>;
   /** The commits of the calculations that were handed rows here. */
   readonly handed: ReadonlySet<string>;
@@ -76,7 +76,19 @@ const NUMBERS: Readonly<Record<string, readonly string[]>> = {
   edges: ['weight', 'load', ...MADE, 'source_size', 'source_k1', 'target_k1'],
   made: ['total'],
 };
-const LAYERS = ['net~edges', 'net~nodes', 'list~edges', 'list~nodes'] as const;
+/** Where a pick can land, and on which table: a plain chart, or one table of a chart that draws several, those that steps make among them. */
+const PLACES = [
+  ['sheet', 'nodes'], ['map', 'nodes'], ['sheet', 'edges'],
+  ['net~edges', 'edges'], ['list~edges', 'edges'], ['net~nodes', 'nodes'], ['list~nodes', 'nodes'],
+  ['net~made', 'made'], ['list~cut', 'cutA'], ['net~cut', 'cutA'],
+] as const;
+/** The columns that a pick may ask for: those that steps make, and those of the table's own. */
+const PICKED: Readonly<Record<(typeof PLACES)[number][1], readonly [made: readonly string[], own: readonly string[]]>> = {
+  nodes: [[...MADE, 'x', 'id_total'], ['size', 'kind', 'slot', 'id']],
+  edges: [[...MADE, 'source_size'], ['weight', 'load', 'id']],
+  made: [[...MADE, 'total'], ['total', 'id']],
+  cutA: [[...MADE, 'total'], ['total', 'kind', 'source']],
+};
 
 // ── the page's own code ───────────────────────────────────────────────────────
 
@@ -136,6 +148,8 @@ function definitionOf(random: Random, told: Told): DashboardDef {
   const layers = [
     { layerId: 'edges', table: 'edges', chartKind: 'line', channels: ['x'], initial: { x: 'weight' } },
     { layerId: 'nodes', table: 'nodes', chartKind: 'bar', channels: ['x'], initial: {} },
+    { layerId: 'made', table: 'made', chartKind: 'bar', channels: ['x'], initial: {} },
+    { layerId: 'cut', table: 'cutA', chartKind: 'bar', channels: ['x'], initial: {} },
   ] as const;
   return {
     data: {
@@ -168,6 +182,8 @@ function definitionOf(random: Random, told: Told): DashboardDef {
       tested: columnCode('tested', pick([...MADE, 'size', 'slot']), pick(['cell', 'sum']), pick(['size', ...MADE]), true),
       fill: fillingCode(pick(['size', 'slot', ...MADE]), chance(0.4)),
       plain: plainCode(pick(['size', 'k1']), chance(0.5)),
+      // the definition has it, so that a chart may draw the table that it cuts
+      cutting: { builtin: 'aggregate', table: 'nodes', name: 'cutA', ops: 1, groupBy: ['kind'], measures: [{ as: 'total', expr: { op: 'sum', args: [{ col: 'size' }] } }] },
     },
   };
 }
@@ -275,12 +291,17 @@ export async function randomSession(seed: number, steps: number, { told = 'rows'
   const heard = new Map<string, Heard>();
   const [handed, uncounted] = [new Set<string>(), new Set<string>()];
 
-  const analyze = async (id: string, options: DeclareAnalysisOptions): Promise<void> => {
+  const asked = async (act: () => Promise<object>): Promise<string | undefined> => {
     listener.take();
-    const { commit } = await session.declareAnalysis(id, { cause, ...options });
-    if (commit === undefined) return;
-    if (options.input === undefined) heard.set(commit.id, listener.take());
-    else handed.add(commit.id);
+    const { commit } = (await act()) as { readonly commit?: CommitRecord };
+    if (commit !== undefined) heard.set(commit.id, listener.take());
+    return commit?.id;
+  };
+  const analyze = async (id: string, options: DeclareAnalysisOptions): Promise<void> => {
+    const commitId = await asked(() => session.declareAnalysis(id, { cause, ...options }));
+    if (commitId === undefined || options.input === undefined) return;
+    heard.delete(commitId);
+    handed.add(commitId);
   };
   const cellOf = async (table: string, field: string): Promise<unknown> => {
     const read = await session.viewQuery({ table, limit: 100 });
@@ -310,8 +331,8 @@ export async function randomSession(seed: number, steps: number, { told = 'rows'
     } else await session.dispatch(chance(0.2) ? { ...at, record: null } : { ...at, record: words(at.viewId) as never, ...(chance(0.4) ? { proposal: true, cause: agent } : {}) });
   };
   const probe = async (): Promise<void> => {
-    const [viewId, table] = pick([['sheet', 'nodes'], ['map', 'nodes'], ['sheet', 'edges'], ['net~edges', 'edges'], ['list~edges', 'edges'], ['net~nodes', 'nodes'], ['list~nodes', 'nodes']] as const);
-    const fields = chance(0.65) ? [...MADE, ...(table === 'nodes' ? ['x', 'id_total'] : ['source_size'])] : table === 'nodes' ? ['size', 'kind', 'slot', 'id'] : ['weight', 'load', 'id'];
+    const [viewId, table] = pick(PLACES);
+    const fields = PICKED[table][chance(0.65) ? 0 : 1];
     const field = pick(fields);
     const cell = await cellOf(table, field);
     if (cell === undefined || cell === null) return;
@@ -349,9 +370,9 @@ export async function randomSession(seed: number, steps: number, { told = 'rows'
   const acts: readonly (readonly [weight: number, act: () => unknown])[] = [
     [38, async () => { const [table, record] = recordOf(random); await analyze(`${record.builtin}_${table}`, { def: record, table, ...handedRows(random, table) }); }],
     [8, async () => { const [table, record] = recordOverMade(random); await analyze(`${record.builtin}_${table}`, { def: record, table }); }],
-    [12, () => analyze(pick(['column', 'column', 'states', 'tested', 'fill', 'fill', 'plain']), { table: 'nodes', ...handedRows(random, 'nodes') })],
-    [18, probe],
-    [5, () => session.dispatch({ verb: 'select', viewId: pick(['net~edges', 'list~edges']), field: 'source', seed: pick(['p', 'q', 'r', 's']), cause })],
+    [13, () => analyze(pick(['column', 'column', 'states', 'tested', 'fill', 'fill', 'plain', 'cutting']), { table: 'nodes', ...handedRows(random, 'nodes') })],
+    [20, probe],
+    [6, () => asked(() => session.dispatch({ verb: 'select', viewId: pick(['net~edges', 'list~edges']), field: 'source', seed: pick(['p', 'q', 'r', 's']), cause }))],
     [4, clearOne],
     [1, () => session.dispatch({ verb: 'select', viewId: 'selections:clear', clear: 'all', cause })],
     [3, () => session.dispatch({ verb: 'reencode', viewId: pick(['sheet', 'map']), channel: pick(['x', 'y']), field: pick(['size', 'slot', 'kind', ...MADE]), cause })],
