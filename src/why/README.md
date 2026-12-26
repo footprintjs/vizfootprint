@@ -171,6 +171,7 @@ does not distinguish "the chain ends at the declared run input" from a real gap.
 
 ## What it cannot yet explain
 
+- **A saved session, and what a calculation read.** `why` asks an open session. For a calculation it names the picks that the calculation ran under, and not the steps that made the columns and tables it read. [A record of the path](../record/README.md#beside-why) answers from the definition and the log, and its way back goes through those steps too.
 - **A chart the agent PROPOSED.** `ChartView.commitId` names the proposal that minted a chart, and nothing here reads it: `why({kind:'chart'})` answers about a chart the *definition* declared, shaped by acts. Asking why an agent's own chart exists — which proposal, under which words, accepted by whom — is the next gap.
 - **A channel that FOLLOWS another view's binding** (an `encoding` edge, `response: 'follow'`). The edit of that edge is named (`link-edit`), but the SOURCE view's binding commit is not, and neither is the act that computed a column arriving that way — `shapingCommits` reads the view's OWN bindings (`viewEncodings`), not the effective ones. Everything named is true; a followed channel is simply not named yet.
 - **The kernel tier of a chart** is deliberately an honest miss: a chart may draw several derived columns, so there is no one anchor key. The arithmetic is reached by asking `why({kind:'column'})` about the column the answer named.

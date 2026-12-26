@@ -246,7 +246,7 @@ flowchart LR
 </details>
 
 <details>
-<summary><strong>Six worked examples in one script</strong></summary>
+<summary><strong>Seven worked examples in one script</strong></summary>
 
 ## What you can do today
 
@@ -474,6 +474,34 @@ On screen, a cited phrase is a link, drawn by one element (`CitedLink`) in a not
 
 Details: [`src/prose/README.md`](src/prose/README.md) (words as records), [`ui/src/notes/README.md`](https://github.com/footprintjs/vizfootprint/blob/v11.8.0/ui/src/notes/README.md) (notes), [`ui/src/story/README.md`](https://github.com/footprintjs/vizfootprint/blob/v11.8.0/ui/src/story/README.md) (the story as data) and [`studio/src/story/README.md`](https://github.com/footprintjs/vizfootprint/blob/v11.8.0/studio/src/story/README.md) (the story with live charts).
 
+### What led to an answer
+
+A step in the log says what was done and why. It does not say which earlier steps it stands on. `sessionRecord` works that out from two things your app already saves: the definition and the log. It answers one path of the session as a record for [foottrace](https://www.npmjs.com/package/foottrace), a library that walks a record step by step, or back from an answer. It is experimental: its shape may still change in a minor release.
+
+```js
+import { keysReadFromMap, sliceForKey, sliceToJSON } from 'foottrace';
+import { sessionRecord } from 'vizfootprint/record';
+
+// The person asks which product earns more, and the answer holds one product only.
+const asked = await session.declareAnalysis('byProduct', {
+  def: { builtin: 'groupBy', by: 'product', measure: 'revenue' },
+  cause: person('which product earns more?'),
+});
+asked.result.output.rows; // → [{ product: 'Coffee', count: 2, revenue_mean: 141 }]
+
+// Why only one? The definition and the log can say it. No session is opened, and nothing runs again.
+const { record, reads, commitOf } = sessionRecord({ def: definition, log: session.log.records });
+const back = sliceToJSON(sliceForKey(record.commitLog, 'analysis:byProduct', keysReadFromMap(reads)));
+
+// The answer stands on three picks and on the revenue column. This is the reason that was given for each step.
+const reasons = new Map(session.log.records.map((commit) => [commit.id, commit.cause.intent]));
+Object.keys(back.nodes).map((step) => reasons.get(commitOf.get(step))); // → ['which product earns more?', 'only the big orders', 'the South has more big orders', 'coffee only', 'what did each order earn?']
+```
+
+Where a step used something that no log holds, such as rows that your app handed in, the record says so.
+
+Details: [`src/record/README.md`](src/record/README.md).
+
 </details>
 
 <details>
@@ -490,7 +518,7 @@ These are gaps between the idea above and the code today.
 - **Legend actions depend on the chart.** `VizLine` can select a series with `selectSeries`, `seriesField` and `onEmit`. Map and heatmap keys are labels.
 - **Remote sessions need synchronization.** Starting with 11.1.0, local views follow their sessions automatically. For 11.0.0 or a remote host, poll or call `refresh()` after a change.
 - **`since` compares state, not acts.** It returns the parts of the picture that moved, not the acts that moved them. The list of acts in between is a separate read that a host must grant. `since` works from the last four positions the agent read. From any other position the agent gets the whole answer, and the answer says so.
-- **The record is this library's own format.** foottrace is the record library this family of libraries shares. This library's record of acts is not yet a foottrace record. Today foottrace is used in two places, `src/why` and `src/analysis/scalarProvenance`, and both read the record of an analysis run. Both take it from `src/analysis/engine`, which loads it with the first calculation.
+- **The log is this library's own format.** foottrace is the record library this family of libraries shares. What a session saves is its own log. [`vizfootprint/record`](src/record/README.md) makes a foottrace record of one path of it when your app asks for one. That record does not hold the steps inside a calculation. Two other places read those, `src/why` and `src/analysis/scalarProvenance`. Both take foottrace from `src/analysis/engine`, which loads it with the first calculation.
 - **The app owns the stream.** `vizfootprint/live` applies bounded, numbered row updates. Your app connects to the source, checks access and resynchronizes missing updates.
 - **Intent routing has no package entry.** Intent routing asks which chart a typed phrase would reach. Its function is `routeIntent`. It can be imported only by a file path, never by a package name.
 

@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Keep 11.x as the stable launch line. Existing import paths and prepared chart inputs remain supported. Only additions explicitly marked experimental may change outside the stable contract. See the [compatibility policy](CONTRIBUTING.md#compatibility).
+- Walk one path of a session with Foottrace: step by step, or back from an answer to the steps it stands on. **Experimental.** `sessionRecord({ def, log })`, from the new entry `vizfootprint/record`, makes a Foottrace record of the two things your app already saves, the definition and the log. It opens no session, runs nothing and loads no engine. For every step it lists what that step used: the picks that narrowed its rows, the computed columns and tables it read, and the steps that its words cite. Where no log can say that, as for rows your app handed in or a column your own code read, it says so in a sentence. It is for your app and not for an assistant, because it holds what the log holds. [One example, and what nobody can know](src/record/README.md)
 
 ## 11.8.0 — 2026-12-26
 
