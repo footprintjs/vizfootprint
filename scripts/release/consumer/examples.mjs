@@ -24,6 +24,9 @@ export function namedImports(scratch) {
 /** The example files that ship, by file name in the order a folder lists them. package.json decides which ones do. */
 export const shippedExamples = files => files.flatMap(path => /^examples\/([\w-]+\.mjs)$/.exec(path)?.[1] ?? []).sort();
 
+/** How many `// →` lines the README's script has. A line that loses its arrow is a check nobody runs, so change this on purpose only. */
+const README_CHECKS = 27;
+
 // Run the same script as test/guides/examples.test.mjs using native imports.
 function readme(text) {
   const snippets = [...text.matchAll(/^```js\n([\s\S]*?)^```/gm)].map(m => m[1]);
@@ -32,7 +35,7 @@ function readme(text) {
     checks++;
     return 'assert.deepEqual((' + line.replace(/;$/, '') + '),(' + expected + '));';
   });
-  assert.equal(checks, 25, 'README examples changed. Verify and update the expected count.');
+  assert.equal(checks, README_CHECKS, 'README examples changed. Verify and update the expected count.');
   return "import assert from 'node:assert/strict';\n" + program;
 }
 
@@ -44,7 +47,7 @@ export function examples(context) {
     write(path, source);
     test(name, () => run(process.execPath, [path]));
   }
-  execute('readme-25', readme(read(join(core, 'README.md'))));
+  execute('readme-' + README_CHECKS, readme(read(join(core, 'README.md'))));
   const folder = join(core, 'examples');
   const programs = shippedExamples(JSON.parse(read(join(root, 'package.json'))).files);
   assert(programs.length, 'package.json ships no example');
