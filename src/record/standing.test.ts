@@ -28,8 +28,10 @@ function after(...steps: readonly HandStep[]) {
 }
 
 describe('what a step changes', () => {
-  it('is the pick on its chart, and a clear takes that away', () => {
-    expect(after(picked('bars', 'day', 'Mon'), picked('bars', 'day', null)).changes).toEqual([['selection:bars'], ['-selection:bars']]);
+  it('is the pick on its chart, and a clear takes that away. A second clear finds nothing there', () => {
+    const { changes, standing } = after(picked('bars', 'day', 'Mon'), picked('bars', 'day', null), picked('bars', 'day', null));
+    expect(changes).toEqual([['selection:bars'], ['-selection:bars'], []]);
+    expect(standing.at('selection:bars')).toBeUndefined();
   });
 
   it('is every pick that a clear of all took away', () => {
