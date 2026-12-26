@@ -3128,11 +3128,11 @@ on both sides.
 `bringOver` and `adoptPath` run an analysis again as its step ran it, over the
 table it read ([`carriedStep`](runtime/analysis/carriedStep.ts)): the record on the
 step's commit or, as a commit cannot carry code, the code the session ran it with.
-Rows that the app handed in are on no commit. Where the table gave the same answer
-the step is carried like any other, and where they were its own rows with some of
-its columns, over this path's rows with those columns. Else the commit says
-`rows: 'given'` and the step is refused in words: run it again on this path, with
-the rows it is to have.
+Rows that the app handed in are on no commit. Where they were the table's own, or the
+table gave a calculation of the library the same answer, the step is carried like any
+other, and where they were its own rows with some of its columns, over this path's rows
+with those columns. Else the commit says `rows: 'given'` and the step is refused in
+words: run it again on this path, with the rows it is to have.
 
 The step is refused as well where it read a column or a table that a replay did not
 make again, or landed a column on such a table. That goes by the rule of a replay (*A
