@@ -140,8 +140,7 @@ describe('the path', () => {
 
   it('is refused in words where the log has no such step', async () => {
     const { session } = await asked();
-    expect(() => recordOf(session, 'elsewhere')).toThrow(SessionRecordError);
-    expect(() => recordOf(session, 'elsewhere')).toThrow('vizfootprint record: the log has no commit "elsewhere", so no path ends there');
+    expect(() => recordOf(session, 'elsewhere')).toThrow(new SessionRecordError('the log has no commit "elsewhere", so no path ends there'));
   });
 
   it('is refused in words where a commit or the definition cannot be read: a file may have been damaged', async () => {
