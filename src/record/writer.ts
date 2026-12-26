@@ -36,7 +36,7 @@ export class RecordWriter {
     frame.useEncoding({ commitValues: 'delta', writeProvenance: 'reads-prefix' });
     for (const key of reads) frame.noteRead([], key);
     for (const [key, entry] of changes) frame.write(frame.at([], writable(key)), entry, entry === undefined ? 'delete' : 'set');
-    frame.commit(() => ({ stage: name, stageId: verb, runtimeStageId: id, ...(marks.size === 0 ? {} : { untrackedSources: marks }) }));
+    frame.commit(() => ({ stage: name, stageId: verb, runtimeStageId: id, untrackedSources: marks })); // foottrace leaves an empty set out itself
   }
 
   get record(): { readonly commitLog: CommitBundle[]; readonly initialState: Record<string, unknown> } {

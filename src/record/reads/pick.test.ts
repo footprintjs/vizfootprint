@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { CUT, DOUBLE, formula, lastOf, picked, ran, SHOPS, uses } from '../logs.coverage.helpers.js';
 
 describe('a pick', () => {
-  it('stands on nothing where its column is the table’s own', () => {
+  it('stands on nothing where its column is the table’s own, whatever else is picked', () => {
     expect(lastOf(SHOPS, DOUBLE, picked('bars', 'day', 'Mon'))).toEqual(uses());
+    expect(lastOf(SHOPS, picked('bars', 'day', 'Mon'), picked('dots', 'heat', [10, 20]))).toEqual(uses());
   });
 
   it('stands on the step that made its column, and on the one that made its table', () => {

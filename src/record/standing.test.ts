@@ -115,6 +115,12 @@ describe('what a calculation leaves behind', () => {
     expect(standing.makerOf('by_day')).toBe('s3');
   });
 
+  it('is no table that the definition has come to declare: a session reads that one', () => {
+    const { standing, changes } = after(ran('cut', { def: { ...cut, name: 'shops' } as BuiltinAnalysisDecl }));
+    expect(changes).toEqual([['analysis:cut']]);
+    expect(standing.makerOf('shops')).toBeUndefined();
+  });
+
   it('is no column that the table has of its own, none on a table that is not there, and nothing for a commit whose id cannot name a place', () => {
     const { changes } = after(ran('double', { def: twice('cups') }), ran('half', { table: 'by_day', def: onCut }), ran('double', { def: twice() }, { id: 'a@b' }));
     expect(changes).toEqual([['analysis:double'], ['analysis:half'], ['analysis:double']]);

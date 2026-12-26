@@ -27,8 +27,9 @@ describe('a change of a link', () => {
   const link = (value: object | null, id = 'bars:interval→dots'): HandStep => ({ viewId: `link:${id}`, field: 'response', value });
 
   it('stands on the columns that it carries a pick between, where steps made them', () => {
-    const mapping = [{ from: 'heat', to: 'twice' }, { from: 'twice', to: 'cups' }, { from: 'nowhere', to: 'heat' }];
-    expect(lastOf(SHOPS, DOUBLE, link({ source: 'bars', kind: 'interval', target: 'dots', response: 'filter', mapping }))).toEqual(uses('column:sales:twice'));
+    const carrying = (...mapping: readonly { readonly from: string; readonly to: string }[]) => link({ source: 'bars', kind: 'interval', target: 'dots', response: 'filter', mapping });
+    expect(lastOf(SHOPS, DOUBLE, carrying({ from: 'heat', to: 'twice' }))).toEqual(uses('column:sales:twice'));
+    expect(lastOf(SHOPS, DOUBLE, carrying({ from: 'twice', to: 'cups' }, { from: 'nowhere', to: 'heat' }))).toEqual(uses('column:sales:twice'));
     expect(lastOf(SHOPS, DOUBLE, link({ source: 'map~shops', kind: 'interval', target: 'dots', response: 'filter', mapping: [{ from: 'twice', to: 'heat' }] }))).toEqual(uses());
   });
 
