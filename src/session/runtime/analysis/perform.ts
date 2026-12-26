@@ -6,7 +6,7 @@ import { engineHere, loadEngine } from '../../../analysis/engine/index.js';
 import { judgeAnalysisReads } from '../../../def/relations.js';
 import { isPValue, ledgerRowToRecord, TEST_ANALOG_FIELD, type FdrStep, type TestAct } from '../../../fdr/index.js';
 import type { Row } from '../../../data/index.js';
-import { tableFilledBy } from '../../../def/actFilled.js';
+import { tableFilledBy } from '../../../def/filledBy.js';
 import { deepFreeze } from '../../../detach/index.js';
 import type { RegisteredAnalysis } from '../../../def/types.js';
 import { PublicationScope } from '../../publicationScope.js';

@@ -1,32 +1,19 @@
-import type { BringOverDecl, RollupDecl } from './transforms.js';
-import type { LayoutDecl } from './analyses.js';
-import type { RelationEdge } from '../types.js';
 // Each kind from its own file, never from `../../analysis/index.js`: what that door hands out brings the engine along.
-import { bringOverAnalysis, type BringOverJoin } from '../../analysis/bringOver.js';
+import { bringOverAnalysis } from '../../analysis/bringOver.js';
 import { clusteringAnalysis, correlationAnalysis, groupByAnalysis, regressionAnalysis, type DataRow } from '../../analysis/builtins.js';
 import { formulaAnalysis } from '../../analysis/formula.js';
 import { layoutAnalysis } from '../../analysis/layout.js';
 import { rankAnalysis } from '../../analysis/rank.js';
 import type { AnalysisModule, AnalysisOutput } from '../../analysis/types.js';
-import { declaredEnds, relationsFrom } from '../relations.js';
 import type { BuiltinAnalysisDecl } from './names.js';
 import { absenceOf, absenceRead, type BuiltinAnalysisContext } from './context.js';
 import { validateBuiltinAnalysis, BuiltinAnalysisError } from './validate.js';
 import { deepFreeze } from '../../detach/deepFreeze.js';
 import { optionsOf } from './options.js';
+import { endsFor, joinsFor, tiesFor } from './ties.js';
 import { deriveAnalysis, aggregateAnalysis, keyedColumnAnalysis, rollupAnalysis } from '../../derive/index.js';
 import { relationFollowed } from '../../derive/rollup/relation.js';
 import { cellOf } from '../../data/rowRecord.js';
-
-/** The ties a `bringOver` record follows: one per declared relation pointing from its table at the related one. */
-export function joinsFor(decl: BringOverDecl, relations: readonly RelationEdge[]): BringOverJoin[] {
-  return relationsFrom(relations, decl.table, decl.from).map((r) => ({ column: r.from.column, key: r.to.column }));
-}
-
-/** The ties a `rollup` record may follow: the same edges read from the other side, one per declared relation pointing at its table. */
-export function tiesFor(decl: RollupDecl, relations: readonly RelationEdge[] = []): BringOverJoin[] {
-  return relationsFrom(relations, decl.from, decl.table).map((r) => ({ column: r.from.column, key: r.to.column }));
-}
 
 /**
  * The record with what this dashboard settles for it written in, so the commit says it
@@ -59,12 +46,6 @@ export function settledRecord(decl: BuiltinAnalysisDecl, context: BuiltinAnalysi
     default:
       return decl;
   }
-}
-
-/** The ends the relations of this layout's edges declare, when they declare them (law 8: both or neither). */
-export function endsFor(decl: LayoutDecl, relations: readonly RelationEdge[]): { readonly ends?: { readonly source: string; readonly target: string } } {
-  const ends = declaredEnds(relations, decl.edges ?? 'edges', decl.table ?? 'nodes');
-  return ends === undefined ? {} : { ends: { source: ends.source, target: ends.target } };
 }
 
 /**

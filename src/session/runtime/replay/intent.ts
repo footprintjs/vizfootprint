@@ -1,7 +1,7 @@
 import { changed } from '../../../def/changeSignal.js';
 import type { CommitRecord } from '../../../log/index.js';
 import type { AggregateDecl } from '../../../def/builtinAnalyses.js';
-import { tableFilledBy } from '../../../def/actFilled.js';
+import { tableFilledBy } from '../../../def/filledBy.js';
 import { registerAnalysisSlot } from '../../../def/register.js';
 import type { RegisteredAnalysis } from '../../../def/types.js';
 import { messageOf } from '../../gapLedger.js';

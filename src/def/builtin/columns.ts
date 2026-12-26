@@ -1,13 +1,13 @@
 import { broughtColumnNames } from '../../analysis/bringOver/columns.js';
-import { CLUSTER_COLUMN } from '../../analysis/builtins.js';
+import { CLUSTER_COLUMN } from '../../analysis/landedNames.js';
 import { DEFAULT_GRAPH_COLUMNS, PLACE_COLUMNS } from '../../analysis/layout/contract.js';
 import { silenceOfDecl } from '../../data/silence.js';
-import { readsOf } from '../../derive/analysis.js';
+import { readsOf } from '../../derive/reads.js';
 import { relationFollowed } from '../../derive/rollup/relation.js';
 import type { RelationEdge } from '../types.js';
 import { absenceOf, type BuiltinAnalysisContext } from './context.js';
-import { endsFor, joinsFor, tiesFor } from './factory.js';
 import type { BuiltinAnalysisDecl } from './names.js';
+import { endsFor, joinsFor, tiesFor } from './ties.js';
 
 /**
  * THE COLUMNS OF A RECORD, WITHOUT A RUN. A replay that cannot make an act again asks which names are missing then, and

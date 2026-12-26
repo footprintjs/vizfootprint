@@ -33,7 +33,8 @@ export type { MintedTable } from './builtinAnalyses.js';
 // …and the OTHER door: which DECLARED table an act FILLS, read off the same
 // declaration, with the sentence a read of one gets before the act runs
 // (./actFilled.ts; ./README.md, "Two doors for a computed table").
-export { actFilledTables, tableFilledBy, unfilledTableRefusal } from './actFilled.js';
+export { unfilledTableRefusal } from './actFilled.js';
+export { actFilledTables, tableFilledBy } from './filledBy.js';
 export type { BuiltinAnalysisDecl, BuiltinAnalysisName, GroupByDecl, CorrelationDecl, RegressionDecl, ClusteringDecl, FormulaDecl, LayoutDecl, BringOverDecl, DeriveDecl, AggregateDecl, RankDecl, KeyedColumnDecl, RollupDecl, BuiltinAnalysisContext } from './builtinAnalyses.js';
 // A receipt: how a declaration's values were made, carried with it, judged as data and bounded at the door, never interpreted.
 export { judgeReceipt, RECEIPT_MAX_BYTES, RECEIPT_MAX_DEPTH } from './receipt.js';

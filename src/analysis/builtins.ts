@@ -19,6 +19,7 @@ import { cellOf } from '../data/rowRecord.js';
 import type { FlowChart } from 'footprintjs';
 import { flowChart } from './engine/index.js';
 import { defineAnalysis } from './defineAnalysis.js';
+import { CLUSTER_COLUMN } from './landedNames.js';
 import { readRecordedScalar } from './scalarProvenance/index.js';
 import { mean, ols, pearson, quantileBins } from './stats.js';
 import { correlationPValue } from './tdist.js';
@@ -63,9 +64,6 @@ function clusteringChart(outColumn: string, arg: string): FlowChart {
     )
     .build();
 }
-
-/** The column a clustering lands where its options name none. */
-export const CLUSTER_COLUMN = 'cluster_id';
 
 export function clusteringAnalysis(opts: {
   column: string;

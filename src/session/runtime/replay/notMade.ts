@@ -1,6 +1,6 @@
 import { ANALYSIS_VIEW_PREFIX } from '../../../branches/index.js';
 import { clauseFields } from '../../../data/index.js';
-import { tableFilledBy } from '../../../def/actFilled.js';
+import { tableFilledBy } from '../../../def/filledBy.js';
 import { columnsLandedBy, columnsReadBeside } from '../../../def/builtin/columns.js';
 import { builtinChannel, type BuiltinAnalysisDecl } from '../../../def/builtinAnalyses.js';
 import type { RegisteredAnalysis } from '../../../def/types.js';

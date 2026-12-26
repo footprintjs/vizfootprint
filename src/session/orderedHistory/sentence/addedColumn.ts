@@ -32,7 +32,7 @@
  * which analysis, by its id, as before. A record that holds less says less,
  * never more.
  */
-import { readsOf } from '../../../derive/analysis.js';
+import { readsOf } from '../../../derive/reads.js';
 import type { BuiltinAnalysisDecl } from '../../../def/builtinAnalyses.js';
 import { namesDeclaredBy } from '../../names/rule.js';
 import { listed } from '../../../prose/listed.js';

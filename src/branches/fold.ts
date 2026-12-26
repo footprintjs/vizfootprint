@@ -178,20 +178,9 @@ export function familyOf(record: Pick<CommitRecord, 'viewId'>): CommitFamily {
 
 /** EVERY state key a commit touches: one per channel for a binding set, one per view for a clear of several selections, else `keyOf` (none when inert). */
 export function keysOf(record: CommitRecord): string[] {
-  if (isClearAll(record)) return clearsOf(record).map((c) => `selection:${c.viewId}`);
-  if (isEncodingSet(record)) {
-    const viewId = record.viewId.slice(ENCODING_VIEW_PREFIX.length);
-    return Object.keys(encodingSetOf(record)).map((channel) => `encoding:${viewId}:${channel}`);
-  }
-  const key = keyOf(record);
-  return key === null ? [] : [key];
+  return changesOf(record).map(([key]) => key);
 }
 
-/**
- * The folded state at `tipId`: the pure last-wins fold of the root→tip path.
- * `null` (or an id the records don't contain) folds the empty path — validate
- * ids upstream where absence must be an honest miss (`foldDiff` does).
- */
 /**
  * Is this selection commit a CLEAR? ONE spelling, for every kind: `null`.
  *
@@ -207,57 +196,56 @@ export function isClearedSelection(rec: Pick<CommitRecord, 'kind' | 'value'>): b
   return rec.value === null;
 }
 
+/** What stands under one state key after a commit; `undefined` where the key drops. */
+export type StateChange = readonly [key: string, entry: FoldEntry | undefined];
+
+/**
+ * WHAT ONE COMMIT CHANGES, and nothing else of the state: every key it touches, in its own order. Empty for an inert one
+ * (a note, a chart registration, a layout act). The fold of a path is these, one commit after the other, last one wins.
+ */
+export function changesOf(rec: CommitRecord): readonly StateChange[] {
+  // one act, several selections: every view it cleared drops its selection (one clear rule, per view)
+  if (isClearAll(rec)) return clearsOf(rec).map(({ viewId }) => [`selection:${viewId}`, undefined]);
+  const key = keyOf(rec);
+  if (key === null) return []; // annotations are inert — never state
+  const commitId = rec.id;
+  if (rec.viewId.startsWith(ENCODING_VIEW_PREFIX)) {
+    const viewId = rec.viewId.slice(ENCODING_VIEW_PREFIX.length);
+    // one act, several channels: every channel gets its own entry, all pointing at the one commit
+    const bound = isEncodingSet(rec) ? Object.entries(encodingSetOf(rec)) : [[rec.field, String(rec.value)] as const];
+    return bound.map(([channel, field]) => [`encoding:${viewId}:${channel}`, { kind: 'encoding', viewId, channel, field, commitId }]);
+  }
+  if (rec.viewId.startsWith(PROSE_VIEW_PREFIX)) {
+    // null = back to the def's own words: the key drops and the declaration shows through
+    if (rec.value === null) return [[key, undefined]];
+    return [[key, { kind: 'prose', viewId: rec.viewId.slice(PROSE_VIEW_PREFIX.length), slot: rec.field, record: rec.value as ProseValue, commitId }]];
+  }
+  if (rec.viewId.startsWith(LINK_VIEW_PREFIX)) {
+    // a null value un-declares the edit: the key drops and the def's rule shows through
+    if (rec.value === null) return [[key, undefined]];
+    return [[key, { kind: 'link', edgeId: rec.viewId.slice(LINK_VIEW_PREFIX.length), link: rec.value as LinkValue, commitId }]];
+  }
+  if (rec.viewId.startsWith(ANALYSIS_VIEW_PREFIX)) {
+    return [[key, { kind: 'analysis', analysisId: rec.viewId.slice(ANALYSIS_VIEW_PREFIX.length), field: rec.field, value: rec.value, commitId }]];
+  }
+  if (isClearedSelection(rec)) return [[key, undefined]]; // a cleared interval, cell, match — or point — drops the view's selection (one rule)
+  // D30: a cell record's authoritative field pair rides the fold too (the log's commit() guarantees it on every cell record).
+  const clause = { kind: rec.kind, field: rec.field, value: rec.value, ...(rec.fields !== undefined ? { fields: rec.fields } : {}) };
+  return [[key, { kind: 'selection', viewId: rec.viewId, clause, commitId }]];
+}
+
+/**
+ * The folded state at `tipId`: the pure last-wins fold of the root→tip path.
+ * `null` (or an id the records don't contain) folds the empty path — validate
+ * ids upstream where absence must be an honest miss (`foldDiff` does).
+ */
 export function foldStateAt(records: readonly CommitRecord[], tipId: string | null): FoldState {
-  const byId = indexById(records);
-  const path = chainToRoot(byId, tipId).reverse(); // root→tip
+  const path = chainToRoot(indexById(records), tipId).reverse(); // root→tip
   const state = new Map<string, FoldEntry>();
   for (const rec of path) {
-    // one act, several selections: every view it cleared drops its selection (one clear rule, per view)
-    for (const cleared of clearsOf(rec)) state.delete(`selection:${cleared.viewId}`);
-    const key = keyOf(rec);
-    if (key === null) continue; // annotations are inert — never state
-    if (rec.viewId.startsWith(ENCODING_VIEW_PREFIX)) {
-      const viewId = rec.viewId.slice(ENCODING_VIEW_PREFIX.length);
-      if (isEncodingSet(rec)) {
-        // one act, several channels: every channel gets its own entry, all pointing at the one commit
-        for (const [channel, field] of Object.entries(encodingSetOf(rec))) {
-          state.set(`encoding:${viewId}:${channel}`, { kind: 'encoding', viewId, channel, field, commitId: rec.id });
-        }
-      } else {
-        state.set(key, { kind: 'encoding', viewId, channel: rec.field, field: String(rec.value), commitId: rec.id });
-      }
-    } else if (rec.viewId.startsWith(PROSE_VIEW_PREFIX)) {
-      // null = back to the def's own words: the key drops and the declaration shows through
-      if (rec.value === null) state.delete(key);
-      else state.set(key, { kind: 'prose', viewId: rec.viewId.slice(PROSE_VIEW_PREFIX.length), slot: rec.field, record: rec.value as ProseValue, commitId: rec.id });
-    } else if (rec.viewId.startsWith(LINK_VIEW_PREFIX)) {
-      // a null value un-declares the edit: the key drops and the def's rule shows through
-      if (rec.value === null) state.delete(key);
-      else state.set(key, { kind: 'link', edgeId: rec.viewId.slice(LINK_VIEW_PREFIX.length), link: rec.value as LinkValue, commitId: rec.id });
-    } else if (rec.viewId.startsWith(ANALYSIS_VIEW_PREFIX)) {
-      state.set(key, {
-        kind: 'analysis',
-        analysisId: rec.viewId.slice(ANALYSIS_VIEW_PREFIX.length),
-        field: rec.field,
-        value: rec.value,
-        commitId: rec.id,
-      });
-    } else if (isClearedSelection(rec)) {
-      state.delete(key); // a cleared interval, cell, match — or point — drops the view's selection (one rule)
-    } else {
-      state.set(key, {
-        kind: 'selection',
-        viewId: rec.viewId,
-        clause: {
-          kind: rec.kind,
-          field: rec.field,
-          value: rec.value,
-          // D30: a cell record's authoritative field pair rides the fold too
-          // (the log's commit() guarantees it on every cell record).
-          ...(rec.fields !== undefined ? { fields: rec.fields } : {}),
-        },
-        commitId: rec.id,
-      });
+    for (const [key, entry] of changesOf(rec)) {
+      if (entry === undefined) state.delete(key);
+      else state.set(key, entry);
     }
   }
   return state;
