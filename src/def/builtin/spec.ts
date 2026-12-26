@@ -15,7 +15,7 @@ export interface OptionsTaken {
    * sentence the grammar would give — is what keeps a mistyped formula a
    * sentence rather than a throw from a factory.
    *
-   * It answers at once and only reads the record, which is frozen for it (`./judgedByKind.ts`).
+   * It answers at once and only reads the record. One that a page wrote is held to both (`./brought/judgeRecord.ts`).
    */
   readonly judge?: (decl: Record<string, unknown>, where: string, problems: string[]) => void;
 }

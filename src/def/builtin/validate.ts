@@ -1,4 +1,5 @@
 import type { BringsAnalyses } from './brought/index.js';
+import { judgeBroughtRecord } from './brought/judgeRecord.js';
 import { kindsFrom, type Kinds } from './kinds/index.js';
 import type { BuiltinAnalysisDecl } from './names.js';
 import { isObject } from '../record.js';
@@ -43,7 +44,9 @@ export function judgeRecord(decl: unknown, where: string, problems: string[], ki
     problems.push(`${where}.builtin "${name}" is not a builtin analysis — one of ${kinds.names.join(' | ')}`);
     return;
   }
-  judgeOptions(kind, decl, where, problems);
+  const brought = kinds.brought(name);
+  if (brought === undefined) judgeOptions(kind, decl, where, problems);
+  else judgeBroughtRecord(brought, decl, where, problems);
 }
 
 /** {@link judgeRecord} for a page: one that brings kinds of its own hands them in here too. */

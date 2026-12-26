@@ -32,7 +32,7 @@ An object with two halves. The first says what a record means and runs nothing. 
 | `tooLarge` | why this record is too much for a table with so many rows | |
 | `madeOf` | how the history says that the column was made | |
 
-`takes` names the type of every option. Besides those of the library there is `json`, for any JSON data that your `judge` looks at by itself. Every record may carry an `id`. A `judge` answers at once, and only reads the record that it is handed.
+`takes` names the type of every option. Besides those of the library there is `json`, for any JSON data that your `judge` looks at by itself. Every record may carry an `id`. A `judge` answers at once, and only reads the record that it is handed: a copy, frozen to the bottom. To sort a list in it, copy the list first.
 
 `keepsAbsence` leaves no cell out by itself. `make` does that, with the words that the dashboard has for a missing cell: `context.absence`, for the table of the record or for `context.reads`, the table that this act reads. `reads` then has to name the column that holds those words, or the calculation is not handed it.
 
@@ -59,9 +59,11 @@ TypeScript knows the records of the library only. `analysisRecord(runningMean, {
 Where nothing runs, the library goes by what a kind says. It holds a column's name for a record, and it knows what is missing after a saved session was opened. If the calculation did something else, those answers would be wrong and nobody would see it. So the two halves are compared:
 
 - when it is made: the channel, the columns it reads, the other table, and whether `names` and `columns` fit together;
-- after each run: the channel, the columns that came out and the table they are for, or the name and the columns of the table that came out. Every row of such a table needs every column, with `null` where there is no value.
+- after each run: the channel, the columns that came out and the table they are for, or the name and the columns of the table that came out. Every row of such a table has these columns and no others, with `null` where there is no value.
 
 Where they differ, the act throws and nothing lands. The sentence says both sides. A saved session is not opened at all with a difference that shows when the calculation is made. With one that shows after the run, that step lands nothing, and `session.gaps()` holds the sentence.
+
+A kind that lands a table and has no `cuts` makes no table of its own. Its rows are in the answer of the act, and they land where the definition declares a table that this act fills (`filledBy`).
 
 A calculation is handed copies of its rows, with the columns that it says it reads and no others. So it cannot go by a column that it did not name.
 
@@ -78,6 +80,7 @@ Three things nobody can check, and they are yours:
 | [contract.ts](contract.ts) | the type of a kind, and of what a door is handed |
 | [record.ts](record.ts) | `analysisRecord` |
 | [judge.ts](judge.ts) | judges the list that a page hands in, for pages without TypeScript |
+| [judgeRecord.ts](judgeRecord.ts) | judges a record against its kind, and keeps what the page's own `judge` does away from the record |
 | [agreement.ts](agreement.ts) | holds the calculation to what its kind says: when it is made, and after each run |
 | [compare.ts](compare.ts) | the sentences for where the two differ |
 

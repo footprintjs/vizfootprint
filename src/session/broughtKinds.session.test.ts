@@ -78,6 +78,15 @@ describe('a record of a kind that the page brings', () => {
     expect(session.log.records).toEqual([]);
   });
 
+  it('is not changed by the judge of its kind, which is refused where it tries', async () => {
+    const { required, optional } = movingMean.takes;
+    const judge = (record: Record<string, unknown>) => { (record['weights'] as number[]).sort(); };
+    const session = open([{ ...movingMean, takes: { required: { ...required, weights: 'json' }, optional, judge } } as CalculationKind]);
+    const weights = [3, 1, 2];
+    await expect(act(session, 'calm', { def: { ...ALL.calm, weights } as unknown as typeof ALL.calm })).rejects.toThrow('could not be judged by the "movingMean" analysis: TypeError');
+    expect([session.log.records, weights]).toEqual([[], [3, 1, 2]]);
+  });
+
   it('lands nothing when its answer is another than its kind says', async () => {
     const names = () => ({ columns: ['calmer'], all: true });
     const session = open([{ ...movingMean, names } as CalculationKind]);

@@ -15,7 +15,7 @@
 
 A kind leaves out the questions it has nothing to say to. A kind that lands columns has to answer `names`, also when its record names none. Whoever has to know something about a record asks `kinds.of(record)`, where `kinds` ([kinds/registry.ts](kinds/registry.ts)) are those of one dashboard: the ones here, and the ones that its page brought ([brought/](brought/README.md)). Two places look for a name on purpose, because they are about that one calculation: `../../agent/compactAnalysis.ts` for `rank`, and `../../session/columnHistory/joinProfile.ts` for `groupBy`. `../../record/` reads a saved session with these answers alone, so no file in [kinds/](kinds/) may load what runs a calculation.
 
-How a calculation is made stands apart, in [factory.ts](factory.ts). [validate.ts](validate.ts) and [options.ts](options.ts) reject a malformed record before the factory builds an analysis, and [judgedByKind.ts](judgedByKind.ts) asks the kind for what a type cannot say.
+How a calculation is made stands apart, in [factory.ts](factory.ts). [validate.ts](validate.ts) and [options.ts](options.ts) reject a malformed record before the factory builds an analysis: first by the type of each option, then by what the kind says itself.
 
 The relations that a record follows are the dashboard's, never the record's own: [ties.ts](ties.ts) finds them, for the factory and for the kinds.
 

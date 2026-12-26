@@ -1,7 +1,6 @@
 import { LAYOUT_ALGORITHMS } from '../../analysis/layout/contract.js';
 import { isNodeSide } from '../../analysis/layout/sizes.js';
 import { isJsonData } from './jsonData.js';
-import { judgedByKind } from './judgedByKind.js';
 import type { OptionType, OptionsTaken } from './spec.js';
 import { isObject } from '../record.js';
 import { judgeKeyedValues } from '../../derive/keyedValues.js';
@@ -137,9 +136,17 @@ export function optionsOf<T extends { readonly builtin: string; readonly receipt
   return options;
 }
 
-/** Judge a record against the options that its kind takes. Total over what the record holds: it collects every problem and never throws. */
-export function judgeOptions(kind: { readonly builtin: string; readonly takes: OptionsTaken }, decl: Record<string, unknown>, where: string, problems: string[]): void {
-  const { builtin: name, takes } = kind;
+/** What a record is judged against: a kind's name, and the options that it takes. */
+type Takes = { readonly builtin: string; readonly takes: OptionsTaken };
+
+/** Judge a record against a kind of the library: the types of its options, and then what the kind says itself. One that a page brought is judged by `./brought/judgeRecord.ts`. */
+export function judgeOptions(kind: Takes, decl: Record<string, unknown>, where: string, problems: string[]): void {
+  judgeTypes(kind, decl, where, problems);
+  kind.takes.judge?.(decl, where, problems);
+}
+
+/** Judge the options of a record by the types that its kind gives them. Total over what the record holds: it collects every problem and never throws. */
+export function judgeTypes({ builtin: name, takes }: Takes, decl: Record<string, unknown>, where: string, problems: string[]): void {
   const spec: OptionsTaken = { ...takes, optional: { ...takes.optional, id: 'string' } };
   for (const key of Object.keys(decl)) {
     if (key !== 'builtin' && !Object.hasOwn(spec.required, key) && !Object.hasOwn(spec.optional, key)) {
@@ -155,5 +162,4 @@ export function judgeOptions(kind: { readonly builtin: string; readonly takes: O
     if (!holds(decl[key], type)) problems.push(`${where}.${key}, if present, ${mustBe(type)}`);
     else DEEP[type]?.(decl[key], `${where}.${key}`, problems);
   }
-  judgedByKind(kind, decl, where, problems);
 }

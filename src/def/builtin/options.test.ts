@@ -1,4 +1,4 @@
-/** WHAT AN OPTION MAY BE (`./options.ts`), for what only a kind that a page brings can ask: any data, and a judge of its own. */
+/** WHAT AN OPTION MAY BE (`./options.ts`): any data, for one, which only a kind that a page brings can ask for. */
 import { describe, expect, it } from 'vitest';
 import type { OptionsTaken } from './spec.js';
 import { judgeOptions } from './options.js';
@@ -35,25 +35,8 @@ describe('the options of a kind', () => {
     expect(judged({}, { toString: 'x' })).toEqual(['record.toString is not an option of the "own" analysis — it takes id']);
   });
 
-  it('are judged by the kind too, and what it throws is a sentence', () => {
-    const judge = (record: Record<string, unknown>, where: string, problems: string[]) => {
-      if (record['more'] === 'odd') problems.push(`${where}.more is odd`);
-      if (record['more'] === 'worse') throw new Error('no such thing');
-    };
-    const takes: Partial<OptionsTaken> = { optional: { more: 'string' }, judge };
-    expect(['fine', 'odd', 'worse'].map((more) => judged(takes, { more }))).toEqual([[], ['record.more is odd'], ['record could not be judged by the "own" analysis: Error: no such thing']]);
-  });
-
-  it('are the same after they were judged: a judge that would change the record is told so', () => {
-    const record = { more: ' wide ' };
-    const judge = (given: Record<string, unknown>) => { given['more'] = 'wide'; };
-    expect(judged({ optional: { more: 'string' }, judge }, record)).toEqual([expect.stringMatching(/^record could not be judged by the "own" analysis: TypeError: .*read only/)]);
-    expect(record).toEqual({ more: ' wide ' });
-  });
-
-  it('are judged at once: a judge that answers later is refused, and what it says then is not lost on anybody', async () => {
-    const LATER = 'record could not be judged by the "own" analysis: its judge answers later, with a promise, and a record is judged at once';
-    expect([judged({ judge: async () => {} }, {}), judged({ judge: () => Promise.reject(new Error('later')) }, {})]).toEqual([[LATER], [LATER]]);
-    await new Promise((resolve) => { setTimeout(resolve, 0); }); // a rejection that nobody took would end the run here
+  it('are judged by the kind too, after their types', () => {
+    const judge = (_: Record<string, unknown>, where: string, problems: string[]) => { problems.push(`${where} is odd`); };
+    expect(judged({ required: { more: 'string' }, judge }, {})).toEqual(['record.more must be a non-empty string (the "own" analysis needs it)', 'record is odd']);
   });
 });

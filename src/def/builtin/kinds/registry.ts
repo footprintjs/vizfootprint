@@ -1,8 +1,8 @@
 import type { CalculationKind } from '../brought/contract.js';
 import { judgeBrought } from '../brought/judge.js';
+import { judgeBroughtRecord } from '../brought/judgeRecord.js';
 import type { KindFacts } from '../kind.js';
 import { BUILTIN_ANALYSES } from '../names.js';
-import { judgeOptions } from '../options.js';
 import { BUILT_IN } from './builtIn.js';
 
 /** WHICH KINDS OF CALCULATION THERE ARE for one dashboard: those of the library, and those that its page brought. */
@@ -44,7 +44,7 @@ type Takes = (kind: CalculationKind, record: object) => boolean;
 /** Does a kind take this record? */
 const taken: Takes = (kind, record) => {
   const problems: string[] = [];
-  judgeOptions(kind, record as Record<string, unknown>, 'record', problems);
+  judgeBroughtRecord(kind, record as Record<string, unknown>, 'record', problems);
   return problems.length === 0;
 };
 

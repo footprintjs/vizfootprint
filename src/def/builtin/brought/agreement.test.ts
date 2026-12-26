@@ -83,9 +83,11 @@ describe('a kind that does not agree with what it makes', () => {
     ['a name that only its defaults would add', { ...movingMean, names: () => ({ columns: ['calm'], all: false }), columns: () => ['calm', 'calmer'] }, MEAN, 'the calculation "calm" and its kind do not agree: it says that it lands "calm", "calmer", and the answer has "calm"'],
     ['columns for another table', { ...movingMean, ownTable: 'cells' }, { ...MEAN, table: undefined }, 'the calculation "calm" and its kind do not agree: it says that it lands columns on "cells", and the answer has them for "data"'],
     ['a table of another name', { ...perGroup, cuts: () => ({ name: 'groups', groupBy: ['zone'], measures: [] }) }, GROUPS, 'the calculation "zones" and its kind do not agree: it says that it cuts the table "groups", and the answer has "zones"'],
-    ['a table with another measure', cutting({ measures: [{ as: 'count', expr: { col: 'id' } }] }), GROUPS, 'the calculation "zones" and its kind do not agree: it says that it cuts a table of "zone", "count", and the schema of the answer has "zone", "how_many"'],
-    ['a table grouped by something else', cutting({ groupBy: ['line'] }), GROUPS, 'the calculation "zones" and its kind do not agree: it says that it cuts a table of "line", "how_many", and the schema of the answer has "zone", "how_many"'],
-    ['a row without one of its columns', answering([{ zone: 'n', how_many: 1 }, { zone: 's' }]), GROUPS, 'the calculation "zones" and its kind do not agree: it says that it cuts a table of "zone", "how_many", and a row of the answer has "zone"'],
+    ['a table with another measure', cutting({ measures: [{ as: 'count', expr: { col: 'id' } }] }), GROUPS, 'the calculation "zones" and its kind do not agree: it says that it cuts a table of "zone", "count", and the answer has "zone", "how_many"'],
+    ['a table grouped by something else', cutting({ groupBy: ['line'] }), GROUPS, 'the calculation "zones" and its kind do not agree: it says that it cuts a table of "line", "how_many", and the answer has "zone", "how_many"'],
+    ['a row without one of its columns', answering([{ zone: 'n', how_many: 1 }, { zone: 's' }]), GROUPS, 'the calculation "zones" and its kind do not agree: it says that it cuts a table of "zone", "how_many", and the answer has "zone"'],
+    ['a row with one column more', answering([{ zone: 'n', how_many: 1, seen: 1 }]), GROUPS, 'the calculation "zones" and its kind do not agree: it says that it cuts a table of "zone", "how_many", and the answer has "zone", "how_many", "seen"'],
+    ['a table without rows, by its schema', { ...cutting({ groupBy: ['line'] }), make: answering([]).make }, GROUPS, 'the calculation "zones" and its kind do not agree: it says that it cuts a table of "line", "how_many", and the answer has "zone", "how_many"'],
   ])('lands nothing: %s', async (_, kind, record, says) => {
     await expect(over(kind, record)).rejects.toThrow(`vizfootprint: ${says}. Nothing landed`);
   });

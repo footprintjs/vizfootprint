@@ -42,15 +42,14 @@ export function answeredOtherwise(said: Said, output: AnalysisOutput): string | 
     ?? namesOtherwise('lands', columnsLandedAs(kind, record, relations), 'the answer has', Object.keys(output.columns));
 }
 
-/** A table has the columns of its rows, so each row is asked for them, and the schema for a table without rows. */
+/** A table has the columns of its rows, so each row is asked for them. Only one without rows has those of its schema. */
 function cutOtherwise({ kind, record }: Said, { name, schema, rows }: TableOutput): string | undefined {
   const cut = kind.cuts?.(record);
   if (cut === undefined) return undefined;
   const columns = columnsOfCut(cut);
-  const odd = rows.find((row) => !sameNames(columns, Object.keys(row)));
+  const odd = (rows.length > 0 ? rows : [schema]).find((one) => !sameNames(columns, Object.keys(one)));
   return namesOtherwise('cuts the table', [cut.name], 'the answer has', [name])
-    ?? namesOtherwise('cuts a table of', columns, 'the schema of the answer has', Object.keys(schema))
-    ?? (odd === undefined ? undefined : namesOtherwise('cuts a table of', columns, 'a row of the answer has', Object.keys(odd)));
+    ?? (odd === undefined ? undefined : namesOtherwise('cuts a table of', columns, 'the answer has', Object.keys(odd)));
 }
 
 function namesOtherwise(does: string, says: readonly string[], other: string, found: readonly string[]): string | undefined {
