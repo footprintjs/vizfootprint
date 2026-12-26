@@ -39,6 +39,8 @@ foldDiff(records, 'c7', 'c9');    // { ok: true, ancestor, changed, onlyA, onlyB
 
 `foldDiff` deliberately reports **no row counts**: that needs an engine, and this folder has none. The session enriches them on top.
 
+Two entries are the same where they hold the same values, whichever commits made them. One kind goes by its commit. No log carries the rows that an app hands in, so two runs over such rows (`rows: 'given'`) are the same only where they are one run; else they are listed as a change, even with equal numbers. And a commit that does not say which columns its code landed (version 11.7.0 and earlier) is no change beside one that does.
+
 Four namespaces are INERT here — an annotation, a bookmark, an agent-authored chart and a `layout:` arrangement are not data claims, so they never enter the fold, a diff, or a conflict.
 
 A clear of several selections in one commit (`CLEAR_ALL_VIEW_ID`, `selections:clear`, field `*`, the encoding-set precedent: one commit for several keys) is a clear of every view its `clears` names (`isClearAll`, `clearsOf`): `keysOf` gives `selection:<view>` for each, and `foldStateAt` drops each of those keys. `keyOf` gives it no key of its own. Every reader keys on `isClearAll` (the exact id AND `clears`), never on a prefix: an older record on a host view named `selections:clear`, which has no `clears`, folds as an ordinary selection, and so does any other `selections:` view. A bring-over replays it as the same act (`PlanRecipe` `{ apply: 'clear-selections', viewIds }`); `planUndo` refuses it (`not-undoable`, naming the step back that has every selection back at once), because one act cannot yet put several selections back. `logFeatures` counts the kinds it cleared, never its own.

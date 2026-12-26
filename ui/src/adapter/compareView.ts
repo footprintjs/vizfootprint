@@ -11,7 +11,7 @@
  *                "price at least 20, less than 30" (a range is said by the
  *                library's one owner of range words, `rangeWords`)
  *   encoding   → "x axis shows price"
- *   analysis   → "test ran (p = 0.004)" / "ran"
+ *   analysis   → "test ran (p = 0.004)" / "ran" / "ran over rows that the app handed in"
  */
 
 import { readEnd } from 'vizfootprint/data';
@@ -121,11 +121,10 @@ export function entryDetail(e: RawFoldEntry): string {
   // is the ACT — `{ id, table, pValue }` — so a replay can re-perform it. Surface
   // the p when it is there, in the library's one p formatter (a bound below
   // 0.0001, never "p = 0"); the id and the table are the entry's own label already.
-  if (e.field === 'pValue') {
-    const p = (e.value as { pValue?: unknown } | null | undefined)?.pValue;
-    if (typeof p === 'number') return `test ran (${formatPValue(p)})`;
-  }
-  return 'ran';
+  const act = e.value as { readonly pValue?: unknown; readonly rows?: unknown } | null | undefined;
+  // no log carries those rows: two such runs are listed as a change even where their numbers are equal, and this says why
+  const over = act?.rows === 'given' ? ' over rows that the app handed in' : '';
+  return e.field === 'pValue' && typeof act?.pValue === 'number' ? `test ran (${formatPValue(act.pValue)})${over}` : `ran${over}`;
 }
 
 function toEntry(key: string, e: RawFoldEntry): CompareEntryView {

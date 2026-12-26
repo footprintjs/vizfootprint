@@ -395,6 +395,30 @@ describe('foldDiff — the structured state diff computed from the log ALONE (la
     expect(familyOf(bookmark)).toBe('story'); // still a story-family record, exactly like an annotation
     expect(foldStateAt([bookmark], 'k1').size).toBe(0);
   });
+
+  describe('of two runs of one analysis', () => {
+    const run = (id: string, value: unknown): CommitRecord => rec(id, 'c1', { viewId: `${ANALYSIS_VIEW_PREFIX}score`, field: '__analysis__', value });
+    const act = { id: 'score', table: 'stops' };
+    const [lands, both, given] = [{ ...act, lands: ['score'] }, { ...act, lands: ['score', 'rank'] }, { ...act, rows: 'given' }];
+
+    it.each<[string, unknown, unknown, boolean]>([
+      ['the same act', act, act, false],
+      ['the same columns of its code', lands, lands, false],
+      ['other columns of its code', lands, both, true],
+      ['the columns of its code on one side alone, as 11.7.0 did not write them', act, lands, false],
+      ['rows that the app handed in on one side alone', act, given, true],
+      ['rows that the app handed in on both sides, which no log carries', given, given, true],
+      ['a value that is no act', 'done', 'done', false],
+    ])('%s: a change or not', (_, a, b, changed) => {
+      const diff = foldDiff([rec('c1', null), run('a1', a), run('b1', b)], 'a1', 'b1');
+      expect(diff.ok && diff.changed.map(({ key }) => key)).toEqual(changed ? ['analysis:score'] : []);
+    });
+
+    it('one run over handed-in rows that two paths share is no change between them', () => {
+      const log = [run('c1', given), rec('a1', 'c1'), rec('b1', 'c1')].map((one) => (one.id === 'c1' ? { ...one, parent: null } : one));
+      expect(foldDiff(log, 'a1', 'b1')).toMatchObject({ ok: true, changed: [], onlyA: [], onlyB: [] });
+    });
+  });
 });
 
 describe('planBringOver — cherry-pick as a PLAN: {recipe, conflicts}, never an execution', () => {

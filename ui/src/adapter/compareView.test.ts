@@ -39,6 +39,11 @@ describe('entryLabel / entryDetail — plain language for each fold-entry kind',
     expect(entryDetail({ kind: 'analysis', analysisId: 'corr', field: 'pValue', value: null })).toBe('ran');
   });
 
+  it('a run over rows that the app handed in says so: two of them are listed as a change, whatever their numbers', () => {
+    expect(entryDetail({ kind: 'analysis', analysisId: 'cluster', field: '__analysis__', value: { id: 'cluster', table: 'data', rows: 'given' } })).toBe('ran over rows that the app handed in');
+    expect(entryDetail({ kind: 'analysis', analysisId: 'corr', field: 'pValue', value: { id: 'corr', table: 'data', rows: 'given', pValue: 0.004 } })).toBe('test ran (p = 0.0040) over rows that the app handed in');
+  });
+
   it('defensive wire arms: missing viewId/analysisId/clause/channel and non-scalar values stay safe words', () => {
     expect(entryLabel({ kind: 'selection' })).toBe('view');
     expect(entryLabel({ kind: 'analysis' })).toBe('analysis');

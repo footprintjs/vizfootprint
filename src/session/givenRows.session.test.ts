@@ -127,6 +127,29 @@ describe('two acts that start together, over the rows of the table', () => {
   });
 });
 
+describe('the same calculation on two branches', () => {
+  /** Runs the formula from the first commit on, and answers with the commit it landed. */
+  async function ranFrom(session: Session, first: string, input?: readonly Row[]): Promise<string> {
+    session.seek(first);
+    return (await session.declareAnalysis('formula', { table: 'data', cause, ...(input === undefined ? {} : { input }) })).commit!.id;
+  }
+
+  it('is a change where the app handed in the rows of both: nobody can say that they were the same', async () => {
+    const session = open();
+    const first = (await session.declareAnalysis('correlation', { table: 'data', cause })).commit!.id;
+    const other = WAYS['its rows with other numbers']!('data');
+    const [read, its, one, two] = [await ranFrom(session, first), await ranFrom(session, first, own('data')), await ranFrom(session, first, other), await ranFrom(session, first, other.slice(1))];
+    const changed = async (a: string, b: string) => {
+      const diff = await session.compare(a, b);
+      return diff.ok && diff.changed.map(({ key }) => key);
+    };
+    expect(await changed(read, its)).toEqual([]); // the table's own rows, handed in: the same calculation
+    expect(await changed(read, one)).toEqual(['analysis:formula']);
+    expect(await changed(one, two)).toEqual(['analysis:formula']);
+    expect(await changed(one, one)).toEqual([]);
+  });
+});
+
 describe('a table that was cut from the rows of its table in another order', () => {
   // The one thing that no commit says. Its values are the same, so the cut is made again; only code that goes by the
   // order of its rows, like this running total, can tell. The guide says so (`README.md`, "When a commit says").

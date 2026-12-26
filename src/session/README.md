@@ -1967,6 +1967,10 @@ table with `region` alone still applies a region selection and skips an amount
 range. Both selections remain in the record. A backend that cannot count
 returns `rows: null`.
 
+A calculation that both sides made alike is no change. Two runs over rows that
+the app handed in are listed as one, even with equal numbers: no log carries
+those rows, so nobody can say that they were the same.
+
 ### The full classification
 
 **A citation here names a file and a symbol, never a line.** This table used to
