@@ -178,7 +178,7 @@ describe('the rows of a calculation', () => {
     expect(sliceToJSON(sliceForKey(record.commitLog, 'analysis:link', keysReadFromMap(reads))).nodes!['analyze#2']).toMatchObject({ incompleteSources: ['args'] });
   });
 
-  it('are taken for those of the table in a log from before 11.8.0, which does not say that the page handed them in', async () => {
+  it('are taken for those of the table where a version before 11.8.0 recorded the step, which does not say that the page handed them in', async () => {
     const session = open();
     await compute(session, 'twice', TWICE);
     await compute(session, 'link', link('twice'), { input: DAYS.map((row) => ({ ...row, twice: 100 - Number(row['heat']) })) });
