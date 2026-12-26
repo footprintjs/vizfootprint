@@ -50,6 +50,14 @@ export interface BuiltinAnalysisContext {
 }
 
 /**
+ * What a definition says for every record on its dashboard. Whoever builds a calculation, or asks its kind about one, takes it from
+ * here, so all of them know the same. A session adds what its act reads (`../../session/runtime/analysis/context.ts`).
+ */
+export function contextOf(data: Readonly<Record<string, { readonly absence?: AbsenceDecl | readonly AbsenceDecl[]; readonly key?: string }>>, relations: readonly RelationEdge[]): BuiltinAnalysisContext {
+  return { relations, absence: absenceByTable(data), keys: keysByTable(data) };
+}
+
+/**
  * Each table's declared absence vocabulary, by table name — the context field
  * {@link BuiltinAnalysisContext.absence} wants, read off the def's own
  * `data`.

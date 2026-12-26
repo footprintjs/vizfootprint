@@ -1,6 +1,7 @@
 import { LAYOUT_ALGORITHMS } from '../../analysis/layout/contract.js';
 import { isNodeSide } from '../../analysis/layout/sizes.js';
 import { isJsonData } from './jsonData.js';
+import { judgedByKind } from './judgedByKind.js';
 import type { OptionType, OptionsTaken } from './spec.js';
 import { isObject } from '../record.js';
 import { judgeKeyedValues } from '../../derive/keyedValues.js';
@@ -137,7 +138,8 @@ export function optionsOf<T extends { readonly builtin: string; readonly receipt
 }
 
 /** Judge a record against the options that its kind takes. Total over what the record holds: it collects every problem and never throws. */
-export function judgeOptions({ builtin: name, takes }: { readonly builtin: string; readonly takes: OptionsTaken }, decl: Record<string, unknown>, where: string, problems: string[]): void {
+export function judgeOptions(kind: { readonly builtin: string; readonly takes: OptionsTaken }, decl: Record<string, unknown>, where: string, problems: string[]): void {
+  const { builtin: name, takes } = kind;
   const spec: OptionsTaken = { ...takes, optional: { ...takes.optional, id: 'string' } };
   for (const key of Object.keys(decl)) {
     if (key !== 'builtin' && !Object.hasOwn(spec.required, key) && !Object.hasOwn(spec.optional, key)) {
@@ -153,10 +155,5 @@ export function judgeOptions({ builtin: name, takes }: { readonly builtin: strin
     if (!holds(decl[key], type)) problems.push(`${where}.${key}, if present, ${mustBe(type)}`);
     else DEEP[type]?.(decl[key], `${where}.${key}`, problems);
   }
-  try {
-    spec.judge?.(decl, where, problems);
-  } catch (error) {
-    // only a kind that the page brought can throw here: the record is then not one to act on, whatever is wrong
-    problems.push(`${where} could not be judged by the "${name}" analysis: ${String(error)}`);
-  }
+  judgedByKind(kind, decl, where, problems);
 }

@@ -22,7 +22,8 @@ export interface CalculationRecord {
  * - Every question but `takes` is asked only for a record that `takes` lets in.
  * - What it says and what `make` hands out must agree: the channel, the columns it reads, the names that land. Where they do not,
  *   the act throws and nothing of it lands.
- * - Its calculation is handed copies of the rows, with the columns that it says it reads and no others.
+ * - Its calculation is handed copies of the rows, with the columns that it says it reads and no others. It only reads them: a list
+ *   or an object in a cell is the page's own, and not a copy.
  */
 export type CalculationKind<R extends CalculationRecord = CalculationRecord> = KindFacts<R> & {
   /** The calculation of a record, as `defineAnalysis` makes one. `context` is what the dashboard knows and the record does not say. */

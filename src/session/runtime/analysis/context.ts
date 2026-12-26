@@ -1,5 +1,5 @@
 import { recordById } from '../../../log/log.js';
-import { absenceByTable, absenceRead, keysByTable, kindsIn, unnamedTable, type BuiltinAnalysisContext } from '../../../def/builtinAnalyses.js';
+import { absenceRead, contextOf, kindsIn, unnamedTable, type BuiltinAnalysisContext } from '../../../def/builtinAnalyses.js';
 import { registerAnalysisSlot } from '../../../def/register.js';
 import type { RegisteredAnalysis } from '../../../def/types.js';
 import type { NameWorld } from '../../names/decide.js';
@@ -21,7 +21,7 @@ import { columnsGoneAt, derivedAt, derivedTablesAt, filledTablesAt, tablesGoneAt
  * permitted, or read a silence it never declared.
  */
 export function builtinContext(session: LiveSession): BuiltinAnalysisContext {
-  return { relations: session.runtime.relations, absence: absenceByTable(session.runtime.def.data), keys: keysByTable(session.runtime.def.data) };
+  return contextOf(session.runtime.def.data, session.runtime.relations);
 }
 
 /**

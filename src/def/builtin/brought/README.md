@@ -24,19 +24,29 @@ An object with two halves. The first says what a record means and runs nothing. 
 | `reads` | which columns it reads on its own table (`own`), and on one other table (`beside`) | always |
 | `names` | which columns the record names, and whether these are `all` of them | where it lands columns |
 | `make` | the calculation, as `defineAnalysis` makes one | always |
-| `columns` | every column that lands, where that is more than the record names | |
-| `cuts` | the table that it makes under a name of its own: grouped by what, with which measures | |
+| `columns` | every column that lands, where that is more than the record names | only where it lands columns |
+| `cuts` | the table that it makes under a name of its own: grouped by what, with which measures | only where it lands a table |
 | `ownTable` | the table that its columns are for, where a record names none | |
-| `settled`, `keepsAbsence`, `tooLarge` | what the dashboard fills in for a record, whether missing cells are left out, and when a table is too large | |
+| `settled` | the record, with what this dashboard fills in for it | |
+| `keepsAbsence` | its answer depends on which cells the table calls missing, so it is made again for a table with other words for that | |
+| `tooLarge` | why this record is too much for a table with so many rows | |
 | `madeOf` | how the history says that the column was made | |
 
-`takes` names the type of every option. Besides those of the library there is `json`, for any JSON data that your `judge` looks at by itself. Every record may carry an `id`.
+`takes` names the type of every option. Besides those of the library there is `json`, for any JSON data that your `judge` looks at by itself. Every record may carry an `id`. A `judge` answers at once, and only reads the record that it is handed.
+
+`keepsAbsence` leaves no cell out by itself. `make` does that, with the words that the dashboard has for a missing cell: `context.absence`, for the table of the record or for `context.reads`, the table that this act reads. `reads` then has to name the column that holds those words, or the calculation is not handed it.
 
 An option that a definition cannot hold, such as a function, has no place in a record. Give it to the kind instead: `const forecast = forecastWith(model)`.
 
 ## Where to hand it in
 
 A definition and a log are data and hold no code, so every door that reads one has to be told: `buildDashboard`, `buildDashboardAsync`, `validateDashboardDef`, `parseDashboardDef` and `openSession` (in `build`), all as `{ analyses }`. So do `sessionRecord({ def, log, analyses })` and the words of the history, `commitWords(commit, undefined, { analyses })`.
+
+Three places cannot be told yet:
+
+- The Studio's `openDesk` refuses a definition with a record of your kind.
+- The commit log of the React package says `analysis calm` where the history has your `madeOf`. The step itself is there.
+- The tools of an assistant describe the library's kinds only. It can use yours once the instructions that you give it say how a record looks.
 
 A door that is not told refuses the record and says which names there are. A saved session is then not opened, because nobody knows what the step did. `sessionRecord` reads the rest of the log, and says of such a step that it cannot read it.
 
@@ -48,16 +58,17 @@ TypeScript knows the records of the library only. `analysisRecord(runningMean, {
 
 Where nothing runs, the library goes by what a kind says. It holds a column's name for a record, and it knows what is missing after a saved session was opened. If the calculation did something else, those answers would be wrong and nobody would see it. So the two halves are compared:
 
-- when it is made: the channel, the columns it reads and the other table;
-- after each run: the channel, the columns or the table that came out, and which table the columns are for.
+- when it is made: the channel, the columns it reads, the other table, and whether `names` and `columns` fit together;
+- after each run: the channel, the columns that came out and the table they are for, or the name and the columns of the table that came out. Every row of such a table needs every column, with `null` where there is no value.
 
-Where they differ, the act throws and nothing lands. The sentence says both sides. When a saved session is opened, that step lands no column, and `session.gaps()` holds the sentence.
+Where they differ, the act throws and nothing lands. The sentence says both sides. A saved session is not opened at all with a difference that shows when the calculation is made. With one that shows after the run, that step lands nothing, and `session.gaps()` holds the sentence.
 
-A calculation is handed copies of its rows, with the columns that it says it reads and no others. So it cannot go by a column that it did not name, and it cannot change your rows.
+A calculation is handed copies of its rows, with the columns that it says it reads and no others. So it cannot go by a column that it did not name.
 
-Two things nobody can check, and they are yours:
+Three things nobody can check, and they are yours:
 
-- The same rows have to give the same answer. A saved session holds no numbers and computes them again. Chance needs a seed on the record.
+- The same rows have to give the same answer. A saved session holds no numbers and computes them again. An act over rows that were handed in may also run twice, to see whether the table gives the same answer. Chance needs a seed on the record.
+- A calculation only reads. A cell that holds a list or an object is that very list, also in a copied row: what you write into it is written into the page's data.
 - A word that is once in a saved session keeps its meaning. If a later version of your page computes something else, give it another name.
 
 ## Files
@@ -67,6 +78,7 @@ Two things nobody can check, and they are yours:
 | [contract.ts](contract.ts) | the type of a kind, and of what a door is handed |
 | [record.ts](record.ts) | `analysisRecord` |
 | [judge.ts](judge.ts) | judges the list that a page hands in, for pages without TypeScript |
-| [agreement.ts](agreement.ts) | holds the calculation to what its kind says |
+| [agreement.ts](agreement.ts) | holds the calculation to what its kind says: when it is made, and after each run |
+| [compare.ts](compare.ts) | the sentences for where the two differ |
 
 [../kinds/registry.ts](../kinds/registry.ts) puts these kinds and those of the library together for one dashboard.

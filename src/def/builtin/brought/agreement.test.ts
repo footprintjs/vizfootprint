@@ -23,6 +23,14 @@ const making = (kind: object, record: object = MEAN): Made => {
 };
 const over = (kind: object, record?: object, rows: readonly Row[] = STOPS) => making(kind, record).run(rows);
 
+/** `perGroup`, saying another thing of the table that it cuts. */
+const cutting = (other: object) => ({ ...perGroup, cuts: (record: PerGroup) => ({ ...perGroup.cuts!(record), ...other }) });
+/** `perGroup`, with these rows for its answer. */
+const answering = (rows: readonly Row[]) => ({ ...perGroup, make: (record: PerGroup) => {
+  const made = perGroup.make(record, {});
+  return { ...made, run: async (input: readonly Row[]) => { const run = await made.run(input); return { ...run, result: { ok: true, output: { ...(run.result as { readonly output: object }).output, rows } } }; } };
+} });
+
 describe('the calculation that a kind makes', () => {
   it('is the one it made, and answers the same', async () => {
     const [plain, made] = [movingMean.make(MEAN, {}), making(movingMean)];
@@ -64,15 +72,20 @@ describe('a kind that does not agree with what it makes', () => {
     ['other columns to read', { ...movingMean, reads: () => ({ own: [] }) }, MEAN, 'it says that it reads nothing, and the calculation declares "minutes"'],
     ['more columns to read', { ...perGroup, reads: () => ({ own: ['zone', 'id', 'minutes'] }) }, GROUPS, 'it says that it reads "zone", "id", "minutes", and the calculation declares "zone", "id"'],
     ['another table beside its own', { ...besideSum, reads: () => ({ own: [] }) }, BESIDE, 'it says that it reads beside its own table nothing, and the calculation reads "depots"'],
+    ['a name held for its record that never lands', { ...movingMean, names: () => ({ columns: ['mean'], all: false }), columns: () => ['calm'] }, MEAN, 'it says that a record names "mean", and that it lands "calm"'],
+    ['all of its names, and one more that lands', { ...movingMean, columns: () => ['calm', 'calm_low'] }, MEAN, 'it says that a record names all of its columns, "calm", and that it lands "calm", "calm_low"'],
   ])('is refused when it is made: %s', (_, kind, record, says) => {
     expect(problemOf(kind, record)).toBe(`the kind "${kind.builtin}" and the calculation it made do not agree: ${says}`);
   });
 
   it.each([
     ['another name', { ...movingMean, names: () => ({ columns: ['mean'], all: true }) }, MEAN, 'the calculation "calm" and its kind do not agree: it says that it lands "mean", and the answer has "calm"'],
-    ['a name that only its defaults would add', { ...movingMean, columns: () => ['calm', 'calmer'] }, MEAN, 'the calculation "calm" and its kind do not agree: it says that it lands "calm", "calmer", and the answer has "calm"'],
+    ['a name that only its defaults would add', { ...movingMean, names: () => ({ columns: ['calm'], all: false }), columns: () => ['calm', 'calmer'] }, MEAN, 'the calculation "calm" and its kind do not agree: it says that it lands "calm", "calmer", and the answer has "calm"'],
     ['columns for another table', { ...movingMean, ownTable: 'cells' }, { ...MEAN, table: undefined }, 'the calculation "calm" and its kind do not agree: it says that it lands columns on "cells", and the answer has them for "data"'],
     ['a table of another name', { ...perGroup, cuts: () => ({ name: 'groups', groupBy: ['zone'], measures: [] }) }, GROUPS, 'the calculation "zones" and its kind do not agree: it says that it cuts the table "groups", and the answer has "zones"'],
+    ['a table with another measure', cutting({ measures: [{ as: 'count', expr: { col: 'id' } }] }), GROUPS, 'the calculation "zones" and its kind do not agree: it says that it cuts a table of "zone", "count", and the schema of the answer has "zone", "how_many"'],
+    ['a table grouped by something else', cutting({ groupBy: ['line'] }), GROUPS, 'the calculation "zones" and its kind do not agree: it says that it cuts a table of "line", "how_many", and the schema of the answer has "zone", "how_many"'],
+    ['a row without one of its columns', answering([{ zone: 'n', how_many: 1 }, { zone: 's' }]), GROUPS, 'the calculation "zones" and its kind do not agree: it says that it cuts a table of "zone", "how_many", and a row of the answer has "zone"'],
   ])('lands nothing: %s', async (_, kind, record, says) => {
     await expect(over(kind, record)).rejects.toThrow(`vizfootprint: ${says}. Nothing landed`);
   });
@@ -82,9 +95,10 @@ describe('a kind that does not agree with what it makes', () => {
     await expect(over(turned)).rejects.toThrow('it says that it lands columns, and the answer is scalar. Nothing landed');
   });
 
-  it('has nothing to compare where there is no answer, and where the table is in its own answer only', async () => {
+  it('has nothing to compare where there is no answer, in a table without rows, and where the table is in its own answer only', async () => {
     const empty = { ...movingMean, make: (record: MovingMean) => { const made = movingMean.make(record, {}); return { ...made, run: () => Promise.resolve({ result: { ok: false, reason: 'too-few-rows', detail: 'no rows' } }) }; } };
     expect((await over(empty)).result).toEqual({ ok: false, reason: 'too-few-rows', detail: 'no rows' });
+    expect((await over(answering([]), GROUPS)).result).toMatchObject({ ok: true, output: { name: 'zones', rows: [] } });
     const { cuts: _, ...loose } = perGroup;
     expect((await over(loose, GROUPS)).result).toMatchObject({ ok: true, output: { name: 'zones' } });
   });

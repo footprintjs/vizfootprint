@@ -19,7 +19,7 @@ import type { WasmBackend } from '../wasmBackend.js';
 import { relationEdges } from '../relations.js';
 import { declaredViews, grainsByAddress } from '../views.js';
 import { registerAnalysisSlot } from '../register.js';
-import { absenceByTable, keysByTable, type Kinds } from '../builtinAnalyses.js';
+import { contextOf, type Kinds } from '../builtinAnalyses.js';
 import { voiceOf, materializeLinks } from '../../links/index.js';
 import { ownRowsOf, layerLinkViewOf } from '../layers.js';
 import { layerAddress } from '../layerAddress.js';
@@ -90,12 +90,11 @@ export function assemble(input: Assembly): Dashboard {
 
   // ── promote declared analyses (L3) ──
   const analyses = new Map<string, RegisteredAnalysis>();
-  for (const [id, slot] of Object.entries(def.analyses ?? {})) {
-    // the def's relations ride along: a `bringOver` record reads its joins off
-    // them (law 6), and a `derive` record reads its table's absence vocabulary
-    // off the same context for the same reason
-    analyses.set(id, registerAnalysisSlot(id, slot, { relations, absence: absenceByTable(def.data), keys: keysByTable(def.data) }, kinds));
-  }
+  // the def's relations ride along: a `bringOver` record reads its joins off
+  // them (law 6), and a `derive` record reads its table's absence vocabulary
+  // off the same context for the same reason
+  const context = contextOf(def.data, relations);
+  for (const [id, slot] of Object.entries(def.analyses ?? {})) analyses.set(id, registerAnalysisSlot(id, slot, context, kinds));
 
   // ── declared views + capability envelope + encoding surface ──
   const views = declaredViews(def);

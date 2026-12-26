@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { BROUGHT, movingMean, perGroup } from './builtin/brought/kinds.coverage.helpers.js';
 import { analysisRecord, BuiltinAnalysisError, buildDashboard, buildDashboardAsync, DashboardDefError, defFeatures, openSession, parseDashboardDef, validateDashboardDef, type AnalysisSlot, type CalculationKind, type DashboardDef } from './index.js';
-import { BUILTIN_ANALYSES, mintedTables, validateBuiltinAnalysis } from './builtinAnalyses.js';
+import { BUILTIN_ANALYSES, mintedTables, validateBuiltinAnalysis, type BuiltinAnalysisContext } from './builtinAnalyses.js';
 
 const analyses = BROUGHT;
 const MEAN = { builtin: 'movingMean', column: 'minutes', name: 'calm', window: 2 };
@@ -79,6 +79,23 @@ describe('a definition with a record of a kind that the page brings', () => {
       { id: 'MEAN', kind: 'transform', brought: 'movingMean' },
       { id: 'sum', kind: 'transform', builtin: 'formula' },
     ]);
+  });
+});
+
+describe('a kind that goes by the row key of its table', () => {
+  const ROWS = { data: { rows: [{ id: 'a', minutes: 2 }], key: 'id', absence: { field: 'state', states: ['present', 'unknown'] } } } as DashboardDef['data'];
+  const known: unknown[] = [];
+  const keyed = { ...movingMean, make: (record: typeof MEAN, context: BuiltinAnalysisContext) => {
+    known.push(context);
+    if (context.keys?.['data'] === undefined) throw new Error('this table has no row key');
+    return movingMean.make(record, context);
+  } } as unknown as CalculationKind;
+
+  it('is told of it whenever its calculation is made, so what builds has its features too', () => {
+    const def: DashboardDef = { data: ROWS, actors: {}, analyses: { MEAN: MEAN as unknown as AnalysisSlot } };
+    expect(defFeatures(buildDashboard(def, { analyses: [keyed] })).analyses).toEqual([{ id: 'MEAN', kind: 'transform', brought: 'movingMean' }]);
+    expect(known).toHaveLength(2);
+    expect(known[1]).toEqual(known[0]);
   });
 });
 

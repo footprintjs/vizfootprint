@@ -21,6 +21,14 @@ describe('the kinds of the library', () => {
     expect(kind.names).toBeUndefined();
   });
 
+  it('does not compile where one lands columns and says that it cuts a table', () => {
+    const both = { builtin: 'formula', lands: 'columns', takes: { required: {}, optional: {} }, reads: () => ({ own: [] }), names: () => ({ columns: [], all: false }) } as const;
+    const kind: KindFacts = both;
+    // @ts-expect-error -- `cuts`: its column would be taken for that table
+    const cutting: KindFacts = { ...both, cuts: () => ({ name: 'by_stop', groupBy: [], measures: [] }) };
+    expect([kind.cuts, typeof cutting.cuts]).toEqual([undefined, 'function']);
+  });
+
   it('says nothing about a kind of a later version, and does not fail on it', () => {
     const later = { builtin: 'forecast', table: 'sales', name: 'next' } as unknown as BuiltinAnalysisDecl;
     expect(BUILT_IN_KINDS.named('forecast')).toBeUndefined();

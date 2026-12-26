@@ -4,7 +4,7 @@ export type { BuiltinAnalysisName, BuiltinAnalysisDecl } from './builtin/names.j
 export type { GroupByDecl, CorrelationDecl, RegressionDecl, ClusteringDecl, FormulaDecl, LayoutDecl } from './builtin/analyses.js';
 export type { BringOverDecl, DeriveDecl, KeyedColumnDecl, AggregateDecl, RankDecl, RollupDecl } from './builtin/transforms.js';
 export { BuiltinAnalysisError, isBuiltinRecord, judgeRecord, validateBuiltinAnalysis } from './builtin/validate.js';
-export { absenceByTable, absenceRead, keysByTable, unnamedTable } from './builtin/context.js';
+export { absenceRead, contextOf, keysByTable, unnamedTable } from './builtin/context.js';
 export type { BuiltinAnalysisContext } from './builtin/context.js';
 export { analysisRecord } from './builtin/brought/index.js';
 export type { BringsAnalyses, CalculationKind, CalculationRecord } from './builtin/brought/index.js';

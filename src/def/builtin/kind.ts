@@ -37,7 +37,7 @@ export interface HistoryWords {
  * A part that a kind leaves out is a question it has nothing to say to. A kind that lands columns has to say which of them
  * its record names, because those are held for it: one whose record names none says that.
  */
-export type KindFacts<R extends { readonly builtin: string } = BuiltinAnalysisDecl> = LandsColumns<R> | LandsOther<R>;
+export type KindFacts<R extends { readonly builtin: string } = BuiltinAnalysisDecl> = LandsColumns<R> | LandsTable<R> | LandsOther<R>;
 
 interface LandsColumns<R extends { readonly builtin: string }> extends Facts<R> {
   readonly lands: 'columns';
@@ -48,12 +48,22 @@ interface LandsColumns<R extends { readonly builtin: string }> extends Facts<R> 
   names(record: R): { readonly columns: readonly string[]; readonly all: boolean };
   /** Every column that an act lands, its defaults among them, where that is more than the record names. */
   columns?(record: R, relations: readonly RelationEdge[]): readonly string[];
+  readonly cuts?: undefined;
+}
+
+interface LandsTable<R extends { readonly builtin: string }> extends Facts<R> {
+  readonly lands: 'table';
+  /** The table it cuts, for a kind that lands one of its own. Also asked of a record read as JSON, so nothing in it is certain. */
+  cuts?(record: R): TableCut;
+  readonly names?: undefined;
+  readonly columns?: undefined;
 }
 
 interface LandsOther<R extends { readonly builtin: string }> extends Facts<R> {
-  readonly lands: Exclude<OutputChannel, 'columns'>;
+  readonly lands: Exclude<OutputChannel, 'columns' | 'table'>;
   readonly names?: undefined;
   readonly columns?: undefined;
+  readonly cuts?: undefined;
 }
 
 interface Facts<R extends { readonly builtin: string }> {
@@ -67,15 +77,13 @@ interface Facts<R extends { readonly builtin: string }> {
 
   /** The table that its columns are for where a record names none. Left out: `data`. */
   readonly ownTable?: string;
-  /** The table it cuts, for a kind that lands one of its own. Also asked of a record read as JSON, so nothing in it is certain. */
-  cuts?(record: R): TableCut;
 
   /**
    * The record with what this dashboard settles for it written in (`./factory.ts` · `settledRecord`). Left out: a record that lands
    * columns and may leave its table out gets the one that its act reads, where the dashboard has settled one.
    */
   settled?(record: R, context: BuiltinAnalysisContext): R;
-  /** Its answer leaves out the cells that a table calls missing: those of the table it names, else of the one its act reads. */
+  /** Its answer leaves out the cells that a table calls missing: those of the table it names, else of the one its act reads. So it is made again for a table with other words for them; leaving them out is up to how it is made. */
   readonly keepsAbsence?: true;
   /** Why this record is more than a table with so many rows can take, or `undefined`. Asked for an assistant's act. */
   tooLarge?(record: R, rows: number): string | undefined;

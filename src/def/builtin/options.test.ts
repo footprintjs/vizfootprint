@@ -43,4 +43,17 @@ describe('the options of a kind', () => {
     const takes: Partial<OptionsTaken> = { optional: { more: 'string' }, judge };
     expect(['fine', 'odd', 'worse'].map((more) => judged(takes, { more }))).toEqual([[], ['record.more is odd'], ['record could not be judged by the "own" analysis: Error: no such thing']]);
   });
+
+  it('are the same after they were judged: a judge that would change the record is told so', () => {
+    const record = { more: ' wide ' };
+    const judge = (given: Record<string, unknown>) => { given['more'] = 'wide'; };
+    expect(judged({ optional: { more: 'string' }, judge }, record)).toEqual([expect.stringMatching(/^record could not be judged by the "own" analysis: TypeError: .*read only/)]);
+    expect(record).toEqual({ more: ' wide ' });
+  });
+
+  it('are judged at once: a judge that answers later is refused, and what it says then is not lost on anybody', async () => {
+    const LATER = 'record could not be judged by the "own" analysis: its judge answers later, with a promise, and a record is judged at once';
+    expect([judged({ judge: async () => {} }, {}), judged({ judge: () => Promise.reject(new Error('later')) }, {})]).toEqual([[LATER], [LATER]]);
+    await new Promise((resolve) => { setTimeout(resolve, 0); }); // a rejection that nobody took would end the run here
+  });
 });
