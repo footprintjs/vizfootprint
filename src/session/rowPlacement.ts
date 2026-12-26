@@ -69,6 +69,8 @@ export interface Placing {
   readonly placement: RowPlacement;
   /** One value per target row, in the target's order: the value computed for its key, or `null`. */
   readonly place: (values: readonly unknown[]) => unknown[];
+  /** The target's rows, as they were read to place the values. */
+  readonly onto: readonly Row[];
 }
 
 /** Where the values were computed, as it was: rows handed in for a table, or a table the act read. */
@@ -197,11 +199,11 @@ export function planPlacement(analysisId: string, computedOver: PlacementSide & 
     unplaced: computedOver.rows.length - placed,
   };
   const place = (values: readonly unknown[]): unknown[] => Array.from(from, (row) => (row < 0 ? null : (values[row] ?? null)));
-  return { placement, place };
+  return { placement, place, onto: landsOn.rows };
 }
 
 /** One cell the same as another: the same value, or two dates naming the same moment. */
-function sameCell(a: unknown, b: unknown): boolean {
+export function sameCell(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) return true;
   return a instanceof Date && b instanceof Date && Object.is(a.getTime(), b.getTime());
 }

@@ -1,6 +1,7 @@
 import { type FoldEntry, foldStateAt } from '../../../branches/index.js';
 import { DASHBOARD_PROSE_ID, isNoteSubject, type ProseRecord } from '../../../prose/index.js';
 import { commitsElsewhereThan } from '../../branchPath.js';
+import { analysisActOf } from '../../namespaces.js';
 import { why, type AgentEventFrame, type WhyResult, type WhyTarget } from '../../../why/index.js';
 import type { LiveSession } from '../state.js';
 import { branchPath } from '../navigation/lineage.js';
@@ -24,6 +25,7 @@ export function explain(session: LiveSession, target: WhyTarget, opts: { agentEv
     : provenanceForAnalysis(session, target.analysisId, session._cursor);
   if (!prov) return { ok: false, missing: 'no-such-target', target };
   const declaringPath = branchPath(session, prov.declaringCommitId);
+  const given = analysisActOf(recordAt(session, prov.declaringCommitId)?.value)?.rows === 'given';
   return why(target, {
     // The records this answer may name are the DECLARING COMMIT's own
     // ancestry — the target's position, not the reader's. `why()` validates
@@ -37,6 +39,7 @@ export function explain(session: LiveSession, target: WhyTarget, opts: { agentEv
     // never admitted — only so a dropped id can say "another branch" instead of the untrue "the log does not hold it"
     commitsElsewhere: commitsElsewhereThan(session.log.records, declaringPath),
     declaringCommitId: prov.declaringCommitId,
+    ...(given ? { declaringRows: 'given' as const } : {}),
     inputSelectionCommitIds: prov.inputSelectionCommitIds,
     ...(prov.snapshot ? { kernelSnapshot: prov.snapshot } : {}),
     ...(prov.kernelKey !== undefined ? { kernelKey: prov.kernelKey } : {}),

@@ -15,11 +15,12 @@ import { clearAllAction } from '../../clearAll.js';
 import { LAYOUT_VIEW_PREFIX, type PlanRecipe } from '../../../branches/index.js';
 import type { BringOverResult, DispatchAction, GapRow } from '../../types.js';
 import type { LiveSession } from '../state.js';
-import { carryStep } from '../analysis/carriedStep.js';
+import { carryStep, refuseCarried, type NotCarried } from '../analysis/carriedStep.js';
 import { offersNow, offerStamp, movedFrom } from '../changes/guards.js';
 import { effectiveColumnsOf } from '../read/columns.js';
 import { noteRefused } from '../changes/refusal.js';
 import { windowBindings } from '../layout/window.js';
+import { walkMissingHere } from './walkAgain.js';
 
 /**
  * Execute a plan through the ONE dispatch entry (commit-on-intent stays in
@@ -88,12 +89,16 @@ export async function executePlan(session: LiveSession,
 
 /** Map a plan recipe onto the ordinary dispatch action that lands it. */
 export async function actionForRecipe(session: LiveSession, recipe: PlanRecipe, cause: Cause, op: 'bringOver' | 'undo' | 'adoptPath'): Promise<DispatchAction | { gap: GapRow }> {
+  const refuse = (why: NotCarried): { gap: GapRow } => ({ gap: refuseCarried(session, op, why, cause.requestedBy) });
   switch (recipe.apply) {
     case 'clear-selections':
       return clearAllAction(cause, recipe.viewIds);
     case 'selection':
     case 'clear-selection':
-      if (recipe.apply === 'selection' && !isClearedSelection(recipe)) return selectionAction(recipe, cause);
+      if (recipe.apply === 'selection' && !isClearedSelection(recipe)) {
+        const why = recipe.kind === 'neighbourhood' && session.notMade.length > 0 ? await walkMissingHere(session, recipe.viewId) : undefined;
+        return why === undefined ? selectionAction(recipe, cause) : refuse(why);
+      }
       // A recorded clear and an undo with no prior selection dispatch the same kind of clear.
       if (recipe.kind === 'neighbourhood') return { verb: 'select', viewId: recipe.viewId, field: recipe.fields![0], seed: null, cause };
       if (recipe.fields !== undefined) {
@@ -129,12 +134,9 @@ export async function actionForRecipe(session: LiveSession, recipe: PlanRecipe, 
     }
     case 'analysis': {
       // only a carried step has this recipe (an analysis is never undone), so its cause names the commit it carries
-      const unknown = carryStep(session, recipe.analysisId, cause);
-      if (unknown !== undefined) {
-        const gap = session.gapLedger.file('needs-analysis-kind', op, unknown, recipe.analysisId);
-        noteRefused(session, cause.requestedBy, gap);
-        return { gap };
-      }
+      const asked = carryStep(session, cause);
+      const why = asked instanceof Promise ? await asked : asked;
+      if (why !== undefined) return refuse(why);
       return { verb: 'analyze', analysisId: recipe.analysisId, ...(recipe.table !== undefined ? { table: recipe.table } : {}), cause };
     }
     case 'annotation':

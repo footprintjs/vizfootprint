@@ -10,7 +10,7 @@ import type { GapCode, GapRow } from '../../types.js';
 import type { LiveSession } from '../state.js';
 import { physicalTableOf } from '../read/derived.js';
 import { providerOf } from '../read/providers.js';
-import { declaredColumnsOf } from '../read/columns.js';
+import { declaredColumnsOf, ownColumnsOf } from '../read/columns.js';
 import { gapCodeFor } from './context.js';
 
 /** Why something an act computed may not land, as the gap it is filed as. */
@@ -90,6 +90,18 @@ function columnRefusal(session: LiveSession, landing: ColumnsLanding, name: stri
   // THE SOURCE LAW, decided by the name rule's one function (`../../names/decide.ts` · `judgeSource`)
   const refused = judgeSource(analysisId, { kind: 'column', name, table: out.table }, collision, own, takenAsAgent);
   return refused === undefined ? undefined : invalid(refused);
+}
+
+const NO_NAMES: ReadonlySet<string> = new Set();
+
+/**
+ * The columns that an answer has for its table, as far as is known before they are written: the ones with values, in words
+ * that this library takes, and under no name that the table is known to hold itself. A commit of code says these
+ * (`../../namespaces.ts` · `AnalysisAct.lands`): any other left an older column of its name in place where it was made.
+ */
+export function columnsToLand(session: LiveSession, landing: ColumnsLanding): readonly string[] {
+  const own = ownColumnsOf(session, landing.out.table) ?? NO_NAMES;
+  return Object.keys(landing.out.columns).filter((name) => columnRefusal(session, landing, name, own) === undefined);
 }
 
 /**

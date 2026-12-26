@@ -53,6 +53,20 @@ describe('a step that ran code, in a log that declares a record under its id lat
     }
   });
 
+  it('is the same step beside one made now, where an earlier version wrote its commit and did not say which columns it landed', async () => {
+    const s = buildDashboard(defOver('rides')).createSession();
+    const first = (await s.declareAnalysis('C', { def: CUT, cause })).commit!.id;
+    const step = (await s.declareAnalysis('K', { table: 'rides', cause })).commit!;
+    expect(step.value).toEqual({ id: 'K', table: 'rides', lands: ['z'] });
+    const old = s.log.records.map((one) => (one.id === step.id ? { ...one, value: { id: 'K', table: 'rides' } } : one));
+
+    const again = buildDashboard(defOver('rides')).createSession();
+    expect(await again.replay(JSON.stringify(old))).toMatchObject({ ok: true, filed: 0 });
+    again.seek(first);
+    const now = (await again.declareAnalysis('K', { table: 'rides', cause })).commit!.id;
+    expect(await again.compare(step.id, now)).toMatchObject({ ok: true, changed: [], onlyA: [], onlyB: [] });
+  });
+
   it('is a gap where this session does not declare that code, and is not carried to another path as something else', async () => {
     const { s, step } = await wroteOver('rides', 'q');
     const history = openOrderedHistory(buildDashboard(defOver('rides', false)).createSession(), IDENTITY);
@@ -201,7 +215,7 @@ describe('a step that ran code, in a log that declares a record under its id lat
     expect(await again.replay(s.log.records.map((one) => (one.id === later ? { ...one, cause: { ...one.cause, requestedBy: 'agent' as const } } : one)))).toMatchObject({ ok: true, filed: 0 });
     const brought = await again.bringOver(step, { as: 'agent' });
     expect(brought).toMatchObject({ ok: true });
-    expect((brought as { commit: { value: unknown } }).commit.value).toEqual({ id: 'K', table: 'rides' });
+    expect((brought as { commit: { value: unknown } }).commit.value).toEqual({ id: 'K', table: 'rides', lands: ['z'] });
     expect(await z(again, 'rides')).toEqual([100, 200, 300, 400]);
     expect(again.analysisDeclaredBy('K')).toEqual({ by: 'act', commitId: later, actor: 'agent' });
   });

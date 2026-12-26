@@ -20,11 +20,13 @@ export function heldRows(rows: Rows, { record }: Pick<RegisteredAnalysis, 'recor
   return own ? rows : rows.map(heldRow);
 }
 
-/** A copy of a plain row. One with a cell that is computed or hidden is passed on as it is: a copy would compute that cell at the wrong time, or lose it. */
-function heldRow(row: Row): Row {
-  const plain = isPlainContainer(row) && !Array.isArray(row) && Object.getOwnPropertyNames(row).every((name) => {
+/** Is there nothing to a row but plain cells? A copy of one with a cell that is computed or hidden would compute that cell at the wrong time, or lose it. */
+export function isPlainRow(row: Row): boolean {
+  return isPlainContainer(row) && !Array.isArray(row) && Object.getOwnPropertyNames(row).every((name) => {
     const cell = Object.getOwnPropertyDescriptor(row, name);
     return cell !== undefined && cell.enumerable === true && 'value' in cell;
   });
-  return plain ? copyRow(row) : row;
 }
+
+/** A copy of a plain row. Any other is passed on as it is. */
+const heldRow = (row: Row): Row => (isPlainRow(row) ? copyRow(row) : row);

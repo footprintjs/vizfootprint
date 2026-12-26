@@ -86,6 +86,32 @@ export interface AnalysisAct {
   /** Computed values that were not written — no row of `landsOn` has their key. Present exactly with `landsOn`. */
   readonly unplaced?: number;
   /**
+   * What a replay has to know of the rows, when the app handed them in
+   * (`DeclareAnalysisOptions.input`). No log carries rows (`./runtime/analysis/givenRows.ts`).
+   *
+   * - `{ columns }`: the table's own rows with no other columns than these, in this order.
+   *   A replay hands over the same. A step that is carried to another path keeps the list,
+   *   also where a column of it is not on that path.
+   * - `'given'`: other rows, as far as anybody knows. Such an act cannot be made again: a
+   *   replay lands none of its columns and says so (`ReplayResult.notMade`), and it is
+   *   not carried to another path.
+   *
+   * Absent for an act that read the table itself, and where the table gives the same rows
+   * or the same answer.
+   */
+  readonly rows?: 'given' | { readonly columns: readonly string[] };
+  /**
+   * The columns that an act of CODE computed for its table to take. A record says which
+   * names its act lands and code cannot, so a replay without that code would not know
+   * which names are missing. A column without values is not among them, nor one whose name
+   * the table is known to hold itself. They are named before they are written, so one that
+   * the engine then refuses is among them, and the act's `gap` says so.
+   *
+   * On every act of code, and empty where it computed no such column (a number, a table).
+   * An act of code without it was recorded by a version before 11.8.0.
+   */
+  readonly lands?: readonly string[];
+  /**
    * The analysis's OWN DECLARATION, when it has one that is data: the builtin
    * record it was built from.
    *
@@ -133,7 +159,7 @@ export interface AnalysisAct {
  */
 export function analysisActOf(value: unknown): AnalysisAct | undefined {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined;
-  const { id, table, landsOn, missing, unplaced, def, declares, supersedes, adopts } = value as { id?: unknown; table?: unknown; landsOn?: unknown; missing?: unknown; unplaced?: unknown; def?: unknown; declares?: unknown; supersedes?: unknown; adopts?: unknown };
+  const { id, table, landsOn, missing, unplaced, rows, lands, def, declares, supersedes, adopts } = value as { readonly [K in keyof AnalysisAct]?: unknown };
   if (typeof id !== 'string' || id.length === 0) return undefined;
   if (typeof table !== 'string' || table.length === 0) return undefined;
   // The declaration is read back as SHAPE only — an object, or nothing. What it
@@ -147,11 +173,24 @@ export function analysisActOf(value: unknown): AnalysisAct | undefined {
     ...(placed ? { landsOn } : {}),
     ...(placed && isCount(missing) ? { missing } : {}),
     ...(placed && isCount(unplaced) ? { unplaced } : {}),
+    ...(rows === undefined ? {} : { rows: rowsSaid(rows) }),
+    ...(Array.isArray(lands) ? { lands: lands.filter((name) => typeof name === 'string') } : {}),
     ...(declared ? { def: def as BuiltinAnalysisDecl } : {}),
     ...(declares === false ? { declares } : {}),
     ...(Array.isArray(supersedes) ? { supersedes: supersedes as readonly SupersededName[] } : {}),
     ...(adopts === true ? { adopts } : {}),
   };
+}
+
+/** The columns that the rows of an act had, where the app handed in the table's own rows with these columns only. */
+export function columnsOfRows(act: AnalysisAct | undefined): readonly string[] | undefined {
+  return act?.rows === undefined || act.rows === 'given' ? undefined : act.rows.columns;
+}
+
+/** What a record says of the rows that its act was handed. A word this version does not know says that they were not simply the table's: nobody makes that act again by guessing. */
+function rowsSaid(rows: unknown): NonNullable<AnalysisAct['rows']> {
+  const columns = rows !== null && typeof rows === 'object' ? (rows as { readonly columns?: unknown }).columns : undefined;
+  return Array.isArray(columns) && columns.every((name) => typeof name === 'string') ? { columns } : 'given';
 }
 
 /** A count a record may carry: a whole number, zero or more. */

@@ -10,8 +10,9 @@
  * It declares nothing. What is in force under the id stays in force and stays its
  * declarer's, on the walk and on a replay of it.
  */
+import { flowChart } from 'footprintjs';
 import { describe, expect, it, vi } from 'vitest';
-import { formulaAnalysis, type DataRow } from '../../../analysis/index.js';
+import { defineAnalysis, formulaAnalysis, type ColumnsOutput, type DataRow } from '../../../analysis/index.js';
 import type { Actor, Cause } from '../../../cause/index.js';
 import { buildDashboard, type AnalysisSlot, type DashboardDef } from '../../../def/index.js';
 import type { AnalysisAct } from '../../namespaces.js';
@@ -201,6 +202,160 @@ describe('an analysis step carried to another path', () => {
     expect(s.analysisDeclaredBy('M')).toEqual({ by: 'host' });
   });
 
+  // over this path's rows it would be another answer under the same name (`../analysis/givenRows.ts`)
+  const HANDED = [{ id: 'a', region: 'north', minutes: 7 }, { id: 'b', region: 'south', minutes: 9 }];
+  it.each<[string, Run]>([
+    ['a column', ['M', { def: times(2, 'stops'), input: HANDED, cause: by('user') }]],
+    ['a summary', ['cut', { input: HANDED, cause: by('user') }]],
+    ['a statistic, which leaves nothing behind', ['means', { input: HANDED, cause: by('user') }]],
+    ['code', ['coded', { table: 'legs', input: [{ id: 'a', minutes: 7 }], cause: by('user') }]],
+  ])('is not carried where the app handed in its rows, as no log has them: %s', async (_, step) => {
+    const { s, steps } = await withSide(step, ['mine', { def: DOUBLE, table: 'legs', cause: by('user') }]);
+    const opened = buildDashboard(DEF).createSession();
+    expect(await opened.replay(s.log.records)).toMatchObject({ ok: true, filed: 0 });
+    opened.newPathAt(steps[1]!, 'side');
+    opened.newPathAt(s.log.records[1]!.id, 'here');
+    for (const session of [s, opened]) {
+      const [before, why] = [session.log.records.length, `commit ${steps[0]!} ran analysis "${step[0]}" over rows that the app handed in, and no log carries them: over this path's rows it would be another answer — run it again here, with the rows it is to have`];
+      expect(await session.bringOver(steps[0]!, { as: 'user' })).toMatchObject({ ok: false, gap: { code: 'guard-failed', op: 'bringOver', target: step[0], detail: why } });
+      expect(session.log.records).toHaveLength(before);
+      // the rest of its path comes over without it
+      expect(await session.adoptPath('side', { as: 'user' })).toMatchObject({ ok: true, applied: 1, skipped: 1, steps: [{ commitId: steps[0], applied: false, skippedReason: why }, { commitId: steps[1], applied: true }] });
+    }
+  });
+
+  // …and neither is one whose answer a replay did not make again, as it read what is not here (`../replay/notMade.ts`)
+  describe('that read a column which is not here once the session is opened again', () => {
+    const RISK = { builtin: 'formula', expression: 'minutes * 2', name: 'risk', table: 'stops' } as const;
+    const TENFOLD = DEF.data!['stops']!.rows!.map((row) => ({ ...row, minutes: Number(row['minutes']) * 10 })) as DataRow[];
+    /** Code that lands 1 where the risk is high. */
+    const grade = (inputs: readonly string[]): AnalysisSlot => defineAnalysis<readonly DataRow[], ColumnsOutput>({
+      id: 'grade',
+      kind: 'transform',
+      produces: 'columns',
+      inputs: inputs.map((column) => ({ column })),
+      build: () => flowChart<Record<string, unknown>>('look', (scope) => scope.$setValue('grade', scope.$getArgs<{ values: unknown }>().values), 'look').build(),
+      toRunInput: (rows) => ({ values: rows.map((row) => (Number(row['risk']) > 1000 ? 1 : 0)) }),
+      readOutput: () => ({ ok: true, output: { as: 'columns', table: 'stops', columns: { grade: { type: 'int' } } } }),
+    });
+    const SHARES = { builtin: 'aggregate', name: 'by_region', table: 'stops', ops: 1, groupBy: ['region'], measures: [{ as: 'total', expr: { op: 'sum', args: [{ col: 'minutes' }] } }] } as const;
+    const onRisk = async (s: InteractionSession): Promise<void> => { expect(await s.dispatch({ verb: 'filter', viewId: 'sheet', field: 'risk', range: [1000, 9999], cause: by('user') })).toMatchObject({ ok: true }); };
+
+    /**
+     * Two paths after a column that both have: one with this step, and one to bring it to. The session, and the same one
+     * opened again, stand on the second one. `log`: what of the log is written another way.
+     */
+    async function apart(analyses: DashboardDef['analyses'], step: Run, { given = true, before, log = (wire) => wire, there = analyses }: { given?: boolean; before?: (s: InteractionSession) => Promise<void>; log?: (wire: string) => string; there?: DashboardDef['analyses'] } = {}) {
+      const def: DashboardDef = { ...DEF, analyses };
+      const s = buildDashboard(def).createSession();
+      const risk = (await s.declareAnalysis('risk', { ...(analyses!['risk'] === undefined ? { def: RISK } : {}), ...(given ? { input: TENFOLD } : {}), cause: by('user') })).commit!.id;
+      await before?.(s);
+      const fork = s.log.records.at(-1)!.id;
+      const at = (await s.declareAnalysis(step[0], step[1])).commit!.id;
+      const opened = buildDashboard({ ...def, analyses: there }).createSession();
+      expect(await opened.replay(log(JSON.stringify(s.log.records)))).toMatchObject({ ok: true });
+      for (const session of [s, opened]) session.newPathAt(fork, 'here');
+      return { s, opened, risk, at };
+    }
+    const reads = (at: string, id: string, risk: string): string => `commit ${at} ran analysis "${id}" ${id === 'by_region' ? 'under a pick on' : id === 'grade' ? 'over rows with' : 'over'} column "risk" on table "stops", which commit ${risk} landed and which is not here: ${id === 'grade' ? 'its answer may depend on it, so ' : ''}this step is not carried — run analysis "risk" here first, and then bring this step over`;
+
+    it.each<[string, DashboardDef['analyses'], Run, string, unknown, ((s: InteractionSession) => Promise<void>)?]>([
+      ['code, which says that it reads nothing', { grade: grade([]) }, ['grade', { cause: by('user') }], 'grade', [{ id: 'a', grade: 1 }, { id: 'b', grade: 0 }]],
+      ['code, which says that it reads it', { grade: grade(['risk']) }, ['grade', { cause: by('user') }], 'grade', [{ id: 'a', grade: 1 }, { id: 'b', grade: 0 }]],
+      ['a calculation of the library', {}, ['more', { def: { ...RISK, expression: 'risk + 1', name: 'more' }, cause: by('user') }], 'more', [{ id: 'a', more: 2401 }, { id: 'b', more: 601 }]],
+      ['a summary of the rows that a pick on it leaves', {}, ['by_region', { def: SHARES, cause: by('user') }], 'by_region', [{ region: 'north', total: 120 }], onRisk],
+    ])('is not carried there: %s', async (_, analyses, step, name, values, before) => {
+      const { s, opened, risk, at } = await apart(analyses, step, { before });
+      const shown = (session: InteractionSession): Promise<unknown> => (name === 'by_region' ? rowsOf(session, name) : rowsOf(session, 'stops', ['id', name]));
+      expect(await s.bringOver(at, { as: 'user' })).toMatchObject({ ok: true });
+      if (before === undefined) expect(await shown(s)).toEqual(values);
+
+      const [commits, missing] = [opened.log.records.length, await shown(opened)];
+      const detail = reads(at, step[0], risk);
+      expect(await opened.bringOver(at, { as: 'user' })).toMatchObject({ ok: false, gap: { code: 'needs-column', op: 'bringOver', target: step[0], detail } });
+      expect([opened.log.records.length, await shown(opened)]).toEqual([commits, missing]);
+      // …until the app has run the missing one again here
+      expect(await opened.declareAnalysis('risk', { def: RISK, input: TENFOLD, cause: by('user') })).toHaveProperty('commit');
+      expect(await opened.bringOver(at, { as: 'user' })).toMatchObject({ ok: true });
+      if (before === undefined) expect(await shown(opened)).toEqual(values);
+    });
+
+    it('is not carried over a table that is not here either', async () => {
+      const { opened, at } = await apart({ risk: { ...SHARES, name: 'risk' } }, ['half', { def: { ...RISK, expression: 'total / 2', name: 'half', table: 'risk' }, table: 'risk', cause: by('user') }]);
+      expect(await opened.bringOver(at, { as: 'user' })).toMatchObject({ ok: false, gap: { code: 'needs-backend-data', op: 'bringOver', target: 'half', detail: expect.stringContaining('over table "risk"') as unknown as string } });
+    });
+
+    const code = formulaAnalysis({ expression: 'minutes * 2', name: 'risk', table: 'stops' });
+    const without = { grade: grade([]) };
+    // as 11.7.0 wrote the commit of that step: without what it landed
+    const older = (wire: string): string => wire.replace(/"lands":\["grade"\],|,"lands":\["grade"\]/, '');
+    it.each<[string, Parameters<typeof apart>[2], boolean]>([
+      ['is not carried where the act of that column failed', { given: false, there: without }, false],
+      ['is not carried beside a column over handed-in rows where 11.7.0 recorded the step', { log: older }, false],
+      ['is carried, as that version did, where 11.7.0 recorded it and the act of that column failed', { given: false, there: without, log: older }, true],
+    ])('%s', async (_, options, carried) => {
+      const { opened, at } = await apart({ risk: code, grade: grade([]) }, ['grade', { cause: by('user') }], options);
+      expect(await rowsOf(opened, 'stops', ['risk'])).toContain('has no column "risk"');
+      expect(await opened.bringOver(at, { as: 'user' })).toMatchObject(carried ? { ok: true } : { ok: false, gap: { code: 'needs-column', target: 'grade' } });
+    });
+  });
+
+  it('is carried where the rows that the app handed in give what the table gives', async () => {
+    const { s, steps } = await withSide(['M', { def: times(2, 'stops'), input: [{ id: 'b', region: 'south', minutes: 30 }, { id: 'a', region: 'north', minutes: 120 }], cause: by('user') }]);
+    expect(await s.bringOver(steps[0]!, { as: 'user' })).toMatchObject({ ok: true });
+    expect(await rowsOf(s, 'stops', ['id', 'm'])).toEqual(OF_STOPS);
+  });
+
+  describe('over its table\'s rows with some of their columns, as an app hands in that keeps its own list', () => {
+    /** Code that lands which cells its rows had. */
+    const cells = defineAnalysis<readonly DataRow[], ColumnsOutput>({
+      id: 'cells',
+      kind: 'transform',
+      produces: 'columns',
+      inputs: [],
+      build: () => flowChart<Record<string, unknown>>('look', (scope) => scope.$setValue('seen', scope.$getArgs<{ cells: readonly string[] }>().cells), 'look').build(),
+      toRunInput: (rows) => ({ cells: rows.map((row) => Object.keys(row).join()) }),
+      readOutput: () => ({ ok: true, output: { as: 'columns', table: 'stops', columns: { seen: { type: 'string' } } } }),
+    });
+    const ALL = ['id', 'region', 'minutes'] as const;
+    const list = (columns: readonly string[]): DataRow[] => DEF.data!['stops']!.rows!.map((row) => Object.fromEntries(columns.map((name) => [name, name === 'm' ? Number(row['minutes']) * 2 : row[name]])) as DataRow);
+
+    it.each<[Actor, readonly string[], string]>([
+      ['user', ALL, 'id,region,minutes'],
+      ['agent', ALL, 'id,region,minutes'],
+      ['user', ['minutes', 'm', 'id'], 'minutes,id'], // this path has no column `m`
+    ])('is carried by the %s over this path\'s rows with no others: %s', async (as, columns, seen) => {
+      const def: DashboardDef = { ...DEF, analyses: { ...DEF.analyses, cells } };
+      const { s, steps } = await withSideOf(def, ['M', { def: times(2, 'stops'), cause: by('user') }], ['cells', { input: list(columns), cause: by('user') }]);
+      const said = (at: string): unknown => (s.log.records.find(({ id }) => id === at)!.value as AnalysisAct).rows;
+      expect(said(steps[1]!)).toEqual({ columns });
+      const opened = buildDashboard(def).createSession();
+      expect(await opened.replay(s.log.records)).toMatchObject({ ok: true, filed: 0 });
+      opened.newPathAt(steps[1]!, 'side');
+      opened.newPathAt(s.log.records[1]!.id, 'here');
+
+      for (const session of [s, opened]) {
+        // this path has a column of its own, which the step's rows had not
+        await session.declareAnalysis('more', { def: { ...times(3, 'stops'), name: 'more' }, cause: by('user') });
+        expect(await session.bringOver(steps[1]!, { as })).toMatchObject({ ok: true });
+        expect((session.log.records.at(-1)!.value as AnalysisAct).rows).toEqual({ columns });
+        expect(await rowsOf(session, 'stops', ['id', 'seen'])).toEqual([{ id: 'a', seen }, { id: 'b', seen }]);
+      }
+      // …and it is made again like that
+      const last = buildDashboard(def).createSession();
+      expect(await last.replay(s.log.records)).toMatchObject({ ok: true, filed: 0 });
+      expect(await rowsOf(last, 'stops', ['id', 'seen'])).toEqual([{ id: 'a', seen }, { id: 'b', seen }]);
+    });
+
+    it('leaves a row without a key without a value here too', async () => {
+      const rows = DEF.data!['stops']!.rows!.map((row, at) => (at === 1 ? { ...row, id: null } : row)) as DataRow[];
+      const def: DashboardDef = { ...DEF, data: { ...DEF.data, stops: { rows, key: 'id' } } };
+      const { s, steps } = await withSideOf(def, ['M', { def: times(2, 'stops'), input: rows.map((row) => ({ ...row })), cause: by('user') }]);
+      expect(await s.bringOver(steps[0]!, { as: 'user' })).toMatchObject({ ok: true });
+      expect(await rowsOf(s, 'stops', ['minutes', 'm'])).toMatchObject([{ minutes: 120, m: 240 }, { minutes: 30, m: null }]);
+    });
+  });
+
   const CODED = [{ id: 'a', m: 10 }, { id: 'y', m: 14 }];
   // no commit carries code, so the session keeps what it ran
   it.each<[string, (s: InteractionSession) => unknown]>([
@@ -216,7 +371,7 @@ describe('an analysis step carried to another path', () => {
     const brought = await s.bringOver(steps[0]!, { as: 'user' });
     expect(brought).toMatchObject({ ok: true });
     // its commit is the step's own, which carries no record and so declares none
-    expect((brought as { commit: { value: unknown } }).commit.value).toEqual({ id: 'coded', table: 'legs' });
+    expect((brought as { commit: { value: unknown } }).commit.value).toEqual({ id: 'coded', table: 'legs', lands: ['m'] });
     expect(s.analysisDeclaredBy('coded')).toEqual(declarer);
     for (const session of [await replayed(s), s]) expect(await rowsOf(session, 'legs', ['id', 'm'])).toEqual(CODED);
     // and carried on from there

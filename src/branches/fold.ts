@@ -275,15 +275,38 @@ function enc(v: unknown): string {
  * ledger, not a fact about the state. The same test with the same p-value on
  * two paths is the same state, and must not be reported as a change. Nor must a
  * step beside the same step carried here, whose commit adds that it declares nothing.
+ * The columns that its code landed count only where both sides say them (`bothLand`):
+ * a commit of version 11.7.0 or earlier does not, and is no other step for it.
  */
-function actOnly(value: unknown): unknown {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return value;
-  const { ledgerRow: _row, declares: _declares, ...act } = value as Record<string, unknown>;
-  return act;
+function actOnly(value: unknown, bothLand: boolean): unknown {
+  if (!isRecord(value)) return value;
+  const { ledgerRow: _row, declares: _declares, lands, ...act } = value;
+  return bothLand ? { ...act, lands } : act;
 }
 
-/** A VALUE fingerprint (excludes `commitId`: identical state via different commits is NOT a change). */
-function fingerprint(e: FoldEntry): string {
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+/** What the commit of an analysis says under one name of its act; nothing for any other entry. */
+function saidOf(e: FoldEntry, name: 'rows' | 'lands'): unknown {
+  return e.kind === 'analysis' && isRecord(e.value) ? e.value[name] : undefined;
+}
+
+/**
+ * Do two entries of one key hold the same? By their VALUES: identical state via
+ * different commits is not a change. One case has to go by the commit. No log carries
+ * the rows that an app hands in, so two acts over such rows are known to be the same
+ * only where they are one act.
+ */
+function same(a: FoldEntry, b: FoldEntry): boolean {
+  if (saidOf(a, 'rows') === 'given' && saidOf(b, 'rows') === 'given') return a.commitId === b.commitId;
+  const bothLand = saidOf(a, 'lands') !== undefined && saidOf(b, 'lands') !== undefined;
+  return fingerprint(a, bothLand) === fingerprint(b, bothLand);
+}
+
+/** A VALUE fingerprint (excludes `commitId`: see {@link same}). */
+function fingerprint(e: FoldEntry, bothLand: boolean): string {
   switch (e.kind) {
     case 'link':
       return `link:${enc(e.link)}`;
@@ -296,7 +319,7 @@ function fingerprint(e: FoldEntry): string {
     case 'encoding':
       return `encoding|${e.viewId}|${e.channel}|${e.field}`;
     case 'analysis':
-      return `analysis|${e.analysisId}|${e.field}|${enc(actOnly(e.value))}`;
+      return `analysis|${e.analysisId}|${e.field}|${enc(actOnly(e.value, bothLand))}`;
   }
 }
 
@@ -320,7 +343,7 @@ export function foldDiff(records: readonly CommitRecord[], tipA: string, tipB: s
     const ea = a.get(key);
     const eb = b.get(key);
     if (ea !== undefined && eb !== undefined) {
-      if (fingerprint(ea) !== fingerprint(eb)) changed.push({ key, a: ea, b: eb });
+      if (!same(ea, eb)) changed.push({ key, a: ea, b: eb });
     } else if (ea !== undefined) {
       onlyA.push({ key, value: ea });
     } else {

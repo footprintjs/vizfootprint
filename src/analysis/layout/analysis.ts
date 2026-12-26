@@ -8,6 +8,7 @@ import {
   type GraphColumns,
   type LayoutAlgorithm,
   DEFAULT_GRAPH_COLUMNS,
+  PLACE_COLUMNS,
   LAYOUT_DEFAULT_SEED,
   LAYOUT_DEFAULT_ITERATIONS,
   LAYOUT_ALGORITHMS,
@@ -173,8 +174,8 @@ export function layoutAnalysis(opts: LayoutOptions = {}): AnalysisModule<readonl
     from: opts.from ?? opts.ends?.source ?? DEFAULT_GRAPH_COLUMNS.from,
     to: opts.to ?? opts.ends?.target ?? DEFAULT_GRAPH_COLUMNS.to,
   };
-  const xColumn = opts.xColumn ?? 'x';
-  const yColumn = opts.yColumn ?? 'y';
+  const xColumn = opts.xColumn ?? PLACE_COLUMNS.x;
+  const yColumn = opts.yColumn ?? PLACE_COLUMNS.y;
   const byDistance = layout === stress;
   const cells = opts.row === undefined || opts.column === undefined ? undefined : { row: opts.row, column: opts.column };
   const options = plainOptions(layout.name, opts.options);

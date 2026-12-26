@@ -80,6 +80,9 @@ export interface TestAct {
   /** What did not meet a row there — the `AnalysisAct` fields of the same names, `unknown` here for the reason `def` is. */
   readonly missing?: unknown;
   readonly unplaced?: unknown;
+  /** What a replay has to know of rows that the app handed in, and the columns an analysis in code computed — the `AnalysisAct` fields of the same names, `unknown` here for the reason `def` is. */
+  readonly rows?: unknown;
+  readonly lands?: unknown;
   /**
    * The analysis's own declaration, when it is data — the `AnalysisAct` field
    * of the same name, typed by the reader that actually uses it

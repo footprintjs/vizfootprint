@@ -3,7 +3,15 @@ import { copyRow, type Row } from '../../../data/index.js';
 import type { ReadRefusal } from '../../viewReadTypes.js';
 import type { LiveSession } from '../state.js';
 import { allRows } from '../read/engine.js';
-import { clausesOn } from '../read/selections.js';
+import { picksOn, type PickOn } from '../read/selections.js';
+
+/** The picks an act's rows were read under, by the commits that landed them: each once, its own table's first. `why` names these and no others. */
+export interface ReadUnder {
+  readonly picks: readonly string[];
+}
+
+/** A table that is read whole is read under no pick. */
+export const WHOLE: readonly PickOn[] = [];
 
 /**
  * Resolve a declared analysis's input rows, surfacing a backend rejection
@@ -35,17 +43,18 @@ export async function resolveAnalysisInput(session: LiveSession,
   table: string,
   reads: readonly string[] = [],
   requireComplete = false,
-): Promise<AnalysisRunInput | ReadRefusal> {
+): Promise<(AnalysisRunInput & ReadUnder) | ReadRefusal> {
   // Columns-channel analyses run over the FULL table (materialized values must
   // align to the row order); every other channel runs over the selection — one query either way.
-  // The selection is the clauses that REACH this table (`clausesOn`), the rule every other own-table
+  // The selection is the clauses that REACH this table (`picksOn`), the rule every other own-table
   // read keeps: a layer's clause on another table names columns this table has not, and a provider
   // handed one refuses the read — reported as a degenerate fit, a claim about the data.
-  const rows = await allRows(session, table, producesColumns ? [] : await clausesOn(session, table), requireComplete);
+  const own = producesColumns ? WHOLE : await picksOn(session, table);
+  const rows = await allRows(session, table, own.map(({ clause }) => clause), requireComplete);
   if ('rejected' in rows) return rows;
   const beside = await resolveRelatedRows(session, reads);
   if ('rejected' in beside) return beside;
-  return { rows: rows.map(copyRow), related: beside.related };
+  return { rows: rows.map(copyRow), related: beside.related, picks: [...new Set([...own.map(({ commit }) => commit), ...beside.picks])] };
 }
 
 /**
@@ -58,23 +67,26 @@ export async function resolveAnalysisInput(session: LiveSession,
  * logical name, and the rows are DETACHED, because they go to footprintjs as
  * a run input and footprintjs freezes what it is given. The clauses are the
  * one thing that cannot be borrowed: a related table is read under the
- * clauses that reach THAT table (`clausesOn`), never another table's — the
+ * clauses that reach THAT table (`picksOn`), never another table's — the
  * own table's "whole table for a columns analysis" rule is about the rows
  * being WRITTEN back, and nothing is written back here.
  *
  * A backend that refuses one stops the whole act — the analysis asked for
  * those rows, and half an input is not an input (R14).
  */
-export async function resolveRelatedRows(session: LiveSession, reads: readonly string[]): Promise<{ related: RelatedRows } | ReadRefusal> {
-  if (reads.length === 0) return { related: NO_RELATED_ROWS };
+export async function resolveRelatedRows(session: LiveSession, reads: readonly string[]): Promise<({ related: RelatedRows } & ReadUnder) | ReadRefusal> {
+  if (reads.length === 0) return { related: NO_RELATED_ROWS, picks: [] };
   const related: Record<string, readonly Row[]> = {};
+  const picks = new Set<string>();
   for (const table of reads) {
-    const rows = await allRows(session, table, await clausesOn(session, table));
+    const under = await picksOn(session, table);
+    const rows = await allRows(session, table, under.map(({ clause }) => clause));
     // the refusal is carried WHOLE and only its sentence widened — the engine's own
     // rejection is what tells UNAVAILABLE from a judge's answer, and it is not this
     // door's to drop just because it is quoting the read one table along
     if ('rejected' in rows) return { ...rows, rejected: `related table "${table}": ${rows.rejected}` };
     related[table] = rows.map(copyRow);
+    for (const { commit } of under) picks.add(commit);
   }
-  return { related };
+  return { related, picks: [...picks] };
 }

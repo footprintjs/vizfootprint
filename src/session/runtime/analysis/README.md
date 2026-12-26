@@ -12,6 +12,11 @@ record, [landing](landing.ts) asks whether anything the analysis computed may la
 of the judges that [columns](columns.ts) and [tables](tables.ts) ask again when they
 write: an act that can leave nothing behind is refused, and no step stands for it.
 
+No log carries the rows that an app hands in. [Given rows](givenRows.ts) asks after the
+run how a replay can make the act again, and the act's commit says what it has to know.
+[Handed rows](handedRows.ts) holds what was handed in against the rows of the table: are
+they its own, and which of its columns do they have?
+
 A step brought over from another path runs [what it ran there](carriedStep.ts), and
 declares nothing.
 
@@ -20,4 +25,7 @@ A rank result can refer to rows without registering another data table.
 
 Run `npm test -- src/session/runtime/analysis/rank.test.ts` to check rank inputs, authority and result references, and
 `npm test -- src/session/runtime/analysis/landing.test.ts` to check what may land and which table an unnamed record is about.
+Run `npm test -- src/session/givenRows.session.test.ts` to check handed-in rows for every kind of calculation,
+`npm test -- src/session/runtime/analysis/givenRows.test.ts` to check them for code and for a table behind an engine, and
+`npm test -- src/session/runtime/analysis/handedRows.test.ts` to check which rows are the table's own.
 Run `npm test -- src/session/runtime/navigation/analysisStep.test.ts` to check a step on another path.

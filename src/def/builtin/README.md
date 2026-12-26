@@ -4,6 +4,8 @@
 
 [outputs.ts](outputs.ts) derives table names and columns directly from declarations. This lets the dashboard validate a layer without running an analysis. `outputs.test.ts` exercises that path.
 
+[columns.ts](columns.ts) answers two more questions without a run: which columns an act of a record lands, and which ones it reads on the table beside its own. `columns.test.ts` compares both with what a run does.
+
 ## A factory selected by name
 
 A JSON definition can contain `{ builtin: 'groupBy', by: 'disease', measure: 'cases' }`. These keys match the data options of the factory. Keep function-valued options on the developer API and out of this declaration.

@@ -11,7 +11,7 @@
  */
 
 export { GAP_CODES } from './types/gaps.js';
-export type { RejudgedTest, ReplayedPlacements, ReplayedTests, ReplayResult } from './types/replay.js';
+export type { NotMadeAct, RejudgedTest, ReplayedPlacements, ReplayedTests, ReplayResult } from './types/replay.js';
 export type { GapCode, GapOp, GapRow, RefusalGap, NearestView, NearestColumn } from './types/gaps.js';
 export type { FilterRange, CellValues, DispatchAction } from './types/actions.js';
 export type { BookmarkView, BranchInfo, TimeState, NotJudged, SeekResult } from './types/time.js';

@@ -64,6 +64,8 @@ The anchor is reported **once** — one row per commit, the first role wins — 
 
 Every row is an **id and a role**, and the role is the whole of what `why()` claims. A `reaching-clause` also carries the `response` its edge applies, because a clause that filters and a clause that highlights are two different reasons for the same picture. The other chart roles carry no qualifier on purpose: WHICH channel a `binding` rebound, WHICH prop an `arrangement` set, WHICH edge a `link-edit` changed are all facts of the commit itself — resolve the id against `session.commits('anywhere')` and the record's `field` (and `value`) say it, once, where it already lived. The same walk reads the anchor's own act when its `declaring` row carries no qualifier: the id names a record, and the record names the verb.
 
+The `declaring` row of a calculation carries `rows: 'given'` where the app handed in its rows and they are not known to be the table's (`AnalysisAct.rows`, [when a commit says it](../session/README.md#what-is-not-here-afterwards-and-no-older-answer-in-its-place)). No pick is named for those rows, because nobody can say what chose them. The picks on a table that it read beside them are named as ever. For rows that are the table's own, or that the table gives the same answer for, the picks that the table was read under are named.
+
 ## A clause that filtered nothing is not provenance
 
 **A definition declares its own columns, so the door can answer this synchronously — and where the definition is silent, so is the answer.**

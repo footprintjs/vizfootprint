@@ -1967,6 +1967,10 @@ table with `region` alone still applies a region selection and skips an amount
 range. Both selections remain in the record. A backend that cannot count
 returns `rows: null`.
 
+A calculation that both sides made alike is no change. Two runs whose commits say
+`rows: 'given'` are listed as one, even with equal numbers: no log carries those
+rows, so nobody can say that they were the same.
+
 ### The full classification
 
 **A citation here names a file and a symbol, never a line.** This table used to
@@ -2401,6 +2405,9 @@ that made it"). So a replay re-performs the acts it can:
   buy nothing and cost real time. No hypothesis sink is passed either: a
   re-performance is not a new test, and the budget each test spent was already
   carried from the log (see "The error budget comes with the log" below);
+- an act **over rows that the app handed in** is made again only where the table
+  can give those rows, or the same answer, because no log carries rows (see "What
+  is not here afterwards" below);
 - everything it **could not** re-perform is a gap (R14), never a silence:
 
 | what happened | the gap |
@@ -2409,6 +2416,8 @@ that made it"). So a replay re-performs the acts it can:
 | its input could not be read back | `needs-backend-data` |
 | re-running it threw | `effect-failed` — an outbound effect of an act that already landed |
 | re-running it produced no columns on this data | `guard-failed` |
+| its code computes other columns than its commit says | `guard-failed` |
+| it reads a column, or a table, of an act that is in this list, or is code whose rows had that column | `needs-column`, or `needs-backend-data` |
 
 The first is the one to understand, because its consequence is what makes the
 whole thing honest. The record still lands — the act really did happen — and
@@ -2441,10 +2450,124 @@ refused.
 
 Missing code is a gap as well where the log declares a record under the same id,
 earlier or later, as that is not what the step ran. The gap says "any column it
-wrote", because the commit does not say whether the code wrote one: a summary
-leaves the same commit as a column of the table it read, and a test may have
-written a column too. A saved history opens whole or not at all, so
+wrote", because only a commit made since 11.8.0 names the columns that its code
+computed (`lands`, below). A saved history opens whole or not at all, so
 [`restoreOrderedHistory`](orderedHistory/README.md) refuses one with such a gap.
+
+### What is not here afterwards, and no older answer in its place
+
+An app may hand an act its own rows: `declareAnalysis(id, { input })`. No log
+carries rows. So the commit says what a replay has to know of them (`rows`):
+
+| the rows handed in | the commit says | a replay |
+|---|---|---|
+| the table's own, as they are | nothing | reads the table |
+| the table's own with some of its columns only, or with its columns in another order | `rows: { columns: ['id', 'cases'] }` | hands over the table's rows with these columns, in this order |
+| others, where the table gives a calculation of the library the same answer | nothing | reads the table |
+| any others | `rows: 'given'` | does not make the act again |
+
+In the last case the column or table is missing afterwards, and the answer says so:
+
+```ts
+// the table holds 2, 4, 6, 8, and the app hands in 200, 400, 600, 800
+const { commit } = await source.declareAnalysis('tenfold', { input: appRows, cause });
+commit.value;   // { id: 'tenfold', table: 'data', rows: 'given', def: { builtin: 'formula', … } }
+
+const res = await fresh.replay(source.log.records);
+// { ok: true, landed: 1, reran: 0, filed: 0, …
+//   notMade: [ { commitId: 's1', analysisId: 'tenfold', reason: 'rows-given',
+//                names: [ { kind: 'column', name: 'tenfold', table: 'data' } ],
+//                words: 'commit s1 ran analysis "tenfold" over rows that the app handed in, …' } ] }
+```
+
+Up to 11.7.0 the act was made again over the rows of the table: other numbers
+under the right name, and no word of it.
+
+Nothing went wrong, so `notMade` is not a list of gaps, and a saved history with
+such an act still opens (`notMade` on the opened history). The column is back
+once the app runs the act again, with its rows. To have the values in the log,
+land them as a `keyedColumn`, whose record holds them:
+
+```ts
+const def = { builtin: 'keyedColumn', table: 'data', name: 'tenfold', values: [['a', 2000], ['b', 4000]] } as const;
+await source.declareAnalysis('tenfold', { def, cause });
+```
+
+**How the commit knows** ([givenRows](runtime/analysis/givenRows.ts)):
+
+- **The table's own** are its rows in its order, cell for cell, where a column
+  that is left out is left out of every row. A cell that holds `null` is not a
+  cell that is absent: `viewQuery` answers `null` for a cell that a row lacks, so
+  what it answers for such a row is another row. An app's own list, which never has
+  the columns that the steps of a session landed, is the table's own rows with
+  some of its columns.
+- **Over other rows, a calculation of the library** is made once more, over the
+  rows of the table, and the two answers are held against each other. Fractions
+  count to twelve digits, because a sum over rows in another order can end in
+  another digit. A whole number counts in full.
+- **Code is not run twice** to find out, so other rows are `'given'` for it. Rows
+  with more to them than plain cells, such as objects of a class, are other rows.
+- What code says it reads (`inputs`) decides nothing here: nobody holds it to that.
+- Where the table cannot be read, any rows are `'given'`.
+
+So an act over other rows takes about two runs, and of two acts that start
+together the other one may land first (*Two acts read at one position*, above). A
+table behind an engine is read for this only when the act leaves a column or a
+table behind, and a cut table only when the engine holds as many rows as the app
+handed in. The tools of an assistant take no rows, so no act that comes through them
+says it.
+
+A table that an act cut is the same answer whatever the order of its rows. Cut
+from rows in another order, it comes back with the same values, in the order the
+table gives. No commit says that, so let code that goes by the order of such a
+table's rows, a running total for one, sort them itself.
+
+**No older answer takes the place of one that is missing.** What a replay could
+not make again, for this reason or for one in the table of gaps above, leaves its
+names empty from its own step on. A read says `needs-column`, `why` answers
+`no-such-target`, and the name stays the analysis's own, so an assistant cannot
+take it. A pick on such a column filters nothing, as on any column that a table
+does not have, and `narrowed` says so at the view it reaches. It can be cleared and
+undone like any other pick ([`takeBack`](runtime/selection/takeBack.ts)), but an undo
+that would bring it back is refused. An act that lands the name again ends this.
+
+**A later act that reads such a name** is not made either: beside the answer, with
+`reason: 'reads-not-made'` and the commit in `because`, or with a gap of its own
+where the act before it was a gap. Up to 11.7.0 it computed on an older column of
+that name, or on nothing.
+
+- A calculation of the library reads what its record says. An act under a pick on
+  such a column reads it too, because the pick chose its rows.
+- Code may have read any column of its rows, whatever its `inputs` say, because
+  nobody holds it to them. So where a column that its rows had is missing, code is
+  not run again, and what it landed is missing too. Some of that would have come
+  back right. But nothing comes back wrong, and the sentence says why it is not
+  here: *its answer may depend on it*. The same goes for a table that code reads
+  beside its own.
+
+**To have them back,** run the act whose column is missing, with its rows, and then
+the ones after it, in that order. Code that the app runs before the column is back
+gets the rows as they are now, without it, and answers for such rows. The next
+replay leaves that answer out too.
+
+**Code says which columns it lands.** A record says which names its act lands and
+code cannot, so every commit of code says it: `lands: ['risk']`, or `lands: []` where
+the code computed no column. Without the code here, a replay still knows what is
+missing. With other code under the id, which computes none of these names, the step
+is a gap and not another column. A column that came out without values is not in the
+list: it never landed, and an older one of its name is still the one in force. The
+names are said before the values are written, so one that an engine then turns down
+is in the list, and the act's `gap` says so.
+
+What a replay cannot see: code that goes by anything beside the cells of its rows,
+such as which row object it was handed, a list of its own or the time of day, may
+answer otherwise there, and nothing says so.
+
+A log of an earlier version has neither word. An act over handed-in rows is made
+again over the table there, as it always was, and nobody can tell that it was
+one. Where its code is missing, nobody can say which columns are. And code after
+an act that failed is run again, as it always was, unless its `inputs`, or a pick
+that chose its rows, name a column that is missing.
 
 ### The error budget comes with the log
 
@@ -2566,7 +2689,8 @@ failure this library is built to make impossible, arriving through the door
 meant to guarantee the opposite. So the value slot carries the ACT:
 
 ```ts
-made.commit.value;   // { id: 'byPrice', table: 'data' }
+made.commit.value;   // { id: 'byPrice', table: 'data', lands: ['risk'] }
+//                   // …`lands` since 11.8.0: the columns that code landed
 ```
 
 There is no alias and no fallback for the old spelling. A slot whose whole
@@ -2647,8 +2771,10 @@ unless an agent's analysis is involved — `adopts` and `supersedes`, below. A
 differential test performs the same acts, overlapping ones included, on this
 build and on the build before the name rule, and compares the answers, the
 commits, the tables, the rows and the analyses registered
-(`../../test/declaration-runs.test.mjs`). One answer differs since, for every
-actor: an act that can leave nothing behind is refused before its commit (law 1).
+(`../../test/declaration-runs.test.mjs`). Two answers differ since, for every
+actor: an act that can leave nothing behind is refused before its commit (law 1),
+and one over rows that the app handed in says on its commit what a replay has to
+know of them.
 
 **An agent's act yields.** A declaration an agent's act brings is PRIVATE to
 the act until its commit: the act runs the module it was handed, and nothing
@@ -2958,8 +3084,8 @@ beside it:
 
 ```ts
 made.commit.field;   // 'pValue'
-made.commit.value;   // { id: 'tested', table: 'other', pValue: 0.01 }
-//                   // …and `def`, when the analysis was declared as a record
+made.commit.value;   // { id: 'tested', table: 'other', lands: ['risk'], pValue: 0.01 }
+//                   // …and `def` in place of `lands`, when the analysis was declared as a record
 ```
 
 `TestAct` (`src/fdr/fromLog.ts`) is `AnalysisAct` widened by one number, and
@@ -3000,8 +3126,34 @@ on both sides.
 `bringOver` and `adoptPath` run an analysis again as its step ran it, over the
 table it read ([`carriedStep`](runtime/analysis/carriedStep.ts)): the record on the
 step's commit or, as a commit cannot carry code, the code the session ran it with.
-Rows that the caller handed in (`input`) are on no commit, so a step that ran over
-such rows runs over those of the table.
+Rows that the app handed in are on no commit. Where the table gave the same answer
+the step is carried like any other, and where they were its own rows with some of
+its columns, over this path's rows with those columns. Else the commit says
+`rows: 'given'` and the step is refused in words: run it again on this path, with
+the rows it is to have. The step is refused as well where it read a column or a
+table that a replay did not make again here, by the rule of a replay (*A later act
+that reads such a name*, above): run the missing act again, and then bring the step
+over. The same goes for a walk along the ties of a network
+([`walkAgain`](runtime/navigation/walkAgain.ts)). It is asked again where it is
+carried to, and where an undo brings it back, so where a pick on those ties names a
+missing column it would reach other nodes.
+
+`adoptPath` leaves such a step behind and goes on
+([`leftBehind`](runtime/navigation/leftBehind.ts)). So it does with a step whose code
+nobody here knows. What the step landed is not here then, and a later step of that
+path stays behind with it:
+
+- where it read that, code whose rows had the column among them. Over nothing, or
+  over a column of that name that this path happens to have, it would give another
+  answer;
+- where a pick on that column had chosen its rows, or the ties of its walk. The pick
+  cannot be made here, so its view picks otherwise here than there, until a pick of
+  that view or the clear of one comes over.
+
+Once this path has what the step is to read, `bringOver` carries that one step. After
+a step that is not carried for a reason of its own, such as one that this agent may
+not bring over, the later ones read what this path holds. The answer names every step
+that is not here, with the reason (`steps`, `skippedReason`).
 
 Its id may have been declared again since. That declaration stays in force and
 stays its declarer's, so an assistant whose path a person adopted can still

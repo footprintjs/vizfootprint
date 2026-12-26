@@ -371,7 +371,7 @@ describe('the rows are never on the record, and a replay rebuilds them', () => {
   it('the commit carries the act and the table it read — and no row of what it landed', async () => {
     const s = fresh();
     const made = await s.declareAnalysis('buildEdges', { cause });
-    expect(made.commit!.value).toEqual({ id: 'buildEdges', table: 'nodes' });
+    expect(made.commit!.value).toEqual({ id: 'buildEdges', table: 'nodes', lands: [] }); // …and that its code computed no column
     const log = JSON.stringify(s.log.records);
     expect(log).not.toContain('weight'); // no column of the landed table, so no row of it either
     expect(log).not.toContain('flu');
