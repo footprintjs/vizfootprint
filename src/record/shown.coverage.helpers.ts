@@ -7,11 +7,15 @@ import { encodingKey, linkKey, proseKey, selectionKey } from '../branches/keys.j
 import { foldStateAt } from '../branches/index.js';
 import type { PredicateClause } from '../data/index.js';
 import type { CommitRecord } from '../log/index.js';
+import { effectiveColumnsOf } from '../session/runtime/read/columns.js';
 import { columnsGoneAt, derivedAt, derivedTablesAt, filledTablesAt, tablesGoneAt } from '../session/runtime/read/derived.js';
 import { currentGraph } from '../session/runtime/read/graph.js';
 import type { LiveSession } from '../session/runtime/state.js';
 import { columnKey, sessionRecord, tableKey, type RecordEntry, type SessionRecord, type StartEntry } from './index.js';
 import type { Heard, RandomSession, Session } from './sessions.coverage.helpers.js';
+
+/** Every table that a random session can have. */
+export const TABLES = ['nodes', 'edges', 'made', 'cutA', 'cutB'];
 
 const live = (session: Session): LiveSession => session as unknown as LiveSession;
 
@@ -48,7 +52,13 @@ export function shownBy(session: Session): ReadonlyMap<string, string> {
 /** The columns and tables that a session lost when it was opened, by their keys: it says so itself, in `notMade`. */
 export function lostBy(session: Session): ReadonlySet<string> {
   const tables = [...tablesGoneAt(live(session)).keys()];
-  return new Set([...tables.map(tableKey), ...['nodes', 'edges', 'made', 'cutA', 'cutB'].flatMap((table) => [...columnsGoneAt(live(session), table).keys()].map((name) => columnKey(table, name)))]);
+  return new Set([...tables.map(tableKey), ...TABLES.flatMap((table) => [...columnsGoneAt(live(session), table).keys()].map((name) => columnKey(table, name)))]);
+}
+
+/** A table without rows shows a session no columns, and then it leaves every pick on that table out. No commit says so. */
+export async function showsNoColumns(session: Session, table: string): Promise<boolean> {
+  const shown = await effectiveColumnsOf(live(session), table);
+  return 'rejected' in shown || shown.length === 0;
 }
 
 type State = Readonly<Record<string, RecordEntry | StartEntry | undefined>>;

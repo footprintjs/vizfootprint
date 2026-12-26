@@ -2,7 +2,6 @@ import { ENCODING_VIEW_PREFIX, changesOf } from '../../branches/fold.js';
 import type { FoldEntry, LinkValue } from '../../branches/types.js';
 import type { CommitRecord } from '../../log/index.js';
 import { analyzeSpecShape } from '../../renderer/specShapeGate.js';
-import { columnKey } from '../keys.js';
 import { chartNotHere } from '../unknown.js';
 import type { Used } from './used.js';
 
@@ -16,16 +15,13 @@ export function readAxes(used: Used, commit: CommitRecord): void {
   for (const [, { field }] of axes) used.required(used.dashboard.tableAt(viewId), field);
 }
 
-/** A link names columns where it carries a pick from one column to another. The door does not ask whether they exist, so only one that is there counts. */
+/** A link names columns where it carries a pick from one column to another. Its door does not ask whether they exist, so nothing is said of one that nobody has. */
 export function readLink(used: Used, { value }: CommitRecord): void {
   if (value === null) return;
   const { source, target, mapping = [] } = value as LinkValue;
-  for (const viewId of [source, target]) if (!used.dashboard.holds(viewId)) used.open(chartNotHere(viewId));
-  for (const { from, to } of mapping) {
-    for (const [viewId, name] of [[source, from], [target, to]] as const) {
-      const table = used.dashboard.tableAt(viewId);
-      if (used.standing.column(table, name) === 'made') used.key(columnKey(table, name));
-    }
+  for (const [viewId, end] of [[source, 'from'], [target, 'to']] as const) {
+    if (!used.dashboard.holds(viewId)) used.open(chartNotHere(viewId));
+    else for (const carried of mapping) used.column(used.dashboard.tableAt(viewId), carried[end]);
   }
 }
 
