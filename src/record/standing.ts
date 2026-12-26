@@ -33,7 +33,8 @@ export type ColumnStands = 'made' | 'own' | 'absent' | 'untold';
  * force, and which columns and tables the steps before this point made. It is asked what a step finds, and then the step lands.
  */
 export class Standing {
-  readonly #values: Map<string, RecordEntry | StartEntry>;
+  /** What is under each key, and `undefined` where it went. */
+  readonly #values: Map<string, RecordEntry | StartEntry | undefined>;
   /** Who wrote a key last. A key that went is here too: its last step is the one that took it away. */
   readonly #writers = new Map<string, string>();
   readonly #wrote = new Map<string, readonly string[]>();
@@ -112,8 +113,7 @@ export class Standing {
     this.#pick(commit, changes);
     if (calculation !== undefined) changes.push(...this.#made(calculation, commit.id));
     for (const [key, entry] of changes) {
-      if (entry === undefined) this.#values.delete(key);
-      else this.#values.set(key, entry);
+      this.#values.set(key, entry);
       this.#writers.set(key, commit.id);
       this.#doubtful.delete(key);
     }
