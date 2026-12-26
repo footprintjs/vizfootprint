@@ -44,6 +44,10 @@
       "types": "./dist/analysis/index.d.ts",
       "default": "./dist/analysis/index.js"
     },
+    "./calculations": {
+      "types": "./dist/calculations/index.d.ts",
+      "default": "./dist/calculations/index.js"
+    },
     "./source": {
       "types": "./dist/source/index.d.ts",
       "default": "./dist/source/index.js"
@@ -438,6 +442,7 @@
     "examples/selection-history.mjs",
     "examples/session-record.mjs",
     "examples/own-calculation.mjs",
+    "examples/bring-calculations.mjs",
     "examples/nearby.mjs",
     "examples/directed-network.mjs",
     "examples/network-inside.mjs",

@@ -19,6 +19,7 @@ export const ENTRIES: readonly Entry[] = [
   { from: 'vizfootprint/mcp', what: 'The same tools over the Model Context Protocol.' },
   { from: 'vizfootprint/data', what: 'Filters, groups and exact measures, in memory or in DuckDB.' },
   { from: 'vizfootprint/analysis', what: 'Declared analyses and formulas.' },
+  { from: 'vizfootprint/calculations', what: 'The ready-made calculations, to bring along by name. Experimental.' },
   { from: 'vizfootprint/source', what: 'Where rows come from. Add `/file` to read files in Node.' },
   { from: 'vizfootprint/ui/context', what: 'Share the visible charts and their changes across a dashboard.' },
   { from: 'vizfootprint/ui/bar', what: 'A single bar chart for a lazy React import.' },

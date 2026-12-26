@@ -43,6 +43,14 @@ it('a dashboard, its assistant, a saved session and the plain functions beside t
   `)).toEqual({ first: [], later: ['footprintjs', 'foottrace'] });
 });
 
+it('a page that brings the calculations of the library along by name loads it later too', async () => {
+  expect(await engineIn(`
+    import { correlation, formula } from './src/calculations/index.ts';
+    import { buildDashboard } from './src/def/index.ts';
+    export const open = (def) => buildDashboard(def, { analyses: [correlation, formula] });
+  `)).toEqual({ first: [], later: ['footprintjs', 'foottrace'] });
+});
+
 const ANALYSIS = { door: './src/analysis/index.ts', file: 'src/analysis/readyMade.ts' } as const;
 const DEF = { door: './src/def/index.ts', file: 'src/def/builtin/readyMade.ts' } as const;
 const source = { id: 'src', version: '1' };

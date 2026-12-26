@@ -1,13 +1,12 @@
 /**
- * THE LIBRARY'S OWN TWELVE, HANDED IN AS IF A PAGE HAD WRITTEN THEM, act like the library's own: the same log, byte for byte, the
- * same rows, words and record. So the door for brought kinds (`../def/builtin/brought/README.md`) is wide enough for everything that
- * the library itself makes, and what it holds a kind to is true of each of them.
+ * THE LIBRARY'S OWN TWELVE, BROUGHT BY A PAGE (`vizfootprint/calculations`), act like those that every dashboard has: the same log,
+ * byte for byte, the same rows, words and record. So a page can bring them today, and version 12 can stop having them. It also shows
+ * that the door for brought kinds (`../def/builtin/brought/README.md`) is wide enough for everything that the library itself makes.
  */
 import { describe, expect, it } from 'vitest';
 import type { Cause } from '../cause/index.js';
 import type { Row } from '../data/index.js';
-import { buildBuiltinAnalysis } from '../def/builtinAnalyses.js';
-import { BUILT_IN } from '../def/builtin/kinds/builtIn.js';
+import * as kinds from '../calculations/kinds.js';
 import { buildDashboard, type BuiltinAnalysisDecl, type CalculationKind, type DashboardDef } from '../def/index.js';
 import { serializeLog } from '../log/index.js';
 import { sessionRecord } from '../record/index.js';
@@ -40,7 +39,7 @@ const ACTS: Record<BuiltinAnalysisDecl['builtin'], BuiltinAnalysisDecl> = {
   regression: { builtin: 'regression', x: 'slot', y: 'size', minPoints: 2 },
   rank: { builtin: 'rank', schema, plan: { kind: 'rank', version: 1, ops: 1, source: schema.source, selectionRef: 'selection:current', keys: ['id'], metric: 'slot', direction: 'desc', limit: 2, missing: 'exclude', ties: 'keys-ascending' }, operationId: 'op:rank', resultRef: 'result:rank' },
 };
-const TWINS: readonly CalculationKind[] = Object.values(BUILT_IN).map((kind) => ({ ...kind, make: (record: BuiltinAnalysisDecl, context: object) => buildBuiltinAnalysis(record, context) }) as unknown as CalculationKind);
+const TWELVE = Object.values(kinds) as unknown as readonly CalculationKind[];
 
 /** An answer without the time that its run took. */
 const untimed = (answer: unknown): unknown => JSON.parse(JSON.stringify(answer, (name, value: unknown) => (name === 'elapsedMs' ? undefined : value)));
@@ -69,7 +68,7 @@ async function walked(analyses: readonly CalculationKind[] | undefined) {
 
 describe('the twelve kinds of the library, brought by a page', () => {
   it('do in every way what they do from the library', async () => {
-    const [own, brought] = [await walked(undefined), await walked(TWINS)];
+    const [own, brought] = [await walked(undefined), await walked(TWELVE)];
     expect(brought).toEqual(own);
     expect(brought.log).toBe(own.log);
     // …and each of them did act
