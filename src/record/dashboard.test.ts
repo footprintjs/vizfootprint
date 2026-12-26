@@ -22,6 +22,8 @@ describe('the columns of a table', () => {
     const some = { names: ['cups'], whole: false };
     expect(columnsOf({ rows: [], columns: { cups: {} } })).toEqual(some);
     expect(columnsOf({ source: { via: 'http', format: 'csv', at: 'https://example.com/sales.csv' }, columns: { cups: {} } })).toEqual(some);
+    // what a host calls its rows is a name, also where it looks like rows
+    expect(columnsOf({ source: { via: 'host', format: 'json', at: JSON.stringify(ROWS) }, columns: { cups: {} } })).toEqual(some);
     expect(columnsOf({ filledBy: 'cut', columns: { cups: {} } })).toEqual(some);
   });
 
@@ -29,6 +31,7 @@ describe('the columns of a table', () => {
     const none = { names: [], whole: false };
     expect(columnsOf({ rows: [] })).toEqual(none);
     expect(columnsOf({ source: { via: 'inline', format: 'json', at: '{ no rows' } })).toEqual(none);
+    expect(columnsOf({ rows: 'id,cups' as never })).toEqual(none);
     const { names, whole } = dashboardOver({ sales: { rows: ROWS } }).columnsOf('stock');
     expect({ names: [...names], whole }).toEqual(none);
   });
