@@ -3,6 +3,7 @@ import { relationEdges } from '../def/relations.js';
 import type { DashboardDef, DataSourceDef, RelationEdge, ViewDecl } from '../def/types.js';
 import { declaredViews } from '../def/views.js';
 import { columnNamesOf } from '../data/memoryProvider/stores.js';
+import { copyRow } from '../data/rowRecord.js';
 import type { Row } from '../data/types.js';
 import { placeOf, tableOf } from '../session/layers.js';
 import { decodeRows } from '../source/decode.js';
@@ -69,9 +70,9 @@ export class Dashboard {
   }
 }
 
-/** The rows say it where the definition holds them, as every engine takes the columns of a table from its first row. Else it is what is declared, and that may name some columns only. */
+/** The rows say it where the definition holds them, as every engine takes the columns of a table from its first row, copied. Else it is what is declared, and that may name some columns only. */
 function columnsIn(data: DataSourceDef): KnownColumns {
-  const names = columnNamesOf(rowsIn(data));
+  const names = columnNamesOf(rowsIn(data).slice(0, 1).map(copyRow));
   return names.length > 0 ? { names: new Set(names), whole: true } : { names: new Set(Object.keys(data.columns ?? {})), whole: false };
 }
 
