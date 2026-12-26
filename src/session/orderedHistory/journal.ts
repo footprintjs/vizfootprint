@@ -8,6 +8,7 @@ import { COMMIT_VERBS, verbOf } from '../../branches/features.js';
 import { isClearedSelection } from '../../branches/fold.js';
 import { isPairKind } from '../../data/index.js';
 import type { InteractionSession } from '../contract.js';
+import type { NotMadeAct } from '../types.js';
 import { attach, complete, completeNative, hydrateNavigation, bookmarkCounter, type NativeNavigation } from './recording.js';
 import { restoreNavigation } from './navigation.js';
 import { declinedCallsPart, keepDeclinedCalls, keepMoveCalls, moveCallsPart, restoreDeclinedCalls, restoreMoveCalls } from './moveCalls.js';
@@ -64,7 +65,7 @@ function projectAct(log: InteractionSession['log'], row: Entry | undefined) {
 }
 
 function open(session: InteractionSession, identity: StreamIdentity, rows: Entry[], lineage: string, nativeUndo: boolean, origins?: OriginRecorder,
-  waiting = false, moveCalls = new Map<string, AgentCallIdentity>(), declinedCalls = new Map<string, AgentCallIdentity>()) {
+  waiting = false, moveCalls = new Map<string, AgentCallIdentity>(), declinedCalls = new Map<string, AgentCallIdentity>(), notMade?: readonly NotMadeAct[]) {
   for (const key of ['stream', 'generation', 'dataRevision'] as const) {
     if (typeof identity[key] !== 'string' || !identity[key].length || identity[key].length > 256) throw new Error('invalid stream identity');
   }
@@ -77,6 +78,8 @@ function open(session: InteractionSession, identity: StreamIdentity, rows: Entry
   const witness = (position: number) => position === 0 ? lineage : rows[position - 1]?.witness;
   const history = {
     session, identity:scope, lineage,
+    /** What opening it could not make again although nothing failed (`ReplayResult.notMade`). Present only when there is something. */
+    ...(notMade === undefined ? {} : { notMade }),
     get complete() { return complete(session); },
     witness,
     get length() { return rows.length; },
@@ -174,5 +177,5 @@ async function restore(create: () => InteractionSession, identity: StreamIdentit
   for (const gap of data.gaps) session.gapLedger.file(gap.code, gap.op, gap.detail, gap.target);
   const restored = session.restoreBookmarks(data.bookmarks);
   if (restored.refused.length || restored.reidentified.length || restored.restored.length !== data.bookmarks.length) throw new Error('incomplete bookmark restore');
-  return open(session, successor?.identity ?? identity, rows, data.lineage, nativeUndo, origins?.recorder, ruling === 'waiting', moveCalls, declinedCalls);
+  return open(session, successor?.identity ?? identity, rows, data.lineage, nativeUndo, origins?.recorder, ruling === 'waiting', moveCalls, declinedCalls, replay.notMade);
 }

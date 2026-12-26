@@ -2401,6 +2401,9 @@ that made it"). So a replay re-performs the acts it can:
   buy nothing and cost real time. No hypothesis sink is passed either: a
   re-performance is not a new test, and the budget each test spent was already
   carried from the log (see "The error budget comes with the log" below);
+- an act **over rows that the app handed in** is made again only where the table
+  gives the same answer, because no log carries rows (see "What is not here
+  afterwards" below);
 - everything it **could not** re-perform is a gap (R14), never a silence:
 
 | what happened | the gap |
@@ -2409,6 +2412,8 @@ that made it"). So a replay re-performs the acts it can:
 | its input could not be read back | `needs-backend-data` |
 | re-running it threw | `effect-failed` — an outbound effect of an act that already landed |
 | re-running it produced no columns on this data | `guard-failed` |
+| its code computes other columns than its commit says | `guard-failed` |
+| it reads a column, or a table, of an act that is in this list | `needs-column`, or `needs-backend-data` |
 
 The first is the one to understand, because its consequence is what makes the
 whole thing honest. The record still lands — the act really did happen — and
@@ -2441,10 +2446,81 @@ refused.
 
 Missing code is a gap as well where the log declares a record under the same id,
 earlier or later, as that is not what the step ran. The gap says "any column it
-wrote", because the commit does not say whether the code wrote one: a summary
-leaves the same commit as a column of the table it read, and a test may have
-written a column too. A saved history opens whole or not at all, so
+wrote", because only a commit made since 11.8.0 names the columns that its code
+computed (`lands`, below). A saved history opens whole or not at all, so
 [`restoreOrderedHistory`](orderedHistory/README.md) refuses one with such a gap.
+
+### What is not here afterwards, and no older answer in its place
+
+An app may hand an act its own rows: `declareAnalysis(id, { input })`. No log
+carries rows. So the commit says it where the table gives another answer, and a
+replay does not make that act again:
+
+```ts
+// the table holds 2, 4, 6, 8, and the app hands in 200, 400, 600, 800
+const { commit } = await source.declareAnalysis('tenfold', { input: appRows, cause });
+commit.value;   // { id: 'tenfold', table: 'data', rows: 'given', def: { builtin: 'formula', … } }
+
+const res = await fresh.replay(source.log.records);
+// { ok: true, landed: 1, reran: 0, filed: 0, …
+//   notMade: [ { commitId: 's1', analysisId: 'tenfold', reason: 'rows-given',
+//                names: [ { kind: 'column', name: 'tenfold', table: 'data' } ],
+//                words: 'commit s1 ran analysis "tenfold" over rows that the app handed in, …' } ] }
+```
+
+Up to 11.7.0 the act was made again over the rows of the table: other numbers
+under the right name, and no word of it.
+
+Nothing went wrong, so `notMade` is not a list of gaps, and a saved history with
+such an act still opens (`notMade` on the opened history). The column is back
+once the app runs the act again, with its rows. To have the values in the log,
+land them as a `keyedColumn`, whose record holds them:
+
+```ts
+const def = { builtin: 'keyedColumn', table: 'data', name: 'tenfold', values: [['a', 2000], ['b', 4000]] } as const;
+await source.declareAnalysis('tenfold', { def, cause });
+```
+
+**When a commit says `rows: 'given'`** ([givenRows](runtime/analysis/givenRows.ts)):
+
+| the rows handed in | what the commit says |
+|---|---|
+| the table's own, cell for cell and in its order | nothing |
+| others, for a calculation of the library | the calculation is made once more, over the rows of the table. Another answer: `rows: 'given'`. The same answer: nothing. Numbers count to twelve digits, because a sum over rows in another order can end in another digit |
+| others, for code | `rows: 'given'`: the code of an app is not run twice to find out. The app's list need not hold a column that another step landed, unless the code names it among its `inputs` |
+| any, for a table that cannot be read | `rows: 'given'` |
+
+A table that an act cut is the same answer whatever the order of its rows. Cut
+from rows in another order, it comes back with the same values, in the order the
+table gives. No commit says that, so let code that goes by the order of such a
+table's rows, a running total for one, sort them itself.
+
+So an act over other rows takes about two runs, and of two acts that start
+together the other one may land first (*Two acts read at one position*, above). A
+table behind an engine is read for this only when the act leaves a column or a
+table behind, and a cut table only when the engine holds as many rows as the app
+handed in. An assistant hands in no rows, so no act of an assistant says it.
+
+**No older answer takes the place of one that is missing.** What a replay could
+not make again, for this reason or for one in the table of gaps above, leaves its
+names empty from its own step on. A read says `needs-column`, `why` answers
+`no-such-target`, and the name stays the analysis's own, so an assistant cannot
+take it. A later act that reads such a name computed on something that is not
+here, so it is not made either: beside the answer, with
+`reason: 'reads-not-made'` and the commit in `because`, or with a gap of its own
+where the act before it was a gap. An act that lands the name again ends this.
+Up to 11.7.0 such an act computed on an older column of that name.
+
+**Code says which columns it lands.** A record says which names its act lands and
+code cannot, so a commit of code that computed columns names them:
+`lands: ['risk']`. Without the code here, a replay still knows what is missing.
+With other code under the id, which computes none of these names, the step is a
+gap and not another column. A column that came out without values is not in the
+list: it never landed, and an older one of its name is still the one in force.
+
+A log of an earlier version has neither word. An act over handed-in rows is made
+again over the table there, as it always was, and nobody can tell that it was
+one. Where its code is missing, nobody can say which columns are.
 
 ### The error budget comes with the log
 
@@ -2566,7 +2642,8 @@ failure this library is built to make impossible, arriving through the door
 meant to guarantee the opposite. So the value slot carries the ACT:
 
 ```ts
-made.commit.value;   // { id: 'byPrice', table: 'data' }
+made.commit.value;   // { id: 'byPrice', table: 'data', lands: ['risk'] }
+//                   // …`lands` since 11.8.0: the columns that code landed
 ```
 
 There is no alias and no fallback for the old spelling. A slot whose whole
@@ -2958,8 +3035,8 @@ beside it:
 
 ```ts
 made.commit.field;   // 'pValue'
-made.commit.value;   // { id: 'tested', table: 'other', pValue: 0.01 }
-//                   // …and `def`, when the analysis was declared as a record
+made.commit.value;   // { id: 'tested', table: 'other', lands: ['risk'], pValue: 0.01 }
+//                   // …and `def` in place of `lands`, when the analysis was declared as a record
 ```
 
 `TestAct` (`src/fdr/fromLog.ts`) is `AnalysisAct` widened by one number, and
@@ -3000,8 +3077,12 @@ on both sides.
 `bringOver` and `adoptPath` run an analysis again as its step ran it, over the
 table it read ([`carriedStep`](runtime/analysis/carriedStep.ts)): the record on the
 step's commit or, as a commit cannot carry code, the code the session ran it with.
-Rows that the caller handed in (`input`) are on no commit, so a step that ran over
-such rows runs over those of the table.
+Rows that the app handed in are on no commit. Where the table gave the same answer
+the step is carried like any other. Where it did not, the commit says
+`rows: 'given'` and the step is refused in words: run it again on this path, with
+the rows it is to have. `adoptPath` goes on with the steps after it, as after any
+step that it cannot carry, and they read what this path holds under that name. Its
+answer names the step that is not here (`steps`, `skippedReason`).
 
 Its id may have been declared again since. That declaration stays in force and
 stays its declarer's, so an assistant whose path a person adopted can still

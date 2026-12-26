@@ -1,6 +1,6 @@
 /**
  * `why` NAMES THE PICKS AN ANSWER WAS COMPUTED UNDER, and no other pick in force (`runtime/analysis/rows.ts`): not one on
- * another table, not one on a column this table has not, and none over rows that the app handed in.
+ * another table, not one on a column this table has not, and none over rows of the app that the table does not hold.
  */
 import { describe, expect, it } from 'vitest';
 import type { Cause } from '../cause/index.js';
@@ -63,7 +63,8 @@ describe('the picks that why names', () => {
     ['are not the ones on another table', ['edges', 'nodes'], 'trend', {}, ['nodes']],
     ['are not the ones on a column that its table has not', ['bar', 'edges'], 'perWeight', { table: 'edges' }, ['edges']],
     ['are the ones on a table read beside a table that is read whole', ['nodes', 'edges'], 'pull', {}, ['edges']],
-    ['are none where the app handed in the rows', ['nodes'], 'trend', { input: nodes }, []],
+    ['are none where the app handed in rows that give another answer than the table', ['nodes'], 'trend', { input: nodes }, []],
+    ['are the table\'s where it gives the same answer', ['nodes', 'edges'], 'trend', { input: nodes.slice(1).reverse() }, ['nodes']],
   ])('%s', async (_what, picks, id, options, expected) => {
     const session = newSession();
     const made = await pick(session, picks);
@@ -71,10 +72,11 @@ describe('the picks that why names', () => {
     expect(named(session, id, made)).toEqual(expected);
   });
 
-  it('are the same once the session was saved and opened again', async () => {
+  it.each<[string, DeclareAnalysisOptions]>([['', {}], [', also where the app handed in the rows of the table', { input: nodes.map((row) => ({ ...row })) }]])('are the same once the session was saved and opened again%s', async (_, options) => {
     const session = newSession();
     const made = await pick(session, ['nodes', 'edges']);
-    await session.declareAnalysis('pull', { cause });
+    await session.declareAnalysis('pull', { ...options, cause });
+    expect(named(session, 'pull', made)).toEqual(['edges']);
     const again = newSession();
     expect(await again.replay(JSON.stringify(session.log.records))).toMatchObject({ ok: true, reran: 1, filed: 0 });
     expect(named(again, 'pull', made)).toEqual(['edges']);

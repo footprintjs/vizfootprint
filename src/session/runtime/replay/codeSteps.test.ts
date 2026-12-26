@@ -201,7 +201,7 @@ describe('a step that ran code, in a log that declares a record under its id lat
     expect(await again.replay(s.log.records.map((one) => (one.id === later ? { ...one, cause: { ...one.cause, requestedBy: 'agent' as const } } : one)))).toMatchObject({ ok: true, filed: 0 });
     const brought = await again.bringOver(step, { as: 'agent' });
     expect(brought).toMatchObject({ ok: true });
-    expect((brought as { commit: { value: unknown } }).commit.value).toEqual({ id: 'K', table: 'rides' });
+    expect((brought as { commit: { value: unknown } }).commit.value).toEqual({ id: 'K', table: 'rides', lands: ['z'] });
     expect(await z(again, 'rides')).toEqual([100, 200, 300, 400]);
     expect(again.analysisDeclaredBy('K')).toEqual({ by: 'act', commitId: later, actor: 'agent' });
   });

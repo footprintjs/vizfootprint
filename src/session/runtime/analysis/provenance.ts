@@ -35,15 +35,16 @@ export function noteAnalysisProvenance(session: LiveSession, analysisId: string,
  * `why()` working after the branch that ran it is archived or switched away
  * from (TL-1: parking a path must not destroy the statistics). Only when
  * SEVERAL runs made that name and none is here is there no answer, because
- * any one of them would be a guess.
+ * any one of them would be a guess. A run that a replay could not make again
+ * is one of them (`../replay/notMade.ts`): where it is the last on the branch,
+ * the name means that one, and its answer is not here.
  */
 export function provenanceForAnalysis(session: LiveSession, analysisId: string, at: string | null): WhyProvenance | undefined {
   const made = session.whyByAnalysisId.get(analysisId);
   if (made === undefined) return undefined;
-  const onPath = new Set(branchPath(session, at).map((r) => r.id));
-  for (let i = made.length - 1; i >= 0; i--) {
-    const prov = made[i] as WhyProvenance;
-    if (onPath.has(prov.declaringCommitId)) return prov;
-  }
-  return made.length === 1 ? made[0] : undefined;
+  const byCommit = new Map<string, WhyProvenance | undefined>(made.map((prov) => [prov.declaringCommitId, prov]));
+  for (const name of session.notMade) if (name.analysisId === analysisId) byCommit.set(name.commitId, undefined);
+  const last = branchPath(session, at).filter((record) => byCommit.has(record.id)).at(-1);
+  if (last !== undefined) return byCommit.get(last.id);
+  return byCommit.size === 1 ? made[0] : undefined;
 }

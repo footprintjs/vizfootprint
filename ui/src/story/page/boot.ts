@@ -91,7 +91,10 @@ export interface StoryFront {
   readonly landed: number;
   /** How many bookmarks came back — the beats the story has. */
   readonly bookmarks: number;
-  /** What a restore REFUSED, in the library's own words. Never empty by omission: a refusal is printed. */
+  /**
+   * What did not come back, in the library's own words: a record a restore REFUSED, and a computed column or table
+   * whose rows no log carries (`ReplayResult.notMade`). Never empty by omission: each is printed.
+   */
   readonly refused: readonly string[];
   /** What the host said it could not vouch for, verbatim. */
   readonly notes: readonly string[];
@@ -191,7 +194,7 @@ export async function bootSession<Data>(payload: StoryPayload<Data>, open: Story
       payload: formatBytes(options.payloadBytes),
       landed: replayed.landed,
       bookmarks: bookmarks.restored.length,
-      refused: [...refusalLines('the picture', pictures), ...refusalLines('the bookmark', bookmarks)],
+      refused: [...refusalLines('the picture', pictures), ...refusalLines('the bookmark', bookmarks), ...(replayed.notMade ?? []).map(({ words }) => words)],
       notes: payload.meta.notes ?? [],
       builtAt: payload.meta.builtAt,
     },

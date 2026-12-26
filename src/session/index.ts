@@ -32,6 +32,7 @@ export type {
   ReplayResult,
   ReplayedTests,
   ReplayedPlacements,
+  NotMadeAct,
   RejudgedTest,
   GapRow,
   GapCode,

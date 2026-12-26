@@ -86,6 +86,21 @@ export interface AnalysisAct {
   /** Computed values that were not written — no row of `landsOn` has their key. Present exactly with `landsOn`. */
   readonly unplaced?: number;
   /**
+   * `'given'` when the app handed the rows in (`DeclareAnalysisOptions.input`) and they
+   * are not known to be the table's own (`./runtime/analysis/givenRows.ts`). No log
+   * carries rows, so such an act cannot be made again: a replay lands none of its
+   * columns and says so (`ReplayResult.notMade`), and it is not carried to another
+   * path. Present only then.
+   */
+  readonly rows?: 'given';
+  /**
+   * The columns that an act of CODE lands. A record says which names its act lands and
+   * code cannot, so a replay without that code would not know which names are missing.
+   * A column that was computed without values is not among them. Present only on an act
+   * of code that computed columns.
+   */
+  readonly lands?: readonly string[];
+  /**
    * The analysis's OWN DECLARATION, when it has one that is data: the builtin
    * record it was built from.
    *
@@ -133,7 +148,7 @@ export interface AnalysisAct {
  */
 export function analysisActOf(value: unknown): AnalysisAct | undefined {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined;
-  const { id, table, landsOn, missing, unplaced, def, declares, supersedes, adopts } = value as { id?: unknown; table?: unknown; landsOn?: unknown; missing?: unknown; unplaced?: unknown; def?: unknown; declares?: unknown; supersedes?: unknown; adopts?: unknown };
+  const { id, table, landsOn, missing, unplaced, rows, lands, def, declares, supersedes, adopts } = value as { readonly [K in keyof AnalysisAct]?: unknown };
   if (typeof id !== 'string' || id.length === 0) return undefined;
   if (typeof table !== 'string' || table.length === 0) return undefined;
   // The declaration is read back as SHAPE only — an object, or nothing. What it
@@ -147,6 +162,8 @@ export function analysisActOf(value: unknown): AnalysisAct | undefined {
     ...(placed ? { landsOn } : {}),
     ...(placed && isCount(missing) ? { missing } : {}),
     ...(placed && isCount(unplaced) ? { unplaced } : {}),
+    ...(rows === 'given' ? { rows } : {}),
+    ...(Array.isArray(lands) ? { lands: lands.filter((name) => typeof name === 'string') } : {}),
     ...(declared ? { def: def as BuiltinAnalysisDecl } : {}),
     ...(declares === false ? { declares } : {}),
     ...(Array.isArray(supersedes) ? { supersedes: supersedes as readonly SupersededName[] } : {}),

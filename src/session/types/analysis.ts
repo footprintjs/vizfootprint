@@ -106,7 +106,7 @@ export interface DeclareAnalysisOptions {
   readonly agentCall?: AgentCallIdentity;
   /** Register (and validate) a def/module under `id` before running it (SPEC §7 `declareAnalysis(id, def)`). One written in code stays yours, and its functions are taken when it runs. Leave it as it is until the act has landed. */
   readonly def?: import('../../def/types.js').AnalysisSlot;
-  /** Explicit input rows. Absent = the current selection (or the FULL table for a columns-channel analysis). They stay yours, and an analysis written in code gets this very list and its rows. Leave them as they are until the act has landed. */
+  /** Explicit input rows. Absent = the current selection (or the FULL table for a columns-channel analysis). They stay yours, and an analysis written in code gets this very list and its rows. Leave them as they are until the act has landed. No log carries them: where the table gives another answer the commit says `rows: 'given'` (`AnalysisAct`), and a replay does not make the act again (`ReplayResult.notMade`). */
   readonly input?: readonly Record<string, unknown>[];
   /** Which table to read input from / materialize into. Default: the session default table. */
   readonly table?: string;

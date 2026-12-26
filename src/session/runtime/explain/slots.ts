@@ -13,13 +13,15 @@ import { derivedAt } from '../read/derived.js';
  * from (TL-1: parking a path must not destroy the statistics). Only when
  * SEVERAL acts made that name and none is on this branch is there no answer,
  * because any one of them would be a guess — and a guess is precisely the
- * failure this whole area exists to remove.
+ * failure this whole area exists to remove. An act that a replay could not make
+ * again counts among them: it made that name too, and its answer is not here.
  */
 export function slotForColumn(session: LiveSession, column: string): string | undefined {
   for (const table of session.tablesAt()) {
     const hit = derivedAt(session, table).get(column);
     if (hit) return hit.physical;
   }
+  if (session.notMade.some(({ kind, name }) => kind === 'column' && name === column)) return undefined;
   const made = session.whyColumnSlots.get(column);
   return made?.length === 1 ? made[0] : undefined;
 }

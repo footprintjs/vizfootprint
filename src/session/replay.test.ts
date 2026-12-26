@@ -534,14 +534,14 @@ describe('an analysis commit records the table it read', () => {
     const s = buildDashboard(def).createSession();
     const made = await s.declareAnalysis('byPrice');
     expect(made.commit!.field).toBe('__analysis__');
-    expect(made.commit!.value).toEqual({ id: 'byPrice', table: 'data' }); // the default, named
+    expect(made.commit!.value).toEqual({ id: 'byPrice', table: 'data', lands: ['risk'] }); // the default, named, and the column its code computed
   });
 
   it('…and the table a caller NAMED, not the default one', async () => {
     const def = twoTableDef({ onOther: columnAnalysis({ id: 'onOther', from: 'price', k: 4, out: 'risk', table: 'other' }) });
     const s = buildDashboard(def).createSession();
     const made = await s.declareAnalysis('onOther', { table: 'other', as: 'system' });
-    expect(made.commit!.value).toEqual({ id: 'onOther', table: 'other' });
+    expect(made.commit!.value).toEqual({ id: 'onOther', table: 'other', lands: ['risk'] });
   });
 
   it('a replay re-performs it over THAT table — the numbers are the act’s, not the default table’s', async () => {
@@ -670,7 +670,7 @@ describe('a test analysis that also writes columns is replayed like any other ac
 
     // the RECORD: the act, and the p it made — on the lane that used to carry only the p
     expect(made.commit!.field).toBe('pValue');
-    expect(made.commit!.value).toEqual({ id: 'tested', table: 'other', pValue: 0.01, ledgerRow: made.fdrStep });
+    expect(made.commit!.value).toEqual({ id: 'tested', table: 'other', lands: ['risk'], pValue: 0.01, ledgerRow: made.fdrStep });
     expect(made.materialized).toEqual(['risk']);   // it really did write a column
     expect(made.fdrStep!.step).toBe(1);            // and really did spend a ledger step
 

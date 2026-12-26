@@ -28,6 +28,8 @@ export interface WhySources {
   readonly declaringResponse?: CommitResponse;
   /** {@link declaringResponse}'s twin for a travelled clause: the anchor's `via`, so the one row a travelled anchor gets does not lose HOW it reached the chart. Absent for every other target. */
   readonly declaringVia?: ClauseTravel;
+  /** `'given'` when the app handed in the rows of the declaring act and they are not known to be the table's own. Absent for every other target. */
+  readonly declaringRows?: 'given';
   /** Viz select/filter commits that formed the analysis input (empty for a full-table transform). */
   readonly inputSelectionCommitIds: readonly string[];
   /** The footprintjs run that computed the target (the kernel tier). Absent → `no-kernel-snapshot`. */

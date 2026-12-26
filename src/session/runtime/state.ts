@@ -20,6 +20,7 @@ import { BranchRefs } from '../../branches/index.js';
 import type { ChartView, ColumnFacet, SessionOptions, ViewAdapter, EffectiveEncoding } from '../types.js';
 import type { InteractionSession } from '../contract.js';
 import type { WhyProvenance } from './analysis/record.js';
+import type { NotMadeName } from './read/derived.js';
 import type { TravelRecord, TravelledSets } from './relations/facts.js';
 import type { ProseWorldNow } from './text/world.js';
 
@@ -57,6 +58,8 @@ export abstract class SessionState {
    * and this is the half that the log does not hold (`analysis/carriedStep.ts`).
    */
   readonly ranCode = new Map<string, RegisteredAnalysis>();
+  /** What acts of this session's log landed and its replay could not make again (`read/derived.ts` · `NotMadeName`). */
+  readonly notMade: NotMadeName[] = [];
   /** Did the host state the session's actor (`createSession({ as })`)? The name rule's refusals say how to when nothing did. */
   readonly actorStatedBySession: boolean;
   /** The names committed acts are still writing (`../names/ledger.ts`) — bookkeeping only an agent's judgement reads. */

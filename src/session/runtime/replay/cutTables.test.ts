@@ -137,7 +137,7 @@ describe('a table no earlier step of its path cut', () => {
     const again = fresh();
     expect(await again.replay(log)).toMatchObject({ ok: true, landed: 2, filed: 2 });
     expect(again.gaps().map((g) => [g.code, g.target])).toEqual([['guard-failed', 'by_region'], ['needs-backend-data', 'twice']]);
-    expect(again.gaps()[1]!.detail).toContain(`commit ${twiceAt!} ran analysis "twice", but its input could not be read back`);
+    expect(again.gaps()[1]!.detail).toBe(`commit ${twiceAt!} ran analysis "twice" over table "by_region", which commit a@b landed and which is not here: column "twice" on table "by_region" is not here either`);
     expect(again.tablesAt()).toEqual(['stops']);
   });
 });

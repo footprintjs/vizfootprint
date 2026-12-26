@@ -69,6 +69,8 @@ export interface Placing {
   readonly placement: RowPlacement;
   /** One value per target row, in the target's order: the value computed for its key, or `null`. */
   readonly place: (values: readonly unknown[]) => unknown[];
+  /** The target's rows, as they were read to place the values. */
+  readonly onto: readonly Row[];
 }
 
 /** Where the values were computed, as it was: rows handed in for a table, or a table the act read. */
@@ -197,7 +199,7 @@ export function planPlacement(analysisId: string, computedOver: PlacementSide & 
     unplaced: computedOver.rows.length - placed,
   };
   const place = (values: readonly unknown[]): unknown[] => Array.from(from, (row) => (row < 0 ? null : (values[row] ?? null)));
-  return { placement, place };
+  return { placement, place, onto: landsOn.rows };
 }
 
 /** One cell the same as another: the same value, or two dates naming the same moment. */
@@ -211,13 +213,15 @@ function sameCell(a: unknown, b: unknown): boolean {
  * order — the same row objects, or rows with the same cells, row by row? Only
  * then can a value computed on handed row 3 be said to be table row 3's, for a
  * table that has no key to say it by.
+ *
+ * `mayLack` names columns that the handed rows need not hold.
  */
-export function sameRows(handed: readonly Row[], table: readonly Row[]): boolean {
+export function sameRows(handed: readonly Row[], table: readonly Row[], mayLack: ReadonlySet<string> = new Set()): boolean {
   if (handed.length !== table.length) return false;
   return handed.every((row, at) => {
     const own = table[at]!;
     if (row === own) return true;
-    const names = Object.keys(own);
+    const names = Object.keys(own).filter((name) => !mayLack.has(name) || Object.hasOwn(row, name));
     return Object.keys(row).length === names.length && names.every((name) => Object.hasOwn(row, name) && sameCell(cellOf(row, name), cellOf(own, name)));
   });
 }

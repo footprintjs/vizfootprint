@@ -66,6 +66,7 @@ export function why(target: WhyTarget, sources: WhySources): WhyResult {
       kind: 'declaring',
       ...(sources.declaringResponse !== undefined ? { response: sources.declaringResponse } : {}),
       ...(sources.declaringVia !== undefined ? { via: sources.declaringVia } : {}),
+      ...(sources.declaringRows !== undefined ? { rows: sources.declaringRows } : {}),
     },
   ];
   const misses: CrossTierMiss[] = [];

@@ -19,12 +19,12 @@ import { relationFollowed } from '../../derive/rollup/relation.js';
 import { cellOf } from '../../data/rowRecord.js';
 
 /** The ties a `bringOver` record follows: one per declared relation pointing from its table at the related one. */
-function joinsFor(decl: BringOverDecl, relations: readonly RelationEdge[]): BringOverJoin[] {
+export function joinsFor(decl: BringOverDecl, relations: readonly RelationEdge[]): BringOverJoin[] {
   return relationsFrom(relations, decl.table, decl.from).map((r) => ({ column: r.from.column, key: r.to.column }));
 }
 
 /** The ties a `rollup` record may follow: the same edges read from the other side, one per declared relation pointing at its table. */
-function tiesFor(decl: RollupDecl, relations: readonly RelationEdge[] = []): BringOverJoin[] {
+export function tiesFor(decl: RollupDecl, relations: readonly RelationEdge[] = []): BringOverJoin[] {
   return relationsFrom(relations, decl.from, decl.table).map((r) => ({ column: r.from.column, key: r.to.column }));
 }
 
@@ -62,7 +62,7 @@ export function settledRecord(decl: BuiltinAnalysisDecl, context: BuiltinAnalysi
 }
 
 /** The ends the relations of this layout's edges declare, when they declare them (law 8: both or neither). */
-function endsFor(decl: LayoutDecl, relations: readonly RelationEdge[]): { readonly ends?: { readonly source: string; readonly target: string } } {
+export function endsFor(decl: LayoutDecl, relations: readonly RelationEdge[]): { readonly ends?: { readonly source: string; readonly target: string } } {
   const ends = declaredEnds(relations, decl.edges ?? 'edges', decl.table ?? 'nodes');
   return ends === undefined ? {} : { ends: { source: ends.source, target: ends.target } };
 }

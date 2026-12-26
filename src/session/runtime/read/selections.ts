@@ -26,14 +26,19 @@ export interface PicksOn {
  * naming it would credit a brush the rows never saw.
  */
 export async function picksOn(session: LiveSession, table: string): Promise<PicksOn> {
-  const reaching = [...session.activeFilters].filter(([from]) => clauseReaches(session, from, table)).map(([from, clause]) => ({ clause, commit: session.activeFilterCommits.get(from)! })); // the two live maps are written together
-  const clauses = await judgeableOn(session, table, reaching.map(({ clause }) => clause));
-  return { clauses, commits: reaching.filter(({ clause }) => clauses.includes(clause)).map(({ commit }) => commit) };
+  const reaching = reachingOn(session, table);
+  // the promise is handed on and not awaited: acts that start together land in the order these reads end
+  return judgeableOn(session, table, reaching.map(({ clause }) => clause)).then((clauses) => ({ clauses, commits: reaching.filter(({ clause }) => clauses.includes(clause)).map(({ commit }) => commit) }));
 }
 
 /** The clauses of {@link picksOn}, for a read that answers no `why`. */
 export async function clausesOn(session: LiveSession, table: string): Promise<PredicateClause[]> {
-  return (await picksOn(session, table)).clauses;
+  return judgeableOn(session, table, reachingOn(session, table).map(({ clause }) => clause));
+}
+
+/** Every live clause whose place reaches the table, whether or not the table can judge it. The two live maps are written together. */
+function reachingOn(session: LiveSession, table: string): readonly { readonly clause: PredicateClause; readonly commit: string }[] {
+  return [...session.activeFilters].filter(([from]) => clauseReaches(session, from, table)).map(([from, clause]) => ({ clause, commit: session.activeFilterCommits.get(from)! }));
 }
 
 /**

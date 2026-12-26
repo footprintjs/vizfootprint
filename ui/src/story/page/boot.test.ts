@@ -146,4 +146,16 @@ describe('bootStory — a record that could not come back is NAMED', () => {
     expect(boot.front.bookmarks).toBe(2); // the two that DID come back are the story's beats
     expect(boot.post.sections).toHaveLength(2);
   });
+
+  it('names a computed column whose rows the app had handed in: no log carries them', async () => {
+    // other rows land on a table by its key
+    const keyed = () => buildDashboard({ ...makeDashboardDef(), data: { data: { rows: SAMPLE_ROWS, key: 'id' } } }).createSession();
+    const session = keyed();
+    const def = { builtin: 'formula', expression: 'price / 10', name: 'tenth', table: 'data' } as const;
+    const act = await session.declareAnalysis('tenth', { def, input: SAMPLE_ROWS.map((row) => ({ ...row, price: 1000 })), cause });
+    const boot = await bootStory({ log: session.commits('anywhere') as readonly CommitRecord[], bookmarks: [], meta }, () => keyed() as unknown as StoryPageSession, { payloadBytes: 1024 });
+    expect(boot.ok && boot.front.refused).toEqual([
+      `commit ${act.commit!.id} ran analysis "tenth" over rows that the app handed in, and no log carries them: column "tenth" on table "data" is not here until it is run again`,
+    ]);
+  });
 });

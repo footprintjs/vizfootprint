@@ -1,4 +1,5 @@
 import type { FdrStep, LedgerRowDifference, UnreadableTest } from '../../fdr/index.js';
+import type { LandedName } from '../names/rule.js';
 import type { RewrittenPlacement } from '../rowPlacement.js';
 import type { GapRow } from './gaps.js';
 import type { Overview } from './overview.js';
@@ -17,6 +18,23 @@ export interface RejudgedTest {
 /** What a replay found of the placements its log records. See `ReplayResult.placements`. */
 export interface ReplayedPlacements {
   readonly rewritten: readonly RewrittenPlacement[];
+}
+
+/** An act that a replay did not make again although nothing failed. See `ReplayResult.notMade`. */
+export interface NotMadeAct {
+  readonly commitId: string;
+  readonly analysisId: string;
+  /** What the act landed where it was made, and what is not here. */
+  readonly names: readonly LandedName[];
+  /**
+   * - `rows-given`: the app handed the rows in, and no log carries rows;
+   * - `reads-not-made`: it read what another act of this list landed (`because`).
+   */
+  readonly reason: 'rows-given' | 'reads-not-made';
+  /** The commit of that other act. Present only for `reads-not-made`. */
+  readonly because?: string;
+  /** The same, in one sentence. */
+  readonly words: string;
 }
 
 /** What a replay did with the tests its log holds. See `ReplayResult`. */
@@ -90,6 +108,15 @@ export type ReplayResult =
        * Empty when every placement agrees with its record.
        */
       readonly placements: ReplayedPlacements;
+      /**
+       * The acts whose columns or tables are not here although nothing failed, in log
+       * order. The app handed the rows in, and no log carries rows; or the act read what
+       * such an act landed. Nothing stands under those names on their path, and never an
+       * older column of the same name. These are not gaps: a gap says that something went
+       * wrong. Present only when there is one. A log written before commits said that
+       * their rows were handed in cannot tell: such an act is made again over the table.
+       */
+      readonly notMade?: readonly NotMadeAct[];
       /** How many gaps this replay filed — one per act it could not re-perform. */
       readonly filed: number;
       /** The fold at the tip the replayed log ends on — detached, like every fold this library hands out. */

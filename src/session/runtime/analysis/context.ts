@@ -6,7 +6,7 @@ import type { NameWorld } from '../../names/decide.js';
 import { ANALYSIS_VIEW_PREFIX } from '../../../branches/index.js';
 import type { GapCode } from '../../types.js';
 import type { LiveSession } from '../state.js';
-import { derivedAt, derivedTablesAt, filledTablesAt } from '../read/derived.js';
+import { columnsGoneAt, derivedAt, derivedTablesAt, filledTablesAt, tablesGoneAt } from '../read/derived.js';
 
 // ── declareAnalysis (the L3 flags' landing spot) ─────────────────────────────
 
@@ -77,8 +77,9 @@ export function nameWorld(session: LiveSession): NameWorld {
     declarerOf: (id) => session.analysisDeclaredBy(id),
     held: (kind, table) => {
       const landed = new Map<string, string>();
-      if (kind === 'column') for (const [name, entry] of derivedAt(session, table)) landed.set(name, landedBy(entry.commitId));
-      else for (const tables of [derivedTablesAt(session), filledTablesAt(session)]) for (const [name, entry] of tables) landed.set(name, landedBy(entry.commitId));
+      // …with the names whose act could not be made again: they stay that analysis's, though nothing stands under them
+      const lists = kind === 'column' ? [derivedAt(session, table), columnsGoneAt(session, table)] : [derivedTablesAt(session), filledTablesAt(session), tablesGoneAt(session)];
+      for (const names of lists) for (const [name, entry] of names) landed.set(name, landedBy(entry.commitId));
       return session.names.held(kind, table, landed);
     },
   };
