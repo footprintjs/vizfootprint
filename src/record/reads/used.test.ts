@@ -29,6 +29,7 @@ describe('which picks reach a table', () => {
     expect(lastOf(SHOPS, picked('bars', 'cups', [1, 5]), ran('link', { table: 'shops', def: correlation('id', 'id') }))).toEqual({ keys: ['selection:bars'], says: [mayReach('bars', 'shops', 'cups')], marks: ['silent'] });
     // on the table it was made on the column was there, or the pick would not have landed
     expect(lastOf(SHOPS, picked('map~shops', 'size', [1, 5]), ran('link', { table: 'shops', def: correlation('id', 'id') }))).toEqual(uses('selection:map~shops'));
+    expect(lastOf(SHOPS, BUSIEST, picked('map~busy', 'size', [1, 5]), overBusy)).toEqual(uses('table:busy', 'selection:map~busy'));
   });
 
   it('is asked again where a step made that table anew after the pick', () => {
@@ -62,9 +63,8 @@ describe('after a step that does not say what it made', () => {
   });
 
   it('a later one says of a table whether it may be from there', () => {
-    const { keys, says } = lastOf(SHOPS, CUT, LATER_KIND, ran('sum', { table: 'by_day', def: correlation('total', 'total') }));
-    expect(keys).toEqual(['table:by_day']);
-    expect(says).toEqual(['After the step that made table "by_day", another one may have made it again: that one does not say what it made.']);
+    const says = ['After the step that made table "by_day", another one may have made it again: that one does not say what it made.'];
+    expect(lastOf(SHOPS, CUT, LATER_KIND, ran('sum', { table: 'by_day', def: correlation('total', 'total') }))).toEqual({ keys: ['table:by_day'], says, marks: ['silent'] });
   });
 
   it('a pick on such a column may have narrowed the rows of any table', () => {

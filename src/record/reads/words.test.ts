@@ -71,6 +71,11 @@ describe('a draft beside the words', () => {
     expect(lastOf(SHOPS, MONDAY, draft)).toEqual(uses('selection:bars'));
   });
 
+  it('stands on the words that it was made from, which are beside it', () => {
+    const edited = words({ author: { kind: 'humanEdited', by: 'Kim' }, basis: { editedFrom: { columns: ['cups'] } } });
+    expect(lastOf(SHOPS, said('bars', words()), said('bars', { record: edited, status: 'open', by: 'agent' }, { field: 'title:proposal' }))).toEqual(uses('prose:bars:title'));
+  });
+
   it('is what a yes and a no stand on', () => {
     const declined = said('bars', { record: words(), status: 'declined', proposal: 's2', by: 'agent', reason: 'not yet' }, { field: 'title:proposal' });
     expect(lastOf(SHOPS, MONDAY, draft, declined)).toEqual(uses('prose:bars:title:proposal'));

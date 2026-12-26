@@ -46,6 +46,12 @@ describe('the rows of a table beside its own', () => {
     expect(lastOf(tied, ROME, DOUBLE, MONDAY, perShop)).toEqual(uses('selection:bars', 'column:sales:twice'));
   });
 
+  it('are those that a step filled, where one did', () => {
+    const near: DashboardDef = { ...tied, relations: [{ from: { table: 'sales', column: 'shop' }, to: { table: 'busy', column: 'id' } }] };
+    const bringCups = ran('bring', { def: { builtin: 'bringOver', table: 'sales', from: 'busy', columns: ['cups'] } });
+    expect(lastOf(near, ran('busiest', { lands: [] }), bringCups)).toEqual(uses('table:busy'));
+  });
+
   it('have the columns that steps made there', () => {
     const size = ran('size', { table: 'shops', def: formula('big', 'size * 10', 'shops') });
     expect(lastOf(tied, size, ran('bring', { def: { builtin: 'bringOver', table: 'sales', from: 'shops', columns: ['big'] } }))).toEqual(uses('column:shops:big'));
@@ -135,5 +141,11 @@ describe('the twelve kinds', () => {
     ['rank', SHOPS, itself({ builtin: 'rank', schema, plan: { kind: 'rank', version: 1, ops: 1, source: schema.source, selectionRef: 'selection:current', keys: ['id'], metric: 'twice', direction: 'desc', limit: 1, missing: 'exclude', ties: 'keys-ascending' }, operationId: 'op:rank', resultRef: 'result:rank' }), ['selection:bars', 'column:sales:twice']],
   ] as const)('%s', (_, def, step, keys) => {
     expect(lastOf(def, DOUBLE, picked('bars', 'cups', [1, 5]), step)).toEqual(uses(...keys));
+  });
+
+  it('a layout that goes on from the places of an earlier one stands on that one', () => {
+    const placed = (algo: string) => sales({ builtin: 'layout', algo, edges: 'ties' });
+    expect(lastOf(network, placed('layered'), placed('stress'))).toEqual(uses('column:sales:x', 'column:sales:y'));
+    expect(lastOf(network, placed('stress'), placed('layered'))).toEqual(uses());
   });
 });
