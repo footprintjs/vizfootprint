@@ -17,32 +17,35 @@ export interface Found {
   readonly looked: number;
   readonly wrong: readonly string[];
 }
-type RecordOf = typeof sessionRecord;
+export type RecordOf = typeof sessionRecord;
 /** What the commit of a calculation carries. */
 type Act = { readonly table: string; readonly landsOn?: string; readonly lands?: unknown; readonly def?: BuiltinAnalysisDecl; readonly rows?: unknown };
 
-const actOf = ({ value }: CommitRecord): Act => value as Act;
+export const actOf = ({ value }: CommitRecord): Act => value as Act;
 const isCalculation = ({ viewId }: CommitRecord): boolean => viewId.startsWith('analysis:');
 /** The page's own code, in a commit that does not say which columns it made: a version before 11.8.0 wrote it. */
-const isOlderCode = (commit: CommitRecord): boolean => isCalculation(commit) && actOf(commit).def === undefined && actOf(commit).lands === undefined;
-const picksIn = (keys: readonly string[]): readonly string[] => keys.filter((key) => key.startsWith('selection:'));
-const usedBy = ({ made, id }: StepOfSession): readonly string[] => made.reads.get(id)!;
+export const isOlderCode = (commit: CommitRecord): boolean => isCalculation(commit) && actOf(commit).def === undefined && actOf(commit).lands === undefined;
+export const picksIn = (keys: readonly string[]): readonly string[] => keys.filter((key) => key.startsWith('selection:'));
+export const usedBy = ({ made, id }: StepOfSession): readonly string[] => made.reads.get(id)!;
 /** Does a sentence of this step name that? Then the record says itself that nobody can tell. */
 const isOpen = ({ made, id }: StepOfSession, name: string): boolean => (made.unknown.get(id) ?? []).some((sentence) => sentence.includes(`"${name}"`));
+/** …of a pick: a sentence names its chart, or says of every pick that nobody can tell whether it narrowed the rows. */
+const isPickOpen = ({ made, id }: StepOfSession, key: string): boolean => (made.unknown.get(id) ?? []).some((sentence) => sentence.includes(`"${chartOf(key)}"`) || sentence.includes('whether a pick narrowed its rows'));
 const chartOf = (key: string): string => key.slice('selection:'.length);
 
 /**
  * After every step of every path it holds what the log folds to over the start values, and what the session shows when it stands
  * there. Where older code ran, its commit does not name the columns it made, so on that table the record may stand behind.
  */
-export function holdsWhatIsShown({ def, session }: RandomSession, recordOf: RecordOf = sessionRecord): Found {
+export function holdsWhatIsShown(one: RandomSession, recordOf: RecordOf = sessionRecord): Found {
+  const { session } = one;
   const wrong: string[] = [];
-  const steps = stepsOf({ def, session }, recordOf);
+  const steps = stepsOf(one, recordOf);
   const commits = new Map(session.log.records.map((commit) => [commit.id, commit]));
   for (const { commit, made, at } of steps) {
     const state = stateAfter(made, at);
     const old = Object.fromEntries(Object.entries(state).filter(([key, entry]) => entry !== undefined && !/^(column|table):/.test(key)));
-    if (textOf(old) !== textOf(foldedOver(made, session.log.records, commit.id))) wrong.push(`${commit.id}: not what the log folds to`);
+    if (textOf(old) !== textOf(foldedOver(made, one, commit.id))) wrong.push(`${commit.id}: not what the log folds to`);
     session.seek(commit.id, 'user');
     const [held, shown, lost] = [heldIn(state), shownBy(session), lostBy(session)];
     // what a session lost when it was opened stands in the record, and on a table that is not here nothing else is either
@@ -72,7 +75,7 @@ export function usesWhatWasAsked({ def, session, heard }: RandomSession, recordO
     for (const pick of picks) if (![...named.values()].includes(pick)) wrong.push(`${commit.id}: an engine was asked with ${pick}, and the record does not name it`);
     session.seek(commit.id, 'user');
     const onLost = (key: string): boolean => fieldsOf(before[key]).some((name) => [...lostBy(session)].some((one) => one.endsWith(`:${name}`) || one.startsWith('table:')));
-    for (const [key, pick] of named) if (!picks.has(pick) && !readNoRows(asked) && !isOpen(step, chartOf(key)) && !onLost(key) && !isOlderCode(commit)) wrong.push(`${commit.id}: the record names ${key}, and no engine was asked with it`);
+    for (const [key, pick] of named) if (!picks.has(pick) && !readNoRows(asked) && !isPickOpen(step, key) && !onLost(key)) wrong.push(`${commit.id}: the record names ${key}, and no engine was asked with it`);
     for (const [key, maker] of madeHeard(asked)) {
       if (key.startsWith('column:') && actOf(commit).def === undefined && !key.startsWith(`column:${actOf(commit).table}:`)) continue;
       const isSaid = usedBy(step).includes(key) && (before[key] as { readonly commitId?: string } | undefined)?.commitId === maker;
@@ -105,7 +108,7 @@ export function agreesWithWhy({ def, session, heard }: RandomSession, recordOf: 
     const named = new Map(picksIn(usedBy(step)).map((key) => [(before[key] as { readonly commitId: string }).commitId, key]));
     const isCode = actOf(commit).def === undefined;
     for (const pick of why.inputSelectionCommitIds) if (!named.has(pick) && !isCode) wrong.push(`${commit.id}: why names pick ${pick}, and the record does not`);
-    for (const [pick, key] of named) if (!why.inputSelectionCommitIds.includes(pick) && !isOpen(step, chartOf(key)) && !readNoRows(heard.get(commit.id)) && !isOlderCode(commit)) wrong.push(`${commit.id}: the record names pick ${pick}, and why does not`);
+    for (const [pick, key] of named) if (!why.inputSelectionCommitIds.includes(pick) && !isPickOpen(step, key) && !readNoRows(heard.get(commit.id))) wrong.push(`${commit.id}: the record names pick ${pick}, and why does not`);
   }
   return { looked, wrong };
 }

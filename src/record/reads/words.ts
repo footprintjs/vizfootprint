@@ -50,7 +50,7 @@ function readBasis(used: Used, subject: string, slot: string, { filters = {}, en
     if (axis?.kind === 'encoding' && axis.field === column) used.key(encodingKey(subject, channel));
     else used.open(otherAxis(channel, column), 'silent');
   }
-  for (const name of columns) used.column(used.dashboard.tableAt(subject), name);
+  for (const name of columns) used.required(used.dashboard.tableAt(subject), name);
   if (analysisId !== undefined) {
     if (used.standing.at(analysisKey(analysisId)) !== undefined) used.key(analysisKey(analysisId));
     else used.open(neverRan(analysisId), 'silent');

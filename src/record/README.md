@@ -96,22 +96,24 @@ do-warm-days-earn (analyze#3) [wrote: analysis:link]
 | When | The mark |
 | --- | --- |
 | The page handed in rows of its own. | `args` |
-| The page's own code ran. Its commit says which columns the code made, and not which ones it read, or whether it read another table. | `silent` |
+| The page's own code ran. Its commit says which columns the code made, and not which ones it read, or whether it read another table. For a test that left no column, it does not say either whether a pick narrowed its rows. The picks that may have done so stay in its list. | `silent` |
 | The page's own code ran before version 11.8.0. Then the commit does not say which columns it made either. A later step that may have read one of them is marked too. | `silent` |
 | This version cannot read what a calculation ran, or its commit names no table. A later step that may have read what it made is marked too. | `silent` |
 | A pick is on a column that neither the definition nor a step names for a table. The pick stays in the list, though it may not have narrowed that table. | `silent` |
-| A step reads a table, or picks on a column, that this definition does not have. | `silent` |
-| Words or a note name a step that is not an earlier one of this path, one whose result has been replaced since, or one that changed nothing here. Or words name a saved selection, or a bookmark whose commit does not say at which step it stood. | `silent` |
-| Words say they were written against a pick, an axis or a calculation that did not stand there. | `silent` |
-| A step is about a chart that this definition does not have, or a pick is on a name that a session keeps for itself. A session shows nothing of it. | none |
+| A step reads a table that this definition does not have and no earlier step made. Or a pick, an axis, a chart that an assistant proposed, or words name such a column. | `silent` |
+| Words or a note name a step that is not an earlier one of this path, one that changed nothing here, or one whose changes later steps have all set or cleared again. Or words name a saved selection, or a bookmark whose commit does not say at which step it stood. | `silent` |
+| Words say they were written against a pick, an axis or a calculation that did not stand there at that step. | `silent` |
+| A step is about a chart that this definition does not have, or a pick or a clear is on a name that a session keeps for itself. A session shows nothing of it. Such a pick or clear changes nothing in the record either. | none |
 
 ## Before you rely on it
 
-- **Hand in the definition that the page uses.** No commit names the definition it was made under, so the record cannot check it. The start, the tables and their columns are those of the definition you hand in. A step gets a sentence where it names a chart, a table or a picked column that this definition lacks. A calculation over a column that it lacks gets none, because a session runs some calculations over a column that nobody has. For a table whose rows come from somewhere else, the record knows only the columns that you declare.
+- **Hand in the definition that the page uses.** No commit names the definition it was made under, so the record cannot check it. The start, the tables and their columns are those of the definition you hand in. A step gets a sentence where it names a chart, a table or a column that this definition does not have and no earlier step made. A calculation and a link get none about a column, because a session takes some of them over a column that nobody has. For a table whose rows come from somewhere else, the record knows only the columns that you declare.
 - **A column stands as the step made it.** An open session may have lost it since: when a source brings new rows, or when a saved session is opened and the column cannot be made again ([why that happens](../session/README.md#what-is-not-here-afterwards-and-no-older-answer-in-its-place)). No step says so. A later step is read here as if the column were there.
 - **The log does not say everything that an engine did.** An engine of your own may turn a column down after its step has landed, and a session leaves out every pick on a table that a step made without any rows. The record names that column, and those picks.
 - **A pick is used while it is in force, and its end is never used.** An answer that was found after a clear does not lead back to the clear.
 - **Code that read a second table does not say so.** The picks on that table are not in its list. Its sentence and its mark are there.
+- **Code is read by what it answered.** A session hands the page's own code every row of its table where the code declares that it makes columns, and else only the rows that the picks left. The commit does not hold that declaration, so the record goes by what the code made. The two differ only for code that answers with something else than it declares.
+- **A note has only a name for what it is about.** Where a chart or a column is called like a commit, such as `s3`, the note is read as one about that commit.
 - **A test spends from an error budget.** What was left for it depends on every test before it, on every path. That is not in its list.
 - **An old log is read as this version opens it.** If a version before showed something else, the record has what this one shows.
 - **A record is made anew each time you ask.** The time grows with the number of steps, and faster than that where steps keep bringing new names, such as a new column in every turn. Ask when somebody wants to see the way back, and not after every step.
@@ -123,7 +125,7 @@ do-warm-days-earn (analyze#3) [wrote: analysis:link]
 | | `why` | the record |
 | --- | --- | --- |
 | What it needs | an open session | the definition and the log |
-| The picks that a calculation was run under | yes | the same ones |
+| The picks that a calculation was run under | yes | the same ones, and a sentence where its commit does not settle it |
 | The step that made a column it read | when you ask about that column | on the same way back |
 | The steps inside a calculation | yes | no |
 | Why a chart shows these rows | yes | no: a chart is not a step |
@@ -147,6 +149,7 @@ It holds commits only. Going back in time, a change of path, an act that was ref
 | [`start.ts`](start.ts) | What the definition shows before the first step. |
 | [`calculation.ts`](calculation.ts) | What the commit of a calculation says of it. |
 | [`standing.ts`](standing.ts) | What stands at one point of the path, and what each step changes. |
+| [`leftOut.ts`](leftOut.ts) | Which picks and clears no session counts, and why. |
 | [`reads/`](reads/index.ts) | What a step used, one file for each kind of step. |
 | [`unknown.ts`](unknown.ts) | Every sentence about what cannot be said. |
 | [`writer.ts`](writer.ts) | The one place that writes, with foottrace's own writer. |
@@ -154,4 +157,4 @@ It holds commits only. Going back in time, a change of path, an act that was ref
 
 The rules are not written twice. The keys of a step come from the fold (`../branches/fold.ts`), the columns that a calculation reads and makes from the calculation itself (`../def/builtin/columns.ts`), and what a step landed from the rule that a replay goes by (`../session/names/landed.ts`).
 
-The folder must reach neither FootPrintJS nor DuckDB, so that a page can ask for a record without loading an engine. [`alone.test.ts`](alone.test.ts) asks a bundler. The random sessions in [`sessionRecord.property.test.ts`](sessionRecord.property.test.ts) hold every record against the open session, step by step.
+The folder must reach neither FootPrintJS nor DuckDB, so that a page can ask for a record without loading an engine. [`alone.test.ts`](alone.test.ts) asks a bundler. The random sessions in [`sessionRecord.property.test.ts`](sessionRecord.property.test.ts) hold every record against the open session, step by step, and ask of every sentence whether it is so.

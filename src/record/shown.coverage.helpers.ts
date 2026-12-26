@@ -76,8 +76,9 @@ export function heldIn(state: State): ReadonlyMap<string, string> {
 /** The keys under which two of these hold something else. */
 export const differing = (one: ReadonlyMap<string, string>, other: ReadonlyMap<string, string>): readonly string[] => [...new Set([...one.keys(), ...other.keys()])].filter((key) => one.get(key) !== other.get(key));
 
-/** What the library's own fold of the log holds at a commit, laid over the start values of a record. The log and nothing else. */
-export function foldedOver({ record }: SessionRecord, log: readonly CommitRecord[], commitId: string): State {
+/** What the library's own fold of the log holds at a commit, laid over the start values of a record. That fold does not know the definition, so a step that no session counts is a note to it. */
+export function foldedOver({ record }: SessionRecord, { session, uncounted }: RandomSession, commitId: string): State {
+  const log = session.log.records.map((commit) => (uncounted.has(commit.id) ? { ...commit, viewId: 'annotation:nobody' } : commit));
   return { ...(record.initialState as State), ...Object.fromEntries(foldStateAt(log, commitId)) };
 }
 

@@ -9,7 +9,7 @@ import { defineAnalysis } from '../analysis/index.js';
 import type { Cause } from '../cause/index.js';
 import type { Row } from '../data/index.js';
 import { buildDashboard, buildDashboardAsync, type AnalysisSlot, type BuiltinAnalysisDecl, type DashboardDef, type SourceAdapter } from '../def/index.js';
-import { serializeLog } from '../log/index.js';
+import { serializeLog, type CommitRecord } from '../log/index.js';
 import type { DeclareAnalysisOptions } from '../session/index.js';
 import { columnKey, sessionRecord, SessionRecordError, type SessionRecord } from './index.js';
 import { shownBy } from './shown.coverage.helpers.js';
@@ -17,12 +17,12 @@ import { shownBy } from './shown.coverage.helpers.js';
 const cause: Cause = { requestedBy: 'user', computedBy: 'user', intent: 'a test' };
 const DAYS: readonly Row[] = ([['mon', 12, 40, 'n'], ['tue', 15, 38, 'n'], ['wed', 21, 30, 's'], ['thu', 27, 18, 's'], ['fri', 30, 12, 's']] as const).map(([id, heat, cups, shop]) => ({ id, heat, cups, shop }));
 
-/** The page's own code: it makes the column `rank` of `days`. */
-const ranked = defineAnalysis({
-  id: 'ranked', kind: 'transform', produces: 'columns', inputs: [],
-  build: () => flowChart('rank', (scope) => scope.$setValue('rank', scope.$getArgs<{ given: number[] }>().given), 'rank').build(),
+/** The page's own code: it computes a column of `days` under this name, and may be a test. */
+const coded = (id: string, name: string, test = false): AnalysisSlot => defineAnalysis({
+  id, kind: test ? 'test' : 'transform', produces: 'columns', inputs: [], ...(test ? { test: { statistic: 'order', pValue: () => 0.04 } } : {}),
+  build: () => flowChart('rank', (scope) => scope.$setValue(name, scope.$getArgs<{ given: number[] }>().given), 'rank').build(),
   toRunInput: (rows: readonly Row[]) => ({ given: rows.map((_, at) => at + 1) }),
-  readOutput: () => ({ ok: true, output: { as: 'columns', table: 'days', columns: { rank: { type: 'float' } } } }),
+  readOutput: () => ({ ok: true, output: { as: 'columns', table: 'days', columns: { [name]: { type: 'float' } } } }),
 }) as AnalysisSlot;
 
 const CAFE: DashboardDef = {
@@ -33,7 +33,7 @@ const CAFE: DashboardDef = {
     { viewId: 'bars', chartKind: 'bar', channels: ['x', 'y'], initial: { x: 'id', y: 'cups' } },
     { viewId: 'dots', chartKind: 'point', channels: ['x', 'y'], initial: { x: 'heat', y: 'cups' } },
   ],
-  analyses: { ranked },
+  analyses: { ranked: coded('ranked', 'rank'), judged: coded('judged', 'verdict', true), stopped: coded('stopped', 'cups', true) },
 };
 const open = (def = CAFE) => buildDashboard(def).createSession();
 type Session = ReturnType<typeof open>;
@@ -175,6 +175,49 @@ describe('the rows of a calculation', () => {
       'This step ran the page\'s own code over table "days". Its commit does not say which columns the code read, or whether it read another table. Steps before it made these columns there: "half".',
     ]);
     expect(stateAt(record, 2).state[columnKey('days', 'rank')]).toEqual({ kind: 'column', table: 'days', name: 'rank', analysisId: 'ranked', commitId: session.log.records[2]!.id });
+  });
+
+  it('are all of them for a test in the page’s own code that made a column. Where none could land, nobody can tell', async () => {
+    const session = open();
+    await pick(session, 'bars', 'cups', [15, 60]);
+    await compute(session, 'judged');
+    await compute(session, 'stopped'); // the table has a column `cups` of its own
+    const { record, reads, unknown } = recordOf(session);
+    const ran = 'This step ran the page\'s own code over table "days". Its commit does not say which columns the code read, ';
+    expect(reads.get('analyze#2')).toEqual([]);
+    expect(unknown.get('analyze#2')).toEqual([`${ran}or whether it read another table.`]);
+    expect(reads.get('analyze#3')).toEqual(['selection:bars']);
+    expect(unknown.get('analyze#3')).toEqual([`${ran}whether it read another table, or whether a pick narrowed its rows. Steps before it made these columns there: "verdict".`]);
+    expect(Object.keys(stateAt(record, 2).state).filter((key) => key.startsWith('column:'))).toEqual([columnKey('days', 'verdict')]);
+  });
+});
+
+describe('a pick that no session counts', () => {
+  it('changes nothing in the record either: the pick before it stays in force', async () => {
+    const saved = open();
+    const first = await pick(saved, 'bars', 'cups', [15, 60]);
+    const [ranged] = saved.log.records;
+    // no session of this version lands these, and a log may hold them
+    const uncounted: readonly Partial<CommitRecord>[] = [
+      { viewId: 'bars', field: 'pValue', value: 'low' },
+      { viewId: 'bars', field: 'pValue', value: null },
+      { viewId: 'pie', field: 'cups', value: 30, actorMeta: { actor: 'user', label: 'Pie' } },
+    ];
+    const log = [ranged!, ...uncounted.map((step, at): CommitRecord => ({ ...ranged!, kind: 'point', id: `x${at + 1}`, parent: at === 0 ? first : `x${at}`, ...step }))];
+    const session = open();
+    expect(await session.replay(serializeLog(log))).toMatchObject({ ok: true });
+    await compute(session, 'link', link('heat'));
+    const made = recordOf(session);
+    expect([...made.commitOf]).toEqual([['filter#1', first], ['select#2', 'x1'], ['select#3', 'x2'], ['select#4', 'x3'], ['analyze#5', session.log.records[4]!.id]]);
+    expect(wayBack(made, 'analysis:link')).toEqual(['analyze#5', 'filter#1']);
+    expect([...made.unknown]).toEqual([
+      ['select#2', ['A session keeps the name "pValue" for itself, so it does not count this step.']],
+      ['select#3', ['A session keeps the name "pValue" for itself, so it does not count this step.']],
+      ['select#4', ['The definition has no chart "pie", so a session shows nothing of this step.']],
+    ]);
+    const why = session.why({ kind: 'hypothesis', analysisId: 'link' });
+    expect(why.ok && why.commits.filter(({ kind }) => kind === 'input-selection').map(({ id }) => id)).toEqual([first]);
+    expect([...shownBy(session).keys()].filter((key) => key.startsWith('selection:'))).toEqual(['selection:bars']);
   });
 });
 

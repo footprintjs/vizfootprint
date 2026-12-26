@@ -10,7 +10,7 @@ import { defineAnalysis } from '../analysis/index.js';
 import type { Cause } from '../cause/index.js';
 import { memoryProvider, type DataProvider, type PredicateClause, type Row } from '../data/index.js';
 import { buildDashboard, type AnalysisSlot, type BuiltinAnalysisDecl, type DashboardDef, type DataSourceDef } from '../def/index.js';
-import { serializeLog } from '../log/index.js';
+import { serializeLog, type CommitRecord } from '../log/index.js';
 import type { DeclareAnalysisOptions } from '../session/index.js';
 import type { LiveSession } from '../session/runtime/state.js';
 
@@ -18,6 +18,15 @@ export type Session = ReturnType<ReturnType<typeof buildDashboard>['createSessio
 
 /** What the definition says of the columns of its tables: it holds the rows, or the page has its own engine and the definition names every column, or some of them. */
 export type Told = 'rows' | 'columns' | 'some';
+
+/** How a random session is made, beside its seed and its steps. */
+export interface RandomOptions {
+  readonly told?: Told;
+  /** After so many steps it is saved and opened as a new session, and goes on there. */
+  readonly openedAt?: number;
+  /** …and the saved log holds picks and clears that no session counts. No door of this version lands one, but a log may hold them. */
+  readonly uncounted?: boolean;
+}
 
 /** The conditions that an engine was asked with when one calculation read, table by table. Names are those of the engine: `k1@s3` is the column `k1` that step `s3` made. */
 export type Heard = readonly { readonly table: string; readonly clauses: readonly PredicateClause[]; readonly noRows: boolean }[];
@@ -27,6 +36,10 @@ export interface RandomSession {
   readonly session: Session;
   /** What the engines heard, by the commit of the calculation. Only for one that was asked for here, over the rows of its table. */
   readonly heard: ReadonlyMap<string, Heard>;
+  /** The commits of the calculations that were handed rows here. */
+  readonly handed: ReadonlySet<string>;
+  /** The commits that no session counts ({@link RandomOptions.uncounted}). */
+  readonly uncounted: ReadonlySet<string>;
   /** A new session of the same dashboard. */
   readonly again: () => Session;
 }
@@ -99,10 +112,10 @@ function fillingCode(name: string, beside: boolean): AnalysisSlot {
   }) as AnalysisSlot;
 }
 
-/** Code that answers with a number and makes nothing. */
-function plainCode(name: string): AnalysisSlot {
+/** Code that answers with a number and makes nothing, or that tests something so. */
+function plainCode(name: string, test: boolean): AnalysisSlot {
   return defineAnalysis({
-    id: 'plain', kind: 'transform', produces: 'scalar', inputs: [],
+    id: 'plain', kind: test ? 'test' : 'transform', produces: 'scalar', inputs: [], ...(test ? { test: { statistic: 'x', pValue: () => 0.04 } } : {}),
     build: () => flowChart('answer', (scope) => scope.$setValue('sum', scope.$getArgs<{ given: number }>().given), 'answer').build(),
     toRunInput: (rows: readonly Row[]) => ({ given: rows.reduce((sum, row) => sum + (Number(row[name]) || 0), 0) }),
     readOutput: ({ snapshot }) => ({ ok: true, output: { as: 'scalar', name: 'sum', value: snapshot.sharedState['sum'] as number } }),
@@ -151,9 +164,10 @@ function definitionOf(random: Random, told: Told): DashboardDef {
     analyses: {
       column: columnCode('column', pick(MADE), pick(Object.keys(LOOKS)), pick(['size', 'slot', ...MADE])),
       states: columnCode('states', 'k1', 'state', pick(['size', 'slot'])),
-      tested: columnCode('tested', pick(MADE), pick(['cell', 'sum']), pick(['size', ...MADE]), true),
+      // a test stays a step also where its column cannot land, because the table has that name itself
+      tested: columnCode('tested', pick([...MADE, 'size', 'slot']), pick(['cell', 'sum']), pick(['size', ...MADE]), true),
       fill: fillingCode(pick(['size', 'slot', ...MADE]), chance(0.4)),
-      plain: plainCode(pick(['size', 'k1'])),
+      plain: plainCode(pick(['size', 'k1']), chance(0.5)),
     },
   };
 }
@@ -231,8 +245,25 @@ function listenTo(session: Session): { take(): Heard } {
   return { take: () => { const all = heard; heard = []; return all; } };
 }
 
-/** A random session: `steps` steps, some of them refused. With `openedAt` it is saved after so many of them, opened as a new session, and goes on there. */
-export async function randomSession(seed: number, steps: number, told: Told = 'rows', openedAt?: number): Promise<RandomSession> {
+/**
+ * A saved log with picks and clears put between its steps that no session counts: on a chart that the definition lacks, or on a name
+ * that a session keeps for itself. What came after a step now comes after the one put in behind it.
+ */
+function withUncounted(log: readonly CommitRecord[], { chance, pick }: Random): { readonly saved: readonly CommitRecord[]; readonly uncounted: readonly string[] } {
+  const behind = new Map<string | null, string>();
+  const saved = log.flatMap((commit) => {
+    const its = { ...commit, parent: behind.get(commit.parent) ?? commit.parent };
+    if (!chance(0.4)) return [its];
+    const [viewId, field] = pick([['pie', 'size'], ['sheet', 'pValue'], ['map', 'pValue'], ['net~edges', 'pValue'], ['list~nodes', 'pValue']] as const);
+    const id = `x${behind.size + 1}`;
+    behind.set(commit.id, id);
+    return [its, { id, parent: commit.id, viewId, field, kind: 'point', value: pick([null, 'x', 1]), actorMeta: { actor: 'user', label: viewId.split('~').at(-1)! }, clientViewIds: [viewId], predicateSQL: '', cause, ts: commit.ts } satisfies CommitRecord];
+  });
+  return { saved, uncounted: [...behind.values()] };
+}
+
+/** A random session: `steps` steps, some of them refused. */
+export async function randomSession(seed: number, steps: number, { told = 'rows', openedAt, uncounted: withThem = false }: RandomOptions = {}): Promise<RandomSession> {
   const random = randomFrom(seed);
   const { pick, chance, int } = random;
   const def = definitionOf(random, told);
@@ -242,33 +273,41 @@ export async function randomSession(seed: number, steps: number, told: Told = 'r
   let session = again();
   let listener = listenTo(session);
   const heard = new Map<string, Heard>();
+  const [handed, uncounted] = [new Set<string>(), new Set<string>()];
 
   const analyze = async (id: string, options: DeclareAnalysisOptions): Promise<void> => {
     listener.take();
     const { commit } = await session.declareAnalysis(id, { cause, ...options });
-    if (commit !== undefined && options.input === undefined) heard.set(commit.id, listener.take());
+    if (commit === undefined) return;
+    if (options.input === undefined) heard.set(commit.id, listener.take());
+    else handed.add(commit.id);
   };
   const cellOf = async (table: string, field: string): Promise<unknown> => {
     const read = await session.viewQuery({ table, limit: 100 });
     return read.ok && read.rows.length > 0 ? pick(read.rows)[field] ?? undefined : undefined;
   };
-  const words = async (): Promise<object> => {
+  /** What was picked whenever somebody wrote words: later ones may state it, as they may state an axis that has changed since. */
+  const pickedThen: object[] = [];
+  const words = (viewId: string): object => {
+    pickedThen.push(Object.fromEntries([...(session as unknown as LiveSession).activeFilters].map(([chart, clause]) => [chart, { ...clause }])));
     const said = { text: `words ${session.log.records.length}`, author: pick([{ kind: 'human', by: 'Kim' }, { kind: 'agent', model: 'm' }] as const) };
     const earlier = pick(session.log.records)?.id;
-    const analysisId = pick(session.log.records.filter(({ viewId }) => viewId.startsWith('analysis:')))?.viewId.slice(9);
-    return {
-      ...said,
-      ...(chance(0.4) && earlier !== undefined ? { refs: [{ span: [0, 5], commit: earlier }] } : {}),
-      ...(chance(0.4) ? { basis: { ...(chance(0.6) ? { encodings: { ...session.viewEncodings('sheet') } } : {}), ...(analysisId !== undefined && chance(0.6) ? { analysisId } : {}), ...(chance(0.4) ? { columns: [pick(['size', 'k1'])] } : {}) } } : {}),
+    const analysisId = pick(session.log.records.filter((commit) => commit.viewId.startsWith('analysis:')))?.viewId.slice(9);
+    const basis = {
+      ...(viewId !== 'dashboard' && chance(0.6) ? { encodings: { ...session.viewEncodings(viewId), ...(chance(0.5) ? { [pick(['x', 'y'])]: pick(['size', 'slot', 'kind', 'k1']) } : {}) } } : {}),
+      ...(chance(0.5) ? { filters: chance(0.5) ? pickedThen.at(-1) : pick(pickedThen) } : {}),
+      ...(analysisId !== undefined && chance(0.6) ? { analysisId } : {}),
+      ...(chance(0.4) ? { columns: [pick(['size', 'k1'])] } : {}),
     };
+    return { ...said, ...(chance(0.5) && earlier !== undefined ? { refs: [{ span: [0, 5], commit: earlier }] } : {}), ...(chance(0.5) ? { basis } : {}) };
   };
   const describe = async (): Promise<void> => {
-    const at = { verb: 'describe', viewId: pick(['sheet', 'map', 'dashboard']), slot: pick(['title', 'caption'] as const), cause } as const;
+    const at = { verb: 'describe', viewId: pick(['sheet', 'sheet', 'map', 'dashboard']), slot: pick(['title', 'caption'] as const), cause } as const;
     const draft = session.log.records.filter(({ field }) => field.endsWith(':proposal')).at(-1);
     if (draft !== undefined && chance(0.4)) {
       const its = { ...at, viewId: draft.viewId.slice('prose:'.length), slot: draft.field.slice(0, -':proposal'.length) as 'title' };
       await session.dispatch(chance(0.6) ? { ...its, accept: draft.id } : { ...its, decline: { proposal: draft.id, reason: 'not yet' } });
-    } else await session.dispatch(chance(0.2) ? { ...at, record: null } : { ...at, record: await words() as never, ...(chance(0.4) ? { proposal: true, cause: agent } : {}) });
+    } else await session.dispatch(chance(0.2) ? { ...at, record: null } : { ...at, record: words(at.viewId) as never, ...(chance(0.4) ? { proposal: true, cause: agent } : {}) });
   };
   const probe = async (): Promise<void> => {
     const [viewId, table] = pick([['sheet', 'nodes'], ['map', 'nodes'], ['sheet', 'edges'], ['net~edges', 'edges'], ['list~edges', 'edges'], ['net~nodes', 'nodes'], ['list~nodes', 'nodes']] as const);
@@ -330,9 +369,10 @@ export async function randomSession(seed: number, steps: number, told: Told = 'r
   const lots = acts.flatMap(([weight, act]) => Array.from({ length: weight }, () => act));
   for (let step = 0; step < steps; step += 1) {
     if (step === openedAt) {
-      const saved = serializeLog(session.log.records);
+      const log = withThem ? withUncounted(session.log.records, random) : { saved: session.log.records, uncounted: [] };
+      for (const id of log.uncounted) uncounted.add(id);
       session = again();
-      const opened = await session.replay(saved);
+      const opened = await session.replay(serializeLog(log.saved));
       if (!opened.ok) throw new Error(`the saved session does not open: ${JSON.stringify(opened)}`);
       listener = listenTo(session);
     }
@@ -342,14 +382,15 @@ export async function randomSession(seed: number, steps: number, told: Told = 'r
       // a call that throws leaves no commit either
     }
   }
-  return { def, session, heard, again };
+  return { def, session, heard, handed, uncounted, again };
 }
 
 /**
  * The same session as a version before 11.8.0 would have saved it, opened here: no commit says which columns the page's own code
  * made, and none says that the page handed rows in.
  */
-export async function asOlder({ def, session, heard, again }: RandomSession): Promise<RandomSession> {
+export async function asOlder(one: RandomSession): Promise<RandomSession> {
+  const { session, again } = one;
   const log = session.log.records.map((commit) => {
     if (!commit.viewId.startsWith('analysis:')) return commit;
     const { lands: _, rows: __, ...value } = commit.value as Readonly<Record<string, unknown>>;
@@ -358,5 +399,5 @@ export async function asOlder({ def, session, heard, again }: RandomSession): Pr
   const older = again();
   const opened = await older.replay(serializeLog(log));
   if (log.length > 0 && !opened.ok) throw new Error(`the older session does not open: ${JSON.stringify(opened)}`);
-  return { def, session: older, heard, again };
+  return { ...one, session: older };
 }

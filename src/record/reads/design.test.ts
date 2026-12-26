@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DOUBLE, formula, lastOf, ran, SHOPS, uses, type HandStep } from '../logs.coverage.helpers.js';
 
 const noChart = (viewId: string) => `The definition has no chart "${viewId}", so a session shows nothing of this step.`;
+const noColumn = (name: string) => ({ keys: [], says: [`As far as this definition and the steps before it say, table "sales" has no column "${name}" at this step.`], marks: ['silent'] });
 
 describe('a change of an axis', () => {
   const axis = (viewId: string, field: string, value: unknown): HandStep => ({ viewId: `encoding:${viewId}`, field, value });
@@ -15,7 +16,13 @@ describe('a change of an axis', () => {
   it('is about the table of its layer', () => {
     const half = ran('half', { table: 'shops', def: formula('half', 'id', 'shops') });
     expect(lastOf(SHOPS, half, axis('map~shops', 'x', 'half'))).toEqual(uses('column:shops:half'));
-    expect(lastOf(SHOPS, half, axis('map~sales', 'x', 'half'))).toEqual(uses());
+    expect(lastOf(SHOPS, half, axis('map~sales', 'x', 'half'))).toEqual(noColumn('half'));
+  });
+
+  it('is to a column that nobody has here: the record says so', () => {
+    expect(lastOf(SHOPS, axis('bars', '*', { x: 'heat', y: 'rain' }))).toEqual(noColumn('rain'));
+    // …and says nothing where the definition does not name every column of the table
+    expect(lastOf(SHOPS, axis('map~shops', 'x', 'size'))).toEqual(uses());
   });
 
   it('is of a chart that this definition lacks', () => {
@@ -49,6 +56,11 @@ describe('a chart that an assistant proposed', () => {
   it('stands on the columns that its picture shows, where steps made them', () => {
     const spec = { mark: 'point', encoding: { x: { field: 'heat', type: 'quantitative' }, y: { field: 'twice', type: 'quantitative' } } };
     expect(lastOf(SHOPS, DOUBLE, chart(JSON.stringify({ spec, claim: 'they go together', authoredBy: 'agent' })))).toEqual(uses('column:sales:twice'));
+  });
+
+  it('shows a column that nobody has here: the record says so', () => {
+    const spec = { mark: 'point', encoding: { x: { field: 'heat', type: 'quantitative' }, y: { field: 'rain', type: 'quantitative' } } };
+    expect(lastOf(SHOPS, chart(JSON.stringify({ spec })))).toEqual(noColumn('rain'));
   });
 
   it('stands on nothing where its commit carries no picture', () => {

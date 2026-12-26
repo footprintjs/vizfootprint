@@ -17,9 +17,9 @@ export const unreadable = 'With this definition, this version cannot read the re
 
 export const olderCode = "This step ran the page's own code, and a version before 11.8.0 recorded it. Its commit does not say what the code read, which columns it made, or whether a pick narrowed its rows.";
 
-/** …with the columns that steps before it made on that table, because it may have read them. */
-export const code = (table: string, made: readonly string[]): string =>
-  `This step ran the page's own code over table ${q(table)}. Its commit does not say which columns the code read, or whether it read another table.${made.length === 0 ? '' : ` Steps before it made these columns there: ${listed(made)}.`}`;
+/** …with the columns that steps before it made on that table, because it may have read them. `orPicked`: nor does its commit say whether the picks that reach that table left some of its rows out. */
+export const code = (table: string, made: readonly string[], orPicked: boolean): string =>
+  `This step ran the page's own code over table ${q(table)}. Its commit does not say which columns the code read, ${orPicked ? 'whether it read another table, or whether a pick narrowed its rows' : 'or whether it read another table'}.${made.length === 0 ? '' : ` Steps before it made these columns there: ${listed(made)}.`}`;
 
 export const tableNotHere = (table: string): string => `The definition has no table ${q(table)}, and no step of this path made one.`;
 
@@ -29,7 +29,7 @@ export const tableMadeAgain = (table: string): string => `After the step that ma
 
 // ── a column ──────────────────────────────────────────────────────────────────
 
-export const columnNotHere = (table: string, column: string): string => `In this definition table ${q(table)} has no column ${q(column)}, and no step of this path made one.`;
+export const columnNotHere = (table: string, column: string): string => `As far as this definition and the steps before it say, table ${q(table)} has no column ${q(column)} at this step.`;
 
 export const columnMayBeMade = (table: string, column: string): string =>
   `The definition does not name column ${q(column)} of table ${q(table)}. A step before this one may have made it: one of them does not say which columns it made.`;
@@ -44,7 +44,7 @@ export const pickMayReach = (viewId: string, table: string, column: string): str
 
 export const chartNotHere = (viewId: string): string => `The definition has no chart ${q(viewId)}, so a session shows nothing of this step.`;
 
-export const nameKept = (field: string): string => `A session keeps the name ${q(field)} for itself, so it does not count this pick.`;
+export const nameKept = (field: string): string => `A session keeps the name ${q(field)} for itself, so it does not count this step.`;
 
 // ── words that name a step ────────────────────────────────────────────────────
 
@@ -52,7 +52,7 @@ export const notOnPath = (commitId: string): string => `It names commit ${q(comm
 
 export const leavesNothing = (commitId: string): string => `It names commit ${q(commitId)}. That step changed nothing that this record holds, so the way back does not lead to it.`;
 
-export const overwritten = (commitId: string): string => `It names commit ${q(commitId)}. Later steps have replaced what that step set, so the way back does not lead to it.`;
+export const overwritten = (commitId: string): string => `It names commit ${q(commitId)}. Later steps have set or cleared the same things since, so the way back does not lead to it.`;
 
 export const savedSelection = (id: string): string => `It names the saved selection ${q(id)}. Saved selections are kept beside the log.`;
 
@@ -62,6 +62,6 @@ export const bookmarkOpen = (id: string): string => `It names the bookmark ${q(i
 
 export const otherPick = (viewId: string): string => `It was written against a pick on ${q(viewId)} that is not the one in force at this step.`;
 
-export const otherAxis = (channel: string, column: string): string => `It was written against ${q(column)} on ${q(channel)}, and neither the definition nor a step of this path put that column there.`;
+export const otherAxis = (channel: string, column: string): string => `It was written against ${q(column)} on ${q(channel)}, and that is not the column there at this step.`;
 
 export const neverRan = (analysisId: string): string => `It was written against the calculation ${q(analysisId)}, which no step of this path had run.`;
