@@ -34,9 +34,29 @@ export interface HistoryWords {
  * its object here, and never its name. How an act of it is made stands apart (`./factory.ts`), because a saved session is read
  * by people who run nothing (`../../record/`).
  *
- * A part that a kind leaves out is a question it has nothing to say to.
+ * A part that a kind leaves out is a question it has nothing to say to. A kind that lands columns has to say which of them
+ * its record names, because those are held for it: one whose record names none says that.
  */
-export interface KindFacts<R extends { readonly builtin: string } = BuiltinAnalysisDecl> {
+export type KindFacts<R extends { readonly builtin: string } = BuiltinAnalysisDecl> = LandsColumns<R> | LandsOther<R>;
+
+interface LandsColumns<R extends { readonly builtin: string }> extends Facts<R> {
+  readonly lands: 'columns';
+  /**
+   * The columns that the RECORD names, before anything runs: these are held for it (`../../session/names/rule.ts`). `all` where
+   * no default and no relation can add another. Also asked of a record read as JSON, so it takes what is there.
+   */
+  names(record: R): { readonly columns: readonly string[]; readonly all: boolean };
+  /** Every column that an act lands, its defaults among them, where that is more than the record names. */
+  columns?(record: R, relations: readonly RelationEdge[]): readonly string[];
+}
+
+interface LandsOther<R extends { readonly builtin: string }> extends Facts<R> {
+  readonly lands: Exclude<OutputChannel, 'columns'>;
+  readonly names?: undefined;
+  readonly columns?: undefined;
+}
+
+interface Facts<R extends { readonly builtin: string }> {
   /** The word on a record. Saved sessions carry it, so it never changes. */
   readonly builtin: R['builtin'];
   /** The channel that its answer comes on. Its analysis says so too (`AnalysisDef.produces`), and a test holds the two together. */
@@ -47,13 +67,6 @@ export interface KindFacts<R extends { readonly builtin: string } = BuiltinAnaly
 
   /** The table that its columns are for where a record names none. Left out: `data`. */
   readonly ownTable?: string;
-  /**
-   * The columns that the RECORD names, before anything runs: these are held for it (`../../session/names/rule.ts`). `all` where
-   * no default and no relation can add another. Also asked of a record read as JSON, so it takes what is there.
-   */
-  names?(record: R): { readonly columns: readonly string[]; readonly all: boolean };
-  /** Every column that an act lands, its defaults among them, where that is more than the record names. */
-  columns?(record: R, relations: readonly RelationEdge[]): readonly string[];
   /** The table it cuts, for a kind that lands one of its own. Also asked of a record read as JSON, so nothing in it is certain. */
   cuts?(record: R): TableCut;
 

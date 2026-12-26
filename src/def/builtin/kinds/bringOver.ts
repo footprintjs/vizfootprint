@@ -20,5 +20,6 @@ export const bringOver: KindFacts<BringOverDecl> = {
   },
   ownTable: 'edges',
   // the names of its columns come from the relations, so the record names none
+  names: () => ({ columns: [], all: false }),
   columns: (record, relations) => broughtColumnNames(joinsFor(record, relations), record.columns),
 };

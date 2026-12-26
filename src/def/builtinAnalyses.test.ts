@@ -469,7 +469,7 @@ const VALID: Record<BuiltinAnalysisName, BuiltinAnalysisDecl> = {
   rollup: { builtin: 'rollup', table: 'nodes', from: 'edges', measures: [{ as: 'edges', expr: { op: 'count', args: [{ col: 'source' }] } }] },
 };
 
-describe('which channel each builtin lands — the spec table and the factory, pinned to each other', () => {
+describe('which channel each builtin lands — its kind and the factory, pinned to each other', () => {
   for (const name of BUILTIN_ANALYSES) {
     it(`${name}: the column and the factory's own \`produces\` agree`, () => {
       expect(kindOf({ builtin: name }).lands).toBe(buildBuiltinAnalysis(VALID[name]).def.produces);
