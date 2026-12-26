@@ -11,7 +11,6 @@ export function readPick(used: Used, commit: CommitRecord): void {
   if (why !== undefined) return used.open(why);
   if (isClearedSelection(commit)) return;
   const table = used.dashboard.tableAt(viewId);
-  used.table(table);
   for (const name of isPairKind(kind) ? fields! : [field]) used.required(table, name);
   // a walk is worked out when it is made, on the ties that the picks of other charts leave
   if (kind === 'neighbourhood') used.picksOn(table, viewId);

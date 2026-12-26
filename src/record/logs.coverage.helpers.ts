@@ -35,7 +35,7 @@ export const uses = (...keys: readonly string[]) => ({ keys, says: [], marks: []
 
 /**
  * A small dashboard: `sales` with all its rows, `shops` with a declared column, `busy` that a step fills, and charts with and
- * without layers. `sales.shop` names a shop.
+ * without layers, one of them on the table that {@link CUT} makes. `sales.shop` names a shop.
  */
 export const SHOPS: DashboardDef = {
   data: {
@@ -47,7 +47,7 @@ export const SHOPS: DashboardDef = {
   actors: Object.fromEntries(['bars', 'dots', 'map'].map((viewId) => [viewId, { actor: 'user', label: viewId }])),
   encodings: [
     { viewId: 'bars', chartKind: 'bar', channels: ['x', 'y'], initial: { x: 'day', y: 'cups' } },
-    { viewId: 'map', chartKind: 'point', channels: ['x'], layers: (['sales', 'shops', 'busy'] as const).map((table) => ({ layerId: table, table, chartKind: 'bar', channels: ['x'] })) },
+    { viewId: 'map', chartKind: 'point', channels: ['x'], layers: Object.entries({ sales: 'sales', shops: 'shops', busy: 'busy', cut: 'by_day' }).map(([layerId, table]) => ({ layerId, table, chartKind: 'bar', channels: ['x'] })) },
   ],
 };
 export const formula = (name: string, expression: string, table = 'sales'): BuiltinAnalysisDecl => ({ builtin: 'formula', table, name, expression });

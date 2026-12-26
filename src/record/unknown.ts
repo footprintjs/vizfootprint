@@ -40,9 +40,14 @@ export const columnMadeAgain = (table: string, column: string): string =>
 export const pickMayReach = (viewId: string, table: string, column: string): string =>
   `The pick on ${q(viewId)} is on column ${q(column)}. Neither the definition nor the steps say whether table ${q(table)} has a column of that name, so nobody can say here whether the pick narrowed its rows.`;
 
+export const pickOnNothing = (viewId: string, table: string, column: string): string =>
+  `The pick on ${q(viewId)} is on column ${q(column)}. As far as this definition and the steps before it say, table ${q(table)} has no such column at this step, so nobody can say here whether the pick narrowed its rows.`;
+
 // ── a chart ───────────────────────────────────────────────────────────────────
 
-export const chartNotHere = (viewId: string): string => `The definition has no chart ${q(viewId)}, so a session shows nothing of this step.`;
+export const chartNotHere = (viewId: string): string => `The definition has no chart ${q(viewId)}, and this step is about it.`;
+
+export const pickNotHere = (viewId: string): string => `The definition has no chart ${q(viewId)}, so a session does not count this step.`;
 
 export const nameKept = (field: string): string => `A session keeps the name ${q(field)} for itself, so it does not count this step.`;
 
@@ -54,6 +59,13 @@ export const leavesNothing = (commitId: string): string => `It names commit ${q(
 
 export const overwritten = (commitId: string): string => `It names commit ${q(commitId)}. Later steps have set or cleared all that this record holds of it, so the way back does not lead to it.`;
 
+/** …and a number of rows that words state of the step they name, under the picks that were in force there. */
+export const pickThen = (commitId: string, viewId: string): string =>
+  `It states a number of rows at commit ${q(commitId)}. Later steps have set or cleared the pick on ${q(viewId)} that was in force there, so the way back does not lead to it.`;
+
+export const rowsThen = (commitId: string, table: string): string =>
+  `It states a number of rows of table ${q(table)} at commit ${q(commitId)}. A later step made the rows of that table, so the way back does not lead to what was there.`;
+
 export const savedSelection = (id: string): string => `It names the saved selection ${q(id)}. Saved selections are kept beside the log.`;
 
 export const bookmarkOpen = (id: string): string => `It names the bookmark ${q(id)}, and its commit does not say at which step the bookmark stood.`;
@@ -63,6 +75,9 @@ export const bookmarkOpen = (id: string): string => `It names the bookmark ${q(i
 export const otherPick = (viewId: string): string => `It was written against a pick on ${q(viewId)} that is not the one in force at this step.`;
 
 export const otherAxis = (channel: string, column: string): string => `It was written against ${q(column)} on ${q(channel)}, and that is not the column there at this step.`;
+
+export const axisBrought = (channel: string, column: string, other: string): string =>
+  `It was written against ${q(column)} on ${q(channel)}, the chart's own column there. A link brings it ${q(other)} from another chart, and no step says whether the chart took that one.`;
 
 export const otherWords = "It is a person's edit of other words, and nothing shows that those stand there at this step.";
 

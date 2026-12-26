@@ -129,8 +129,14 @@ describe('the subject of words', () => {
     for (const subject of ['bars', 'dashboard', 'note:n1']) expect(lastOf(SHOPS, MONDAY, said(subject, words({ refs: [at('s1')] })))).toEqual(uses('selection:bars'));
   });
 
-  it('is a chart that this definition lacks', () => {
-    expect(lastOf(SHOPS, MONDAY, said('pie', words({ refs: [at('s1')] })))).toEqual({ keys: [], says: ['The definition has no chart "pie", so a session shows nothing of this step.'], marks: [] });
+  it('may be a chart that this definition lacks. What else the words name is there all the same, but not the axes and columns of that chart', () => {
+    const missing = 'The definition has no chart "pie", and this step is about it.';
+    const basis = { filters: { bars: { kind: 'point', field: 'day', value: 'Mon' } }, encodings: { x: 'day' }, columns: ['rain'], analysisId: 'double' };
+    expect(lastOf(SHOPS, MONDAY, DOUBLE, said('pie', words({ basis })))).toEqual({ keys: ['selection:bars', 'analysis:double'], says: [missing], marks: ['silent'] });
+    for (const named of [{ encodings: basis.encodings }, { columns: basis.columns }]) expect(lastOf(SHOPS, said('pie', words({ basis: named })))).toEqual({ keys: [], says: [missing], marks: ['silent'] });
+    // where they name neither, nothing is missing
+    expect(lastOf(SHOPS, MONDAY, said('pie', words({ refs: [at('s1')], basis: { encodings: {}, filters: basis.filters } })))).toEqual({ keys: ['selection:bars'], says: [missing], marks: [] });
+    expect(lastOf(SHOPS, MONDAY, said('pie', words()), said('pie', null))).toEqual({ keys: [], says: [missing], marks: [] });
   });
 });
 

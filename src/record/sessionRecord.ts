@@ -35,10 +35,10 @@ import { RecordWriter } from './writer.js';
  *
  * Two things are true of every record:
  *
- * - Its start values are those of the definition that you hand in. No commit names the definition it was made under.
+ * - Its start values are those of the definition that you hand in. It does not check that the log was made with that one.
  * - A column stands as the step made it. An open session may have lost it since: when a source brings new rows, or when a saved
- *   session is opened and the column cannot be made again. No step says so, and so a later step is read here as if the column
- *   were there.
+ *   session is opened and the column cannot be made again. No step says that it went, and so a later step is read here as
+ *   if the column were there.
  */
 export function sessionRecord({ def, log, defaultTable }: SavedSession, { to }: SessionRecordOptions = {}): SessionRecord {
   const { steps, isCommit } = pathOf(log, to);

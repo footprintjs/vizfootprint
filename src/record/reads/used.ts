@@ -2,7 +2,7 @@ import type { UntrackedSource } from 'foottrace';
 import type { Dashboard } from '../dashboard.js';
 import { columnKey, tableKey } from '../keys.js';
 import type { Standing } from '../standing.js';
-import { columnMadeAgain, columnMayBeMade, columnNotHere, pickMayReach, tableMadeAgain, tableMayBeMade, tableNotHere } from '../unknown.js';
+import { columnMadeAgain, columnMayBeMade, columnNotHere, pickMayReach, pickOnNothing, tableMadeAgain, tableMayBeMade, tableNotHere } from '../unknown.js';
 
 /**
  * WHAT ONE STEP USED, collected while its commit is read: the keys, what cannot be said of them, and foottrace's own mark for a
@@ -47,8 +47,9 @@ export class Used {
     else if (!this.dashboard.tables.includes(name)) this.open(this.standing.mayHoldUnnamed() ? tableMayBeMade(name) : tableNotHere(name), 'silent');
   }
 
-  /** A column, where a step made it. */
+  /** A column, where a step made it, and its table, where one made the rows: a column may have come with them. */
   column(table: string, name: string): void {
+    if (this.standing.makerOf(table) !== undefined) this.table(table);
     const stands = this.standing.column(table, name);
     if (stands === 'made') this.#made(columnKey(table, name), columnMadeAgain(table, name));
     if (stands === 'untold' && this.standing.mayHoldUnnamed(table)) this.open(columnMayBeMade(table, name), 'silent');
@@ -56,6 +57,7 @@ export class Used {
 
   /** …and one that a session asks for before it takes such a step. Where nobody has it, the step was made on another definition, or before something was taken back. */
   required(table: string, name: string): void {
+    this.table(table);
     this.column(table, name);
     if (this.standing.column(table, name) === 'absent') this.open(columnNotHere(table, name), 'silent');
   }
@@ -74,13 +76,15 @@ export class Used {
     for (const pick of this.standing.picks) {
       const atHome = pick.table === table;
       if (pick.viewId === except || (!atHome && this.dashboard.keepsToItsTable(pick.viewId))) continue;
-      // a pick lands only on columns that are there, so on the rows it was made on nobody has to ask
-      const known = atHome && pick.madeBy === this.standing.makerOf(table);
-      if (!known && pick.fields.some((name) => this.standing.column(table, name) === 'absent')) continue;
+      // a pick lands only on columns that are there, so on the rows it was made on they were
+      const onTheseRows = atHome && pick.madeBy === this.standing.makerOf(table);
+      if (!onTheseRows && pick.fields.some((name) => this.standing.column(table, name) === 'absent')) continue;
       anyPick = true;
       this.key(pick.key);
       for (const name of pick.fields) {
-        if (known || this.standing.column(table, name) !== 'untold') this.column(table, name);
+        const stands = this.standing.column(table, name);
+        if (stands === 'absent') this.open(pickOnNothing(pick.viewId, table, name), 'silent');
+        else if (onTheseRows || stands !== 'untold') this.column(table, name);
         else this.open(pickMayReach(pick.viewId, table, name), 'silent');
       }
     }

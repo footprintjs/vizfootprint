@@ -235,7 +235,7 @@ describe('a pick that no session counts', () => {
     expect([...made.unknown]).toEqual([
       ['select#2', ['A session keeps the name "pValue" for itself, so it does not count this step.']],
       ['select#3', ['A session keeps the name "pValue" for itself, so it does not count this step.']],
-      ['select#4', ['The definition has no chart "pie", so a session shows nothing of this step.']],
+      ['select#4', ['The definition has no chart "pie", so a session does not count this step.']],
     ]);
     const why = session.why({ kind: 'hypothesis', analysisId: 'link' });
     expect(why.ok && why.commits.filter(({ kind }) => kind === 'input-selection').map(({ id }) => id)).toEqual([first]);
