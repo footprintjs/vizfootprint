@@ -25,7 +25,8 @@
  */
 
 import type { LinkValue, ProseValue } from './types.js';
-import { CLEAR_ALL_FIELD, CLEAR_ALL_VIEW_ID, type ClearedSelection, type CommitRecord } from '../log/index.js';
+import { CLEAR_ALL_FIELD, CLEAR_ALL_VIEW_ID, type ClearedSelection } from '../log/clears.js';
+import type { CommitRecord } from '../log/index.js';
 import { PROSE_VIEW_PREFIX } from '../log/proseLane.js';
 export { PROSE_VIEW_PREFIX } from '../log/proseLane.js';
 import type { DiffChange, DiffOnly, FoldDiffResult, FoldEntry, FoldState } from './types.js';

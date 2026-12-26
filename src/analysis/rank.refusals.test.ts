@@ -1,11 +1,12 @@
 /**
- * The rank ANALYSIS's own door (`rank.ts` · `normalizeRankAnalysisOptions`,
+ * The rank ANALYSIS's own door (`rankOptions.ts` · `normalizeRankAnalysisOptions`,
  * `rankAnalysis().judgeTable`): the optional name and id ride the declaration,
  * a `where` rides the plan, a key that is not an identity is refused by name, and
  * a table lacking a declared column is judged unfit before any row is read.
  */
 import { describe, expect, it } from 'vitest';
-import { normalizeRankAnalysisOptions, rankAnalysis, type RankAnalysisOptions } from './rank.js';
+import { rankAnalysis } from './rank.js';
+import { normalizeRankAnalysisOptions, type RankAnalysisOptions } from './rankOptions.js';
 import type { ProfileSchema, RankPlan } from '../data/index.js';
 
 const schema: ProfileSchema = { source: { id: 'synthetic:nodes', version: 'v1' }, table: 'nodes', grain: 'one node summary', columns: [

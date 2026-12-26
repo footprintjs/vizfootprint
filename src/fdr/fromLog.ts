@@ -55,7 +55,7 @@
  * holds one: they are what the test was entered under.)
  */
 
-import { ANALYSIS_VIEW_PREFIX, CHART_VIEW_PREFIX } from '../branches/index.js';
+import { ANALYSIS_VIEW_PREFIX, CHART_VIEW_PREFIX } from '../branches/fold.js';
 import type { CommitRecord } from '../log/index.js';
 import type { FdrStep, HypothesisRecord } from './types.js';
 

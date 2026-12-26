@@ -3,31 +3,13 @@ import { defineAnalysis } from './defineAnalysis.js';
 import type { AnalysisModule, TableOutput } from './types.js';
 import type { Row } from '../data/types.js';
 import { rowFromEntries } from '../data/rowRecord.js';
-import { rankData, normalizeRankPlan } from '../data/rank/run.js';
-import type { RankPlan, RankResult } from '../data/rank/types.js';
-import type { ProfileSchema } from '../data/profile/types.js';
+import { rankData } from '../data/rank/run.js';
+import type { RankResult } from '../data/rank/types.js';
 import { createArrayProfileProvider } from '../data/profile/memory.js';
-import { declaration, normalizeSchema, sameSource, textId, validateSelection } from '../data/profile/validate.js';
+import { declaration } from '../data/profile/validate.js';
+import { normalizeRankAnalysisOptions, type RankAnalysisOptions } from './rankOptions.js';
 
-export interface RankAnalysisOptions {
-  readonly schema: ProfileSchema; readonly plan: RankPlan;
-  readonly operationId: string; readonly resultRef: string;
-  readonly name?: string; readonly id?: string;
-}
 export interface RankTableOutput extends TableOutput { readonly ranking: RankResult }
-
-/** Same validation for a serializable builtin and the public factory; no rows or provider calls. */
-export function normalizeRankAnalysisOptions(input: RankAnalysisOptions): RankAnalysisOptions {
-  const schema = normalizeSchema(input.schema), plan = normalizeRankPlan(input.plan);
-  sameSource(schema.source, plan.source); textId(input.operationId, 'operationId'); textId(input.resultRef, 'resultRef');
-  if (input.id !== undefined) textId(input.id, 'rank analysis id');
-  if (input.name !== undefined) textId(input.name, 'rank result table name');
-  validateSelection({ kind: 'profile', version: 1, ops: plan.ops, source: plan.source, selectionRef: plan.selectionRef,
-    ...(plan.where === undefined ? {} : { where: plan.where }), fields: [{ field: plan.metric, statistics: ['max'] }] }, schema);
-  for (const key of plan.keys) if (!schema.columns.some(c => c.name === key && ['identifier', 'dimension'].includes(c.role))) throw new Error(`Rank key must be a declared identifier or dimension: ${key}`);
-  return declaration({ schema, plan, operationId: input.operationId, resultRef: input.resultRef,
-    ...(input.name === undefined ? {} : { name: input.name }), ...(input.id === undefined ? {} : { id: input.id }) });
-}
 
 /** Existing analyze/table channel: a receipt, not a newly materialized native table or row-selection act. */
 export function rankAnalysis(input: RankAnalysisOptions): AnalysisModule<readonly Row[], RankTableOutput> {

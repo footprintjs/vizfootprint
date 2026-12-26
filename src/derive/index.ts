@@ -58,5 +58,7 @@ export type { RollupOptions, RollupOutput } from './rollup.js';
 export { rollupAnalysis } from './rollup.js';
 
 // THE KEYED COLUMN — values a host computed, one per key, joined on the table's declared key in one walk.
-export type { KeyedColumnOptions, KeyedColumnOutput, KeyedJoin, KeyedKey, KeyedPair, KeyedValue } from './keyed.js';
-export { joinByKey, judgeKeyedValues, keyedColumnAnalysis, noKeyRefusal, UNMATCHED_NAMED } from './keyed.js';
+export type { KeyedColumnOptions, KeyedColumnOutput, KeyedJoin } from './keyed.js';
+export { joinByKey, keyedColumnAnalysis, noKeyRefusal, UNMATCHED_NAMED } from './keyed.js';
+export type { KeyedKey, KeyedPair, KeyedValue } from './keyedValues.js';
+export { judgeKeyedValues } from './keyedValues.js';

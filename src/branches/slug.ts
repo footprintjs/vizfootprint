@@ -13,7 +13,8 @@
  * parsed back). Uniqueness is a counter suffix: `name`, `name-2`, `name-3`…
  */
 
-import { CLEAR_ALL_FIELD, type CommitRecord } from '../log/index.js';
+import { CLEAR_ALL_FIELD } from '../log/clears.js';
+import type { CommitRecord } from '../log/index.js';
 
 /** Lowercase kebab: first 4 words, capped at 32 chars, never a trailing dash. */
 export function slugify(text: string): string {

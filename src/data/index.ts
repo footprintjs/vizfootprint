@@ -282,7 +282,8 @@ export { summarizeProfileResult } from './profile/summary.js';
 export type { ProfileSummaryOptions, ProfileSummaryValue, ProfileResultSummary } from './profile/summary.js';
 
 // Bounded numeric ranking over an existing, explicitly scoped population.
-export { rankData, RANK_DEFAULT_LIMITS } from './rank/run.js';
+export { rankData } from './rank/run.js';
+export { RANK_DEFAULT_LIMITS } from './rank/plan.js';
 export type { RankPlan, RankLimits, RankOptions, RankProvider, RankResult, RankRow, RankEvent } from './rank/types.js';
 export { summarizeRankResult } from './rank/summary.js';
 export type { RankResultSummary, RankSummaryOptions } from './rank/summary.js';

@@ -15,7 +15,7 @@
  * A `from.column` on a table that declares no `columns` is judged post-build
  * against the engine's real columns by `Dashboard.lintData`, exactly as a key
  * is. First customers: `validateDashboardDef` (the door), `buildDashboard`
- * (writes each relation's `kind` out onto the runtime), the overview (echoes
+ * (holds them as {@link relationEdges} writes them out), the overview (echoes
  * them), the session's `doNeighbourhoodProbe` (law 7: it walks them), and —
  * for the sixth law at the bottom — `session.declareAnalysis` (which asks the
  * permission) and the `bringOver` builtin (which follows the edge).
@@ -135,6 +135,14 @@ export function validateRelations(raw: unknown, data: Record<string, unknown>, p
   });
   // WHY only once every relation stands on its own: this law is about TWO of them, and a refused one would read as a missing twin
   if (problems.length === before) judgeDirection(raw as readonly RelationDecl[], problems);
+}
+
+/**
+ * The relations as a dashboard holds them, each with its `kind` written out (law 4). WHY a copy: the definition stays as it
+ * was declared, and no reader has to settle the default again.
+ */
+export function relationEdges(def: { readonly relations?: readonly RelationDecl[] }): RelationEdge[] {
+  return (def.relations ?? []).map(({ from, to, kind = DEFAULT_RELATION_KIND, label, end }) => ({ from: { ...from }, to: { ...to }, kind, ...(label !== undefined ? { label } : {}), ...(end !== undefined ? { end } : {}) }));
 }
 
 // ── law 8: the direction of an edge ───────────────────────────────────────────

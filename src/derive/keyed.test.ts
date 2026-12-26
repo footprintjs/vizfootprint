@@ -8,7 +8,8 @@
  * of them.
  */
 import { describe, expect, it } from 'vitest';
-import { joinByKey, judgeKeyedValues, keyedColumnAnalysis, noKeyRefusal, UNMATCHED_NAMED, type KeyedPair } from './keyed.js';
+import { joinByKey, keyedColumnAnalysis, noKeyRefusal, UNMATCHED_NAMED } from './keyed.js';
+import { judgeKeyedValues, type KeyedPair } from './keyedValues.js';
 import type { DataRow } from '../analysis/builtins.js';
 
 const JUDGE_CASES: ReadonlyArray<{ readonly name: string; readonly values: unknown; readonly problem: string | undefined }> = [

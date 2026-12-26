@@ -1,8 +1,9 @@
-import { LAYOUT_ALGORITHMS } from '../../analysis/index.js';
+import { LAYOUT_ALGORITHMS } from '../../analysis/layout/contract.js';
 import { isNodeSide } from '../../analysis/layout/sizes.js';
 import type { OptionType, BuiltinSpec } from './spec.js';
 import { isObject } from '../record.js';
-import { type Measure, judgeKeyedValues } from '../../derive/index.js';
+import { judgeKeyedValues } from '../../derive/keyedValues.js';
+import type { Measure } from '../../derive/types.js';
 import { judgeReceipt, type Receipt } from '../receipt.js';
 
 /** The values a `columnType` option may take — the columns channel's own vocabulary, narrowed to what arithmetic produces. */
