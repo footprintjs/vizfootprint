@@ -260,4 +260,21 @@ describe('an engine that cannot be loaded', () => {
     expect(await again.replay(log)).toMatchObject({ ok: true, landed: 3, reran: 2, filed: 0 });
     expect(await column(again, 'thrice')).toEqual([3, 6]);
   });
+
+  it('opens a saved history whole or not at all: `restoreOrderedHistory` throws and says why, and opens it once the engine is here', async () => {
+    const identity = { stream: 's', generation: 'g', dataRevision: 'd' };
+    const { dashboard: before } = await newPage(async () => {});
+    const saved = (await import('./index.js')).openOrderedHistory(before.createSession(), identity);
+    await saved.session.declareAnalysis('T', { def: twice, cause });
+    const { body, sha256 } = await saved.checkpoint();
+
+    let offline = true;
+    const { dashboard } = await newPage(async () => { if (offline) throw new Error('the engine is not reachable'); });
+    const { restoreOrderedHistory } = await import('./index.js');
+    const restored = () => restoreOrderedHistory(() => dashboard.createSession(), identity, body, sha256);
+    await expect(restored()).rejects.toThrow('native replay could not restore this checkpoint: commit s1 ran analysis "T", but re-running it threw: the engine is not reachable');
+
+    offline = false;
+    expect(await column((await restored()).session, 'twice')).toEqual([2, 4]);
+  });
 });
