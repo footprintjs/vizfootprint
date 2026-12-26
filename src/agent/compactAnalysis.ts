@@ -1,5 +1,5 @@
 import { summarizeDataResult, ProfileError, type RankResult, type RankResultSummary } from '../data/index.js';
-import { normalizeRankAnalysisOptions, type RankAnalysisOptions } from '../analysis/rank.js';
+import { normalizeRankAnalysisOptions, type RankAnalysisOptions } from '../analysis/rankOptions.js';
 import type { AnalysisOutput } from '../analysis/index.js';
 import type { AnalysisCommit } from '../session/index.js';
 import { ANALYSIS_FIELD } from '../session/namespaces.js';

@@ -23,12 +23,12 @@
  * will land as a session commit and be read back as one. That is the whole
  * hazard this file exists to keep in one place.
  */
-import { TEST_ANALOG_FIELD } from '../fdr/index.js';
+import { TEST_ANALOG_FIELD } from '../fdr/fromLog.js';
 // TYPE only: the act's declaration is the def layer's shape, and naming it here
 // adds no value edge between the two layers (see `../def/register.ts`).
 import type { BuiltinAnalysisDecl } from '../def/builtinAnalyses.js';
 import type { SupersededName } from './names/rule.js';
-import { CHART_VIEW_PREFIX, ENCODING_VIEW_PREFIX, LINK_VIEW_PREFIX } from '../branches/index.js';
+import { CHART_VIEW_PREFIX, ENCODING_VIEW_PREFIX, LINK_VIEW_PREFIX } from '../branches/fold.js';
 import { LAYER_MARKER } from '../def/layerAddress.js';
 
 /** Reserved log fields the session lands non-filter commits under (never real data columns). */

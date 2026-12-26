@@ -45,7 +45,7 @@ import { picturedViews } from './pictures.js';
 import type { Dashboard } from './buildDashboard.js';
 import { layerAddress } from './layerAddress.js';
 import { registerAnalysisSlot } from './register.js';
-import { DEFAULT_RELATION_KIND } from './relations.js';
+import { relationEdges } from './relations.js';
 import type { AnalysisSlot, DashboardDef, EdgeEnd, RelationEdge, RelationKind } from './types.js';
 
 // ── The card, as data ─────────────────────────────────────────────────────────
@@ -272,12 +272,12 @@ function linksOf(def: DashboardDef): LinkFeature {
 }
 
 /**
- * The relations with the kind RESOLVED — the same one line `buildDashboard`
- * writes onto its runtime, from the same constant, so a card and a session
- * never disagree about a cardinality nobody spelled out.
+ * The relations with the kind RESOLVED, by the same reader that `buildDashboard` asks,
+ * so a card and a session never disagree about a cardinality nobody spelled out. A
+ * card says nothing of a relation's label.
  */
 function relationsOf(def: DashboardDef): readonly RelationEdge[] {
-  return (def.relations ?? []).map((r) => ({ from: { ...r.from }, to: { ...r.to }, kind: r.kind ?? DEFAULT_RELATION_KIND, ...(r.end !== undefined ? { end: r.end } : {}) }));
+  return relationEdges(def).map(({ label: _, ...edge }) => edge);
 }
 
 /**

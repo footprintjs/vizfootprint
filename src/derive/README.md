@@ -497,7 +497,8 @@ What this is NOT: a rank or window operator in the grammar. Those compute a valu
 | `aggregate.ts` | THE ACT's twin: the `aggregate` record's factory — one TABLE of one row per group, judged at the cursor, landed through `analyze` (law 13) |
 | `measures.ts` | the measures an act takes, judged once for `aggregate` and `rollup`: at least one, each under a name of its own, each a sound tree |
 | `rollup/` | the `rollup` record's factory: an aggregate's measures over the rows that a declared relation ties to each row here ([README](rollup/README.md)) |
-| `keyed.ts` | the `keyedColumn` record's factory — values a host computed, joined on the table's declared key in one walk (`joinByKey`), the pairs' judge (`judgeKeyedValues`) and the join's counts (law 14) |
+| `keyed.ts` | the `keyedColumn` record's factory — values a host computed, joined on the table's declared key in one walk (`joinByKey`), and the join's counts (law 14) |
+| `keyedValues.ts` | those values as data: what a pair may hold, and the pairs' judge (`judgeKeyedValues`) |
 | `index.ts` | the folder's door, with TWO edges out: `../def/builtinAnalyses.ts` takes the factory (one act), and `../def/index.ts` republishes `OPS_VERSION` plus the declaration types onto the published `vizfootprint/def` entry — public names, so renaming one is a breaking change |
 
 ## Not in this step, and why

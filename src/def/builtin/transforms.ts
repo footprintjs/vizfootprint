@@ -1,6 +1,6 @@
 import type { DerivedColumnDecl, KeyedPair, Measure, Expr } from '../../derive/index.js';
 import type { Receipt } from '../receipt.js';
-import type { RankAnalysisOptions } from '../../analysis/rank.js';
+import type { RankAnalysisOptions } from '../../analysis/rankOptions.js';
 
 /**
  * Columns fetched from a related table, as new derived columns on this one

@@ -5,11 +5,7 @@ import {
   type SavedStore,
   type BookmarkStore,
   type CommitIdStore,
-  type RelationEdge,
   type RegisteredAnalysis,
-  type CapabilityDecl,
-  type ViewEncodingDecl,
-  type ViewDecl,
   type DispatchVerb,
   type IntentClass,
   DEFAULT_INTENTS,
@@ -20,10 +16,10 @@ import type { BuildDashboardOptions, Dashboard } from './contract.js';
 import type { Landing } from './landing.js';
 import type { ResourceRefreshOutcome, RefreshOutcome, RefreshResult } from '../refresh.js';
 import type { WasmBackend } from '../wasmBackend.js';
-import { DEFAULT_RELATION_KIND } from '../relations.js';
+import { relationEdges } from '../relations.js';
+import { declaredViews, grainsByAddress } from '../views.js';
 import { registerAnalysisSlot } from '../register.js';
 import { absenceByTable, keysByTable } from '../builtinAnalyses.js';
-import { withFacetBinding } from '../facet.js';
 import { voiceOf, materializeLinks } from '../../links/index.js';
 import { ownRowsOf, layerLinkViewOf } from '../layers.js';
 import { layerAddress } from '../layerAddress.js';
@@ -88,9 +84,7 @@ export function assemble(input: Assembly): Dashboard {
   const sessionIds = { minted: 0 };
   const tables = [...providers.keys()];
   const keys: Record<string, string> = Object.fromEntries(Object.entries(def.data).flatMap(([t, d]) => (d.key !== undefined ? [[t, d.key]] : [])));
-  // WHY: the materialized-links precedent — the default `kind` is written onto the runtime, not back into the def,
-  // so a reader never re-derives it and the def stays byte-identical to what was declared
-  const relations: RelationEdge[] = (def.relations ?? []).map((r) => ({ from: { ...r.from }, to: { ...r.to }, kind: r.kind ?? DEFAULT_RELATION_KIND, ...(r.label !== undefined ? { label: r.label } : {}), ...(r.end !== undefined ? { end: r.end } : {}) }));
+  const relations = relationEdges(def);
   const defaultTable = def.defaultTable ?? tables[0]!;
 
   // ── promote declared analyses (L3) ──
@@ -103,27 +97,8 @@ export function assemble(input: Assembly): Dashboard {
   }
 
   // ── declared views + capability envelope + encoding surface ──
-  const capabilityByView = new Map<string, CapabilityDecl>();
-  for (const cap of def.capabilities ?? []) capabilityByView.set(cap.viewId, cap);
-  const encodingByView = new Map<string, ViewEncodingDecl>();
-  for (const enc of def.encodings ?? []) encodingByView.set(enc.viewId, withFacetBinding(enc, enc.facet));
-  // a grain is declared WHERE THE MARKS ARE, so `grains[]` is keyed by ADDRESS: a view's own id, or a layer's (../README.md, law 6c)
-  const grainAt = new Map((def.grains ?? []).map((g) => [g.viewId, g.keys] as const));
-  // a picture view draws a declared resource, not rows (../pictures.ts): it carries its picture and has no voice
-  const pictureByView = new Map((def.pictures ?? []).map((p) => [p.viewId, p] as const));
-  const views = new Map<string, ViewDecl>();
-  for (const [viewId, meta] of Object.entries(def.actors)) {
-    views.set(viewId, {
-      viewId,
-      meta,
-      ...(capabilityByView.has(viewId) ? { capability: capabilityByView.get(viewId)! } : {}),
-      ...(grainAt.has(viewId) ? { grain: grainAt.get(viewId)! } : {}),
-      ...(encodingByView.has(viewId) ? { encoding: encodingByView.get(viewId)! } : {}),
-      // WHY: the def is deep-frozen at build, so the declared list IS the frozen resolved list; the key is absent on a view that declared none (byte-identical to a view built before layers existed)
-      ...(encodingByView.get(viewId)?.layers !== undefined ? { layers: encodingByView.get(viewId)!.layers! } : {}),
-      ...(pictureByView.has(viewId) ? { picture: pictureByView.get(viewId)! } : {}),
-    });
-  }
+  const views = declaredViews(def);
+  const grainAt = grainsByAddress(def);
 
   // ── dual-intent resolver ──
   const intents: Record<DispatchVerb, IntentClass> = { ...DEFAULT_INTENTS };

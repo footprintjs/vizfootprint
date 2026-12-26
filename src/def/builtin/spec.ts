@@ -1,7 +1,8 @@
-import { type LayoutAlgorithm, parseFormula } from '../../analysis/index.js';
+import { parseFormula } from '../../analysis/formula/parser.js';
+import type { LayoutAlgorithm } from '../../analysis/layout/contract.js';
 import { LAYOUT_OWN_OPTIONS, layoutOptionProblems } from '../../analysis/layout/options.js';
 import type { BuiltinAnalysisName } from './names.js';
-import { normalizeRankAnalysisOptions, type RankAnalysisOptions } from '../../analysis/rank.js';
+import { normalizeRankAnalysisOptions, type RankAnalysisOptions } from '../../analysis/rankOptions.js';
 
 /** What an option must be. Thirteen kinds is all the builtins need. */
 export type OptionType = 'string' | 'count' | 'whole' | 'side' | 'columnType' | 'algorithm' | 'names' | 'tree' | 'node' | 'groupBy' | 'measures' | 'pairs' | 'receipt';

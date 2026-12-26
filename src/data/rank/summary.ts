@@ -1,7 +1,7 @@
 import type { ProfileColumn } from '../profile/types.js';
 import { ProfileError } from '../profile/error.js';
 import { declaration, invalid, normalizeSchema, positiveLimit, record, sameSource, textId, validateSelection } from '../profile/validate.js';
-import { normalizeRankPlan } from './run.js';
+import { normalizeRankPlan } from './plan.js';
 import { RANK_NOTES } from './semantics.js';
 import type { RankResult, RankRow } from './types.js';
 

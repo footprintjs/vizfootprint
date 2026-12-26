@@ -1,6 +1,6 @@
 # Built-in analyses
 
-[names.ts](names.ts) lists the public records. Each name has a corresponding [specification](spec.ts) of allowed options, and [channels.ts](channels.ts) says which output channel its factory produces. [validate.ts](validate.ts) and [options.ts](options.ts) reject malformed inputs before [factory.ts](factory.ts) builds an analysis.
+[names.ts](names.ts) lists the public records. Each name has a corresponding [specification](spec.ts) of allowed options, and [channels.ts](channels.ts) says which output channel its factory produces. [validate.ts](validate.ts) and [options.ts](options.ts) reject malformed inputs before [factory.ts](factory.ts) builds an analysis. Judging a record loads nothing that runs one.
 
 The relations that a record follows are the dashboard's, never the record's own: [ties.ts](ties.ts) finds them, for the factory and for the file below.
 
