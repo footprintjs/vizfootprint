@@ -99,6 +99,11 @@ test('going back and stepping again keeps both paths', async () => {
   assert.deepEqual([sides.a.rows, sides.b.rows], [2, 2]);
 });
 
+test('the way back from an answer has the pick and the column it stands on', async () => {
+  const { steps } = await snippet('back.ts');
+  assert.deepEqual(steps, ['who-is-late-less', 'start-with-phoenix', 'how-many-are-late']);
+});
+
 test('a declared link dims rows instead of dropping them', async () => {
   const { session: linked } = await snippet('links.ts');
   await linked.dispatch({ verb: 'select', viewId: 'flown', field: 'airport', value: 'Phoenix', cause: { requestedBy: 'user', computedBy: 'user' } });
@@ -121,12 +126,14 @@ test('an answer printed beside a sample is the answer it gives', async () => {
   const { answer } = await snippet('refused.ts');
   const { names } = await snippet('paths.ts');
   const { lines } = await snippet('retrace.ts');
+  const { steps: back } = await snippet('back.ts');
   const tight = (text) => text.replace(/\s+/g, '');
   const printed = [
     ['refused.ts', `answer.ok ${inspect(answer.ok)}`],
     ['refused.ts', `answer.gap.detail ${inspect(answer.gap.detail)}`],
     ['refused.ts', `answer.gap.nearest ${inspect(answer.gap.nearest)}`],
     ['paths.ts', inspect(names)],
+    ['back.ts', inspect(back)],
     ['retrace.ts', lines[0]],
   ];
   for (const [file, text] of printed) {
