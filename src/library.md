@@ -34,6 +34,7 @@ The package includes the runnable examples and selected guides. Other guides and
 | [Resolve citations](prose/README.md) | `vizfootprint/prose` | [src/prose/index.ts](prose/index.ts) | `mentionsToRefs` |
 | [Serialize a session log](log/README.md) | `vizfootprint/log` | [src/log/index.ts](log/index.ts) | `serializeLog` |
 | [Compare paths](branches/README.md) | `vizfootprint/branches` | [src/branches/index.ts](branches/index.ts) | `commonAncestor` |
+| [Read one path of a session with Foottrace](record/README.md) | `vizfootprint/record` | [src/record/index.ts](record/index.ts) | [`sessionRecord`](../examples/session-record.mjs) |
 | [Check a chart specification](renderer/README.md) | `vizfootprint/renderer` | [src/renderer/index.ts](renderer/index.ts) | `gateChartSpec` |
 | [Serve tools over MCP](mcp/README.md) | `vizfootprint/mcp` | [src/mcp/index.ts](mcp/index.ts) | `mcpServer` |
 | [Collect authorized results by conversation](conversation/README.md) | `vizfootprint/conversation` | [src/conversation/index.ts](conversation/index.ts) | [`createConversationDashboard`](../examples/conversation.mjs) |

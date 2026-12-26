@@ -24,6 +24,7 @@ The `profile-assertion.mjs` example also needs `npm install contextfootprint@0.1
 | [profile-semantics.mjs](profile-semantics.mjs) | Discover supported analyses and report their limits. |
 | [roll-up.mjs](roll-up.mjs) | Put on each book how many loans point at it, and how long they were, from another table. |
 | [selection-history.mjs](selection-history.mjs) | Read the effects of a selection from session history. |
+| [session-record.mjs](session-record.mjs) | Ask a saved session which steps an answer stands on, and walk it step by step, with Foottrace. |
 
 For the two-turn assistant, see the [agent example](../skills/vizfootprint/README.md).
 
