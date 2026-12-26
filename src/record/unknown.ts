@@ -23,6 +23,10 @@ export const code = (table: string, made: readonly string[]): string =>
 
 export const tableNotHere = (table: string): string => `The definition has no table ${q(table)}, and no step of this path made one.`;
 
+export const tableMayBeMade = (table: string): string => `The definition has no table ${q(table)}. A step before this one may have made it: one of them does not say what it made.`;
+
+export const tableMadeAgain = (table: string): string => `After the step that made table ${q(table)}, another one may have made it again: that one does not say what it made.`;
+
 // ── a column ──────────────────────────────────────────────────────────────────
 
 export const columnNotHere = (table: string, column: string): string => `In this definition table ${q(table)} has no column ${q(column)}, and no step of this path made one.`;
@@ -30,8 +34,11 @@ export const columnNotHere = (table: string, column: string): string => `In this
 export const columnMayBeMade = (table: string, column: string): string =>
   `The definition does not name column ${q(column)} of table ${q(table)}. A step before this one may have made it: one of them does not say which columns it made.`;
 
+export const columnMadeAgain = (table: string, column: string): string =>
+  `After the step that made column ${q(column)} of table ${q(table)}, another one may have made it again: that one does not say which columns it made.`;
+
 export const pickMayReach = (viewId: string, table: string, column: string): string =>
-  `The pick on ${q(viewId)} is on column ${q(column)}. The definition does not say whether table ${q(table)} has a column of that name, so nobody can say here whether the pick narrowed its rows.`;
+  `The pick on ${q(viewId)} is on column ${q(column)}. Neither the definition nor the steps say whether table ${q(table)} has a column of that name, so nobody can say here whether the pick narrowed its rows.`;
 
 // ── a chart ───────────────────────────────────────────────────────────────────
 

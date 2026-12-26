@@ -2,7 +2,7 @@ import type { UntrackedSource } from 'foottrace';
 import type { Dashboard } from '../dashboard.js';
 import { columnKey, tableKey } from '../keys.js';
 import type { Standing } from '../standing.js';
-import { columnMayBeMade, pickMayReach, tableNotHere } from '../unknown.js';
+import { columnMadeAgain, columnMayBeMade, pickMayReach, tableMadeAgain, tableMayBeMade, tableNotHere } from '../unknown.js';
 
 /**
  * WHAT ONE STEP USED, collected while its commit is read: the keys, what cannot be said of them, and foottrace's own mark for a
@@ -43,15 +43,20 @@ export class Used {
 
   /** A table, where a step made its rows. */
   table(name: string): void {
-    if (this.standing.makerOf(name) !== undefined) this.key(tableKey(name));
-    else if (!this.dashboard.tables.includes(name)) this.open(tableNotHere(name), 'silent');
+    if (this.standing.makerOf(name) !== undefined) this.#made(tableKey(name), tableMadeAgain(name));
+    else if (!this.dashboard.tables.includes(name)) this.open(this.standing.mayHoldUnnamed() ? tableMayBeMade(name) : tableNotHere(name), 'silent');
   }
 
   /** A column, where a step made it. */
   column(table: string, name: string): void {
     const stands = this.standing.column(table, name);
-    if (stands === 'made') this.key(columnKey(table, name));
+    if (stands === 'made') this.#made(columnKey(table, name), columnMadeAgain(table, name));
     if (stands === 'untold' && this.standing.mayHoldUnnamed(table)) this.open(columnMayBeMade(table, name), 'silent');
+  }
+
+  #made(key: string, orAgain: string): void {
+    this.key(key);
+    if (this.standing.mayBeMadeAgain(key)) this.open(orAgain, 'silent');
   }
 
   /**
