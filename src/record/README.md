@@ -51,7 +51,7 @@ sessionRecord(saved, { to: null }); // the start alone, before any step
 
 The names of paths are not in the log. An open session has them: `session.paths()` answers each path with its last commit, `tip`.
 
-`log` may be the records of the log or the text that `serializeLog` wrote. If the session was opened with a default table of its own, name it here too: `sessionRecord({ def, log, defaultTable })`. A commit that the log does not hold, and a log out of order, are refused with a `SessionRecordError` that says why.
+`log` may be the records of the log or the text that `serializeLog` wrote. If the session was opened with a default table of its own, name it here too: `sessionRecord({ def, log, defaultTable })`. A `SessionRecordError` says why no record can be made: the log does not hold the commit, or it is out of order, or the definition or a commit cannot be read.
 
 ## The keys
 

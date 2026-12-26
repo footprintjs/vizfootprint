@@ -1,3 +1,4 @@
+import { escapeQuote as q } from '../name/quote.js';
 import { calculationOf } from './calculation.js';
 import { Dashboard } from './dashboard.js';
 import { pathOf } from './path.js';
@@ -5,7 +6,7 @@ import { readStep } from './reads/index.js';
 import { Used } from './reads/used.js';
 import { Standing } from './standing.js';
 import { startOf } from './start.js';
-import type { SavedSession, SessionRecord, SessionRecordOptions } from './types.js';
+import { SessionRecordError, type SavedSession, type SessionRecord, type SessionRecordOptions } from './types.js';
 import { RecordWriter } from './writer.js';
 
 /**
@@ -41,21 +42,34 @@ import { RecordWriter } from './writer.js';
  */
 export function sessionRecord({ def, log, defaultTable }: SavedSession, { to }: SessionRecordOptions = {}): SessionRecord {
   const { steps, isCommit } = pathOf(log, to);
-  const dashboard = new Dashboard(def, defaultTable);
-  const start = startOf(dashboard);
+  const { dashboard, start } = inWords('the definition cannot be read. `buildDashboard` says what is wrong with a definition', () => {
+    const dashboard = new Dashboard(def, defaultTable);
+    return { dashboard, start: startOf(dashboard) };
+  });
   const standing = new Standing(dashboard, start);
   const writer = new RecordWriter(start);
   const reads = new Map<string, readonly string[]>();
   const unknown = new Map<string, readonly string[]>();
   const commitOf = new Map<string, string>();
   for (const { commit, id, verb, name } of steps) {
-    const calculation = calculationOf(commit, dashboard);
-    const used = new Used(dashboard, standing);
-    readStep(used, commit, calculation, isCommit); // before it lands: a step uses what it finds
-    writer.step({ id, verb, name, reads: used.keys, marks: used.marks, changes: standing.land(commit, calculation) });
-    reads.set(id, used.keys);
-    if (used.sentences.length > 0) unknown.set(id, used.sentences);
-    commitOf.set(id, commit.id);
+    inWords(`commit ${q(commit.id)} cannot be read with this definition. Its value may not be one that a step on ${q(commit.viewId)} has, or \`buildDashboard\` may refuse the definition too`, () => {
+      const calculation = calculationOf(commit, dashboard);
+      const used = new Used(dashboard, standing);
+      readStep(used, commit, calculation, isCommit); // before it lands: a step uses what it finds
+      writer.step({ id, verb, name, reads: used.keys, marks: used.marks, changes: standing.land(commit, calculation) });
+      reads.set(id, used.keys);
+      if (used.sentences.length > 0) unknown.set(id, used.sentences);
+      commitOf.set(id, commit.id);
+    });
   }
   return { record: writer.record, reads, unknown, commitOf };
+}
+
+/** Nobody has judged the definition here, nor what a commit holds: of a log, only the envelope of each commit is. A file may have been damaged. */
+function inWords<T>(why: string, read: () => T): T {
+  try {
+    return read();
+  } catch (cause) {
+    throw cause instanceof SessionRecordError ? cause : new SessionRecordError(why, { cause });
+  }
 }
