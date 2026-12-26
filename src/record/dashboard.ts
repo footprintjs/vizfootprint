@@ -1,4 +1,4 @@
-import { absenceByTable, keysByTable, type BuiltinAnalysisContext } from '../def/builtin/context.js';
+import { contextOf, type BuiltinAnalysisContext } from '../def/builtin/context.js';
 import { BUILT_IN_KINDS, type Kinds } from '../def/builtin/kinds/index.js';
 import { relationEdges } from '../def/relations.js';
 import type { DashboardDef, DataSourceDef, RelationEdge, ViewDecl } from '../def/types.js';
@@ -40,7 +40,7 @@ export class Dashboard {
     this.tables = Object.keys(def.data);
     this.relations = relationEdges(def);
     this.defaultTable = defaultTable ?? def.defaultTable ?? this.tables[0] ?? '';
-    this.#context = { relations: this.relations, absence: absenceByTable(def.data), keys: keysByTable(def.data) };
+    this.#context = contextOf(def.data, this.relations);
   }
 
   /** Is there a chart, or a layer of one, at this address? */

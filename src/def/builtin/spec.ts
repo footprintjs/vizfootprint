@@ -14,6 +14,8 @@ export interface OptionsTaken {
    * `expression` must PARSE, for one, and refusing it here — with the same
    * sentence the grammar would give — is what keeps a mistyped formula a
    * sentence rather than a throw from a factory.
+   *
+   * It answers at once and only reads the record, which is frozen for it (`./judgedByKind.ts`).
    */
   readonly judge?: (decl: Record<string, unknown>, where: string, problems: string[]) => void;
 }

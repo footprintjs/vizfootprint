@@ -40,7 +40,7 @@ import { EMISSION_KINDS, voiceOf } from '../links/index.js';
 import type { EmissionKind, LinkDefault, LinkKind, LinkOnClear, LinkResponse } from '../links/index.js';
 import type { SourceFormat, SourceVia } from '../source/index.js';
 import type { BuiltinAnalysisName } from './builtinAnalyses.js';
-import { isBuiltinName, isBuiltinRecord, kindsFrom } from './builtinAnalyses.js';
+import { contextOf, isBuiltinName, isBuiltinRecord, kindsFrom } from './builtinAnalyses.js';
 import { picturedViews } from './pictures.js';
 import type { Dashboard } from './buildDashboard.js';
 import { layerAddress } from './layerAddress.js';
@@ -183,7 +183,6 @@ export interface DashboardFeatures {
  */
 export function defFeatures(dashboard: Dashboard): DashboardFeatures {
   const def = dashboard.def;
-  const relations = relationsOf(def);
   const views = viewsOf(def);
   return {
     revision: dashboard.revision,
@@ -193,8 +192,8 @@ export function defFeatures(dashboard: Dashboard): DashboardFeatures {
     channels: sortedUnique(views.flatMap(channelsOfView)),
     selectionKinds: EMISSION_KINDS.filter((kind) => views.some((v) => v.voice.includes(kind))),
     links: linksOf(def),
-    relations,
-    analyses: analysesOf(dashboard, relations),
+    relations: relationsOf(def),
+    analyses: analysesOf(dashboard),
     proseSubjects: (def.prose ?? []).map((p) => p.viewId),
     encodingRules: encodingRulesOf(def),
     fdr: fdrOf(def),
@@ -288,12 +287,13 @@ function relationsOf(def: DashboardDef): readonly RelationEdge[] {
  * module carries it, a raw def declares it, a builtin record gets it from the
  * factory it names). `registerAnalysisSlot` is the one place that knows all
  * three — the same call `buildDashboard` already made over these same slots,
- * which is why it cannot throw here on a dashboard that built.
+ * with the same context, which is why it cannot throw here on a dashboard that built.
  */
-function analysesOf({ def, analyses }: Dashboard, relations: readonly RelationEdge[]): readonly AnalysisFeature[] {
+function analysesOf({ def, analyses }: Dashboard): readonly AnalysisFeature[] {
   const kinds = kindsFrom(analyses, []);
+  const context = contextOf(def.data, relationEdges(def));
   return Object.entries(def.analyses ?? {}).map(([id, slot]) => {
-    const registered = registerAnalysisSlot(id, slot, { relations }, kinds);
+    const registered = registerAnalysisSlot(id, slot, context, kinds);
     return { id, kind: registered.kind, ...nameOf(slot) };
   });
 }
