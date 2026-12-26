@@ -101,7 +101,7 @@ do-warm-days-earn (analyze#3) [wrote: analysis:link]
 | This version cannot read what a calculation ran, or its commit names no table. A later step that may have read what it made is marked too. | `silent` |
 | A pick is on a column that neither the definition nor a step names for a table. The pick stays in the list, though it may not have narrowed that table. | `silent` |
 | A step reads a table, or picks on a column, that this definition does not have. | `silent` |
-| Words cite a step of another path, one whose result has been replaced since, or a saved selection. | `silent` |
+| Words or a note name a step that is not an earlier one of this path, one whose result has been replaced since, or one that changed nothing here. Or words name a saved selection, or a bookmark whose commit does not say at which step it stood. | `silent` |
 | Words say they were written against a pick, an axis or a calculation that did not stand there. | `silent` |
 | A step is about a chart that this definition does not have, or a pick is on a name that a session keeps for itself. A session shows nothing of it. | none |
 
