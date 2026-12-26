@@ -93,9 +93,12 @@ export class Standing {
     return this.#unnamedAnywhere || this.#unnamed.has(table);
   }
 
-  /** Lands a step and answers everything it changes, in order. What the definition declares comes back where an edit is taken back. */
+  /**
+   * Lands a step and answers everything it changes, in order. What the definition declares comes back where an edit is taken
+   * back. To clear what is not there, or to take back what nobody edited, changes nothing, and foottrace keeps no row of it either.
+   */
   land(commit: CommitRecord, calculation: Calculation | undefined): readonly Change[] {
-    const changes: Change[] = changesOf(commit).map(([key, entry]) => [key, entry ?? this.start.get(key)]);
+    const changes = changesOf(commit).map(([key, entry]): Change => [key, entry ?? this.start.get(key)]).filter(([key, entry]) => this.#values.get(key) !== entry);
     this.#pick(commit, changes);
     if (calculation !== undefined) changes.push(...this.#made(calculation, commit.id));
     for (const [key, entry] of changes) {
