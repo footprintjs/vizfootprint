@@ -257,7 +257,12 @@ describe('an analysis step carried to another path', () => {
       for (const session of [s, opened]) session.newPathAt(fork, 'here');
       return { s, opened, risk, at };
     }
-    const reads = (at: string, id: string, risk: string): string => `commit ${at} ran analysis "${id}" ${id === 'by_region' ? 'under a pick on' : id === 'grade' ? 'over rows with' : 'over'} column "risk" on table "stops", which commit ${risk} landed and which is not here: ${id === 'grade' ? 'its answer may depend on it, so ' : ''}this step is not carried — run analysis "risk" here first, and then bring this step over`;
+    const reads = (at: string, id: string, risk: string): string => {
+      const missing = `column "risk" on table "stops", which commit ${risk} landed and which is not here: `;
+      const read = id === 'grade' ? ` over table "stops", where commit ${risk} had landed column "risk", which is not here: its answer may depend on it, so `
+        : id === 'by_region' ? `, and would read its rows here under the pick of view "sheet" on ${missing}` : ` over ${missing}`;
+      return `commit ${at} ran analysis "${id}"${read}this step is not carried — ${id === 'by_region' ? 'clear that pick, or ' : ''}run analysis "risk" here first, and then bring this step over`;
+    };
 
     it.each<[string, DashboardDef['analyses'], Run, string, unknown, ((s: InteractionSession) => Promise<void>)?]>([
       ['code, which says that it reads nothing', { grade: grade([]) }, ['grade', { cause: by('user') }], 'grade', [{ id: 'a', grade: 1 }, { id: 'b', grade: 0 }]],

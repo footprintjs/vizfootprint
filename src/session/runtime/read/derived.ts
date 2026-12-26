@@ -31,6 +31,9 @@ export interface AbsentName extends LandedName {
 
 type Landed = { readonly name: string; readonly commitId: string };
 
+/** The act that a name stands for at a position. Its answer is here, or it is not. */
+export type Standing = Landed | NotMadeName;
+
 /** What each name stands for at a position: what the last act of its path landed under it, or that this is not here. */
 function standing<T extends Landed>(session: LiveSession, entries: readonly T[], notMade: readonly NotMadeName[], at: string | null): Map<string, T | NotMadeName> {
   // WHY those come last: another session of this dashboard may hold a slot of the same commit id, and it is not this act's
@@ -45,18 +48,28 @@ function here<T extends Landed>(session: LiveSession, entries: readonly T[], not
 }
 
 /** …and the names that are not here. */
-function gone(session: LiveSession, entries: readonly Landed[], notMade: readonly NotMadeName[], at: string | null): ReadonlyMap<string, NotMadeName> {
-  const names = [...standing(session, entries, notMade, at).values()].filter((landed) => 'given' in landed);
-  return new Map(names.map((name) => [name.name, name]));
+function gone(names: ReadonlyMap<string, Standing>): ReadonlyMap<string, NotMadeName> {
+  const missing = [...names.values()].filter((landed) => 'given' in landed);
+  return new Map(missing.map((name) => [name.name, name]));
 }
 
 const columnsNotMade = (session: LiveSession, slot: string): readonly NotMadeName[] => session.notMade.filter((name) => name.kind === 'column' && name.slot === slot);
 const tablesNotMade = (session: LiveSession): readonly NotMadeName[] => session.notMade.filter((name) => name.kind === 'table');
 
+/** Every column name that the acts before a position landed on one table, here or not. */
+export function columnsStandingAt(session: LiveSession, table: string, at: string | null): ReadonlyMap<string, Standing> {
+  const slot = physicalTableOf(session, table, at);
+  return standing<Landed>(session, session.runtime.derived.forTable(slot), columnsNotMade(session, slot), at);
+}
+
+/** Every table name that they made, here or not: one an act cut, or one it filled. */
+export function tablesStandingAt(session: LiveSession, at: string | null): ReadonlyMap<string, Standing> {
+  return standing<Landed>(session, [...session.runtime.derivedTables.all(), ...session.runtime.filledTables.all()], tablesNotMade(session), at);
+}
+
 /** The column names of one table that are not here at a position. */
 export function columnsGoneAt(session: LiveSession, table: string, at = session._cursor): ReadonlyMap<string, NotMadeName> {
-  const slot = physicalTableOf(session, table, at);
-  return gone(session, session.runtime.derived.forTable(slot), columnsNotMade(session, slot), at);
+  return gone(columnsStandingAt(session, table, at));
 }
 
 /** Every table that the acts before a position cut, here or not, in the order in which they first cut it. */
@@ -64,9 +77,9 @@ export function tablesCutAt(session: LiveSession, at = session._cursor): readonl
   return [...standing(session, session.runtime.derivedTables.all(), tablesNotMade(session), at).keys()];
 }
 
-/** The table names that are not here at a position: one an act cut, or one it filled. */
+/** The table names that are not here at a position. */
 export function tablesGoneAt(session: LiveSession, at = session._cursor): ReadonlyMap<string, NotMadeName> {
-  return gone(session, [...session.runtime.derivedTables.all(), ...session.runtime.filledTables.all()], tablesNotMade(session), at);
+  return gone(tablesStandingAt(session, at));
 }
 
 /**

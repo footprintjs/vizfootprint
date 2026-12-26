@@ -41,7 +41,7 @@ const opened = async (session: InteractionSession): Promise<InteractionSession> 
   return again;
 };
 const reached = (act: { readonly ok: boolean; readonly commit?: { readonly value: unknown } }): unknown => (act.ok ? (act.commit!.value as { readonly ids: readonly string[] }).ids : act);
-const words = (missing: string): string => `view "${NET}" walked its ties under a pick on column "heavy" on table "ties", which commit ${missing} landed and which is not here: asked again here, the walk would reach other nodes — run analysis "heavy" here first`;
+const words = (missing: string): string => `view "${NET}" would walk its ties again here under the pick of view "${LIST}" on column "heavy" on table "ties", which commit ${missing} landed and which is not here: the walk would reach other nodes — clear that pick, or run analysis "heavy" here first`;
 
 describe('a walk that is asked again', () => {
   it('is refused where a pick on its ties names a column that is not here, by who carries it and by an undo', async () => {
@@ -59,7 +59,10 @@ describe('a walk that is asked again', () => {
       expect(await act()).toMatchObject({ ok: false, gap: { code: 'needs-column', op, target: NET, detail: words(missing) } });
     }
     expect(again.log.records).toHaveLength(commits);
-    // …until the app has run the missing one again here
+    // …until that pick is cleared, or the app has run the missing one again here
+    await pick(again, 'heavy', null);
+    expect(reached(await again.bringOver(first, { as: 'user' }))).toEqual(['p', 'q', 's']);
+    again.newPathAt(second, 'anew');
     await heavy(again);
     expect(reached(await again.bringOver(first, { as: 'user' }))).toEqual(['p', 's']);
   });
@@ -103,6 +106,21 @@ describe('a walk that is asked again', () => {
       expect.stringContaining(`where view "${NET}" picked other rows than here, because column "heavy" on table "ties", which commit ${missing} landed, is not here`),
       true,
       true,
+    ]);
+  });
+
+  it('stays behind where the pick that chose its ties comes over, and chooses others by a column of that name that this path has', async () => {
+    const live = open();
+    const fork = landed(await live.dispatch({ verb: 'annotate', target: '', note: 'here', cause }));
+    const steps = [await heavy(live), await pick(live, 'heavy', [100, 1000]), await walk(live, 'p')];
+    live.newPathAt(steps.at(-1)!, 'side');
+    live.newPathAt(fork, 'here');
+    await live.declareAnalysis('heavy', { def: { builtin: 'formula', expression: 'load * 100', name: 'heavy', table: 'ties' }, table: 'ties', cause });
+    const report = await live.adoptPath('side', { as: 'user' });
+    expect(report.ok && report.steps.map(({ applied, skippedReason }) => applied || skippedReason)).toEqual([
+      expect.stringContaining('over rows that the app handed in'),
+      true,
+      `view "${NET}" walked its ties under a pick on column "heavy" on table "ties", which commit ${steps[0]!} landed and which is not here: asked again here, the walk would reach other nodes — run analysis "heavy" here first`,
     ]);
   });
 
