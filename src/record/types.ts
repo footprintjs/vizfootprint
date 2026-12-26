@@ -59,8 +59,8 @@ export interface SessionRecord {
 
 /** Why no record can be made, in words. */
 export class SessionRecordError extends Error {
-  constructor(why: string) {
-    super(`vizfootprint record: ${why}`);
+  constructor(why: string, options?: ErrorOptions) {
+    super(`vizfootprint record: ${why}`, options);
     this.name = 'SessionRecordError';
   }
 }

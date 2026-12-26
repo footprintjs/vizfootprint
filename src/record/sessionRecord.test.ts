@@ -143,6 +143,27 @@ describe('the path', () => {
     expect(() => recordOf(session, 'elsewhere')).toThrow(SessionRecordError);
     expect(() => recordOf(session, 'elsewhere')).toThrow('vizfootprint record: the log has no commit "elsewhere", so no path ends there');
   });
+
+  it('is refused in words where a commit or the definition cannot be read: a file may have been damaged', async () => {
+    const { session } = await asked();
+    await compute(session, 'warmer', { builtin: 'derive', table: 'days', name: 'warmer', column: { ops: 1, kind: 'row', expr: { op: 'add', args: [{ col: 'heat' }, { lit: 1 }] } } });
+    const log = session.log.records;
+    const holding = (viewId: string, value: unknown, field = 'title') => () => sessionRecord({ def: CAFE, log: [{ ...log[0]!, viewId, field, value }] });
+    const inside = (id: string, viewId: string): SessionRecordError =>
+      new SessionRecordError(`commit "${id}" cannot be read with this definition. Its value may not be one that a step on "${viewId}" has, or \`buildDashboard\` may refuse the definition too`);
+    for (const [viewId, value] of [['link:bars:interval→dots', 'x'], ['prose:bars', 'x'], ['prose:bars', { text: 'x', author: {}, refs: [null] }]] as const) {
+      expect(holding(viewId, value)).toThrow(inside('s1', viewId));
+    }
+    // …and a name that no key can carry is refused for what it is
+    expect(holding('encoding:bars', 'heat', 'x\u001f')).toThrow(/holds a character \(U\+001F\)/);
+
+    const under = (part: object) => () => sessionRecord({ def: { ...CAFE, ...part }, log });
+    for (const part of [{ encodings: [null] }, { relations: 'x' }, { links: [null] }, { prose: [{}] }]) {
+      expect(under(part)).toThrow(new SessionRecordError('the definition cannot be read. `buildDashboard` says what is wrong with a definition'));
+    }
+    // …and what only a step asks for is found at that step
+    expect(under({ data: { ...CAFE.data, days: { rows: DAYS, absence: [null] } } })).toThrow(inside('s7', 'analysis:warmer'));
+  });
 });
 
 describe('the rows of a calculation', () => {
