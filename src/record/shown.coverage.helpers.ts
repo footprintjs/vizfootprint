@@ -9,7 +9,9 @@ import type { PredicateClause } from '../data/index.js';
 import type { CommitRecord } from '../log/index.js';
 import { effectiveColumnsOf } from '../session/runtime/read/columns.js';
 import { columnsGoneAt, derivedAt, derivedTablesAt, filledTablesAt, tablesGoneAt } from '../session/runtime/read/derived.js';
+import { resolveEncodings } from '../session/runtime/read/encodings.js';
 import { currentGraph } from '../session/runtime/read/graph.js';
+import { holdsView } from '../session/runtime/read/views.js';
 import type { LiveSession } from '../session/runtime/state.js';
 import { columnKey, sessionRecord, tableKey, type RecordEntry, type SessionRecord, type StartEntry } from './index.js';
 import type { Heard, RandomSession, Session } from './sessions.coverage.helpers.js';
@@ -18,6 +20,9 @@ import type { Heard, RandomSession, Session } from './sessions.coverage.helpers.
 export const TABLES = ['nodes', 'edges', 'made', 'cutA', 'cutB'];
 
 const live = (session: Session): LiveSession => session as unknown as LiveSession;
+
+/** Does the session have this chart, or this layer of one? The dashboard and a note are no chart, and their words are about the default table. */
+export const isHere = ({ session }: Pick<RandomSession, 'session'>, viewId: string): boolean => viewId === 'dashboard' || viewId.startsWith('note:') || holdsView(live(session), viewId);
 
 /** One text for a value, whatever the order of its parts. */
 export function textOf(value: unknown): string {
@@ -47,6 +52,36 @@ export function shownBy(session: Session): ReadonlyMap<string, string> {
   for (const table of session.tablesAt()) for (const { name, commitId } of derivedAt(at, table).values()) shown.set(columnKey(table, name), commitId);
   for (const { name, commitId } of [...derivedTablesAt(at).values(), ...filledTablesAt(at).values()]) shown.set(tableKey(name), commitId);
   return shown;
+}
+
+/** A column that a link brings to an axis of a chart, from the axis of another one. */
+export interface Brought {
+  readonly column: string;
+  readonly edge: string;
+  readonly from: string;
+  readonly fromChannel: string;
+}
+/** The columns on the axes of a chart: its own, those that links bring it, and what it shows. Its own rules may turn down one that a link brings, and then it shows its own. */
+export interface Axes {
+  readonly own: Readonly<Record<string, string>>;
+  readonly brought: ReadonlyMap<string, Brought>;
+  readonly shown: Readonly<Record<string, string>>;
+}
+
+/** …as the session resolves them where it stands. A layer has only its own. */
+export async function axesOf(session: Session, viewId: string): Promise<Axes> {
+  const at = live(session);
+  const [own, table] = [at.viewEncodings(viewId), at.defaultTable];
+  const columns = await effectiveColumnsOf(at, table);
+  const its = 'rejected' in columns ? undefined : resolveEncodings(at, at.runtime.encoding.facetsOf(table, columns)).get(viewId);
+  if (its === undefined) return { own, brought: new Map(), shown: own };
+  const { edges } = currentGraph(at);
+  const taken = Object.entries(its.followed).map(([channel, { edge, from, sourceChannel }]) => [channel, { column: its.bindings[channel]!, edge, from, fromChannel: sourceChannel }] as const);
+  const turnedDown = Object.entries(its.refused).map(([channel, { edge, field: column }]) => {
+    const { source: from, channels } = edges.find(({ id }) => id === edge)!;
+    return [channel, { column, edge, from, fromChannel: channels!.filter((pair) => pair.to === channel && at.viewEncodings(from)[pair.from] === column).at(-1)!.from }] as const;
+  });
+  return { own, brought: new Map([...taken, ...turnedDown]), shown: its.bindings };
 }
 
 /** The columns and tables that a session lost when it was opened, by their keys: it says so itself, in `notMade`. */
