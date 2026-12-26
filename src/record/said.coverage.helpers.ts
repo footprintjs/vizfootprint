@@ -12,7 +12,7 @@ import { effectiveColumnsOf } from '../session/runtime/read/columns.js';
 import { columnsGoneAt, derivedAt, tablesGoneAt } from '../session/runtime/read/derived.js';
 import { actOf, isOlderCode, picksIn, usedBy, type Found, type RecordOf } from './checks.coverage.helpers.js';
 import { columnKey, sessionRecord } from './index.js';
-import { basisOf, citedBy, hasStep, madeBySteps, placesOf, stillStandingOf, type Place } from './place.coverage.helpers.js';
+import { basisOf, citedBy, editsWordsThere, hasStep, isEdit, madeBySteps, placesOf, stillStandingOf, type Place } from './place.coverage.helpers.js';
 import type { RandomSession } from './sessions.coverage.helpers.js';
 
 type IsSo = (place: Place, ...names: readonly string[]) => boolean | Promise<boolean>;
@@ -67,9 +67,10 @@ const CLAIMS = {
   nameKept: [/^A session keeps the name "(.+)" for itself, so it does not count this step\.$/, ({ step, touched }, name) => step.commit.field === name && RESERVED_PROBE_FIELDS.has(name!) && touched.get(step.commit.id)!.size === 0],
   notOnPath: [/^It names commit "(.+)", which is no earlier step of this path\.$/, (place, id) => !hasStep(place, id!)],
   leavesNothing: [/^It names commit "(.+)"\. That step changed nothing that this record holds, so the way back does not lead to it\.$/, (place, id) => hasStep(place, id!) && place.touched.get(id!)!.size === 0],
-  overwritten: [/^It names commit "(.+)"\. Later steps have set or cleared the same things since, so the way back does not lead to it\.$/, (place, id) => hasStep(place, id!) && place.touched.get(id!)!.size > 0 && stillStandingOf(place, id!).length === 0],
+  overwritten: [/^It names commit "(.+)"\. Later steps have set or cleared all that this record holds of it, so the way back does not lead to it\.$/, (place, id) => hasStep(place, id!) && place.touched.get(id!)!.size > 0 && stillStandingOf(place, id!).length === 0],
   otherPick: [/^It was written against a pick on "(.+)" that is not the one in force at this step\.$/, ({ step, at }, viewId) => !sameData(basisOf(step.commit).filters![viewId!], { ...at.activeFilters.get(viewId!) })],
   otherAxis: [/^It was written against "(.+)" on "(.+)", and that is not the column there at this step\.$/, ({ step, at }, column, channel) => at.viewEncodings(step.commit.viewId.slice('prose:'.length))[channel!] !== column],
+  otherWords: [/^It is a person's edit of other words, and nothing shows that those stand there at this step\.$/, (place) => isEdit(place.step.commit) && !editsWordsThere(place)],
   neverRan: [/^It was written against the calculation "(.+)", which no step of this path had run\.$/, ({ before }, id) => !before.some(({ viewId }) => viewId === `analysis:${id}`)],
 } as const satisfies Readonly<Record<string, readonly [sentence: RegExp, isSo: IsSo]>>;
 type Claim = keyof typeof CLAIMS;
@@ -95,6 +96,7 @@ function askedOf(place: Place): readonly (readonly [claim: Claim, ...names: read
     ...Object.entries(encodings).map(([channel, column]) => ['otherAxis', column, channel] as const),
     ...columns.map((name) => ['columnNotHere', 'nodes', name] as const),
     ...(analysisId === undefined ? [] : [['neverRan', analysisId] as const]),
+    ...(isEdit(commit) ? [['otherWords'] as const] : []),
   ];
 }
 

@@ -4,9 +4,11 @@
  */
 import { encodingKey, linkKey, proseKey } from '../branches/keys.js';
 import type { CommitRecord } from '../log/index.js';
-import type { ProseBasis, ProseProposal, ProseRecord } from '../prose/types.js';
+import { sameData } from '../prose/status.js';
+import type { ProseBasis, ProseProposal, ProseRecord, ProseSlot } from '../prose/types.js';
 import { columnsGoneAt, derivedAt, tablesGoneAt } from '../session/runtime/read/derived.js';
 import type { LiveSession } from '../session/runtime/state.js';
+import { isOlderCode } from './checks.coverage.helpers.js';
 import { columnKey, sessionRecord, tableKey } from './index.js';
 import type { RandomSession, Session } from './sessions.coverage.helpers.js';
 import { TABLES, shownBy, stepsOf, type StepOfSession } from './shown.coverage.helpers.js';
@@ -51,6 +53,15 @@ export const madeBySteps = ({ at }: Place, table: string): readonly string[] => 
 export const wordsOf = ({ field, value }: CommitRecord): ProseRecord => (field.endsWith(':proposal') ? (value as ProseProposal).record : (value as ProseRecord));
 export const basisOf = (commit: CommitRecord): ProseBasis => wordsOf(commit).basis ?? {};
 
+/** These words are a person's edit of others… */
+export const isEdit = (commit: CommitRecord): boolean => wordsOf(commit).author.kind === 'humanEdited';
+/** …and those that the session shows there have the basis that it keeps: an assistant's, or an edit that keeps the same one. */
+export function editsWordsThere({ at, step: { commit } }: Place): boolean {
+  const there = at.activeProse.get(commit.viewId.slice('prose:'.length))?.get(commit.field.replace(':proposal', '') as ProseSlot)?.basis;
+  const { editedFrom } = basisOf(commit);
+  return editedFrom !== undefined && [there, there?.editedFrom].some((basis) => sameData(basis, editedFrom));
+}
+
 /** The steps that words name: the draft that they answer or were accepted from, and those that they cite. */
 export const citedBy = (commit: CommitRecord): readonly string[] =>
   [(commit.value as { readonly proposal?: string }).proposal, wordsOf(commit).author.acceptedFrom, ...(wordsOf(commit).refs ?? []).map((ref) => ref.commit)].filter((id) => id !== undefined);
@@ -69,15 +80,19 @@ function marksOf(session: Session): ReadonlyMap<string, string> {
   return marks;
 }
 
-/** What each step of the log touched, seen in an open session before it and after it. The last run of a calculation is in no one place there, so that key is added. */
+/**
+ * What each step of the log touched, seen in an open session before it and after it. The last run of a calculation is in no one place
+ * there, so that key is added. And which columns older code made is in no commit, so those are left out.
+ */
 function touchedIn({ session, again }: RandomSession): ReadonlyMap<string, ReadonlySet<string>> {
   const marks = new Map<string | null, ReadonlyMap<string, string>>([[null, marksOf(again())]]);
   const touched = new Map<string, ReadonlySet<string>>();
-  for (const { id, parent, viewId } of session.log.records) {
+  for (const commit of session.log.records) {
+    const { id, parent, viewId } = commit;
     session.seek(id, 'user');
     const [before, after] = [marks.get(parent)!, marksOf(session)];
     marks.set(id, after);
-    touched.set(id, new Set([...(viewId.startsWith('analysis:') ? [viewId] : []), ...[...before.keys(), ...after.keys()].filter((key) => before.get(key) !== after.get(key))]));
+    touched.set(id, new Set([...(viewId.startsWith('analysis:') ? [viewId] : []), ...[...before.keys(), ...after.keys()].filter((key) => before.get(key) !== after.get(key) && !(isOlderCode(commit) && key.startsWith('column:')))]));
   }
   return touched;
 }

@@ -6,7 +6,7 @@ const words = (more: object = {}) => ({ text: 'Cups by day', author: KIM, ...mor
 const at = (commit: string) => ({ span: [0, 4], commit });
 const open = (...says: readonly string[]) => ({ keys: [], says, marks: ['silent'] });
 const MONDAY = picked('bars', 'day', 'Mon');
-const OVERWRITTEN = 'It names commit "s1". Later steps have set or cleared the same things since, so the way back does not lead to it.';
+const OVERWRITTEN = 'It names commit "s1". Later steps have set or cleared all that this record holds of it, so the way back does not lead to it.';
 
 describe('words that name a step', () => {
   it('stand on what that step wrote', () => {
@@ -19,6 +19,14 @@ describe('words that name a step', () => {
     expect(lastOf(SHOPS, MONDAY, picked('bars', 'day', 'Tue'), said('dots', words({ refs: [at('s1')] })))).toEqual(open(OVERWRITTEN));
     // a clear sets nothing, and somebody may have picked again since
     expect(lastOf(SHOPS, picked('dots', 'day', 'Mon'), picked('dots', 'day', null), picked('dots', 'day', 'Tue'), said('dots', words({ refs: [at('s2')] })))).toEqual(open(OVERWRITTEN.replace('s1', 's2')));
+  });
+
+  it('say of older code only what this record holds of it: the columns that it made may still be there', () => {
+    const older = ran('mine');
+    expect(lastOf(SHOPS, older, said('dots', words({ refs: [at('s1')] })))).toEqual(uses('analysis:mine'));
+    expect(lastOf(SHOPS, older, ran('mine', { def: correlation('heat', 'cups') }), said('dots', words({ refs: [at('s1')] })))).toEqual(open(OVERWRITTEN));
+    // …and a step whose column it may have made again is still the one that the words name
+    expect(lastOf(SHOPS, DOUBLE, ran('double', { def: correlation('heat', 'cups') }), older, said('dots', words({ refs: [at('s1')] })))).toEqual(uses('column:sales:twice'));
   });
 
   it('say so where that step changed nothing that a record holds', () => {
@@ -70,10 +78,35 @@ describe('what words were written against', () => {
     expect(lastOf(SHOPS, on('map~shops'))).toEqual(uses());
   });
 
-  it('is the words before them, where a person edited an assistant’s', () => {
-    const edited = words({ author: { kind: 'humanEdited', by: 'Kim' }, basis: { editedFrom: { columns: ['cups'] } } });
-    expect(lastOf(SHOPS, said('bars', words()), said('bars', edited))).toEqual(uses('prose:bars:title'));
-    expect(lastOf(SHOPS, said('bars', edited))).toEqual(uses());
+});
+
+describe('a person’s edit of an assistant’s words', () => {
+  const about = (column: string) => ({ columns: [column] });
+  const byAssistant = (column: string) => words({ author: { kind: 'agent', model: 'm' }, basis: about(column) });
+  const edit = (from?: object) => words({ author: { kind: 'humanEdited', by: 'Kim' }, ...(from === undefined ? {} : { basis: { ...about('day'), editedFrom: from } }) });
+  const OTHERS = 'It is a person\'s edit of other words, and nothing shows that those stand there at this step.';
+
+  it('stands on the words there while they have the basis that it keeps, and so does an edit of the edit', () => {
+    expect(lastOf(SHOPS, said('bars', byAssistant('cups')), said('bars', edit(about('cups'))))).toEqual(uses('prose:bars:title'));
+    expect(lastOf(SHOPS, said('bars', byAssistant('cups')), said('bars', edit(about('cups'))), said('bars', edit(about('cups'))))).toEqual(uses('prose:bars:title'));
+    // …also where the definition declares them
+    const declared = { ...SHOPS, prose: [{ viewId: 'bars', slots: { title: byAssistant('cups') } }] } as typeof SHOPS;
+    expect(lastOf(declared, said('bars', edit(about('cups'))))).toEqual(uses('prose:bars:title'));
+  });
+
+  it('says so where nothing shows that those words stand there: somebody brought it to another path', () => {
+    expect(lastOf(SHOPS, said('bars', edit(about('cups'))))).toEqual(open(OTHERS));
+    expect(lastOf(SHOPS, said('bars', byAssistant('day')), said('bars', edit(about('cups'))))).toEqual(open(OTHERS));
+    expect(lastOf(SHOPS, said('bars', words()), said('bars', edit(about('cups'))))).toEqual(open(OTHERS));
+    expect(lastOf(SHOPS, said('dots', byAssistant('cups')), said('bars', edit(about('cups'))))).toEqual(open(OTHERS));
+    // …and where it keeps no basis at all
+    for (const before of [[], [said('bars', words())], [said('bars', byAssistant('cups'))]]) expect(lastOf(SHOPS, ...before, said('bars', edit()))).toEqual(open(OTHERS));
+  });
+
+  it('stands on the words beside it where it is a draft itself', () => {
+    const draft = said('bars', { record: edit(about('cups')), status: 'open', by: 'agent' }, { field: 'title:proposal' });
+    expect(lastOf(SHOPS, said('bars', byAssistant('cups')), draft)).toEqual(uses('prose:bars:title'));
+    expect(lastOf(SHOPS, draft)).toEqual(open(OTHERS));
   });
 });
 
@@ -82,11 +115,6 @@ describe('a draft beside the words', () => {
 
   it('stands on what its words name', () => {
     expect(lastOf(SHOPS, MONDAY, draft)).toEqual(uses('selection:bars'));
-  });
-
-  it('stands on the words that it was made from, which are beside it', () => {
-    const edited = words({ author: { kind: 'humanEdited', by: 'Kim' }, basis: { editedFrom: { columns: ['cups'] } } });
-    expect(lastOf(SHOPS, said('bars', words()), said('bars', { record: edited, status: 'open', by: 'agent' }, { field: 'title:proposal' }))).toEqual(uses('prose:bars:title'));
   });
 
   it('is what a yes and a no stand on', () => {

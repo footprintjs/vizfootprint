@@ -77,7 +77,7 @@ The names of paths are not in the log. An open session has them: `session.paths(
 | a pick or a range | The column it is on, and the table, where steps had made them. |
 | a walk along the ties of a network | The same, and the picks of other charts on those ties. |
 | an axis, a link, a chart that an assistant proposed | Each column it names, where a step had made it. |
-| words | The steps they cite, and what they say they were written against, as long as that still stands. |
+| words | The steps they cite, and what they say they were written against, as long as that still stands. A person's edit of an assistant's words uses those words too. |
 | a note about a step | That step. |
 | a clear, an arrangement of the screen | Nothing. |
 
@@ -101,8 +101,8 @@ do-warm-days-earn (analyze#3) [wrote: analysis:link]
 | This version cannot read what a calculation ran, or its commit names no table. A later step that may have read what it made is marked too. | `silent` |
 | A pick is on a column that neither the definition nor a step names for a table. The pick stays in the list, though it may not have narrowed that table. | `silent` |
 | A step reads a table that this definition does not have and no earlier step made. Or a pick, an axis, a chart that an assistant proposed, or words name such a column. | `silent` |
-| Words or a note name a step that is not an earlier one of this path, one that changed nothing here, or one whose changes later steps have all set or cleared again. Or words name a saved selection, or a bookmark whose commit does not say at which step it stood. | `silent` |
-| Words say they were written against a pick, an axis or a calculation that did not stand there at that step. | `silent` |
+| Words or a note name a step that is not an earlier one of this path, one that changed nothing here, or one of which later steps have set or cleared all that this record holds. Or words name a saved selection, or a bookmark whose commit does not say at which step it stood. | `silent` |
+| Words say they were written against a pick, an axis or a calculation that did not stand there at that step. Or they are a person's edit, and nothing shows that the words it was made from stood there. | `silent` |
 | A step is about a chart that this definition does not have, or a pick or a clear is on a name that a session keeps for itself. A session shows nothing of it. Such a pick or clear changes nothing in the record either. | none |
 
 ## Before you rely on it
@@ -131,7 +131,7 @@ do-warm-days-earn (analyze#3) [wrote: analysis:link]
 | Why a chart shows these rows | yes | no: a chart is not a step |
 | What stood after each step | no | yes |
 
-In the example, `session.why({ kind: 'hypothesis', analysisId: 'link' })` names the commits of `analyze#5` and `filter#1`, and the steps inside the calculation. It does not name `analyze#2`, which made the column `earned`. For words the two differ the other way: `why` names every pick that was in force, and the record only those that the words say they were written against.
+In the example, `session.why({ kind: 'hypothesis', analysisId: 'link' })` names the commits of `analyze#5` and `filter#1`, and the steps inside the calculation. It does not name `analyze#2`, which made the column `earned`. For words the two differ the other way: `why` names every pick that was in force, and the step at which the words were written (`basis.atCommit`). The record names only the picks that the words say they were written against.
 
 ## For the host only
 

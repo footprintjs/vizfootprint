@@ -8,7 +8,7 @@ import { splitLayerAddress } from '../def/layerAddress.js';
 import { sameData } from '../prose/status.js';
 import { usedBy, type Found, type RecordOf } from './checks.coverage.helpers.js';
 import { columnKey, sessionRecord, tableKey } from './index.js';
-import { basisOf, citedBy, hasStep, madeBySteps, placesOf, stillStandingOf, type Place } from './place.coverage.helpers.js';
+import { basisOf, citedBy, editsWordsThere, hasStep, isEdit, madeBySteps, placesOf, stillStandingOf, type Place } from './place.coverage.helpers.js';
 import type { RandomSession } from './sessions.coverage.helpers.js';
 
 /** One thing that a step names, by every key that would lead back to it. A step that words cite may have left several. */
@@ -35,14 +35,14 @@ function namedBy(place: Place): readonly Named[] {
   if (lane === 'link') return ((value as { readonly mapping?: readonly { readonly from: string; readonly to: string }[] }).mapping ?? []).flatMap(({ from, to }) => onTable(place, 'nodes', [from, to]));
   if (lane === 'chart') return typeof value === 'string' ? onTable(place, 'nodes', [...value.matchAll(/"field":"(.+?)"/g)].map(([, name]) => name)) : [];
   if (lane !== 'prose') return [...onTable(place, tableOf(viewId), fields), ...madeTable(place, tableOf(viewId))];
-  const { filters = {}, encodings = {}, columns = [], analysisId, editedFrom } = basisOf(commit);
+  const { filters = {}, encodings = {}, columns = [], analysisId } = basisOf(commit);
   return [
     ...citedBy(commit).flatMap((id) => cited(place, id)),
     ...Object.entries(filters).filter(([chart, stated]) => at.activeFilters.has(chart) && sameData(stated, { ...at.activeFilters.get(chart) })).map(([chart]) => [selectionKey(chart)]),
     ...Object.entries(encodings).filter(([channel, column]) => at.viewEncodings(about)[channel] === column).map(([channel]) => [encodingKey(about, channel)]),
     ...onTable(place, 'nodes', columns),
     ...(analysisId !== undefined && before.some((one) => one.viewId === `analysis:${analysisId}`) ? [[analysisKey(analysisId)]] : []),
-    ...(editedFrom !== undefined && at.activeProse.get(about)?.has(field as 'title') === true ? [[proseKey(about, field)]] : []),
+    ...(isEdit(commit) && editsWordsThere(place) ? [[proseKey(about, field)]] : []),
   ];
 }
 
