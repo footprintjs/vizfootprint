@@ -96,7 +96,7 @@ type Made = AnalysisModule<readonly DataRow[], AnalysisOutput>;
  * declared keys and its words for a missing cell. A dashboard that declares none passes none, and the act then refuses in a
  * sentence when it is declared, or, for the missing cells, keeps the first half of the law: `null` is absent, nothing else is.
  */
-const MAKERS: { readonly [K in BuiltinAnalysisName]: (record: Extract<BuiltinAnalysisDecl, { readonly builtin: K }>, context: BuiltinAnalysisContext) => Made } = {
+export const MAKERS: { readonly [K in BuiltinAnalysisName]: (record: Extract<BuiltinAnalysisDecl, { readonly builtin: K }>, context: BuiltinAnalysisContext) => Made } = {
   groupBy: (record) => groupByAnalysis(optionsOf(record)),
   correlation: (record) => correlationAnalysis(optionsOf(record)),
   regression: (record) => regressionAnalysis(optionsOf(record)),
