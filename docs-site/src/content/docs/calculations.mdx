@@ -1,0 +1,38 @@
+---
+title: Calculate
+description: Use the twelve ready-made calculations, or write one of your own as a flowchart.
+---
+
+import Snippet from '../../docs/Snippet.astro';
+import calculate from '../../snippets/calculate.ts?raw';
+import kind from '../../snippets/kind.ts?raw';
+
+A calculation is one more recorded step. You name it as data, the library runs it, and the new column or number is there for every chart. A saved session keeps what was asked and none of the numbers. When you open it, it works them out again.
+
+## Use a ready-made one
+
+<Snippet file={calculate} />
+
+`late` is now a column like any other: a chart can show it, a person can filter by it, and an agent can read it.
+
+There are twelve of them:
+
+- **New columns:** `formula`, `derive`, `rollup`, `bringOver`, `keyedColumn`, `clustering`, `layout`
+- **A new table:** `aggregate`
+- **An answer beside the charts:** `groupBy`, `rank`, `correlation`, `regression`
+
+[What each one does](https://github.com/footprintjs/vizfootprint/blob/main/src/calculations/README.md)
+
+## Do I need the `analyses` list?
+
+In version 11, no: every dashboard has the twelve, with the list or without it. From version 12 on, a dashboard has the calculations that its page brings and no others. A page that only shows and filters charts then needs no FootPrintJS. The line above works today and will still be right then. This part is experimental: its shape may still change.
+
+## Write your own
+
+A calculation of your own has two halves: what a record of it says, and how it is made. The second half is a [FootPrintJS](https://footprintjs.github.io/footPrint/) flowchart. So the library can name the stages that a new column came from: ask `session.why({ kind: 'column', column: 'part' })`.
+
+<Snippet file={kind} />
+
+From here on it is data, like the ready-made ones. The library compares the two halves. If the flowchart answers with another column than the record promised, nothing lands and the message says both sides.
+
+Hand the same list to every place that reads your dashboard or a saved session. One that does not get it refuses the record and says which names it knows. [How to write one, and what it is held to](https://github.com/footprintjs/vizfootprint/blob/main/src/def/builtin/brought/README.md)

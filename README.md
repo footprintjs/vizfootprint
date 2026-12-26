@@ -429,7 +429,9 @@ await session.dispatch({ verb: 'analyze', analysisId: 'revenue', cause: person('
 
 Twelve kinds of analysis can be declared by name. [`src/def/README.md`](src/def/README.md) lists them, from `groupBy` and `regression` to `formula` and `rank`. A `formula` is arithmetic a person types, such as `units * price`. A `derive` column is the same idea written as a tree of named operations. A tree can also hold comparisons, conditions, text and dates. A `keyedColumn` lands values a host computed (a score, a rank, a cluster) as a real column, joined on the table's declared key, and says how many rows got a value and which keys no row holds. A `rollup` puts a number from another table on each row, such as how many loans each book had. A `derive` or `keyedColumn` record may carry a small receipt of how its values were made, which rides the commit and is served back unchanged.
 
-Your page can bring a kind of its own beside the twelve, with `buildDashboard(definition, { analyses: [runningMean] })`, and name it in the definition in the same way. It is experimental. [`src/def/builtin/brought/README.md`](src/def/builtin/brought/README.md) shows how to write one.
+Your page can bring a kind of its own beside the twelve, with `buildDashboard(definition, { analyses: [runningMean] })`, and name it in the definition in the same way. [`src/def/builtin/brought/README.md`](src/def/builtin/brought/README.md) shows how to write one.
+
+The twelve can be brought along in the same way, by name: `import { formula } from 'vizfootprint/calculations'`. Version 11 has them all without that line. From version 12 on, a dashboard has the kinds that its page brings and no others. [`src/calculations/README.md`](src/calculations/README.md) says which pages need the line. Both are experimental.
 
 Details: [`src/analysis/README.md`](src/analysis/README.md) (analyses and the formula), [`src/derive/README.md`](src/derive/README.md) (the operations) and [`src/encoding/README.md`](src/encoding/README.md) (which column fits which axis).
 
