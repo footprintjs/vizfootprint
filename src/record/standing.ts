@@ -24,7 +24,7 @@ export interface PickInForce {
 
 /**
  * Who has a column of this name on a table: a step of this path made it, the table has it of its own, it has none, or nobody
- * can tell, because the definition does not name every column of that table.
+ * can tell, because the definition does not name every column of that table or a step does not say which ones it made.
  */
 export type ColumnStands = 'made' | 'own' | 'absent' | 'untold';
 
@@ -43,7 +43,10 @@ export class Standing {
   readonly #columns = new Map<string, Set<string>>();
   /** Tables on which a step may have made columns that its commit does not name. */
   readonly #unnamed = new Set<string>();
+  /** …and the same for every table there is, and for tables themselves. */
   #unnamedAnywhere = false;
+  /** Keys of columns and tables that such a step may have made again. */
+  readonly #doubtful = new Set<string>();
 
   constructor(
     private readonly dashboard: Dashboard,
@@ -85,12 +88,17 @@ export class Standing {
   column(table: string, name: string): ColumnStands {
     if (this.#columns.get(table)?.has(name) === true) return 'made';
     const { names, whole } = this.#own(table);
-    return names.has(name) ? 'own' : whole ? 'absent' : 'untold';
+    return names.has(name) ? 'own' : whole && !this.mayHoldUnnamed(table) ? 'absent' : 'untold';
   }
 
-  /** May a step have made columns on this table that no commit names? */
-  mayHoldUnnamed(table: string): boolean {
-    return this.#unnamedAnywhere || this.#unnamed.has(table);
+  /** May a step have made columns on this table that no commit names? Without a table: may one have made a table so? */
+  mayHoldUnnamed(table?: string): boolean {
+    return this.#unnamedAnywhere || (table !== undefined && this.#unnamed.has(table));
+  }
+
+  /** May a later step have made this column or table again, without saying so? */
+  mayBeMadeAgain(key: string): boolean {
+    return this.#doubtful.has(key);
   }
 
   /**
@@ -105,6 +113,7 @@ export class Standing {
       if (entry === undefined) this.#values.delete(key);
       else this.#values.set(key, entry);
       this.#writers.set(key, commit.id);
+      this.#doubtful.delete(key);
     }
     this.#wrote.set(commit.id, changes.map(([key]) => key));
     return changes;
@@ -129,9 +138,13 @@ export class Standing {
   #made({ id, act, record, open }: Calculation, commitId: string): readonly Change[] {
     if (act === undefined || open === 'unreadable') {
       this.#unnamedAnywhere = true;
+      this.#doubt('column:', 'table:');
       return [];
     }
-    if (open === 'older code') this.#unnamed.add(act.landsOn ?? act.table);
+    if (open === 'older code') {
+      this.#unnamed.add(act.landsOn ?? act.table);
+      this.#doubt(columnsOf(act.landsOn ?? act.table));
+    }
     const changes: Change[] = [];
     // a session lands nothing for a commit whose id cannot name a slot
     for (const { kind, name, table } of canNameSlot(commitId) ? landedWhereMade(this.dashboard, id, record, act) : []) {
@@ -148,6 +161,10 @@ export class Standing {
       }
     }
     return changes;
+  }
+
+  #doubt(...prefixes: readonly string[]): void {
+    for (const key of this.#values.keys()) if (prefixes.some((prefix) => key.startsWith(prefix))) this.#doubtful.add(key);
   }
 
   #holds(table: string): boolean {

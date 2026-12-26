@@ -344,3 +344,19 @@ export async function randomSession(seed: number, steps: number, told: Told = 'r
   }
   return { def, session, heard, again };
 }
+
+/**
+ * The same session as a version before 11.8.0 would have saved it, opened here: no commit says which columns the page's own code
+ * made, and none says that the page handed rows in.
+ */
+export async function asOlder({ def, session, heard, again }: RandomSession): Promise<RandomSession> {
+  const log = session.log.records.map((commit) => {
+    if (!commit.viewId.startsWith('analysis:')) return commit;
+    const { lands: _, rows: __, ...value } = commit.value as Readonly<Record<string, unknown>>;
+    return { ...commit, value };
+  });
+  const older = again();
+  const opened = await older.replay(serializeLog(log));
+  if (log.length > 0 && !opened.ok) throw new Error(`the older session does not open: ${JSON.stringify(opened)}`);
+  return { def, session: older, heard, again };
+}
