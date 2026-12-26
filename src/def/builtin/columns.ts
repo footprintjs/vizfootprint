@@ -1,9 +1,11 @@
 import { broughtColumnNames } from '../../analysis/bringOver/columns.js';
 import { CLUSTER_COLUMN } from '../../analysis/builtins.js';
 import { DEFAULT_GRAPH_COLUMNS, PLACE_COLUMNS } from '../../analysis/layout/contract.js';
+import { silenceOfDecl } from '../../data/silence.js';
 import { readsOf } from '../../derive/analysis.js';
 import { relationFollowed } from '../../derive/rollup/relation.js';
 import type { RelationEdge } from '../types.js';
+import { absenceOf, type BuiltinAnalysisContext } from './context.js';
 import { endsFor, joinsFor, tiesFor } from './factory.js';
 import type { BuiltinAnalysisDecl } from './names.js';
 
@@ -42,13 +44,16 @@ export function columnsLandedBy(record: BuiltinAnalysisDecl, relations: readonly
  * The columns that this record reads on the table BESIDE its own. An analysis declares what it reads on its own table
  * (`AnalysisDef.inputs`), and of the others only their names (`AnalysisDef.reads`).
  */
-export function columnsReadBeside(record: BuiltinAnalysisDecl, relations: readonly RelationEdge[]): readonly string[] {
+export function columnsReadBeside(record: BuiltinAnalysisDecl, context: BuiltinAnalysisContext): readonly string[] {
+  const { relations = [] } = context;
   switch (record.builtin) {
     case 'bringOver':
       return [...new Set([...joinsFor(record, relations).map(({ key }) => key), ...record.columns])];
     case 'rollup': {
       const tie = relationFollowed(record.by, tiesFor(record, relations));
-      return readsOf(record.where, record.measures.reduce<string[]>((into, measure) => readsOf(measure.expr, into), tie === undefined ? [] : [tie.column]));
+      const read = readsOf(record.where, record.measures.reduce<string[]>((into, measure) => readsOf(measure.expr, into), tie === undefined ? [] : [tie.column]));
+      // …and the ones that say whether a cell there holds a value (`AbsenceDecl`): it sums none that they do not vouch for
+      return [...new Set([...read, ...silenceOfDecl(absenceOf(context, record.from) ?? []).stateColumns])];
     }
     case 'layout': {
       const { ends } = endsFor(record, relations);

@@ -7,7 +7,9 @@
 [Cut tables](cutTables.ts) says which tables the earlier steps of a path cut, so
 that a step over a summary comes back with its log.
 [Not made](notMade.ts) holds the names whose act could not be made again. Nothing
-stands under them, and an act that reads one of them is not made either.
+stands under them, and an act that reads one of them is not made either. Which columns
+a calculation of the library reads, its record says. Code is run, and
+[its rows](codeRows.ts) note when it asks for a column that is not here.
 
 [Error budget](errorBudget.ts) processes recorded tests in arrival order.
 It reports differences from prior judgments and accounts for tests with

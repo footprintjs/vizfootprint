@@ -6,6 +6,7 @@ import type { RegisteredAnalysis } from '../../../def/types.js';
 import { ownTableOf, spoken, type LandedName } from '../../names/rule.js';
 import type { AnalysisAct } from '../../namespaces.js';
 import type { LiveSession } from '../state.js';
+import { builtinContext } from '../analysis/context.js';
 import { seekTo } from '../navigation/move.js';
 import { declaredColumnsOf } from '../read/columns.js';
 import { columnsGoneAt, physicalTableOf, tablesGoneAt, type NotMadeName } from '../read/derived.js';
@@ -54,25 +55,27 @@ export async function markNotMade(session: LiveSession, { commitId, analysisId }
 
 /**
  * The first thing that is not here and that an act reads, asked at the act's own place: a table it runs over, reads beside
- * or lands columns on, a column it reads there, or one that a pick of its rows names.
+ * or lands columns on, a column that a pick of its rows names, or one that a calculation of the library reads. Which
+ * columns code reads is not known before it runs, so its rows note it (`./codeRows.ts`).
+ *
+ * `columns`: the ones its rows had, for an act whose commit names them (`AnalysisAct.rows`).
  */
-export function readsNotMade(session: LiveSession, analysis: RegisteredAnalysis, table: string, lands: readonly LandedName[]): NotMadeName | undefined {
+export function readsNotMade(session: LiveSession, { def, record }: RegisteredAnalysis, table: string, lands: readonly LandedName[], columns: readonly string[] | undefined): NotMadeName | undefined {
   if (session.notMade.length === 0) return undefined;
-  const { def, record } = analysis;
   const beside = def.reads ?? [];
   const tables = tablesGoneAt(session);
   const cut = [table, ...beside, ...lands.filter(({ kind }) => kind === 'column').map((name) => name.table)].find((name) => tables.has(name));
   if (cut !== undefined) return tables.get(cut);
 
   const picked = (on: string): readonly string[] => [...session.activeFilters].filter(([from]) => clauseReaches(session, from, on)).flatMap(([, clause]) => clauseFields(clause));
+  const own = record === undefined ? [] : def.inputs.map(({ column }) => column).filter((name) => columns === undefined || columns.includes(name));
+  const others = record === undefined ? [] : columnsReadBeside(record, builtinContext(session));
   // a columns act reads its own table whole, whatever is picked there (`../analysis/rows.ts`)
-  const own = [...def.inputs.map(({ column }) => column), ...(def.produces === 'columns' ? [] : picked(table))];
-  // code says which tables it reads beside its own, and not which of their columns: any of them may be the one
-  const others = (on: string): readonly string[] => (record === undefined ? [...columnsGoneAt(session, on).keys()] : [...columnsReadBeside(record, session.runtime.relations), ...picked(on)]);
-  for (const [on, columns] of [[table, own] as const, ...beside.map((on) => [on, others(on)] as const)]) {
+  const read = [[table, [...own, ...(def.produces === 'columns' ? [] : picked(table))]] as const, ...beside.map((on) => [on, [...others, ...picked(on)]] as const)];
+  for (const [on, names] of read) {
     const gone = columnsGoneAt(session, on);
-    const read = columns.find((name) => gone.has(name));
-    if (read !== undefined) return gone.get(read);
+    const missing = names.find((name) => gone.has(name));
+    if (missing !== undefined) return gone.get(missing);
   }
   return undefined;
 }

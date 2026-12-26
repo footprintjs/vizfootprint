@@ -10,8 +10,9 @@
  * It declares nothing. What is in force under the id stays in force and stays its
  * declarer's, on the walk and on a replay of it.
  */
+import { flowChart } from 'footprintjs';
 import { describe, expect, it, vi } from 'vitest';
-import { formulaAnalysis, type DataRow } from '../../../analysis/index.js';
+import { defineAnalysis, formulaAnalysis, type ColumnsOutput, type DataRow } from '../../../analysis/index.js';
 import type { Actor, Cause } from '../../../cause/index.js';
 import { buildDashboard, type AnalysisSlot, type DashboardDef } from '../../../def/index.js';
 import type { AnalysisAct } from '../../namespaces.js';
@@ -227,6 +228,56 @@ describe('an analysis step carried to another path', () => {
     const { s, steps } = await withSide(['M', { def: times(2, 'stops'), input: [{ id: 'b', region: 'south', minutes: 30 }, { id: 'a', region: 'north', minutes: 120 }], cause: by('user') }]);
     expect(await s.bringOver(steps[0]!, { as: 'user' })).toMatchObject({ ok: true });
     expect(await rowsOf(s, 'stops', ['id', 'm'])).toEqual(OF_STOPS);
+  });
+
+  describe('over its table\'s rows with some of their columns, as an app hands in that keeps its own list', () => {
+    /** Code that lands which cells its rows had. */
+    const cells = defineAnalysis<readonly DataRow[], ColumnsOutput>({
+      id: 'cells',
+      kind: 'transform',
+      produces: 'columns',
+      inputs: [],
+      build: () => flowChart<Record<string, unknown>>('look', (scope) => scope.$setValue('seen', scope.$getArgs<{ cells: readonly string[] }>().cells), 'look').build(),
+      toRunInput: (rows) => ({ cells: rows.map((row) => Object.keys(row).join()) }),
+      readOutput: () => ({ ok: true, output: { as: 'columns', table: 'stops', columns: { seen: { type: 'string' } } } }),
+    });
+    const ALL = ['id', 'region', 'minutes'] as const;
+    const list = (columns: readonly string[]): DataRow[] => DEF.data!['stops']!.rows!.map((row) => Object.fromEntries(columns.map((name) => [name, name === 'm' ? Number(row['minutes']) * 2 : row[name]])) as DataRow);
+
+    it.each<[Actor, readonly string[], string]>([
+      ['user', ALL, 'id,region,minutes'],
+      ['agent', ALL, 'id,region,minutes'],
+      ['user', ['minutes', 'm', 'id'], 'minutes,id'], // this path has no column `m`
+    ])('is carried by the %s over this path\'s rows with no others: %s', async (as, columns, seen) => {
+      const def: DashboardDef = { ...DEF, analyses: { ...DEF.analyses, cells } };
+      const { s, steps } = await withSideOf(def, ['M', { def: times(2, 'stops'), cause: by('user') }], ['cells', { input: list(columns), cause: by('user') }]);
+      const said = (at: string): unknown => (s.log.records.find(({ id }) => id === at)!.value as AnalysisAct).rows;
+      expect(said(steps[1]!)).toEqual({ columns });
+      const opened = buildDashboard(def).createSession();
+      expect(await opened.replay(s.log.records)).toMatchObject({ ok: true, filed: 0 });
+      opened.newPathAt(steps[1]!, 'side');
+      opened.newPathAt(s.log.records[1]!.id, 'here');
+
+      for (const session of [s, opened]) {
+        // this path has a column of its own, which the step's rows had not
+        await session.declareAnalysis('more', { def: { ...times(3, 'stops'), name: 'more' }, cause: by('user') });
+        expect(await session.bringOver(steps[1]!, { as })).toMatchObject({ ok: true });
+        expect((session.log.records.at(-1)!.value as AnalysisAct).rows).toEqual({ columns });
+        expect(await rowsOf(session, 'stops', ['id', 'seen'])).toEqual([{ id: 'a', seen }, { id: 'b', seen }]);
+      }
+      // …and it is made again like that
+      const last = buildDashboard(def).createSession();
+      expect(await last.replay(s.log.records)).toMatchObject({ ok: true, filed: 0 });
+      expect(await rowsOf(last, 'stops', ['id', 'seen'])).toEqual([{ id: 'a', seen }, { id: 'b', seen }]);
+    });
+
+    it('leaves a row without a key without a value here too', async () => {
+      const rows = DEF.data!['stops']!.rows!.map((row, at) => (at === 1 ? { ...row, id: null } : row)) as DataRow[];
+      const def: DashboardDef = { ...DEF, data: { ...DEF.data, stops: { rows, key: 'id' } } };
+      const { s, steps } = await withSideOf(def, ['M', { def: times(2, 'stops'), input: rows.map((row) => ({ ...row })), cause: by('user') }]);
+      expect(await s.bringOver(steps[0]!, { as: 'user' })).toMatchObject({ ok: true });
+      expect(await rowsOf(s, 'stops', ['minutes', 'm'])).toMatchObject([{ minutes: 120, m: 240 }, { minutes: 30, m: null }]);
+    });
   });
 
   const CODED = [{ id: 'a', m: 10 }, { id: 'y', m: 14 }];

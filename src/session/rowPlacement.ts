@@ -203,7 +203,7 @@ export function planPlacement(analysisId: string, computedOver: PlacementSide & 
 }
 
 /** One cell the same as another: the same value, or two dates naming the same moment. */
-function sameCell(a: unknown, b: unknown): boolean {
+export function sameCell(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) return true;
   return a instanceof Date && b instanceof Date && Object.is(a.getTime(), b.getTime());
 }
@@ -213,15 +213,13 @@ function sameCell(a: unknown, b: unknown): boolean {
  * order — the same row objects, or rows with the same cells, row by row? Only
  * then can a value computed on handed row 3 be said to be table row 3's, for a
  * table that has no key to say it by.
- *
- * `mayLack` names columns that the handed rows need not hold.
  */
-export function sameRows(handed: readonly Row[], table: readonly Row[], mayLack: ReadonlySet<string> = new Set()): boolean {
+export function sameRows(handed: readonly Row[], table: readonly Row[]): boolean {
   if (handed.length !== table.length) return false;
   return handed.every((row, at) => {
     const own = table[at]!;
     if (row === own) return true;
-    const names = Object.keys(own).filter((name) => !mayLack.has(name) || Object.hasOwn(row, name));
+    const names = Object.keys(own);
     return Object.keys(row).length === names.length && names.every((name) => Object.hasOwn(row, name) && sameCell(cellOf(row, name), cellOf(own, name)));
   });
 }

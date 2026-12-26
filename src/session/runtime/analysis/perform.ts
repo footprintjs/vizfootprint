@@ -27,7 +27,8 @@ import { dataStampFor } from '../read/versions.js';
 import { nextId } from '../changes/id.js';
 import { effectiveColumnsOf, relatedColumnsOf } from '../read/columns.js';
 import { heldRows } from './heldRows.js';
-import { givenRows } from './givenRows.js';
+import { givenRows, type RowsTold } from './givenRows.js';
+import { withColumns } from './handedRows.js';
 import { resolveAnalysisInput, resolveRelatedRows } from './rows.js';
 import { analysisOver, gapCodeFor } from './context.js';
 import { columnsToLand, writeColumns } from './columns.js';
@@ -41,6 +42,9 @@ import { noteAnalysisProvenance } from './provenance.js';
  * commit (a refusal, or what its commit records), and `confirm` with the
  * commit that landed. The names its commit lands are noted as being written
  * until its writes settle, however they settle (`../../names/ledger.ts`).
+ *
+ * `columns`: the act carries a step whose rows had these columns only
+ * (`./carriedStep.ts`), so it runs over the table's rows with no others.
  */
 export async function performAnalysis(session: LiveSession,
   id: string,
@@ -50,10 +54,11 @@ export async function performAnalysis(session: LiveSession,
   publication: PublicationScope,
   analysis: RegisteredAnalysis | undefined,
   gate: ActGate,
+  columns?: readonly string[],
 ): Promise<AnalysisCommit> {
   const releases: (() => void)[] = [];
   try {
-    return await performGated(session, id, opts, agentCall, approved, publication, analysis, gate, releases);
+    return await performGated(session, id, opts, agentCall, approved, publication, analysis, gate, releases, columns);
   } finally {
     for (const release of releases) release();
     gate.ended?.();
@@ -69,6 +74,7 @@ export async function performGated(session: LiveSession,
   declared: RegisteredAnalysis | undefined,
   gate: ActGate,
   releases: (() => void)[],
+  columns: readonly string[] | undefined,
 ): Promise<AnalysisCommit> {
   if (!declared) throw unknownAnalysis(id);
   const given = heldRows(opts.input, declared); // the rows the call brought, before the act waits
@@ -162,6 +168,7 @@ export async function performGated(session: LiveSession,
     const resolved = await resolveAnalysisInput(session, analysis.def.produces === 'columns', table, reads, analysis.def.requiresCompleteInput);
     if ('rejected' in resolved) return couldNotRead(resolved, gapCodeFor(session, id, 'source', analysis));
     ({ rows: input, related, picks } = resolved);
+    if (columns !== undefined) input = withColumns(input, columns);
   }
   // what the rows bound, before the analysis runs (an agent's keyed column: one value per row at most)
   const rowsRefusal = gate.rowsRead?.(input);
@@ -199,8 +206,8 @@ export async function performGated(session: LiveSession,
     sinkRefusal ??= new Error(`vizfootprint: analysis "${id}" ${why}`);
     throw sinkRefusal;
   };
-  /** Asked after the run, for an act whose call brought its rows: does the table give this answer too? */
-  const tableAnswers = given === undefined ? undefined : givenRows(session, { id, analysis, table, rows: given, related, leavesTable: aggregate !== undefined || fills !== undefined });
+  /** Asked after the run, for an act whose call brought its rows: what does its commit say of them? */
+  const askRows = given === undefined ? undefined : givenRows(session, { id, analysis, table, rows: given, related, leavesTable: aggregate !== undefined || fills !== undefined });
   const run = await analysis.run(input, {
     related,
     timestamp: ++session.testClock,
@@ -225,7 +232,7 @@ export async function performGated(session: LiveSession,
   const output = run.result.output;
   // WHERE ITS VALUES LAND, judged after the run and before anything lands: over another table they
   // are placed by row key or the act is refused — never written by position (`placementFor`)
-  const pending = placementFor(session, id, table, input, output, opts.input !== undefined);
+  const pending = placementFor(session, id, table, input, output, given !== undefined || columns !== undefined);
   const placing = pending instanceof Promise ? await pending : pending;
   if (placing !== undefined && 'refusal' in placing) return refused(session.gapLedger.file(gapCodeFor(session, id, 'invalid', analysis), 'declareAnalysis', placing.refusal, id));
   if (placing !== undefined && 'rejected' in placing) return couldNotRead(placing, gapCodeFor(session, id, 'source', analysis));
@@ -243,10 +250,9 @@ export async function performGated(session: LiveSession,
   // everything that could refuse the act before it has spoken. A test that reported its result left that behind: it stays an act
   const asked = hypothesis === undefined ? nothingLands(session, { analysisId: id, analysis, output, snapshot: run.snapshot, reads: table, takenAsAgent: gate.agent, cuts: aggregate !== undefined, fills }) : [];
   const barred = asked instanceof Promise ? await asked : asked;
-  // …and an act over rows that are not known to be the table's says so on its commit: no replay can make it again
-  const told = tableAnswers === undefined || barred.length > 0 ? [] : tableAnswers({ output, snapshot: run.snapshot, placing });
-  const readUnder = told instanceof Promise ? await told : told;
-  const brought = readUnder === undefined ? { rows: 'given' as const } : {};
+  // …and the commit of an act over rows that a replay would not read from the table says what they were (`AnalysisAct.rows`)
+  const telling: RowsTold | Promise<RowsTold> = askRows === undefined || barred.length > 0 ? { ...(columns === undefined ? {} : { rows: { columns } }), picks: [] } : askRows({ output, snapshot: run.snapshot, placing });
+  const { picks: ownPicks, ...brought } = telling instanceof Promise ? await telling : telling;
   // …and one of code says which columns it lands, as no record says it (`AnalysisAct.lands`)
   const named = analysis.record === undefined && output.as === 'columns' ? { lands: columnsToLand(session, { analysisId: id, out: output, snapshot: run.snapshot, analysis, takenAsAgent: gate.agent }) } : {};
   // an approval's position is judged again here, with nothing awaited before the commit and before the budget is
@@ -361,11 +367,11 @@ export async function performGated(session: LiveSession,
   // pick in force (`./rows.ts`). A columns transform reads its own table whole,
   // so a pick there is not among them; a table read BESIDE it was read under
   // its own clauses, so the brush that shaped it is a causal input. Rows that the
-  // call brought count as the table's where the table gives the same answer.
+  // call brought are named with the table's picks where they were the table's, or gave its answer.
   const baseProv: WhyProvenance = {
     analysisId: id,
     declaringCommitId: record.id,
-    inputSelectionCommitIds: [...new Set([...(readUnder ?? []), ...picks])],
+    inputSelectionCommitIds: [...new Set([...ownPicks, ...picks])],
     ...(run.snapshot ? { snapshot: run.snapshot } : {}),
     ...(opts.correlationId !== undefined ? { correlationId: opts.correlationId } : {}),
     ...(fdrStep ? { fdrStep } : {}),
