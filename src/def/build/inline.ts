@@ -1,7 +1,8 @@
 import type { DashboardDef } from '../types.js';
 import type { BuildDashboardOptions, Dashboard } from './contract.js';
 import { validateForBuild, DashboardDefError } from '../validate.js';
-import { judgeProviders, judgeAvailableEngines, buildProvider, learnLanded, versionOf } from './providers.js';
+import { judgeHostOptions } from './hostOptions.js';
+import { buildProvider, learnLanded, versionOf } from './providers.js';
 import { sealDefinition } from '../seal.js';
 import { DEFAULT_AVAILABLE, hostProviderNote, resolveEngine, statsOf, wasmLazyNote } from './engines.js';
 import { type SourceInfo, inlineResource, decodeRows, inlineVersion } from '../../source/index.js';
@@ -23,8 +24,7 @@ import { derivedTableSlots, filledTableSlots } from './derived.js';
 export function buildDashboard(def: DashboardDef, options: BuildDashboardOptions = {}): Dashboard {
   const problems = validateForBuild(def);
   if (problems.length) throw new DashboardDefError(problems);
-  // the host's own options — the providers it brought and the engines it says it has — judged with the def, before a table is built
-  const hostProblems = [...judgeProviders(def, options.providers), ...judgeAvailableEngines(options.availableEngines)];
+  const hostProblems = judgeHostOptions(def, options);
   if (hostProblems.length) throw new DashboardDefError(hostProblems);
   // ONCE, over the validated def, frozen first, before a table is built or an engine opened: a def with no canonical text is refused here
   const revision = sealDefinition(def);

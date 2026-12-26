@@ -24,6 +24,7 @@ The table lists the core module entries and the manifest. The [package guide](sr
 | `vizfootprint/def` | the `DashboardDef` schema, its validator and the typed parse door (`parseDashboardDef`), the builtin-analysis record that lets a def be JSON, and `whatFits` beside `fitsFor` (with `policyRecommender` and `proposeCharts` beside both); re-exports the links and encoding planes and the source layer beside the def that declares them, and the one content name (`contentName` for a value, `contentNameOfText`, `contentNameOfBytes`, `contentNameFold`, `canonicalText`, from the leaf `src/name`) beside `inlineVersion` |
 | `vizfootprint/session` | the interaction session: dispatch, cursor, branches, folds. `bindNetwork` turns a gesture on a drawn network into one act |
 | `vizfootprint/analysis` | the declared analyses, the layouts `layered` and `grid` with the types a layout of your own fills in, and `placesOnMap` for one map of boxes |
+| `vizfootprint/calculations` | the twelve ready-made calculations, each to bring along by name (`{ analyses: [formula] }`), with the names that a calculation is made with. Experimental. From version 12 on the door for a page that calculates, see Law 3 |
 | `vizfootprint/source` | the data-source layer: formats, vias, the adapter port, and the inline and http carriers |
 | `vizfootprint/source/file` | **the one non-barrel door** — see Law 3 |
 | `vizfootprint/live` | Apply bounded keyed updates and validate selections against the committed version. No chart or session dependencies. |
@@ -170,6 +171,8 @@ rule at folder scale (the optional MCP SDK), and so is `vizfootprint/mosaic`
 (the optional Mosaic peers). `vizfootprint/record` is too: it needs Foottrace as
 soon as it loads, and a page that only opens a session loads Foottrace
 [with its first calculation](src/analysis/engine/README.md) and not before.
+`vizfootprint/calculations` is for version 12: FootPrintJS becomes an optional
+peer then, and this is the door that needs it.
 
 ### The third optional peer, and the one that needs no subpath at all
 

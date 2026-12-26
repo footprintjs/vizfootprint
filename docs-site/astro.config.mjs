@@ -27,7 +27,7 @@ export default defineConfig({
       customCss: ['./src/styles/docs.css'],
       sidebar: [
         { label: 'Start', items: ['start', 'ideas', 'inside', { label: 'Components, live', link: '/components/' }, { label: 'Features and demos', link: '/features/' }] },
-        { label: 'Guides', items: ['agent', 'frameworks', 'on-screen', 'your-charts', 'history'] },
+        { label: 'Guides', items: ['agent', 'frameworks', 'on-screen', 'your-charts', 'calculations', 'history'] },
         { label: 'Good to know', items: ['accountability', 'accessibility', 'packages', 'limits'] },
       ],
     }),

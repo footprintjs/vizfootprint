@@ -1,0 +1,31 @@
+---
+title: Calculate
+description: Use the twelve ready-made calculations, and see what version 12 will ask for.
+---
+
+import Snippet from '../../docs/Snippet.astro';
+import calculate from '../../snippets/calculate.ts?raw';
+
+A calculation is one more recorded step. You name it as data, the library runs it, and the new column or number is there for every chart. A saved session keeps what was asked, and works the numbers out again when you open it.
+
+## Use a ready-made one
+
+<Snippet file={calculate} />
+
+`late` is now a column like any other: a chart can show it, a person can filter by it, and an agent can read it.
+
+There are twelve of them:
+
+- **New columns:** `formula`, `derive`, `rollup`, `bringOver`, `keyedColumn`, `clustering`, `layout`
+- **A new table:** `aggregate`
+- **An answer beside the charts:** `groupBy`, `rank`, `correlation`, `regression`
+
+[What each one does](https://github.com/footprintjs/vizfootprint/blob/main/src/calculations/README.md)
+
+## Do I need the `analyses` list?
+
+In version 11, no: every dashboard has the twelve, with the list or without it. From version 12 on, a dashboard has the calculations that its page brings and no others. A page that only shows and filters charts then needs no FootPrintJS. The list above works today and will still be right then. It is experimental: its shape may still change.
+
+## Write your own
+
+A calculation of your own is a [FootPrintJS](https://footprintjs.github.io/footPrint/) flowchart. Make it with `defineAnalysis` and put it in the definition. [How to declare one](https://github.com/footprintjs/vizfootprint/blob/main/src/analysis/README.md)
