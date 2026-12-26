@@ -57,6 +57,11 @@ describe('the rows of a table beside its own', () => {
     expect(lastOf(tied, size, ran('bring', { def: { builtin: 'bringOver', table: 'sales', from: 'shops', columns: ['big'] } }))).toEqual(uses('column:shops:big'));
   });
 
+  it('are nowhere where the definition has no such table any more', () => {
+    const places = ran('places', { def: { builtin: 'layout', table: 'sales', edges: 'ties', algo: 'layered' } });
+    expect(lastOf(tied, places)).toEqual({ keys: [], says: ['The definition has no table "ties", and no step of this path made one.'], marks: ['silent'] });
+  });
+
   it('have the cells that a column of that table vouches for', () => {
     const vouched: DashboardDef = { ...tied, data: { ...tied.data, sales: { ...tied.data['sales']!, absence: { field: 'known', states: ['yes', 'no'], governs: ['cups'] } } } };
     const known = ran('known', { def: { builtin: 'keyedColumn', table: 'sales', name: 'known', values: [['a', 'yes']] } });
