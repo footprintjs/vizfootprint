@@ -10,7 +10,7 @@ import { analysisActOf, columnsOfRows } from '../../namespaces.js';
 import type { GapCode, GapOp, GapRow } from '../../types.js';
 import { noteRefused } from '../changes/refusal.js';
 import type { AbsentName } from '../read/derived.js';
-import { absentHere, landedWhereMade, picksHere, readsAbsent, readsAbsentWords, type ActReading, type MissingRead } from '../replay/notMade.js';
+import { absentAt, landedWhereMade, picksHere, readsAbsent, readsAbsentWords, type ActReading, type MissingRead } from '../replay/notMade.js';
 import type { LiveSession } from '../state.js';
 import { builtinContext } from './context.js';
 
@@ -69,22 +69,14 @@ export interface NotCarried {
   readonly missing?: AbsentName;
 }
 
-/** …where it read what is missing here. */
-export function readAbsent(session: LiveSession, { commitId, analysisId }: StepTold, missing: MissingRead): NotCarried {
-  const then = missing.pick?.apart === undefined ? ', and then bring this step over' : '';
-  return notCarriedFor(missing, analysisId, `${readsAbsentWords(commitId, analysisId, missing)}this step is not carried — ${wayBack(session, missing)}${then}`);
-}
-
 /**
- * What to do so that a step finds here what is missing. The act that had landed it for the step is an earlier one, and is
- * brought over first: whoever goes this way comes to its end. An act that is only missing here may be a later one, which
- * needs the step itself. It is run here then, or the pick that asks for it is cleared.
+ * …where it read what is missing. Only a pick that chooses its rows here can be taken out of its way. Otherwise it is run
+ * again here, and is then a step of this place. No way is named to bring it over after all: what is put back here need not
+ * be what the step had.
  */
-export function wayBack(session: LiveSession, { commitId, analysisId, pick, neverHad }: MissingRead): string {
-  const carried = neverHad === undefined && notToBeMade(stepTold(session, recordById(session.log, commitId)!)) === undefined;
-  const first = carried ? `bring commit ${commitId} over first` : `run analysis ${escapeQuote(analysisId)} here first`;
-  if (pick?.apart !== undefined) return `${first}, then bring over what that view picked, and then this step`;
-  return pick?.here ? `clear that pick, or ${first}` : first;
+export function readAbsent({ commitId, analysisId }: StepTold, missing: MissingRead): NotCarried {
+  const instead = missing.pick?.here ? 'clear that pick first' : `run analysis ${escapeQuote(analysisId)} here again, once what it reads is here`;
+  return notCarriedFor(missing, analysisId, `${readsAbsentWords(commitId, analysisId, missing)}this step is not carried — ${instead}`);
 }
 
 /** A step of any kind that read what is missing here, in these words. */
@@ -108,10 +100,20 @@ export function notToBeMade({ commitId, analysisId, act, analysis }: StepTold): 
   return { code: 'needs-analysis-kind', detail: `commit ${commitId} does not say what it ran under analysis ${escapeQuote(analysisId)}, as a commit cannot carry code, and this session declared nothing there when it replayed the log — declare it and replay again`, target: analysisId, given: false };
 }
 
-/** Why this session cannot carry a step: it read what no replay made again (`../replay/notMade.ts`), so its answer would be another one here. */
+/**
+ * Why this session cannot carry a step: it read what no replay made again (`../replay/notMade.ts`), so its answer would be
+ * another one here.
+ *
+ * Asked at two places. First WHERE THE STEP WAS MADE, whatever stands here: a name that was put back here, or a table that
+ * was cut again, need not hold what the step had, and nobody could tell. A step that this session ran itself had what is
+ * there. Then where it is to go, for what it had is not here.
+ */
 export async function readsMissing(session: LiveSession, step: StepTold): Promise<NotCarried | undefined> {
-  const missing = await readsAbsent(session, { ...step, analysis: step.analysis!, picks: picksHere(session) }, absentHere(session));
-  return missing === undefined ? undefined : readAbsent(session, step, missing);
+  const act = { ...step, analysis: step.analysis! };
+  const lost = await readsAbsent(session, { ...act, picks: [] }, absentAt(session, step.madeOn));
+  if (lost !== undefined) return readAbsent(step, { ...lost, there: true });
+  const missing = await readsAbsent(session, { ...act, picks: picksHere(session) }, absentAt(session));
+  return missing === undefined ? undefined : readAbsent(step, missing);
 }
 
 /** Have the act of `cause` run what the step it carries ran, or say why not. Only a session that misses something reads for it: the others take the turns they always took. */

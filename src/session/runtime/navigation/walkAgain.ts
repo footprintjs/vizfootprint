@@ -1,7 +1,7 @@
 import { escapeQuote } from '../../../name/quote.js';
-import { notCarriedFor, wayBack, type NotCarried } from '../analysis/carriedStep.js';
+import { notCarriedFor, type NotCarried } from '../analysis/carriedStep.js';
 import { tableFor } from '../read/views.js';
-import { absentHere, picksHere, pickMissing, pickMissingWords, type Absent, type PickSaid } from '../replay/notMade.js';
+import { absentAt, picksHere, pickMissing, pickMissingWords, type Absent, type PickSaid } from '../replay/notMade.js';
 import type { LiveSession } from '../state.js';
 
 /**
@@ -17,11 +17,11 @@ export async function walkMissing(session: LiveSession, viewId: string, picks: r
   const missing = await pickMissing(session, table, picks.filter((pick) => pick.viewId !== viewId), missingAt.columnsOf(table));
   if (missing?.pick === undefined) return undefined;
   const { pick } = missing;
-  const [walks, again] = pick.here ? ['would walk its ties again here', ''] : ['walked its ties', 'asked again here, '];
-  return notCarriedFor(missing, viewId, `view ${escapeQuote(viewId)} ${walks} ${pickMissingWords({ ...missing, pick })}: ${again}the walk would reach other nodes — ${wayBack(session, missing)}`);
+  const [walks, again, instead] = pick.here ? ['would walk its ties again here', '', 'clear that pick first'] : ['walked its ties', 'asked again here, ', 'walk here again'];
+  return notCarriedFor(missing, viewId, `view ${escapeQuote(viewId)} ${walks} ${pickMissingWords({ ...missing, pick })}: ${again}the walk would reach other nodes — ${instead}`);
 }
 
 /** …of what no replay made again, asked where the session stands. */
 export async function walkMissingHere(session: LiveSession, viewId: string): Promise<NotCarried | undefined> {
-  return walkMissing(session, viewId, picksHere(session), absentHere(session));
+  return walkMissing(session, viewId, picksHere(session), absentAt(session));
 }

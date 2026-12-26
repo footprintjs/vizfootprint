@@ -2548,9 +2548,9 @@ that name, or on nothing.
 
 **To have them back,** run the act whose column is missing, with its rows, and then
 the ones after it, in that order. Code that the app runs before the column is back
-gets the rows as they are now, without it, and answers for such rows. So does a step
-of code that `bringOver` or `adoptPath` carries there. The next replay leaves that
-answer out too.
+gets the rows as they are now, without it, and answers for such rows. The next replay
+leaves that answer out too. A step that was made with the column cannot be brought over
+from another path instead (*A step carried to another path declares nothing*, below).
 
 **Code says which columns it lands.** A record says which names its act lands and
 code cannot, so every commit of code says it: `lands: ['risk']`, or `lands: []` where
@@ -3134,27 +3134,32 @@ its columns, over this path's rows with those columns. Else the commit says
 `rows: 'given'` and the step is refused in words: run it again on this path, with
 the rows it is to have.
 
-The step is refused as well where it read a column or a table that is missing here,
-because a replay did not make it again. That goes by the rule of a replay (*A later
-act that reads such a name*, above), and a carried step has two places. What it had
-read is asked where it was **made**, and what is missing is asked where it **goes**.
-So code that was handed rows without the missing column comes over, and answers for
-the rows that are here. A pick in force here on a missing column refuses a step too,
-where it would choose the step's rows.
+The step is refused as well where it read a column or a table that a replay did not
+make again. That goes by the rule of a replay (*A later act that reads such a name*,
+above), and it is asked at two places:
 
-The refusal says what comes first:
+- where the step was **made**. What this session could not make again there is gone, and
+  the step is refused, also where a column or a table of that name stands here by now:
+  that one need not hold what the step had, and nobody could tell. Code that this
+  session ran itself since it was opened is not asked this, because the rows it had are
+  the ones that are there;
+- where the step **goes**. What it had there must not be missing here. So code whose rows
+  never had the missing column comes over, and answers for the rows that are here. A pick
+  in force here on a missing column refuses a step too, where it would choose its rows.
 
-- `bring commit s2 over first`, the act that had landed the column or the table for
-  this step. It is an earlier one, so whoever goes this way comes to its end;
-- `run analysis "risk" here first`, where no session can bring that act over, because
-  its rows were handed in or nobody here knows its code. The same goes where no act
-  had landed for the step the column that its calculation names;
-- `clear that pick, or …`, where a pick in force here is the reason.
+The refusal says what to do instead:
+
+- `run analysis "risk" here again, once what it reads is here`. It is a step of this path
+  then, and stands for what this path holds;
+- `clear that pick first`, where a pick in force here is the reason.
+
+A step that is refused only for what is missing **here** comes over with `bringOver`, too,
+once this path has it.
 
 A walk along the ties of a network ([`walkAgain`](runtime/navigation/walkAgain.ts))
 is asked again where it is carried to, and where an undo brings it back. So where a
 pick on those ties names a missing column it would reach other nodes, and it is
-refused in the same way.
+refused in the same way: `walk here again`.
 
 `adoptPath` leaves such a step behind and goes on
 ([`leftBehind`](runtime/navigation/leftBehind.ts)). So it does with a step whose code
@@ -3168,10 +3173,9 @@ path stays behind with it:
   cannot be made here, so its view picks otherwise here than there, until a pick of
   that view or the clear of one comes over.
 
-Once this path has what the step is to read, `bringOver` carries that one step. After
-a step that is not carried for a reason of its own, such as one that this agent may
-not bring over, the later ones read what this path holds. The answer names every step
-that is not here, with the reason (`steps`, `skippedReason`).
+After a step that is not carried for a reason of its own, such as one that this agent
+may not bring over, the later ones read what this path holds. The answer names every
+step that is not here, with the reason (`steps`, `skippedReason`).
 
 Its id may have been declared again since. That declaration stays in force and
 stays its declarer's, so an assistant whose path a person adopted can still

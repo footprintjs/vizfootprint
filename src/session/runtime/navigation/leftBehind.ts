@@ -5,7 +5,7 @@ import { messageOf } from '../../gapLedger.js';
 import { notToBeMade, readAbsent, readsMissing, stepTold, type NotCarried, type StepTold } from '../analysis/carriedStep.js';
 import type { AbsentName } from '../read/derived.js';
 import { tableFor } from '../read/views.js';
-import { absentHere, readsAbsent, type Absent, type PickSaid } from '../replay/notMade.js';
+import { absentAt, readsAbsent, type Absent, type PickSaid } from '../replay/notMade.js';
 import type { LiveSession } from '../state.js';
 import { walkMissing, walkMissingHere } from './walkAgain.js';
 
@@ -86,7 +86,7 @@ export class LeftBehind {
       const why = await readsMissing(session, step);
       if (why !== undefined) return why;
       const missing = await readsAbsent(session, { ...step, analysis: step.analysis!, picks: this.picksAt(commit.parent) }, names);
-      return missing === undefined ? undefined : readAbsent(session, step, missing);
+      return missing === undefined ? undefined : readAbsent(step, missing);
     }
     if (commit.kind !== 'neighbourhood' || commit.value === null) return undefined;
     return (await walkMissingHere(session, commit.viewId)) ?? walkMissing(session, commit.viewId, this.picksAt(commit.parent), names);
@@ -108,7 +108,7 @@ export class LeftBehind {
   /** What a pick, or the clear of one, misses here: the table of its view, or a column that it names. */
   private missingFor(commit: CommitRecord, viewId: string): AbsentName | undefined {
     const [table, fields] = [tableFor(this.session, viewId), commit.fields ?? [commit.field]];
-    for (const { tables, columnsOf } of [this.names, absentHere(this.session)]) {
+    for (const { tables, columnsOf } of [this.names, absentAt(this.session)]) {
       const missing = tables.get(table) ?? fields.map((name) => columnsOf(table).get(name)).find((name) => name !== undefined);
       if (missing !== undefined) return missing;
     }

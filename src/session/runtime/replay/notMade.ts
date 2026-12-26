@@ -90,8 +90,8 @@ export interface MissingRead extends AbsentName {
   readonly beside?: boolean;
   /** Code does not say whether it read this column. It stood on a table that the code was handed. */
   readonly stood?: boolean;
-  /** A calculation names it, and no act had landed it there. The act is the one that is missing where the step is to be made, and it may be a later one. */
-  readonly neverHad?: true;
+  /** It is missing where the step was MADE. It may stand where the step is to go. */
+  readonly there?: true;
 }
 
 /** The names that are missing at one place. */
@@ -185,13 +185,13 @@ function columnsHadAt(session: LiveSession, table: string, at: string | null): R
 
 /** What is missing, as the answer of the act that had landed it for a step. Where none had, it stays that of the act missing here. */
 function landedBy(session: LiveSession, missing: AbsentName, had: Standing | undefined): MissingRead {
-  if (had === undefined) return { ...missing, neverHad: true };
+  if (had === undefined) return missing;
   return { ...missing, commitId: had.commitId, analysisId: recordById(session.log, had.commitId)!.viewId.slice(ANALYSIS_VIEW_PREFIX.length) };
 }
 
-/** What no replay made again and is missing where the session stands. */
-export function absentHere(session: LiveSession): Absent {
-  return { tables: tablesGoneAt(session), columnsOf: (table) => columnsGoneAt(session, table) };
+/** What no replay made again and is missing at one place, by default where the session stands. */
+export function absentAt(session: LiveSession, place = session._cursor): Absent {
+  return { tables: tablesGoneAt(session, place), columnsOf: (table) => columnsGoneAt(session, table, place) };
 }
 
 /** The picks in force where the session stands. */
@@ -206,7 +206,7 @@ export function picksHere(session: LiveSession): readonly PickSaid[] {
 
 /** {@link readsAbsent} of an act that a replay is to make again. The session stands at the act's own place, so what is missing and what is picked there is what the act had. */
 export async function readsNotMade(session: LiveSession, act: Omit<ActReading, 'picks' | 'ranHere'>): Promise<MissingRead | undefined> {
-  return session.notMade.length === 0 ? undefined : readsAbsent(session, { ...act, ranHere: false, picks: picksInForce(session) }, absentHere(session));
+  return session.notMade.length === 0 ? undefined : readsAbsent(session, { ...act, ranHere: false, picks: picksInForce(session) }, absentAt(session));
 }
 
 /** `column "k" on table "data" is`, as a sentence goes on after it. */
@@ -227,11 +227,12 @@ export function pickMissingWords({ pick, commitId, ...name }: MissingRead & { re
 
 /** The missing thing that an act reads, in words that go on with what follows from it. Of code nobody can say that it read the column, and of its rows only what the log says: that the column had been landed there. */
 export function readsAbsentWords(commitId: string, analysisId: string, missing: MissingRead): string {
-  const { kind, name, table, pick, beside, stood } = missing;
+  const { kind, name, table, pick, beside, stood, there } = missing;
+  const lost = there ? 'which this session could not make again' : 'which is not here';
   const ran = `commit ${commitId} ran analysis "${analysisId}"`;
   if (pick !== undefined) return `${ran}${pick.here ? ', and would read its rows here' : ''} ${pickMissingWords({ ...missing, pick })}: `;
-  if (stood) return `${ran}${beside ? ', which also reads' : ' over'} table ${escapeQuote(table)}, where commit ${missing.commitId} had landed column ${escapeQuote(name)}, which is not here: its answer may depend on it, so `;
-  return `${ran} ${beside && kind === 'table' ? 'with' : 'over'} ${spoken(missing)}, which commit ${missing.commitId} landed and which is not here: `;
+  if (stood) return `${ran}${beside ? ', which also reads' : ' over'} table ${escapeQuote(table)}, where commit ${missing.commitId} had landed column ${escapeQuote(name)}, ${lost}: its answer may depend on it, so `;
+  return `${ran} ${beside && kind === 'table' ? 'with' : 'over'} ${spoken(missing)}, which commit ${missing.commitId} landed and ${lost}: `;
 }
 
 /** …where the act is not made again. */

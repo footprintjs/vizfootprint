@@ -67,12 +67,12 @@ async function beside(side: readonly Step[], { here = [], both = [note], session
   for (const step of here) await step(session);
   return { session, steps };
 }
-/** The words of a step that read what stays behind: what they come to, and what they end in. */
-const WORDS: readonly (readonly [RegExp, (name: string, view?: string) => string, string])[] = [
-  [/ over (?:column|table) "(?<name>\w+)".*, which commit (?<from>s\d+) landed and which is not here: this step/, (name) => `reads ${name}`, 'and then bring this step over'],
-  [/ over table "\w+", where commit (?<from>s\d+) had landed column "(?<name>\w+)", which is not here: its answer may depend on it, so this step/, (name) => `had ${name}`, 'and then bring this step over'],
-  [/ under a pick on column "(?<name>\w+)".*, which commit (?<from>s\d+) landed and which is not here: this step/, (name) => `picked by ${name}`, 'and then bring this step over'],
-  [/ where view "(?<view>\w+)" picked other rows than here, because column "(?<name>\w+)" on table "\w+", which commit (?<from>s\d+) landed, is not here: this step/, (name, view) => `${view} picks otherwise without ${name}`, 'then bring over what that view picked, and then this step'],
+/** The words of a step that read what stays behind, and what they come to. */
+const WORDS: readonly (readonly [RegExp, (name: string, view?: string) => string])[] = [
+  [/ over (?:column|table) "(?<name>\w+)".*, which commit (?<from>s\d+) landed and which (?:is not here|this session could not make again): this step/, (name) => `reads ${name}`],
+  [/ over table "\w+", where commit (?<from>s\d+) had landed column "(?<name>\w+)", which (?:is not here|this session could not make again): its answer may depend on it, so this step/, (name) => `had ${name}`],
+  [/ under a pick on column "(?<name>\w+)".*, which commit (?<from>s\d+) landed and which is not here: this step/, (name) => `picked by ${name}`],
+  [/ where view "(?<view>\w+)" picked other rows than here, because column "(?<name>\w+)" on table "\w+", which commit (?<from>s\d+) landed, is not here: this step/, (name, view) => `${view} picks otherwise without ${name}`],
 ];
 /** What became of each step: carried, or why not, with the step that it hangs on by its place among them. */
 async function adopted(session: InteractionSession, steps: readonly string[]): Promise<string[]> {
@@ -81,18 +81,15 @@ async function adopted(session: InteractionSession, steps: readonly string[]): P
   expect(report.steps.map(({ commitId }) => commitId)).toEqual(steps);
   const said: string[] = [];
   for (const { applied, skippedReason: why = '' } of report.steps) {
-    const found = WORDS.map(([words, short, end]) => ({ groups: words.exec(why)?.groups, short, end })).find(({ groups }) => groups !== undefined);
+    const found = WORDS.map(([words, short]) => ({ groups: words.exec(why)?.groups, short })).find(({ groups }) => groups !== undefined);
     if (applied) said.push('carried');
     else if (why.includes('over rows that the app handed in')) said.push('handed in');
     else if (why.includes('does not say what it ran')) said.push('unknown code');
     else if (found === undefined) said.push(why);
     else {
       const { name, from, view } = found.groups!;
-      const at = steps.indexOf(from!);
-      said.push(`${found.short(name!, view)} of ${at}`);
-      // what nobody can bring over is run here, and anything else is brought over
-      const first = ['handed in', 'unknown code'].includes(said[at]!) ? 'run analysis "\\w+" here first' : `bring commit ${from} over first`;
-      expect(why).toMatch(new RegExp(` is not carried — ${first}, ${found.end}$`));
+      said.push(`${found.short(name!, view)} of ${steps.indexOf(from!)}`);
+      expect(why).toMatch(/ is not carried — run analysis "\w+" here again, once what it reads is here$/);
     }
   }
   return said;
@@ -116,8 +113,8 @@ describe('a path adopted without a step over rows that the app handed in', () =>
       ['guard-failed', 'adoptPath', 'risk'], ['needs-column', 'adoptPath', 'grade'], ['needs-column', 'adoptPath', 'more'], ['needs-column', 'adoptPath', 'by_zone'], ['needs-backend-data', 'adoptPath', 'half'],
     ]);
     expect(session.gaps().slice(before + 1).map(({ detail }) => detail)).toEqual([
-      `commit ${steps[1]!} ran analysis "grade" over table "stops", where commit ${steps[0]!} had landed column "risk", which is not here: its answer may depend on it, so this step is not carried — run analysis "risk" here first, and then bring this step over`,
-      `commit ${steps[2]!} ran analysis "more" over column "risk" on table "stops", which commit ${steps[0]!} landed and which is not here: this step is not carried — run analysis "risk" here first, and then bring this step over`,
+      `commit ${steps[1]!} ran analysis "grade" over table "stops", where commit ${steps[0]!} had landed column "risk", which is not here: its answer may depend on it, so this step is not carried — run analysis "grade" here again, once what it reads is here`,
+      `commit ${steps[2]!} ran analysis "more" over column "risk" on table "stops", which commit ${steps[0]!} landed and which is not here: this step is not carried — run analysis "more" here again, once what it reads is here`,
       expect.stringContaining('over column "more" on table "stops"'),
       expect.stringContaining('over table "by_zone"'),
     ]);
@@ -179,7 +176,7 @@ describe('a path adopted without a step over rows that the app handed in', () =>
       'handed in',
       'view "zones~cut" draws "by_zone", which the act "by_zone" mints — it has not landed on this path',
       'carried',
-      `commit ${steps[3]!} ran analysis "sums" where view "zones~cut" picked other rows than here, because table "by_zone", which commit ${steps[0]!} landed, is not here: this step is not carried — run analysis "by_zone" here first, then bring over what that view picked, and then this step`,
+      `commit ${steps[3]!} ran analysis "sums" where view "zones~cut" picked other rows than here, because table "by_zone", which commit ${steps[0]!} landed, is not here: this step is not carried — run analysis "sums" here again, once what it reads is here`,
     ]);
   });
 
