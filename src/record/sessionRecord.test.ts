@@ -163,6 +163,8 @@ describe('the path', () => {
     }
     // …and what only a step asks for is found at that step
     expect(under({ data: { ...CAFE.data, days: { rows: DAYS, absence: [null] } } })).toThrow(inside('s7', 'analysis:warmer'));
+    // the error that it ended in is kept for whoever looks for the damage
+    expect(under({ encodings: [null] })).toThrow(expect.objectContaining({ cause: expect.any(TypeError) }));
   });
 });
 
