@@ -1,12 +1,33 @@
 # Built-in analyses
 
-[names.ts](names.ts) lists the public records. Each name has a corresponding [specification](spec.ts) of allowed options, and [channels.ts](channels.ts) says which output channel its factory produces. [validate.ts](validate.ts) and [options.ts](options.ts) reject malformed inputs before [factory.ts](factory.ts) builds an analysis. Judging a record loads nothing that runs one.
+[names.ts](names.ts) lists the public records. Every name has a kind in [kinds/](kinds/), one file each, and [kind.ts](kind.ts) says what a kind can answer without running anything:
 
-The relations that a record follows are the dashboard's, never the record's own: [ties.ts](ties.ts) finds them, for the factory and for the file below.
+| Part of a kind | The question it answers |
+|---|---|
+| `takes` | which options a record may have, and what each must be |
+| `lands` | on which channel the answer comes |
+| `reads` | which columns it reads on its own table, and which table and columns beside that |
+| `names`, `columns` | which columns the record names itself, and which ones an act lands in all |
+| `cuts` | which table it makes, grouped by what, with which measures |
+| `settled`, `ownTable`, `keepsAbsence` | what the dashboard fills in for it |
+| `tooLarge` | why it is too much for a table with so many rows |
+| `madeOf` | how the history says that a column was made |
 
-[outputs.ts](outputs.ts) derives table names and columns directly from declarations. This lets the dashboard validate a layer without running an analysis. `outputs.test.ts` exercises that path.
+A kind leaves out the questions it has nothing to say to. Whoever has to know something about a record asks `kindOf(record)`, and nobody asks for a kind by its name. `../../record/` reads a saved session with these answers alone, so no file in [kinds/](kinds/) may load what runs a calculation.
 
-[columns.ts](columns.ts) answers four more questions without a run: which columns an act of a record lands, which ones it reads on its own table, which table it reads beside that, and which columns there. `columns.test.ts` compares each with what the analysis declares and with what a run does.
+How a calculation is made stands apart, in [factory.ts](factory.ts). [validate.ts](validate.ts) and [options.ts](options.ts) reject a malformed record before the factory builds an analysis.
+
+The relations that a record follows are the dashboard's, never the record's own: [ties.ts](ties.ts) finds them, for the factory and for the kinds.
+
+[outputs.ts](outputs.ts) derives table names and columns directly from declarations. This lets the dashboard validate a layer without running an analysis. `outputs.test.ts` exercises that path. [columns.ts](columns.ts) puts the parts together into two lists, the columns that an act lands and the columns of the table it cuts. `columns.test.ts` compares what a kind says with what the analysis declares and with what a run does.
+
+### Add a kind
+
+1. Write its record type and add it to `BuiltinAnalysisDecl` in [names.ts](names.ts).
+2. Write its file in [kinds/](kinds/) and list it in [kinds/index.ts](kinds/index.ts).
+3. Say in [factory.ts](factory.ts) how it is made.
+
+Without step 2 or 3 the library does not compile.
 
 ## A factory selected by name
 

@@ -32,7 +32,7 @@ import { resolveAnalysisInput, resolveRelatedRows } from './rows.js';
 import { analysisOver, gapCodeFor } from './context.js';
 import { columnsToLand, writeColumns } from './columns.js';
 import { nothingLands } from './landing.js';
-import { writeTable, writeFilledTable, aggregateOf } from './tables.js';
+import { writeTable, writeFilledTable, cutOf } from './tables.js';
 import { noteProvenance } from './provenance.js';
 
 /**
@@ -176,8 +176,8 @@ export async function performGated(session: LiveSession,
   const baseCause: Cause = opts.cause ?? { requestedBy: opts.as ?? session.defaultActor, computedBy: 'system' };
   const stamped = stampCause(baseCause, 'analyze', opts.as); // computedBy FORCED to 'system' (R1)
 
-  /** The declaration a derived TABLE is minted from — present exactly for an aggregate ({@link aggregateOf}). */
-  const aggregate = aggregateOf(session, analysis);
+  /** The table that the record cuts, for a kind that lands one of its own ({@link cutOf}). */
+  const cut = cutOf(analysis);
   /** …and the DECLARED table this act fills, when the def says it fills one ({@link writeFilledTable}). */
   const fills = tableFilledBy(session.runtime.def, id);
   let hypothesis: AnalysisCommit['hypothesis'];
@@ -206,7 +206,7 @@ export async function performGated(session: LiveSession,
     throw sinkRefusal;
   };
   /** Asked after the run, for an act whose call brought its rows: what does its commit say of them? */
-  const askRows = given === undefined ? undefined : givenRows(session, { id, analysis, table, rows: given, related, leavesTable: aggregate !== undefined || fills !== undefined });
+  const askRows = given === undefined ? undefined : givenRows(session, { id, analysis, table, rows: given, related, leavesTable: cut !== undefined || fills !== undefined });
   const run = await analysis.run(input, {
     related,
     timestamp: ++session.testClock,
@@ -240,14 +240,14 @@ export async function performGated(session: LiveSession,
   const lands: LandedName[] =
     output.as === 'columns'
       ? Object.keys(output.columns).map((name) => ({ kind: 'column', name, table: output.table }))
-      : output.as === 'table' && aggregate !== undefined
+      : output.as === 'table' && cut !== undefined
         ? [{ kind: 'table', name: output.name, table: output.name }]
         : output.as === 'table' && fills !== undefined
           ? [{ kind: 'table', name: fills, table: fills }]
           : [];
   // MAY NOTHING IT COMPUTED LAND (`./landing.ts`)? Asked here, where the engine can still be asked, and answered below, once
   // everything that could refuse the act before it has spoken. A test that reported its result left that behind: it stays an act
-  const asked = hypothesis === undefined ? nothingLands(session, { analysisId: id, analysis, output, snapshot: run.snapshot, reads: table, takenAsAgent: gate.agent, cuts: aggregate !== undefined, fills }) : [];
+  const asked = hypothesis === undefined ? nothingLands(session, { analysisId: id, analysis, output, snapshot: run.snapshot, reads: table, takenAsAgent: gate.agent, cuts: cut !== undefined, fills }) : [];
   const barred = asked instanceof Promise ? await asked : asked;
   // …and the commit of an act over rows that a replay would not read from the table says what they were (`AnalysisAct.rows`)
   const telling: RowsTold | Promise<RowsTold> = askRows === undefined || barred.length > 0 ? { ...(columns === undefined ? {} : { rows: { columns } }), picks: [] } : askRows({ output, snapshot: run.snapshot, placing });
@@ -346,10 +346,10 @@ export async function performGated(session: LiveSession,
     materialized = written.materialized;
     slots = written.slots;
     gap = written.gap;
-  } else if (run.result.output.as === 'table' && aggregate !== undefined) {
+  } else if (run.result.output.as === 'table' && cut !== undefined) {
     // …and a table-channel output lands the same way, one level out: an
     // aggregate re-enters the data space as an ordinary, readable table.
-    gap = writeTable(session, id, run.result.output, aggregate, table, record.id, 'declareAnalysis', analysis, gate.agent);
+    gap = writeTable(session, id, run.result.output, cut, table, record.id, 'declareAnalysis', analysis, gate.agent);
   } else if (run.result.output.as === 'table' && fills !== undefined) {
     // …or into the DECLARED table the def says this act fills, which re-enters
     // nothing: it was already a table, with its own columns, key and relations.

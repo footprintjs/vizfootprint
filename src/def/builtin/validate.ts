@@ -1,6 +1,6 @@
-import { type BuiltinAnalysisDecl, BUILTIN_ANALYSES, type BuiltinAnalysisName } from './names.js';
+import { kindNamed } from './kinds/index.js';
+import { type BuiltinAnalysisDecl, BUILTIN_ANALYSES } from './names.js';
 import { isObject } from '../record.js';
-import { SPECS, type BuiltinSpec } from './spec.js';
 import { optionNamesOf, holds, mustBe, DEEP } from './options.js';
 
 /** Thrown when a builtin record is malformed. Carries every problem at once. */
@@ -37,7 +37,7 @@ export function validateBuiltinAnalysis(decl: unknown, where: string, problems: 
     problems.push(`${where}.builtin must name a builtin analysis — one of ${BUILTIN_ANALYSES.join(' | ')}`);
     return;
   }
-  const spec = SPECS[name as BuiltinAnalysisName] as BuiltinSpec | undefined;
+  const spec = kindNamed(name)?.takes;
   if (spec === undefined) {
     problems.push(`${where}.builtin "${name}" is not a builtin analysis — one of ${BUILTIN_ANALYSES.join(' | ')}`);
     return;

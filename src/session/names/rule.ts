@@ -34,6 +34,7 @@
  * Pure: it is handed the name, one holder, and the taker, and answers.
  * `./decide.ts` asks it for every holder of every name an act would take.
  */
+import { kindOf } from '../../def/builtin/kinds/index.js';
 import type { BuiltinAnalysisDecl } from '../../def/builtinAnalyses.js';
 import type { Actor } from '../../cause/index.js';
 import { escapeQuote } from '../../name/quote.js';
@@ -187,7 +188,7 @@ export type DeclaredName = LandedName;
 export function fixedTableOf(record: BuiltinAnalysisDecl): string | undefined {
   const table = 'table' in record ? record.table : undefined;
   if (typeof table === 'string') return table;
-  return record.builtin === 'layout' ? 'nodes' : record.builtin === 'bringOver' ? 'edges' : undefined;
+  return kindOf(record).ownTable;
 }
 
 /**
@@ -213,41 +214,19 @@ export function ownTableOf(record: BuiltinAnalysisDecl): string {
  * (a default name, a column brought over, a module's output), and for those
  * only landed names are held.
  *
- * No kind is answered by `default`: a new one does not compile until it has a
- * case here. What is left for it is a kind this version does not know, in a
- * record read as JSON.
+ * Each kind says its own (`../../def/builtin/kind.ts` · `names`, `cuts`). A kind
+ * this version does not know, in a record read as JSON, says none.
  */
 export function namesDeclaredBy(record: BuiltinAnalysisDecl): readonly DeclaredName[] {
+  const kind = kindOf(record);
+  const cut = kind.cuts?.(record);
+  if (cut !== undefined) return [{ kind: 'table', name: cut.name, table: cut.name }];
   const table = ownTableOf(record);
-  const on = (name: string): DeclaredName => ({ kind: 'column', name, table });
-  switch (record.builtin) {
-    case 'formula':
-    case 'derive':
-    case 'keyedColumn':
-      return [on(record.name)];
-    case 'clustering':
-      return record.outColumn === undefined ? [] : [on(record.outColumn)];
-    case 'layout':
-      return [record.xColumn, record.yColumn].filter((name) => name !== undefined).map(on);
-    case 'aggregate':
-      return [{ kind: 'table', name: record.name, table: record.name }];
-    case 'rollup':
-      return record.measures.map((measure) => on(measure.as));
-    case 'groupBy':
-    case 'correlation':
-    case 'regression':
-    case 'bringOver':
-    case 'rank':
-      return [];
-    default:
-      record satisfies never;
-      return [];
-  }
+  return (kind.names?.(record).columns ?? []).map((name) => ({ kind: 'column', name, table }));
 }
 
 /** Every name a record brings that a reader will see: the names it lands ({@link namesDeclaredBy}) and an aggregate's measures, the columns of its table. */
 export function namesIntroducedBy(record: BuiltinAnalysisDecl): readonly LandedName[] {
-  const declared = namesDeclaredBy(record);
-  if (record.builtin !== 'aggregate') return declared;
-  return [...declared, ...record.measures.map((measure): LandedName => ({ kind: 'column', name: measure.as, table: record.name }))];
+  const { name: table, measures } = kindOf(record).cuts?.(record) ?? { name: '', measures: [] };
+  return [...namesDeclaredBy(record), ...measures.map(({ as }): LandedName => ({ kind: 'column', name: as, table }))];
 }

@@ -1,5 +1,5 @@
-import { builtinChannel } from '../../def/builtin/channels.js';
 import { columnsLandedBy } from '../../def/builtin/columns.js';
+import { kindOf } from '../../def/builtin/kinds/index.js';
 import type { BuiltinAnalysisDecl } from '../../def/builtin/names.js';
 import { tableFilledBy } from '../../def/filledBy.js';
 import type { DashboardRuntime } from '../../def/types.js';
@@ -22,9 +22,9 @@ export function landedWhereMade(
 ): readonly LandedName[] {
   const columns = (names: readonly string[], table: string): LandedName[] => names.map((name) => ({ kind: 'column', name, table }));
   if (act?.lands !== undefined && act.lands.length > 0) return columns(act.lands, act.landsOn ?? act.table);
-  if (record !== undefined && builtinChannel(record.builtin) === 'columns') return columns(columnsLandedBy(record, relations), ownTableOf(record));
-  const cuts = record?.builtin === 'aggregate';
-  const table = cuts ? record.name : tableFilledBy(def, analysisId);
+  if (record !== undefined && kindOf(record).lands === 'columns') return columns(columnsLandedBy(record, relations), ownTableOf(record));
+  const cut = record === undefined ? undefined : kindOf(record).cuts?.(record);
+  const table = cut?.name ?? tableFilledBy(def, analysisId);
   // where the dashboard has come to declare a table that this act cut, the declared one is read
-  return table === undefined || (cuts && tables.includes(table)) ? [] : [{ kind: 'table', name: table, table }];
+  return table === undefined || (cut !== undefined && tables.includes(table)) ? [] : [{ kind: 'table', name: table, table }];
 }

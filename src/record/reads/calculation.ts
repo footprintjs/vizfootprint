@@ -1,4 +1,4 @@
-import { columnsRead, columnsReadBeside, tablesReadBeside } from '../../def/builtin/columns.js';
+import { kindOf } from '../../def/builtin/kinds/index.js';
 import { columnsOfRows } from '../../session/namespaces.js';
 import type { Calculation } from '../calculation.js';
 import { code, handedIn, noTable, olderCode, unreadable } from '../unknown.js';
@@ -24,11 +24,10 @@ export function readCalculation(used: Used, { act, record, open, rowsRead }: Cal
     if (open === undefined) used.open(code(table, used.standing.madeOn(table).filter(seen), anyPick && rowsRead === 'untold'), 'silent');
     return;
   }
-  const context = used.dashboard.contextOver(table);
-  for (const name of columnsRead(record, context).filter(seen)) used.column(table, name);
-  for (const beside of tablesReadBeside(record)) {
-    used.table(beside);
-    used.picksOn(beside);
-    for (const name of columnsReadBeside(record, context)) used.column(beside, name);
-  }
+  const { own, beside } = kindOf(record).reads(record, used.dashboard.contextOver(table));
+  for (const name of own.filter(seen)) used.column(table, name);
+  if (beside === undefined) return;
+  used.table(beside.table);
+  used.picksOn(beside.table);
+  for (const name of beside.columns) used.column(beside.table, name);
 }

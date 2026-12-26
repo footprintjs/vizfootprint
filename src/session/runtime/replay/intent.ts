@@ -1,6 +1,6 @@
 import { changed } from '../../../def/changeSignal.js';
 import type { CommitRecord } from '../../../log/index.js';
-import type { AggregateDecl } from '../../../def/builtinAnalyses.js';
+import type { TableCut } from '../../../def/builtin/kind.js';
 import { tableFilledBy } from '../../../def/filledBy.js';
 import { registerAnalysisSlot } from '../../../def/register.js';
 import type { RegisteredAnalysis } from '../../../def/types.js';
@@ -10,7 +10,7 @@ import { ANALYSIS_VIEW_PREFIX } from '../../../branches/index.js';
 import type { GapRow } from '../../types.js';
 import type { LiveSession } from '../state.js';
 import { builtinContext } from '../analysis/context.js';
-import { aggregateOf } from '../analysis/tables.js';
+import { cutOf } from '../analysis/tables.js';
 import type { CutTables } from './cutTables.js';
 
 /** One refusal shape for every arm of {@link replay}'s judge — filed, then handed back. */
@@ -21,11 +21,11 @@ export function replayRefusal(session: LiveSession, detail: string): { ok: false
   return { ok: false, gap };
 }
 
-/** An act to perform again: the analysis it ran, the table it read, and the declaration of the table it cut. */
+/** An act to perform again: the analysis it ran, the table it read, and the table it cut. */
 export interface ToPerform {
   readonly table: string;
   readonly analysis: RegisteredAnalysis;
-  readonly aggregate?: AggregateDecl;
+  readonly cut?: TableCut;
 }
 
 /**
@@ -106,16 +106,16 @@ export function actToReperform(session: LiveSession, record: CommitRecord, cuts:
       return { unperformable: `analysis "${analysisId}" read table "${act.table}", which this dashboard does not declare and no earlier step of its path cut — the tables there are ${[...session.runtime.tables, ...cut].join(', ')}` };
     }
   }
-  const aggregate = aggregateOf(session, analysis);
-  return { ...(module !== undefined ? { module } : {}), performs: { table: act.table, analysis, ...(aggregate !== undefined ? { aggregate } : {}) } };
+  const cut = cutOf(analysis);
+  return { ...(module !== undefined ? { module } : {}), performs: { table: act.table, analysis, ...(cut !== undefined ? { cut } : {}) } };
 }
 
 /**
  * Does this analysis leave anything OUTSIDE the log for a replay to rebuild?
  *
  * Two channels do. A COLUMN lands on the table it read. A TABLE lands beside
- * it — through either of the two doors a computed table has. Under an
- * AGGREGATE declaration riding on the act, because the slot, the key and the
+ * it — through either of the two doors a computed table has. Under a
+ * record that says it cuts one (an aggregate), riding on the act, because the slot, the key and the
  * relation back to the parent are all minted from that record and from
  * nothing else. Or into a DECLARED table the def says this act fills
  * (`../../../def/actFilled.ts`), where none of those are minted and the rows are
@@ -129,5 +129,5 @@ export function actToReperform(session: LiveSession, record: CommitRecord, cuts:
 export function landsOutsideTheLog(session: LiveSession, analysis: RegisteredAnalysis): boolean {
   if (analysis.def.produces === 'columns') return true;
   if (analysis.def.produces !== 'table') return false;
-  return aggregateOf(session, analysis) !== undefined || tableFilledBy(session.runtime.def, analysis.id) !== undefined;
+  return cutOf(analysis) !== undefined || tableFilledBy(session.runtime.def, analysis.id) !== undefined;
 }

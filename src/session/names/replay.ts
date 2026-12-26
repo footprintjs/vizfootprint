@@ -21,6 +21,7 @@
  * is taken at its word: what was in force may be the host's, which no log shows.
  * Read in log order, one analysis commit at a time ({@link ReplayNames.step}).
  */
+import { kindOf } from '../../def/builtin/kinds/index.js';
 import type { BuiltinAnalysisDecl } from '../../def/builtinAnalyses.js';
 import { escapeQuote } from '../../name/quote.js';
 import { namesDeclaredBy, type LandedName } from './rule.js';
@@ -43,18 +44,8 @@ export interface ReplayedAct {
 /** The names a record says its act lands, or `'unknown'` where a default or a module decides them only when it runs. */
 function landsOf(record: BuiltinAnalysisDecl | undefined): readonly LandedName[] | 'unknown' {
   if (record === undefined) return 'unknown';
-  switch (record.builtin) {
-    case 'formula':
-    case 'derive':
-    case 'keyedColumn':
-    case 'aggregate':
-    case 'rollup':
-      return namesDeclaredBy(record);
-    case 'clustering':
-      return record.outColumn === undefined ? 'unknown' : namesDeclaredBy(record);
-    default:
-      return 'unknown';
-  }
+  const kind = kindOf(record);
+  return kind.cuts !== undefined || kind.names?.(record).all === true ? namesDeclaredBy(record) : 'unknown';
 }
 
 const isLandedName = (value: unknown): value is LandedName & { readonly heldBy: string } => {

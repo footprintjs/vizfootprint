@@ -1,0 +1,68 @@
+import type { OutputChannel } from '../../analysis/types.js';
+import type { Expr, Measure } from '../../derive/types.js';
+import type { RelationEdge } from '../types.js';
+import type { BuiltinAnalysisContext } from './context.js';
+import type { BuiltinAnalysisDecl } from './names.js';
+import type { BuiltinSpec } from './spec.js';
+
+/** What an act of a record reads. */
+export interface ColumnsRead {
+  /** On its own table: what its analysis declares (`AnalysisDef.inputs`), in that order. */
+  readonly own: readonly string[];
+  /** The other table it reads (`AnalysisDef.reads`), and the columns there: an analysis declares only the name of that table. */
+  readonly beside?: { readonly table: string; readonly columns: readonly string[] };
+}
+
+/** A table that an act cuts: its name, the columns it is grouped by, and the measures that follow them. */
+export interface TableCut {
+  readonly name: string;
+  readonly groupBy: readonly string[];
+  readonly measures: readonly Measure[];
+  readonly where?: Expr;
+}
+
+/** The words that a sentence of the history has for a kind (`../../session/orderedHistory/sentence/addedColumn.ts`): it cuts long text and long lists by its own rule. */
+export interface HistoryWords {
+  text(value: string): string;
+  list(parts: readonly string[]): string;
+  /** ` (its receipt: …)`, or `''` for a record without one. */
+  receipt(): string;
+}
+
+/**
+ * WHAT A RECORD OF ONE KIND OF CALCULATION SAYS, without running it. Everybody who has to know something about a kind asks
+ * its object here, and never its name. How an act of it is made stands apart (`./factory.ts`), because a saved session is read
+ * by people who run nothing (`../../record/`).
+ *
+ * A part that a kind leaves out is a question it has nothing to say to.
+ */
+export interface KindFacts<R extends { readonly builtin: string } = BuiltinAnalysisDecl> {
+  /** The word on a record. Saved sessions carry it, so it never changes. */
+  readonly builtin: R['builtin'];
+  /** The channel that its answer comes on. Its analysis says so too (`AnalysisDef.produces`), and a test holds the two together. */
+  readonly lands: OutputChannel;
+  /** The options it takes, and what each must be. */
+  readonly takes: BuiltinSpec;
+  reads(record: R, context: BuiltinAnalysisContext): ColumnsRead;
+
+  /** The table that its columns are for where a record names none. Left out: `data`. */
+  readonly ownTable?: string;
+  /**
+   * The columns that the RECORD names, before anything runs: these are held for it (`../../session/names/rule.ts`). `all` where
+   * no default and no relation can add another. Also asked of a record read as JSON, so it takes what is there.
+   */
+  names?(record: R): { readonly columns: readonly string[]; readonly all: boolean };
+  /** Every column that an act lands, its defaults among them, where that is more than the record names. */
+  columns?(record: R, relations: readonly RelationEdge[]): readonly string[];
+  /** The table it cuts, for a kind that lands one of its own. Also asked of a record read as JSON, so nothing in it is certain. */
+  cuts?(record: R): TableCut;
+
+  /** The record with what this dashboard settles for it written in (`./factory.ts` · `settledRecord`). */
+  settled?(record: R, context: BuiltinAnalysisContext): R;
+  /** Its answer leaves out the cells that a table calls missing: those of the table it names, else of the one its act reads. */
+  readonly keepsAbsence?: true;
+  /** Why this record is more than a table with so many rows can take, or `undefined`. Asked for an assistant's act. */
+  tooLarge?(record: R, rows: number): string | undefined;
+  /** How the column that it adds was made, as the history says it after the column's name. */
+  madeOf?(record: Readonly<Record<string, unknown>>, say: HistoryWords): string;
+}

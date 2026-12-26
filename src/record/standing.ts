@@ -1,6 +1,7 @@
 import { changesOf, familyOf } from '../branches/fold.js';
 import { canNameSlot } from '../data/derivedColumns.js';
 import { isPairKind } from '../data/types/clauses.js';
+import { columnsCutBy } from '../def/builtin/columns.js';
 import type { LinkDecl } from '../links/types.js';
 import type { CommitRecord } from '../log/index.js';
 import { landedWhereMade } from '../session/names/landed.js';
@@ -191,7 +192,8 @@ export class Standing {
         this.#columns.delete(name);
         this.#unnamed.delete(name);
         this.#newSince.add(name);
-        this.#tables.set(name, { madeBy: commitId, columns: record?.builtin === 'aggregate' ? { names: new Set([...record.groupBy, ...record.measures.map(({ as }) => as)]), whole: true } : this.dashboard.columnsOf(name) });
+        const cut = columnsCutBy(record);
+        this.#tables.set(name, { madeBy: commitId, columns: cut.length > 0 ? { names: new Set(cut), whole: true } : this.dashboard.columnsOf(name) });
         changes.push([tableKey(name), { kind, name, analysisId: id, commitId }]);
       } else if (this.#holds(table) && !this.#own(table).names.has(name)) {
         this.#columns.set(table, (this.#columns.get(table) ?? new Set()).add(name));

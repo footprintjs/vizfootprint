@@ -1,6 +1,6 @@
 import { ANALYSIS_VIEW_PREFIX } from '../branches/fold.js';
-import { builtinChannel } from '../def/builtin/channels.js';
 import { columnsLandedBy } from '../def/builtin/columns.js';
+import { kindOf } from '../def/builtin/kinds/index.js';
 import type { BuiltinAnalysisDecl } from '../def/builtin/names.js';
 import { isBuiltinRecord, validateBuiltinAnalysis } from '../def/builtin/validate.js';
 import { TEST_ANALOG_FIELD } from '../fdr/fromLog.js';
@@ -38,7 +38,7 @@ export function calculationOf({ viewId, field, value }: CommitRecord, dashboard:
   const record = act.def ?? (act.lands === undefined ? declaredRecord(id, dashboard) : undefined);
   if (record !== undefined) {
     if (!readable(record, dashboard)) return { id, act, open: 'unreadable', rowsRead: 'untold' };
-    return { id, act, record, rowsRead: builtinChannel(record.builtin) === 'columns' ? 'all' : 'picked' };
+    return { id, act, record, rowsRead: kindOf(record).lands === 'columns' ? 'all' : 'picked' };
   }
   if (act.lands === undefined) return { id, act, open: 'older code', rowsRead: 'untold' };
   // only columns go to another table. Code of which no column can land is no step, but for a test, which leaves its p-value
@@ -56,5 +56,5 @@ function declaredRecord(id: string, { def }: Dashboard): BuiltinAnalysisDecl | u
 function readable(record: BuiltinAnalysisDecl, { relations }: Dashboard): boolean {
   const problems: string[] = [];
   validateBuiltinAnalysis(record, 'record', problems);
-  return problems.length === 0 && (builtinChannel(record.builtin) !== 'columns' || columnsLandedBy(record, relations).length > 0);
+  return problems.length === 0 && (kindOf(record).lands !== 'columns' || columnsLandedBy(record, relations).length > 0);
 }

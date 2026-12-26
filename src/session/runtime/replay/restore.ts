@@ -94,7 +94,7 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
     if (act !== undefined && 'unperformable' in act) {
       return replayRefusal(session, `commit #${index} "${rec.id}" cannot be re-performed: ${act.unperformable}`);
     }
-    cuts.step(rec.id, rec.parent, act?.performs?.aggregate?.name);
+    cuts.step(rec.id, rec.parent, act?.performs?.cut?.name);
     if (rec.viewId.startsWith(ANALYSIS_VIEW_PREFIX)) {
       const analysisId = rec.viewId.slice(ANALYSIS_VIEW_PREFIX.length);
       if (act?.module === undefined) own.set(rec.id, session.analysis(analysisId));
@@ -309,8 +309,8 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
         // beside the answer (`ReplayResult.placements`) only once its values HAVE landed — a refused write is a gap, and only a gap
         const differs = placing === undefined || written.materialized.length === 0 ? undefined : rewrittenPlacement(rec.id, analysisId, act.table, recorded, placing.placement);
         if (differs !== undefined) rewritten.push(differs);
-      } else if (output.as === 'table' && act.aggregate !== undefined) {
-        if (writeTable(session, analysisId, output, act.aggregate, act.table, rec.id, 'replay', performing) !== undefined) await markNotMade(session, ran, lands, false);
+      } else if (output.as === 'table' && act.cut !== undefined) {
+        if (writeTable(session, analysisId, output, act.cut, act.table, rec.id, 'replay', performing) !== undefined) await markNotMade(session, ran, lands, false);
       } else if (output.as === 'table' && tableFilledBy(session.runtime.def, analysisId) !== undefined) {
         // …and the other door's table goes back into the DECLARED table the def says this act
         // fills, at the replayed commit's own id — so the fill lands in the slot it had. The
