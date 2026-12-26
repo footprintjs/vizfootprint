@@ -58,6 +58,18 @@ describe('what a step changes', () => {
   });
 });
 
+describe('the links in force', () => {
+  const link = (source: string, target: string, response: string | null) => ({ viewId: `link:${source}:point→${target}`, field: 'response', value: response === null ? null : { source, kind: 'point', target, response } });
+  it('are the declared ones in their places, and after them those that steps made. One that went and comes again is the last', () => {
+    const held = (...steps: readonly HandStep[]) => [...after(...steps).standing.links].map(([key, { response }]) => `${key} ${response}`);
+    expect(held()).toEqual(['link:bars:point→dots highlight']);
+    const two = [link('dots', 'bars', 'filter'), link('bars', 'map', 'filter'), link('bars', 'dots', 'none')];
+    expect(held(...two)).toEqual(['link:bars:point→dots none', 'link:dots:point→bars filter', 'link:bars:point→map filter']);
+    expect(held(...two, link('bars', 'dots', null), link('dots', 'bars', null))).toEqual(['link:bars:point→dots highlight', 'link:bars:point→map filter']);
+    expect(held(...two, link('dots', 'bars', null), link('dots', 'bars', 'mirror'))).toEqual(['link:bars:point→dots none', 'link:bars:point→map filter', 'link:dots:point→bars mirror']);
+  });
+});
+
 describe('who wrote a key', () => {
   it('is the last step that did, also one that took it away', () => {
     const { standing } = after(picked('bars', 'day', 'Mon'), picked('dots', 'day', 'Mon'), picked('bars', 'day', null));
@@ -69,10 +81,25 @@ describe('who wrote a key', () => {
   });
 });
 
+describe('whether something stood since a step', () => {
+  it('is no where a step after it wrote that key, or took it away', () => {
+    const { standing } = after(picked('bars', 'day', 'Mon'), picked('dots', 'day', 'Mon'), picked('bars', 'day', null));
+    expect(['s1', 's2', 's3'].map((id) => standing.stoodSince(id, 'selection:bars'))).toEqual([false, false, true]);
+    expect(['s1', 's2', 's3'].map((id) => standing.stoodSince(id, 'selection:dots'))).toEqual([false, true, true]);
+    expect(standing.stoodSince('s1', 'encoding:bars:x')).toBe(true); // no step wrote that
+  });
+});
+
 describe('the picks in force', () => {
   it('are the last one of every chart, in the order in which a session holds them', () => {
     const { standing } = after(picked('bars', 'day', 'Mon'), picked('dots', 'cups', [1, 5]), picked('bars', 'cups', [2, 3]));
     expect([...standing.picks]).toMatchObject([{ viewId: 'bars', fields: ['cups'], table: 'sales' }, { viewId: 'dots', fields: ['cups'], table: 'sales' }]);
+  });
+
+  it('can still be asked for as they were after an earlier step', () => {
+    const { standing } = after(picked('bars', 'day', 'Mon'), picked('dots', 'cups', [1, 5]), ran('double', { def: twice() }), picked('bars', 'heat', 3), picked('dots', 'cups', null));
+    const then = (id: string) => [...standing.picksAfter(id)].map(({ viewId, fields }) => `${viewId} ${fields}`);
+    expect(['s1', 's2', 's3', 's4', 's5'].map(then)).toEqual([['bars day'], ['bars day', 'dots cups'], ['bars day', 'dots cups'], ['bars heat', 'dots cups'], ['bars heat']]);
   });
 
   it('name both columns of a pick on two', () => {
@@ -155,6 +182,14 @@ describe('a step that does not say what it made', () => {
       expect(['column:sales:twice', 'table:by_day', 'analysis:double'].map((key) => standing.mayBeMadeAgain(key))).toEqual([true, true, false]);
       expect(standing.mayHoldUnnamed()).toBe(true);
     }
+  });
+
+  it('leaves a table alone whose rows a later step makes: they are new', () => {
+    const unread = ran('next', { def: { builtin: 'forecast' } as never });
+    const { standing } = after(ran('cut', { def: cut }), unread, ran('cut', { def: cut }));
+    expect(['sales', 'by_day'].map((table) => standing.column(table, 'rank'))).toEqual(['untold', 'absent']);
+    expect(['sales', 'by_day', undefined].map((table) => standing.mayHoldUnnamed(table))).toEqual([true, false, true]);
+    expect(after(unread, ran('cut', { def: cut }), unread).standing.column('by_day', 'rank')).toBe('untold');
   });
 
   it('is settled for a column or a table by the next step that names it', () => {

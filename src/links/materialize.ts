@@ -16,7 +16,7 @@ import { deepFreeze } from '../detach/index.js';
 import { splitLayerAddress } from '../def/layerAddress.js';
 
 /** The channel pairs an encoding edge follows when the author states none: every channel both ends declare, by the same name. */
-export function defaultChannelPairs(source: LinkView | undefined, target: LinkView | undefined): readonly ChannelPair[] {
+export function defaultChannelPairs(source: Pick<LinkView, 'channels'> | undefined, target: Pick<LinkView, 'channels'> | undefined): readonly ChannelPair[] {
   const targetChannels = new Set(target?.channels ?? []);
   return (source?.channels ?? []).filter((c) => targetChannels.has(c)).map((c) => ({ from: c, to: c }));
 }

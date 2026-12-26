@@ -58,7 +58,7 @@ The names of paths are not in the log. An open session has them: `session.paths(
 | Key | What stands there |
 | --- | --- |
 | `selection:<chart>` | the pick in force on that chart |
-| `encoding:<chart>:<channel>` | the column on that axis |
+| `encoding:<chart>:<channel>` | the chart's own column on that axis. Where a link brings it the column of another chart, that one stands under the key of the other chart |
 | `link:<edge>` | the link, declared or edited |
 | `prose:<chart>:<slot>` | the words in that slot |
 | `analysis:<id>` | the last run of that calculation, as its commit says it |
@@ -76,8 +76,10 @@ The names of paths are not in the log. An open session has them: `session.paths(
 | a calculation that reads a second table | Also that table, the columns it read there, and the picks that narrowed it. |
 | a pick or a range | The column it is on, and the table, where steps had made them. |
 | a walk along the ties of a network | The same, and the picks of other charts on those ties. |
-| an axis, a link, a chart that an assistant proposed | Each column it names, where a step had made it. |
+| an axis, a link, a chart that an assistant proposed | Each column it names, and its table, where steps had made them. |
 | words | The steps they cite, and what they say they were written against, as long as that still stands. A person's edit of an assistant's words uses those words too. |
+| words that state a number of rows at a step | Also the picks that were in force at that step, and the table, where a step had made it. |
+| words about an axis that a link brings from another chart | Also that link, and the axis of the other chart. |
 | a note about a step | That step. |
 | a clear, an arrangement of the screen | Nothing. |
 
@@ -99,17 +101,20 @@ do-warm-days-earn (analyze#3) [wrote: analysis:link]
 | The page's own code ran. Its commit says which columns the code made, and not which ones it read, or whether it read another table. For a test that left no column, it does not say either whether a pick narrowed its rows. The picks that may have done so stay in its list. | `silent` |
 | The page's own code ran before version 11.8.0. Then the commit does not say which columns it made either. A later step that may have read one of them is marked too. | `silent` |
 | This version cannot read what a calculation ran, or its commit names no table. A later step that may have read what it made is marked too. | `silent` |
-| A pick is on a column that neither the definition nor a step names for a table. The pick stays in the list, though it may not have narrowed that table. | `silent` |
+| A pick is on a column that neither the definition nor a step names for a table, or on one that its own table no longer has. The pick stays in the list, though it may not have narrowed the rows. | `silent` |
 | A step reads a table that this definition does not have and no earlier step made. Or a pick, an axis, a chart that an assistant proposed, or words name such a column. | `silent` |
 | Words or a note name a step that is not an earlier one of this path, one that changed nothing here, or one of which later steps have set or cleared all that this record holds. Or words name a saved selection, or a bookmark whose commit does not say at which step it stood. | `silent` |
+| Words state a number of rows at a step, and a pick that was in force there, or the rows of that table, have changed since. | `silent` |
 | Words say they were written against a pick, an axis or a calculation that did not stand there at that step. Or they are a person's edit, and nothing shows that the words it was made from stood there. | `silent` |
-| A step is about a chart that this definition does not have, or a pick or a clear is on a name that a session keeps for itself. A session shows nothing of it. Such a pick or clear changes nothing in the record either. | none |
+| Words name a chart's own column on an axis, and a link brings that axis another one. The chart's own rules decide which of the two it shows, and no step says how they did. | `silent` |
+| An axis, a link or words are about a chart that this definition does not have. So nobody can say here on which table their columns are. | `silent` where they name a column, else none |
+| A pick or a clear is on such a chart, or on a name that a session keeps for itself. No session counts it, and it changes nothing in the record. | none |
 
 ## Before you rely on it
 
-- **Hand in the definition that the page uses.** No commit names the definition it was made under, so the record cannot check it. The start, the tables and their columns are those of the definition you hand in. A step gets a sentence where it names a chart, a table or a column that this definition does not have and no earlier step made. A calculation and a link get none about a column, because a session takes some of them over a column that nobody has. For a table whose rows come from somewhere else, the record knows only the columns that you declare.
-- **A column stands as the step made it.** An open session may have lost it since: when a source brings new rows, or when a saved session is opened and the column cannot be made again ([why that happens](../session/README.md#what-is-not-here-afterwards-and-no-older-answer-in-its-place)). No step says so. A later step is read here as if the column were there.
-- **The log does not say everything that an engine did.** An engine of your own may turn a column down after its step has landed, and a session leaves out every pick on a table that a step made without any rows. The record names that column, and those picks.
+- **Hand in the definition that the page uses.** The record does not check that the log was made with it. The start, the tables and their columns are those of the definition you hand in. A step gets a sentence where it names a chart, a table or a column that this definition does not have and no earlier step made. A calculation and a link get none about a column, because a session takes some of them over a column that nobody has. For a table whose rows come from somewhere else, the record knows only the columns that you declare. Under a changed definition the page's own code may make other columns than it did, and the record goes by what the commits say.
+- **A column stands as the step made it.** An open session may have lost it since: when a source brings new rows, or when a saved session is opened and the column cannot be made again ([why that happens](../session/README.md#what-is-not-here-afterwards-and-no-older-answer-in-its-place)). No step says that a column went, so a later step is read here as if it were there. A commit may name the version of the rows it saw (`data`), and the record does not compare those.
+- **The log does not say everything that an engine did.** An engine of your own may turn a column down after its step has landed, and a session leaves out every pick on a table that a step made without any rows. The record names that column, and those picks. A chart's own rules may also turn down the column that a link brings, and the record takes it that the chart took it.
 - **A pick is used while it is in force, and its end is never used.** An answer that was found after a clear does not lead back to the clear.
 - **Code that read a second table does not say so.** The picks on that table are not in its list. Its sentence and its mark are there.
 - **Code is read by what it answered.** A session hands the page's own code every row of its table where the code declares that it makes columns, and else only the rows that the picks left. The commit does not hold that declaration, so the record goes by what the code made. The two differ only for code that answers with something else than it declares.
@@ -131,7 +136,7 @@ do-warm-days-earn (analyze#3) [wrote: analysis:link]
 | Why a chart shows these rows | yes | no: a chart is not a step |
 | What stood after each step | no | yes |
 
-In the example, `session.why({ kind: 'hypothesis', analysisId: 'link' })` names the commits of `analyze#5` and `filter#1`, and the steps inside the calculation. It does not name `analyze#2`, which made the column `earned`. For words the two differ the other way: `why` names every pick that was in force, and the step at which the words were written (`basis.atCommit`). The record names only the picks that the words say they were written against.
+In the example, `session.why({ kind: 'hypothesis', analysisId: 'link' })` names the commits of `analyze#5` and `filter#1`, and the steps inside the calculation. It does not name `analyze#2`, which made the column `earned`. For words the two differ the other way: `why` names every pick that was in force, and the step at which the words were written (`basis.atCommit`). The record names the picks that the words say they were written against, and those that were in force at a step of which they state a number of rows.
 
 ## For the host only
 
@@ -150,7 +155,7 @@ It holds commits only. Going back in time, a change of path, an act that was ref
 | [`calculation.ts`](calculation.ts) | What the commit of a calculation says of it. |
 | [`standing.ts`](standing.ts) | What stands at one point of the path, and what each step changes. |
 | [`leftOut.ts`](leftOut.ts) | Which picks and clears no session counts, and why. |
-| [`reads/`](reads/index.ts) | What a step used, one file for each kind of step. |
+| [`reads/`](reads/index.ts) | What a step used, one file for each kind of step, and one each for an axis and a number of rows in words. |
 | [`unknown.ts`](unknown.ts) | Every sentence about what cannot be said. |
 | [`writer.ts`](writer.ts) | The one place that writes, with foottrace's own writer. |
 | [`keys.ts`](keys.ts) | How the key of a column and of a table is spelled. |

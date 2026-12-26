@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DashboardDef } from '../../def/types.js';
-import { correlation, CUT, DOUBLE, formula, lastOf, LATER_KIND, picked, ran, SHOPS, uses } from '../logs.coverage.helpers.js';
+import { correlation, CUT, DOUBLE, formula, lastOf, LATER_KIND, picked, ran, said, SHOPS, uses } from '../logs.coverage.helpers.js';
 
 const overBusy = ran('link', { table: 'busy', def: correlation('cups', 'cups') });
 const BUSIEST = ran('busiest', { lands: [] });
@@ -32,11 +32,39 @@ describe('which picks reach a table', () => {
     expect(lastOf(SHOPS, BUSIEST, picked('map~busy', 'size', [1, 5]), overBusy)).toEqual(uses('table:busy', 'selection:map~busy'));
   });
 
+  it('is not known either where the pick is on a column that is not there any more, on the rows it was made on', () => {
+    const gone = 'The pick on "bars" is on column "size". As far as this definition and the steps before it say, table "sales" has no such column at this step, so nobody can say here whether the pick narrowed its rows.';
+    const onSize = picked('bars', 'size', [1, 5]);
+    expect(lastOf(SHOPS, onSize, ran('link', { def: correlation('heat', 'cups') }))).toEqual({ keys: ['selection:bars'], says: [gone], marks: ['silent'] });
+    // a table that never had it was never narrowed by it
+    const shops = { rows: [{ id: 'n' }] };
+    expect(lastOf({ ...SHOPS, data: { ...SHOPS.data, shops } }, onSize, ran('link', { table: 'shops', def: correlation('id', 'id') }))).toEqual(uses());
+  });
+
   it('is asked again where a step made that table anew after the pick', () => {
     const half = ran('half', { table: 'busy', def: formula('half', 'cups / 2', 'busy') });
     const onHalf = picked('map~busy', 'half', [1, 5]);
     expect(lastOf(SHOPS, BUSIEST, half, onHalf, overBusy)).toEqual(uses('table:busy', 'selection:map~busy', 'column:busy:half'));
     expect(lastOf(SHOPS, BUSIEST, half, onHalf, BUSIEST, overBusy)).toEqual({ keys: ['table:busy', 'selection:map~busy'], says: [mayReach('map~busy', 'busy', 'half')], marks: ['silent'] });
+  });
+});
+
+describe('a column on a table whose rows a step made', () => {
+  const about = (viewId: string, ...columns: readonly string[]) => said(viewId, { text: 'What we saw', author: { kind: 'human', by: 'Kim' }, basis: { columns } });
+  const carry = (source: string, from: string) => ({ viewId: `link:${source}:point→bars`, field: 'response', value: { source, kind: 'point', target: 'bars', response: 'filter', mapping: [{ from, to: 'cups' }] } });
+
+  it('leads to that step too: words, a link and an axis name one', () => {
+    for (const names of [about, carry]) {
+      expect(lastOf(SHOPS, CUT, names('map~cut', 'total'))).toEqual(uses('table:by_day'));
+      expect(lastOf(SHOPS, BUSIEST, names('map~busy', 'cups'))).toEqual(uses('table:busy'));
+      expect(lastOf(SHOPS, BUSIEST, ran('half', { table: 'busy', def: formula('half', 'cups / 2', 'busy') }), names('map~busy', 'half'))).toEqual(uses('table:busy', 'column:busy:half'));
+    }
+    expect(lastOf({ ...SHOPS, defaultTable: 'busy' }, BUSIEST, { viewId: 'encoding:bars', field: 'x', value: 'cups' })).toEqual(uses('table:busy'));
+  });
+
+  it('is nowhere where no step made the table: words say so. A link does not, because its door does not ask', () => {
+    expect(lastOf(SHOPS, about('map~cut', 'total'))).toEqual({ keys: [], says: ['The definition has no table "by_day", and no step of this path made one.'], marks: ['silent'] });
+    expect(lastOf(SHOPS, carry('map~cut', 'total'))).toEqual(uses());
   });
 });
 

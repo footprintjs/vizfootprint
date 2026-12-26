@@ -29,7 +29,7 @@ describe('a pick', () => {
 describe('a pick or a clear that no session counts', () => {
   it('stands on nothing, and a sentence says why it does not count', () => {
     for (const value of ['Mon', null]) {
-      expect(lastOf(SHOPS, DOUBLE, picked('pie', 'twice', value))).toEqual({ keys: [], says: ['The definition has no chart "pie", so a session shows nothing of this step.'], marks: [] });
+      expect(lastOf(SHOPS, DOUBLE, picked('pie', 'twice', value))).toEqual({ keys: [], says: ['The definition has no chart "pie", so a session does not count this step.'], marks: [] });
       expect(lastOf(SHOPS, DOUBLE, picked('bars', 'pValue', value))).toEqual({ keys: [], says: ['A session keeps the name "pValue" for itself, so it does not count this step.'], marks: [] });
     }
   });

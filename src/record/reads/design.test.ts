@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DOUBLE, formula, lastOf, ran, SHOPS, uses, type HandStep } from '../logs.coverage.helpers.js';
 
-const noChart = (viewId: string) => `The definition has no chart "${viewId}", so a session shows nothing of this step.`;
+const noChart = (viewId: string) => `The definition has no chart "${viewId}", and this step is about it.`;
 const noColumn = (name: string) => ({ keys: [], says: [`As far as this definition and the steps before it say, table "sales" has no column "${name}" at this step.`], marks: ['silent'] });
 
 describe('a change of an axis', () => {
@@ -25,8 +25,8 @@ describe('a change of an axis', () => {
     expect(lastOf(SHOPS, axis('map~shops', 'x', 'size'))).toEqual(uses());
   });
 
-  it('is of a chart that this definition lacks', () => {
-    expect(lastOf(SHOPS, DOUBLE, axis('pie', 'x', 'twice'))).toEqual({ keys: [], says: [noChart('pie')], marks: [] });
+  it('is of a chart that this definition lacks: nobody can say here which table its column is on', () => {
+    expect(lastOf(SHOPS, DOUBLE, axis('pie', 'x', 'twice'))).toEqual({ keys: [], says: [noChart('pie')], marks: ['silent'] });
   });
 });
 
@@ -55,8 +55,8 @@ describe('a change of a link', () => {
     expect(lastOf(SHOPS, link({ source: 'pie', kind: 'interval', target: 'cake', response: 'filter' }, 'pie:interval→cake'))).toEqual({ keys: [], says: [noChart('pie'), noChart('cake')], marks: [] });
     // nobody can say which table that one is about, so only the columns of the other one count
     const both = (source: string, target: string) => lastOf(SHOPS, DOUBLE, link({ source, kind: 'interval', target, response: 'filter', mapping: [{ from: 'twice', to: 'heat' }] }, `${source}:interval→${target}`));
-    expect(both('pie', 'bars')).toEqual({ keys: [], says: [noChart('pie')], marks: [] });
-    expect(both('bars', 'pie')).toEqual({ keys: ['column:sales:twice'], says: [noChart('pie')], marks: [] });
+    expect(both('pie', 'bars')).toEqual({ keys: [], says: [noChart('pie')], marks: ['silent'] });
+    expect(both('bars', 'pie')).toEqual({ keys: ['column:sales:twice'], says: [noChart('pie')], marks: ['silent'] });
   });
 });
 
