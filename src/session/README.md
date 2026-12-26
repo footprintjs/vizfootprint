@@ -410,7 +410,7 @@ built into fresh maps and swapped in.
 
 ## The view-query port (`viewQuery`, `clausesFor`)
 
-The optional [point facet grid](https://github.com/footprintjs/vizfootprint/blob/v11.7.0/ui/src/facets/README.md) compares two host-permitted reads. Its `observeFacetQuery` callback forwards the issued query to `session.viewQuery` and returns the result. The session records the originating request and the membership at that cursor and table version. `sameFacetQueryOwner` checks whether both results carried that membership through the host handoff from one session. These observations live in process. An ordinary window retains its existing public shape.
+The optional [point facet grid](https://github.com/footprintjs/vizfootprint/blob/v11.8.0/ui/src/facets/README.md) compares two host-permitted reads. Its `observeFacetQuery` callback forwards the issued query to `session.viewQuery` and returns the result. The session records the originating request and the membership at that cursor and table version. `sameFacetQueryOwner` checks whether both results carried that membership through the host handoff from one session. These observations live in process. An ordinary window retains its existing public shape.
 
 A sheet window is ONE call: `viewQuery({ table?, viewId?, columns?, sort?, limit?, offset? })` answers `{ columns, rows, rowIds, positional, key?, count, start, version, cursor, clauses }` or a typed refusal with a sentence. `clausesFor(viewId)` is the engine-side twin of the renderer's crossfilter law — which gestures reach a view through the link graph (own clause excluded, each edge's response and mapping applied, a cleared source remembered per its `onClear`). With no view, the count is exactly what `Overview.selectedRowCount` counts. The engine keeps one sort permutation per (table, sort spec); a brush never rebuilds a sort. The version is read beside the provider and re-checked after the rows: a refresh in between is `version-moved`, never a misdated window.
 
@@ -1631,7 +1631,7 @@ A note (`note:<id>`) commits under the lane `prose:note:<id>`, and every commit 
 
 ## Bookmarks are names on moments (`bookmarks`, `bookmark`, `describeBookmark`, `renameBookmark`, `forgetBookmark`, `restoreBookmarks`)
 
-A bookmark is a name (and a description) on a commit, plus who made it and when — kept beside the log, never in it. Bookmarking lands no commit, starts no branch and saves no state; several bookmarks may sit on one commit; a name points at one moment. The `bookmark` dispatch verb is the same act. `bookmarkViews()` is the wire's view of the same bookmarks — the bookmark's `id`, its `label`, the bookmarked `commitId` (also `at`), the commit's position `ts` (`-1` when the bookmark names a moment this log does not hold), and the CREATION stamp: `by`, and the time under the name `madeAt`, because this view already spends `at` on the moment a bookmark NAMES (a place in the history) and the store spends it on a time on the clock. The stamp is there because `restoreBookmarks` requires it: a projection that drops a fact the store holds and a restore needs leaves its consumer stamping a provenance it cannot vouch for, which is a door discarding its own answer one field over ([`../../ui/src/adapter/README.md`](https://github.com/footprintjs/vizfootprint/blob/v11.7.0/ui/src/adapter/README.md), law 3). `whats_here` carries the records as `Overview.bookmarks`. Every bookmark carries its own short id (`b1`, `b2`, …), minted by the store — which never mints a number twice, for the reason a picture's never is — and that is what a note's `@[bookmark]` ref links: renaming is FREE, even under a link. `by`/`at` are the CREATION stamp and never move; a rename and `describeBookmark` (which is how a bookmark's words change) record `editedBy`/`editedAt` beside them, so the list never reorders. Forgetting IS still refused while words on screen link the bookmark — that link really would break. `restoreBookmarks` puts bookmarks back whole for a host's persistence, keeping a free id and naming any record it had to re-id (`reidentified`), and refusing a commit the session's log does not hold — `dashboard.restoreBookmarks` has no log to check against, so a host's own record is taken as it stands.
+A bookmark is a name (and a description) on a commit, plus who made it and when — kept beside the log, never in it. Bookmarking lands no commit, starts no branch and saves no state; several bookmarks may sit on one commit; a name points at one moment. The `bookmark` dispatch verb is the same act. `bookmarkViews()` is the wire's view of the same bookmarks — the bookmark's `id`, its `label`, the bookmarked `commitId` (also `at`), the commit's position `ts` (`-1` when the bookmark names a moment this log does not hold), and the CREATION stamp: `by`, and the time under the name `madeAt`, because this view already spends `at` on the moment a bookmark NAMES (a place in the history) and the store spends it on a time on the clock. The stamp is there because `restoreBookmarks` requires it: a projection that drops a fact the store holds and a restore needs leaves its consumer stamping a provenance it cannot vouch for, which is a door discarding its own answer one field over ([`../../ui/src/adapter/README.md`](https://github.com/footprintjs/vizfootprint/blob/v11.8.0/ui/src/adapter/README.md), law 3). `whats_here` carries the records as `Overview.bookmarks`. Every bookmark carries its own short id (`b1`, `b2`, …), minted by the store — which never mints a number twice, for the reason a picture's never is — and that is what a note's `@[bookmark]` ref links: renaming is FREE, even under a link. `by`/`at` are the CREATION stamp and never move; a rename and `describeBookmark` (which is how a bookmark's words change) record `editedBy`/`editedAt` beside them, so the list never reorders. Forgetting IS still refused while words on screen link the bookmark — that link really would break. `restoreBookmarks` puts bookmarks back whole for a host's persistence, keeping a free id and naming any record it had to re-id (`reidentified`), and refusing a commit the session's log does not hold — `dashboard.restoreBookmarks` has no log to check against, so a host's own record is taken as it stands.
 
 ## A layout note is an ACT, and it is INERT by construction (`layout:${scope}`, LY-1)
 
@@ -3135,8 +3135,8 @@ its columns, over this path's rows with those columns. Else the commit says
 the rows it is to have.
 
 The step is refused as well where it read a column or a table that a replay did not
-make again. That goes by the rule of a replay (*A later act that reads such a name*,
-above), and it is asked at two places:
+make again, or landed a column on such a table. That goes by the rule of a replay (*A
+later act that reads such a name*, above), and it is asked at two places:
 
 - where the step was **made**. What this session could not make again there is gone, and
   the step is refused, also where a column or a table of that name stands here by now:
@@ -3150,7 +3150,8 @@ above), and it is asked at two places:
 The refusal says what to do instead:
 
 - `run analysis "risk" here again, once what it reads is here`. It is a step of this path
-  then, and stands for what this path holds;
+  then, and stands for what this path holds. That runs what is in force under the id now,
+  which may have been declared again since (below);
 - `clear that pick first`, where a pick in force here is the reason.
 
 A step that is refused only for what is missing **here** comes over with `bringOver`, too,
