@@ -5,22 +5,28 @@
  * that is made a second time.
  */
 import { describe, expect, it } from 'vitest';
+import { BUILTIN_ANALYSES } from '../def/builtin/names.js';
+import type { BuiltinAnalysisDecl } from '../def/index.js';
 import { agreesWithWhy, holdsWhatIsShown, isEnough, isTheSameSaved, usesWhatWasAsked, type Found } from './checks.coverage.helpers.js';
 import { sessionRecord, type SessionRecord } from './index.js';
 import { asOlder, randomSession, type RandomSession, type Told } from './sessions.coverage.helpers.js';
 
 const STEPS = 30;
-/** What a check found in sessions `from` to `to`, each complaint with its seed. */
-async function across(from: number, to: number, check: (one: RandomSession) => Found | Promise<Found>, told: Told, openedAt?: number): Promise<Found> {
+/** What a check found in sessions `from` to `to`, each complaint with its seed, and which kinds of calculation those sessions had. */
+async function across(from: number, to: number, check: (one: RandomSession) => Found | Promise<Found>, told: Told, openedAt?: number): Promise<Found & { readonly kinds: readonly string[] }> {
   const wrong: string[] = [];
+  const kinds = new Set<string>();
   let looked = 0;
   for (let seed = from; seed < to; seed += 1) {
-    const found = await check(await randomSession(seed, STEPS, told, openedAt));
+    const one = await randomSession(seed, STEPS, told, openedAt);
+    const found = await check(one);
     looked += found.looked;
     wrong.push(...found.wrong.map((complaint) => `seed ${seed}: ${complaint}`));
+    for (const { value } of one.session.log.records) kinds.add((value as { readonly def?: BuiltinAnalysisDecl } | null)?.def?.builtin ?? '');
   }
-  return { looked, wrong };
+  return { looked, wrong, kinds: [...kinds].filter((kind) => kind !== '').sort() };
 }
+const ALL_TWELVE = [...BUILTIN_ANALYSES].sort();
 
 describe.each([
   ['its rows', 'rows'],
@@ -28,32 +34,37 @@ describe.each([
   ['the names of some columns', 'some'],
 ] as const)('a random session, where the definition holds of a table %s', (_, told) => {
   it('is in the record as the log folds and as the session shows it, after every step of every path', async () => {
-    const { looked, wrong } = await across(0, 80, holdsWhatIsShown, told);
+    const { looked, wrong, kinds } = await across(0, 80, holdsWhatIsShown, told);
     expect(wrong).toEqual([]);
+    expect(kinds).toEqual(ALL_TWELVE);
     expect(looked).toBeGreaterThan(1000);
   });
 
   it('has calculations that used exactly the picks that the engines were asked with, over the columns and tables that they were asked for', async () => {
-    const { looked, wrong } = await across(100, 220, usesWhatWasAsked, told);
+    const { looked, wrong, kinds } = await across(100, 220, usesWhatWasAsked, told);
     expect(wrong).toEqual([]);
+    expect(kinds).toEqual(ALL_TWELVE);
     expect(looked).toBeGreaterThan(100);
   });
 
   it('has calculations that used the picks that `why` names', async () => {
-    const { looked, wrong } = await across(300, 380, agreesWithWhy, told);
+    const { looked, wrong, kinds } = await across(300, 380, agreesWithWhy, told);
     expect(wrong).toEqual([]);
+    expect(kinds).toEqual(ALL_TWELVE);
     expect(looked).toBeGreaterThan(400);
   });
 
   it('has the same record before it is saved, from the saved text, and after it was opened', async () => {
-    const { looked, wrong } = await across(400, 440, isTheSameSaved, told);
+    const { looked, wrong, kinds } = await across(400, 440, isTheSameSaved, told);
     expect(wrong).toEqual([]);
+    expect(kinds).toEqual(ALL_TWELVE);
     expect(looked).toBeGreaterThan(500);
   });
 
   it('gives the same answers from the steps on the way back alone', async () => {
-    const { looked, wrong } = await across(500, 540, isEnough, told);
+    const { looked, wrong, kinds } = await across(500, 540, isEnough, told);
     expect(wrong).toEqual([]);
+    expect(kinds).toEqual(ALL_TWELVE);
     expect(looked).toBeGreaterThan(100);
   });
 });

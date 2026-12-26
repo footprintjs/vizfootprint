@@ -1,5 +1,5 @@
 import { ENCODING_VIEW_PREFIX, changesOf } from '../../branches/fold.js';
-import type { LinkValue } from '../../branches/types.js';
+import type { FoldEntry, LinkValue } from '../../branches/types.js';
 import type { CommitRecord } from '../../log/index.js';
 import { analyzeSpecShape } from '../../renderer/specShapeGate.js';
 import { columnKey } from '../keys.js';
@@ -8,11 +8,12 @@ import type { Used } from './used.js';
 
 /** WHAT A CHANGE OF THE DASHBOARD NAMES: an axis, a link or an assistant's chart uses each column it names that a step made. */
 
-/** The axes that a commit changes. */
+/** The axes that a commit changes. It never takes one away: an axis that goes back to what it was is a change of its own. */
 export function readAxes(used: Used, commit: CommitRecord): void {
   const viewId = commit.viewId.slice(ENCODING_VIEW_PREFIX.length);
   if (!used.dashboard.holds(viewId)) return used.open(chartNotHere(viewId));
-  for (const [, entry] of changesOf(commit)) if (entry?.kind === 'encoding') used.column(used.dashboard.tableAt(viewId), entry.field);
+  const axes = changesOf(commit) as readonly (readonly [key: string, axis: Extract<FoldEntry, { readonly kind: 'encoding' }>])[];
+  for (const [, { field }] of axes) used.column(used.dashboard.tableAt(viewId), field);
 }
 
 /** A link names columns where it carries a pick from one column to another. The door does not ask whether they exist, so only one that is there counts. */

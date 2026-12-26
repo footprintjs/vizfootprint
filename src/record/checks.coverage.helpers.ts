@@ -141,7 +141,7 @@ export async function isEnough({ def, session, again }: RandomSession, recordOf:
   for (const { commit, made, at, id } of stepsOf({ def, session }, recordOf)) {
     if (!isCalculation(commit) || actOf(commit).def === undefined || actOf(commit).rows !== undefined || commit.parent === null) continue;
     const bundles = made.record.commitLog.slice(0, at + 1);
-    const { nodes } = sliceToJSON(sliceForKey(bundles, commit.viewId, keysReadFromMap(made.reads))!) as unknown as { readonly nodes: Readonly<Record<string, { readonly incompleteSources?: readonly string[] }>> };
+    const { nodes = {} } = sliceToJSON(sliceForKey(bundles, commit.viewId, keysReadFromMap(made.reads)));
     if (nodes[id] === undefined) wrong.push(`${commit.id}: its own way back does not begin with it`);
     if (Object.values(nodes).some(({ incompleteSources = [] }) => incompleteSources.length > 0)) continue;
     const before = bundles.slice(0, -1).map(({ runtimeStageId, trace = [] }) => ({ step: runtimeStageId, commitId: made.commitOf.get(runtimeStageId)!, picks: picksIn(trace.map(({ path }) => path)) }));
