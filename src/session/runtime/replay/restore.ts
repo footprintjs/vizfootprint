@@ -2,7 +2,7 @@ import { COMMIT_ID_PREFIX, raiseMinted } from '../../../def/recordIds.js';
 import { CauseSelectionSession, parseCommitLog, type CommitRecord } from '../../../log/index.js';
 import { placementDisagreement, rewrittenPlacement, type RewrittenPlacement } from '../../rowPlacement.js';
 import { replayInput } from '../../../log/log.js';
-import { tableFilledBy } from '../../../def/actFilled.js';
+import { tableFilledBy } from '../../../def/filledBy.js';
 import type { RegisteredAnalysis } from '../../../def/types.js';
 import { messageOf } from '../../gapLedger.js';
 import { ReplayNames } from '../../names/replay.js';

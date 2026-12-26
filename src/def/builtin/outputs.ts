@@ -1,8 +1,5 @@
 import type { ColumnInfo, ColumnType } from '../../data/types.js';
 import { isObject } from '../record.js';
-import type { BuiltinAnalysisName } from './names.js';
-import type { OutputChannel } from '../../analysis/index.js';
-import { SPECS } from './spec.js';
 import { nameRecord } from '../../data/rowRecord.js';
 import { isBuiltinRecord } from './validate.js';
 import { resultTypeOf } from '../../derive/index.js';
@@ -78,16 +75,6 @@ export function mintedTables(def: unknown): ReadonlyMap<string, MintedTable> {
     if (minted !== undefined && !out.has(minted.name)) out.set(minted.name, minted.table);
   }
   return out;
-}
-
-/**
- * THE CHANNEL a builtin record's factory produces — the def door's reader, so
- * a table filled by an act can be judged against the act's channel before a
- * single factory runs (`../actFilled.ts`). Read off the ONE spec table above,
- * never from a second list.
- */
-export function builtinChannel(name: BuiltinAnalysisName): OutputChannel {
-  return SPECS[name].channel;
 }
 
 /** A usable name in a raw record — the guard every list read here shares. */

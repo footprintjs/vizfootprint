@@ -51,10 +51,11 @@
  *
  * The first customers are `../def/builtinAnalyses.ts` (the `derive` record) and
  * the session's `declareAnalysis`; the sheet's add-a-column panel reaches both
- * through the adapter. `./aggregate.ts` is the second customer, of the four
- * pieces this file owns for BOTH acts — {@link OUTPUT_TYPE}, {@link readsOf},
- * {@link chartKeys} and {@link absenceRefusal} — so a change to any of them is
- * a change to the derived TABLE as much as to the derived column.
+ * through the adapter. `./aggregate.ts` is the second customer, of the three
+ * pieces this file owns for BOTH acts — {@link OUTPUT_TYPE}, {@link chartKeys}
+ * and {@link absenceRefusal} — so a change to any of them is a change to the
+ * derived TABLE as much as to the derived column. Which columns either one reads
+ * is `./reads.ts`'s answer.
  */
 
 import type { FlowChart } from 'footprintjs';
@@ -69,6 +70,7 @@ import type { AbsenceDecl } from '../def/types.js';
 import { valuesOf } from './groups.js';
 import { rowsOverColumns } from './rows.js';
 import { columnsHave, judgeDerivedColumn } from './judge.js';
+import { readsOfColumn } from './reads.js';
 import { wordsForColumn } from './words.js';
 import { OPS_VERSION, type DeriveType, type DerivedColumnDecl } from './types.js';
 
@@ -106,81 +108,6 @@ export const OUTPUT_TYPE: Readonly<Record<DeriveType, ColumnsOutput['columns'][s
   boolean: 'boolean',
   date: 'date',
 });
-
-// ── the columns a tree reads, without a table ────────────────────────────────
-
-/**
- * Every column the tree names, first-seen order.
- *
- * The judge collects the same list WHILE judging, and only the names it could
- * check against a real table. This one needs no table, which is exactly why it
- * exists: a replay re-performs an act that already happened without re-judging
- * it, and still has to know which columns to fold out of the rows.
- *
- * It ACCUMULATES into `into` and hands the same array back — one list across
- * several trees, which is how the aggregate act folds its group columns, its
- * measures and its filter into a single fold list (`./aggregate.ts`,
- * `columnsOf`).
- *
- * WHY total over any value: it runs at construction, before `judgeTable` has
- * seen the declaration, and the judge owns the sentence for a node that is not
- * one — a reader that threw ahead of it would turn that sentence into a stack.
- * It answers "the names I can see"; what those names mean is judged later. WHY
- * a worklist and a seen-set rather than recursion: this is the FIRST walker
- * over unjudged bytes, so it meets the trees the judge's own two ceilings
- * (`./judge.ts`) exist to refuse — a node shared by both arms of its parent is
- * a billion visits at depth thirty, and a chain deeper than the JS stack is a
- * RangeError. Neither may happen before the judge has said its sentence, and a
- * node walked twice can only repeat names it has already pushed.
- */
-export function readsOf(node: unknown, into: string[]): string[] {
-  const seen = new Set<object>();
-  const stack: unknown[] = [node];
-  while (stack.length > 0) {
-    const at: unknown = stack.pop();
-    if (typeof at !== 'object' || at === null || seen.has(at)) continue;
-    seen.add(at);
-    const { col, args } = at as { readonly col?: unknown; readonly args?: unknown };
-    if (typeof col === 'string') {
-      if (!into.includes(col)) into.push(col);
-    } else if (Array.isArray(args)) {
-      // Pushed back to front so the pops come out front to back — the first-seen order a caller reads.
-      for (let which = args.length - 1; which >= 0; which -= 1) stack.push(args[which]);
-    }
-  }
-  return into;
-}
-
-/** What the whole declaration needs loaded, and which of those names are its groups. */
-interface Declared {
-  readonly reads: readonly string[];
-  readonly grouping: ReadonlySet<string>;
-}
-
-/**
- * Every column the whole DECLARATION needs loaded: the tree's, the grouping
- * columns, and the group filter's.
- *
- * The last two are read by the fold and never by the expression, which is
- * exactly why they have to be listed here — a walk that folded out only what
- * the tree names would group every row into the same silent group. Total over
- * an unjudged `over` for {@link readsOf}'s reason.
- */
-function columnsOf(column: DerivedColumnDecl): Declared {
-  const reads = readsOf(column.expr, []);
-  const grouping = new Set<string>();
-  const over: unknown = column.over;
-  if (typeof over !== 'object' || over === null) return { reads, grouping };
-  const { groupBy, where } = over as { readonly groupBy?: unknown; readonly where?: unknown };
-  if (Array.isArray(groupBy)) {
-    for (const name of groupBy) {
-      if (typeof name !== 'string') continue;
-      grouping.add(name);
-      if (!reads.includes(name)) reads.push(name);
-    }
-  }
-  return { reads: readsOf(where, reads), grouping };
-}
 
 // ── the chart ────────────────────────────────────────────────────────────────
 
@@ -271,7 +198,7 @@ export function deriveAnalysis(opts: DeriveOptions): AnalysisModule<readonly Dat
   // DEF's shape and stops here; everything below asks the port. PLURAL state columns, because a
   // table may declare one per measured quantity.
   const silence = absence === undefined ? silenceOfNothing() : silenceOfDecl(absence);
-  const { reads, grouping } = columnsOf(declared);
+  const { reads, grouping } = readsOfColumn(declared);
   // The state columns are folded out beside them: the walker has to ask what this row's state is
   // before it may answer for any column that state governs.
   // ONE decision, named once and spent twice below — folded out of the rows, and bound as an input.

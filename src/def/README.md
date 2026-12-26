@@ -646,7 +646,7 @@ data["edges"] is filled by the act "buildEdges", and the aggregate "agg" mints a
 data["edges"] sets engine "wasm" with filledBy; an act's rows are computed in this process, so an act-filled table declares "memory" — or no engine at all
 ```
 
-The channel is read before anything is built, off the one spec table for a builtin record and off the def for a module or a raw `AnalysisDef` (`./actFilled.ts` · `channelOf`; the column is pinned to the factories by `builtinAnalyses.test.ts`). A slot this door cannot read says nothing here — it is already refused on its own line, and a second sentence about the same slot would be noise.
+The channel is read before anything is built, off one small table for a builtin record (`./builtin/channels.ts`, pinned to the factories by `builtinAnalyses.test.ts`) and off the def for a module or a raw `AnalysisDef` (`./actFilled.ts` · `channelOf`). A slot this door cannot read says nothing here — it is already refused on its own line, and a second sentence about the same slot would be noise.
 
 And the rest of the law, in the three places it shows up:
 

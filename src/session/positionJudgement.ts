@@ -1,5 +1,5 @@
 /** The table reads behind cursor-relative judgements, shared by overview, view windows and claim reads. */
-import { actFilledTables } from '../def/actFilled.js';
+import { actFilledTables } from '../def/filledBy.js';
 import { mintedTables } from '../def/builtinAnalyses.js';
 import type { DashboardRuntime } from '../def/types.js';
 import type { CommitRecord } from '../log/index.js';

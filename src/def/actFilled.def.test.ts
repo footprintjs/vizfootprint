@@ -23,7 +23,8 @@
 import { describe, expect, it } from 'vitest';
 import { buildDashboard, buildDashboardAsync, validateDashboardDef } from './index.js';
 import { notTheDeclaredTable, unlandedProvider } from './declaredTable.js';
-import { actFilledTables, tableFilledBy, unfilledTableRefusal } from './actFilled.js';
+import { unfilledTableRefusal } from './actFilled.js';
+import { actFilledTables, tableFilledBy } from './filledBy.js';
 import type { Dashboard } from './buildDashboard.js';
 import type { DashboardDef, DashboardRuntime } from './index.js';
 import { groupByAnalysis } from '../analysis/index.js';

@@ -61,11 +61,12 @@ import { columnar, foldOnce } from '../data/fold.js';
 import { rowFromEntries } from '../data/rowRecord.js';
 import { silenceOfDecl, silenceOfNothing, type TableSilence } from '../data/silence.js';
 import type { AbsenceDecl } from '../def/types.js';
-import { absenceRefusal, chartKeys, OUTPUT_TYPE, readsOf } from './analysis.js';
+import { absenceRefusal, chartKeys, OUTPUT_TYPE } from './analysis.js';
 import { groupRowsOf } from './groups.js';
 import { rowsOverColumns } from './rows.js';
 import { columnsHave, judgeGroupFilter } from './judge.js';
 import { measureProblems, opsRefusal } from './measures.js';
+import { readsOfAggregate } from './reads.js';
 import { groupWords, wordsFor } from './words.js';
 import { OPS_VERSION, type Cell, type DeriveType, type Expr, type Measure, type Over } from './types.js';
 
@@ -90,29 +91,7 @@ export interface AggregateOptions {
   readonly id?: string;
 }
 
-// ── what the whole declaration reads ─────────────────────────────────────────
-
-/** The columns the act needs loaded, and which of them are its groups. */
-interface Declared {
-  readonly reads: readonly string[];
-  readonly grouping: ReadonlySet<string>;
-}
-
-/**
- * Every column the declaration needs loaded: the group columns first, then
- * what the measures and the filter read. Total over unjudged bytes for the
- * derive act's reason — a replay re-performs without judging.
- */
-function columnsOf(opts: AggregateOptions): Declared {
-  const reads: string[] = [];
-  const grouping = new Set<string>();
-  for (const name of opts.groupBy) {
-    grouping.add(name);
-    if (!reads.includes(name)) reads.push(name);
-  }
-  for (const measure of opts.measures) readsOf(measure.expr, reads);
-  return { reads: readsOf(opts.where, reads), grouping };
-}
+// ── the group ────────────────────────────────────────────────────────────────
 
 /** The group a measure runs over, as the fold reads it. */
 const overOf = (opts: AggregateOptions): Over => ({ groupBy: opts.groupBy, ...(opts.where === undefined ? {} : { where: opts.where }) });
@@ -247,7 +226,7 @@ export function aggregateAnalysis(opts: AggregateOptions): AnalysisModule<readon
   // ONE reading of the parent's silences, per column (`../data/silence.ts`) — the derive act's reason,
   // and the same port, so the two acts cannot hold two opinions about what a row reported.
   const silence = absence === undefined ? silenceOfNothing() : silenceOfDecl(absence);
-  const { reads, grouping } = columnsOf(opts);
+  const { reads, grouping } = readsOfAggregate(opts);
   // ONE decision, named once and spent twice: the state columns are folded in and bound as inputs
   // together, so neither can be recovered from whether `folded` is the same array as `reads`.
   const foldedStates = silence.stateColumns.filter((field) => !reads.includes(field));
