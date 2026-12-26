@@ -258,10 +258,10 @@ describe('an analysis step carried to another path', () => {
       return { s, opened, risk, at };
     }
     const reads = (at: string, id: string, risk: string): string => {
-      const missing = `column "risk" on table "stops", which commit ${risk} landed and which is not here: `;
-      const read = id === 'grade' ? ` over table "stops", where commit ${risk} had landed column "risk", which is not here: its answer may depend on it, so `
-        : id === 'by_region' ? `, and would read its rows here under the pick of view "sheet" on ${missing}` : ` over ${missing}`;
-      return `commit ${at} ran analysis "${id}"${read}this step is not carried — ${id === 'by_region' ? 'clear that pick, or ' : ''}run analysis "risk" here first, and then bring this step over`;
+      const landed = `column "risk" on table "stops", which commit ${risk} landed and which`;
+      const read = id === 'grade' ? ` over table "stops", where commit ${risk} had landed column "risk", which this session could not make again: its answer may depend on it, so `
+        : id === 'by_region' ? `, and would read its rows here under the pick of view "sheet" on ${landed} is not here: ` : ` over ${landed} this session could not make again: `;
+      return `commit ${at} ran analysis "${id}"${read}this step is not carried — ${id === 'by_region' ? 'clear that pick first' : `run analysis "${id}" here again, once what it reads is here`}`;
     };
 
     it.each<[string, DashboardDef['analyses'], Run, string, unknown, ((s: InteractionSession) => Promise<void>)?]>([
@@ -279,10 +279,13 @@ describe('an analysis step carried to another path', () => {
       const detail = reads(at, step[0], risk);
       expect(await opened.bringOver(at, { as: 'user' })).toMatchObject({ ok: false, gap: { code: 'needs-column', op: 'bringOver', target: step[0], detail } });
       expect([opened.log.records.length, await shown(opened)]).toEqual([commits, missing]);
-      // …until the app has run the missing one again here
+      // …and once the app has run the missing one again here, the step itself is run again. What ran under a pick is asked again under it
       expect(await opened.declareAnalysis('risk', { def: RISK, input: TENFOLD, cause: by('user') })).toHaveProperty('commit');
-      expect(await opened.bringOver(at, { as: 'user' })).toMatchObject({ ok: true });
-      if (before === undefined) expect(await shown(opened)).toEqual(values);
+      const brought = await opened.bringOver(at, { as: 'user' });
+      if (before !== undefined) return expect(brought).toMatchObject({ ok: true });
+      expect(brought).toMatchObject({ ok: false, gap: { detail } });
+      expect(await opened.declareAnalysis(step[0], step[1])).toHaveProperty('commit');
+      expect(await shown(opened)).toEqual(values);
     });
 
     it('is not carried over a table that is not here either', async () => {

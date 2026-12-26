@@ -41,7 +41,7 @@ const opened = async (session: InteractionSession): Promise<InteractionSession> 
   return again;
 };
 const reached = (act: { readonly ok: boolean; readonly commit?: { readonly value: unknown } }): unknown => (act.ok ? (act.commit!.value as { readonly ids: readonly string[] }).ids : act);
-const words = (missing: string): string => `view "${NET}" would walk its ties again here under the pick of view "${LIST}" on column "heavy" on table "ties", which commit ${missing} landed and which is not here: the walk would reach other nodes — clear that pick, or run analysis "heavy" here first`;
+const words = (missing: string): string => `view "${NET}" would walk its ties again here under the pick of view "${LIST}" on column "heavy" on table "ties", which commit ${missing} landed and which is not here: the walk would reach other nodes — clear that pick first`;
 
 describe('a walk that is asked again', () => {
   it('is refused where a pick on its ties names a column that is not here, by who carries it and by an undo', async () => {
@@ -59,7 +59,7 @@ describe('a walk that is asked again', () => {
       expect(await act()).toMatchObject({ ok: false, gap: { code: 'needs-column', op, target: NET, detail: words(missing) } });
     }
     expect(again.log.records).toHaveLength(commits);
-    // …until that pick is cleared, or the app has run the missing one again here
+    // …until that pick is cleared, or chooses here again, as the app has run the missing one again
     await pick(again, 'heavy', null);
     expect(reached(await again.bringOver(first, { as: 'user' }))).toEqual(['p', 'q', 's']);
     again.newPathAt(second, 'anew');
@@ -120,7 +120,7 @@ describe('a walk that is asked again', () => {
     expect(report.ok && report.steps.map(({ applied, skippedReason }) => applied || skippedReason)).toEqual([
       expect.stringContaining('over rows that the app handed in'),
       true,
-      `view "${NET}" walked its ties under a pick on column "heavy" on table "ties", which commit ${steps[0]!} landed and which is not here: asked again here, the walk would reach other nodes — run analysis "heavy" here first`,
+      `view "${NET}" walked its ties under a pick on column "heavy" on table "ties", which commit ${steps[0]!} landed and which is not here: asked again here, the walk would reach other nodes — walk here again`,
     ]);
   });
 
@@ -149,9 +149,9 @@ describe('a walk that is asked again', () => {
     expect(report.ok && report.steps.map(({ skippedReason }) => skippedReason)).toEqual([
       expect.stringContaining('over rows that the app handed in'),
       'no column "heavy" in table "ties"',
-      `view "${NET}" walked its ties ${why(LIST)}asked again here, the walk would reach other nodes — run analysis "heavy" here first, then bring over what that view picked, and then this step`,
+      `view "${NET}" walked its ties ${why(LIST)}asked again here, the walk would reach other nodes — walk here again`,
       'no column "heavy" in table "ties"',
-      `commit ${steps[4]!} ran analysis "busy" ${why(NET)}this step is not carried — run analysis "heavy" here first, then bring over what that view picked, and then this step`,
+      `commit ${steps[4]!} ran analysis "busy" ${why(NET)}this step is not carried — run analysis "busy" here again, once what it reads is here`,
     ]);
     expect(live.gaps().filter(({ op }) => op === 'adoptPath').map(({ code, target }) => [code, target])).toEqual([['guard-failed', 'heavy'], ['needs-column', NET], ['needs-column', 'busy']]);
     expect([live.tablesAt(), live.gaps().length]).toEqual([['nodes', 'ties'], 5]);
