@@ -31,7 +31,7 @@ The calculation read the rows that a pick had left, and a column that an earlier
 | --- | --- |
 | `record` | `{ commitLog, initialState }`, which is what foottrace reads. The initial state is what the definition shows before the first step: the axes of every chart, the declared links and the declared words. |
 | `reads` | For every step, the keys it used. A step that used none has an empty list. |
-| `unknown` | For some steps, what this record cannot say of them, in sentences. A step that is not here has nothing open. |
+| `unknown` | For some steps, what this record cannot say of them, in sentences. A step that is not here has nothing open, as far as its log says. |
 | `commitOf` | For every step, the id of its commit. Who asked, who computed and why is on the commit. |
 
 A step is called `<verb>#<place>`, such as `filter#4`: a range on a chart, the fourth commit of the log. The place counts over the whole log, so on one path some places are missing. What you change in any of the four changes neither the log nor the definition.
@@ -97,9 +97,9 @@ do-warm-days-earn (analyze#3) [wrote: analysis:link]
 
 | When | The mark |
 | --- | --- |
-| The page handed in rows of its own. | `args` |
+| The page handed in rows of its own. A step that a version before 11.8.0 recorded does not say so, also where the session was saved again since: it is read as any other over the rows of its table, and it gets no sentence and no mark for that. | `args` |
 | The page's own code ran. Its commit says which columns the code made, and not which ones it read, or whether it read another table. For a test that left no column, it does not say either whether a pick narrowed its rows. The picks that may have done so stay in its list. | `silent` |
-| The page's own code ran before version 11.8.0. Then the commit does not say which columns it made either. A later step that may have read one of them is marked too. | `silent` |
+| The page's own code ran before version 11.8.0. Then the commit does not say which columns it made either. A later step that may have read one of them is marked too. Where your definition declares a calculation of the library under the same id, such a step is read as that calculation, without a sentence or a mark. A session opens it so too, unless the page registers its code first. | `silent` |
 | This version cannot read what a calculation ran, or its commit names no table. A later step that may have read what it made is marked too. | `silent` |
 | A pick is on a column that neither the definition nor a step names for a table, or on one that its own table no longer has. The pick stays in the list, though it may not have narrowed the rows. | `silent` |
 | A step reads a table that this definition does not have and no earlier step made. Or a pick, an axis, a chart that an assistant proposed, or words name such a column. | `silent` |
@@ -120,7 +120,7 @@ do-warm-days-earn (analyze#3) [wrote: analysis:link]
 - **Code is read by what it answered.** A session hands the page's own code every row of its table where the code declares that it makes columns, and else only the rows that the picks left. The commit does not hold that declaration, so the record goes by what the code made. The two differ only for code that answers with something else than it declares.
 - **A note has only a name for what it is about.** Where a chart or a column is called like a commit, such as `s3`, the note is read as one about that commit.
 - **A test spends from an error budget.** What was left for it depends on every test before it, on every path. That is not in its list.
-- **An old log is read as this version opens it.** If a version before showed something else, the record has what this one shows.
+- **An old log is read as this version opens it.** If a version before showed something else, the record has what this one shows. A step of the page's own code may differ: see the table above.
 - **A record is made anew each time you ask.** The time grows with the number of steps, and faster than that where steps keep bringing new names, such as a new column in every turn. A table that the definition holds as text (CSV or JSON) is read again too, for the names of its columns. Ask when somebody wants to see the way back, and not after every step.
 
 ## Beside `why`
@@ -130,7 +130,7 @@ do-warm-days-earn (analyze#3) [wrote: analysis:link]
 | | `why` | the record |
 | --- | --- | --- |
 | What it needs | an open session | the definition and the log |
-| The picks that a calculation was run under | yes | the same ones, and a sentence where its commit does not settle it |
+| The picks that a calculation was run under | yes | the same ones, and a sentence where its commit says that something is open |
 | The step that made a column it read | when you ask about that column | on the same way back |
 | The steps inside a calculation | yes | no |
 | Why a chart shows these rows | yes | no: a chart is not a step |
