@@ -147,7 +147,7 @@ export async function isTheSameSaved({ def, session, again }: RandomSession): Pr
  * gives the same answer. Only for the library's own calculations over the rows of their tables, and only where nothing on the
  * way back is marked, because a mark says that a key may be missing.
  */
-export async function isEnough({ def, session, again }: RandomSession, recordOf: RecordOf = sessionRecord): Promise<Found> {
+export async function isEnough({ def, session, again, uncounted }: RandomSession, recordOf: RecordOf = sessionRecord): Promise<Found> {
   const wrong: string[] = [];
   let looked = 0;
   const log = session.log.records;
@@ -159,7 +159,8 @@ export async function isEnough({ def, session, again }: RandomSession, recordOf:
     if (nodes[id] === undefined) wrong.push(`${commit.id}: its own way back does not begin with it`);
     if (Object.values(nodes).some(({ incompleteSources = [] }) => incompleteSources.length > 0)) continue;
     const before = bundles.slice(0, -1).map(({ runtimeStageId, trace = [] }) => ({ step: runtimeStageId, commitId: made.commitOf.get(runtimeStageId)!, picks: picksIn(trace.map(({ path }) => path)) }));
-    const kept = withTheEndOfEachPick(before, new Set(Object.keys(nodes)));
+    // the steps that no session counts stay in: they change nothing, and a clear of several picks may name theirs
+    const kept = withTheEndOfEachPick(before, new Set([...Object.keys(nodes), ...before.filter(({ commitId }) => uncounted.has(commitId)).map(({ step }) => step)]));
     if (kept.length === before.length) continue; // it names every step, so there is nothing to leave out
     looked += 1;
     const short = kept.map((commitId, place): CommitRecord => ({ ...commits.get(commitId)!, parent: kept[place - 1] ?? null }));

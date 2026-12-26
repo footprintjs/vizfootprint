@@ -8,12 +8,17 @@
 import { flowChart } from 'footprintjs';
 import { defineAnalysis } from '../analysis/index.js';
 import type { Cause } from '../cause/index.js';
-import { memoryProvider, type DataProvider, type PredicateClause, type Row } from '../data/index.js';
+import { memoryProvider, type DataProvider, type IntervalBounds, type PredicateClause, type Row } from '../data/index.js';
 import { buildDashboard, type AnalysisSlot, type BuiltinAnalysisDecl, type DashboardDef, type DataSourceDef } from '../def/index.js';
 import { splitLayerAddress } from '../def/layerAddress.js';
+import type { LinkDecl } from '../links/index.js';
 import { serializeLog, type CommitRecord } from '../log/index.js';
-import type { DeclareAnalysisOptions } from '../session/index.js';
+import { isNoteSubject } from '../prose/index.js';
+import type { DeclareAnalysisOptions, SessionOptions } from '../session/index.js';
+import { effectiveColumnsOf } from '../session/runtime/read/columns.js';
+import { tableFor } from '../session/runtime/read/views.js';
 import type { LiveSession } from '../session/runtime/state.js';
+import { axesOf, isHere } from './shown.coverage.helpers.js';
 
 export type Session = ReturnType<ReturnType<typeof buildDashboard>['createSession']>;
 
@@ -85,7 +90,7 @@ const PLACES = [
 ] as const;
 /** The columns that a pick may ask for: those that steps make, and those of the table's own. */
 const PICKED: Readonly<Record<(typeof PLACES)[number][1], readonly [made: readonly string[], own: readonly string[]]>> = {
-  nodes: [[...MADE, 'x', 'id_total'], ['size', 'kind', 'slot', 'id']],
+  nodes: [[...MADE, 'x', 'id_total'], ['size', 'kind', 'slot', 'shelf', 'id']],
   edges: [[...MADE, 'source_size'], ['weight', 'load', 'id']],
   made: [[...MADE, 'total'], ['total', 'id']],
   cutA: [[...MADE, 'total'], ['total', 'kind', 'source']],
@@ -137,6 +142,14 @@ function plainCode(name: string, test: boolean): AnalysisSlot {
 
 // ── a dashboard ───────────────────────────────────────────────────────────────
 
+/** The charts whose axes a link can tie, each with its channels. */
+const AXES = { sheet: ['x', 'y'], map: ['x', 'y'], dots: ['x', 'size'] } as const;
+/** A link by which a chart takes the column on the axis of another one: on every channel that both have, or from one channel to another. */
+function followLink({ pick, chance }: Random, [source, target]: readonly [keyof typeof AXES, keyof typeof AXES]): Pick<LinkDecl, 'source' | 'kind' | 'target' | 'channels'> {
+  return { source, kind: 'encoding', target, ...(chance(0.5) ? { channels: [{ from: pick<string>(AXES[source]), to: pick<string>(AXES[target]) }] } : {}) };
+}
+const FOLLOWERS = [['sheet', 'map'], ['map', 'sheet'], ['dots', 'map'], ['dots', 'sheet'], ['sheet', 'dots']] as const;
+
 function definitionOf(random: Random, told: Told): DashboardDef {
   const { pick, chance } = random;
   /** Which cells of a number hold a value: said by no column, by one of the table, or by one that a step makes. */
@@ -164,17 +177,21 @@ function definitionOf(random: Random, told: Told): DashboardDef {
       { from: { table: 'edges', column: 'target' }, to: { table: 'nodes', column: 'id' }, end: 'target' },
       { from: { table: 'nodes', column: 'id' }, to: { table: 'made', column: 'id' } },
     ],
-    actors: Object.fromEntries(['sheet', 'map', 'net', 'list'].map((id) => [id, { actor: 'user', label: id }])),
+    actors: Object.fromEntries(['sheet', 'map', 'dots', 'net', 'list'].map((id) => [id, { actor: 'user', label: id }])),
     encodings: [
       { viewId: 'sheet', chartKind: 'bar', channels: ['x', 'y'], initial: { x: 'kind', y: 'size' } },
       { viewId: 'map', chartKind: 'point', channels: ['x', 'y'], initial: { x: 'shelf' } },
+      { viewId: 'dots', chartKind: 'point', channels: ['x', 'size'], initial: { size: 'slot' } },
       ...['net', 'list'].map((viewId) => ({ viewId, chartKind: 'network', channels: ['x'], layers })),
     ],
     capabilities: [
       ...['net', 'list'].map((viewId) => ({ viewId, canProbe: true, encodings: ['point', 'interval', 'neighbourhood'] as const })),
       ...['map', 'sheet'].map((viewId) => ({ viewId, canProbe: true, encodings: ['point', 'interval', 'match', 'cell'] as const })),
     ],
-    links: [{ source: 'sheet', kind: 'interval', target: 'map', response: 'highlight' }],
+    links: [
+      { source: 'sheet', kind: 'interval', target: 'map', response: 'highlight' },
+      ...pick<readonly (typeof FOLLOWERS)[number][]>([[], [['sheet', 'map']], [['map', 'sheet']], [['dots', 'map'], ['sheet', 'map']]]).map((charts) => ({ ...followLink(random, charts), response: 'follow' as const })),
+    ],
     prose: [{ viewId: 'sheet', slots: { title: { text: 'Sizes', author: { kind: 'human', by: 'Kim' } } } }],
     analyses: {
       column: columnCode('column', pick(MADE), pick(Object.keys(LOOKS)), pick(['size', 'slot', ...MADE])),
@@ -285,9 +302,8 @@ export async function randomSession(seed: number, steps: number, { told = 'rows'
   const random = randomFrom(seed);
   const { pick, chance, int } = random;
   const def = definitionOf(random, told);
-  /** The page's own engines, new ones for every dashboard: an engine holds the columns that a session made. */
-  const engines = () => Object.fromEntries((['nodes', 'edges'] as const).map((table) => [table, memoryProvider(ROWS[table].map((row) => ({ ...row })), { tableName: table })]));
-  const again = (): Session => buildDashboard(def, told === 'rows' ? {} : { providers: engines() }).createSession();
+  // some pages ask for more on the commit of a note: at which step a bookmark stood
+  const again = opener(def, told, { recordNoteGroups: chance(0.5) });
   let session = again();
   let listener = listenTo(session);
   const heard = new Map<string, Heard>();
@@ -311,32 +327,56 @@ export async function randomSession(seed: number, steps: number, { told = 'rows'
   };
   /** What was picked whenever somebody wrote words: later ones may state it, as they may state an axis that has changed since. */
   const pickedThen: object[] = [];
+  /** The columns that words say they saw on the axes of a chart: those that it shows, its own where a link brings another one, or one that is not there. */
+  const axesStated = async (viewId: string): Promise<object> => {
+    const { own, shown } = await axesOf(session, viewId);
+    return pick([shown, shown, own, { ...shown, [pick(['x', 'y'])]: pick(['size', 'slot', 'kind', 'k1']) }]);
+  };
+  /** A column of the table that words are about, more often one that a step made than one of its own. */
+  const columnOf = async (viewId: string): Promise<string> => {
+    const live = session as unknown as LiveSession;
+    const columns = await effectiveColumnsOf(live, tableFor(live, viewId));
+    const names = 'rejected' in columns ? [] : columns.map(({ name }) => name);
+    const made = names.filter((name) => (MADE as readonly string[]).includes(name));
+    return pick(made.length > 0 && chance(0.7) ? made : names) ?? 'size';
+  };
+  /** What words name in their text: a step, also with the number of rows there, a bookmark, or a saved selection. */
+  const refs = (): readonly object[] => {
+    const commit = pick(chance(0.8) ? session.commits('path') : session.log.records)?.id;
+    const [bookmark, saved] = [pick(session.bookmarks())?.id, pick(session.saved())?.id];
+    const claim = { measure: 'rows', value: int(7), table: pick(session.tablesAt()) };
+    return [
+      ...(commit !== undefined && chance(0.5) ? [{ commit, ...(chance(0.6) ? { claim } : {}) }] : []),
+      ...(bookmark !== undefined && chance(0.4) ? [{ bookmark }] : []),
+      ...(saved !== undefined && chance(0.2) ? [{ saved }] : []),
+    ].map((ref) => ({ span: [0, 5], ...ref }));
+  };
+  const haveRun = (): readonly string[] => Object.keys(def.analyses!).filter((id) => session.log.records.some(({ viewId }) => viewId === `analysis:${id}`));
   const [KIM, ASSISTANT] = [{ kind: 'human', by: 'Kim' }, { kind: 'agent', model: 'm' }] as const;
-  const words = (viewId: string, author: typeof KIM | typeof ASSISTANT = pick([KIM, ASSISTANT])): object => {
+  const words = async (viewId: string, author: typeof KIM | typeof ASSISTANT = pick([KIM, ASSISTANT])): Promise<object> => {
     pickedThen.push(Object.fromEntries([...(session as unknown as LiveSession).activeFilters].map(([chart, clause]) => [chart, { ...clause }])));
-    const said = { text: `words ${session.log.records.length}`, author };
-    const earlier = pick(session.log.records)?.id;
-    const analysisId = pick(session.log.records.filter((commit) => commit.viewId.startsWith('analysis:')))?.viewId.slice(9);
     const basis = {
-      ...(viewId !== 'dashboard' && chance(0.6) ? { encodings: { ...session.viewEncodings(viewId), ...(chance(0.5) ? { [pick(['x', 'y'])]: pick(['size', 'slot', 'kind', 'k1']) } : {}) } } : {}),
+      ...(viewId !== 'dashboard' && !isNoteSubject(viewId) && chance(0.7) ? { encodings: await axesStated(viewId) } : {}),
       ...(chance(0.5) ? { filters: chance(0.5) ? pickedThen.at(-1) : pick(pickedThen) } : {}),
-      ...(analysisId !== undefined && chance(0.6) ? { analysisId } : {}),
-      ...(chance(0.4) ? { columns: [pick(['size', 'k1'])] } : {}),
+      // the door asks for one that the definition has, and not whether it ever ran
+      ...(chance(0.4) ? { analysisId: pick(chance(0.6) && haveRun().length > 0 ? haveRun() : Object.keys(def.analyses!)) } : {}),
+      ...(chance(0.5) ? { columns: [await columnOf(viewId)] } : {}),
     };
-    return { ...said, ...(chance(0.5) && earlier !== undefined ? { refs: [{ span: [0, 5], commit: earlier }] } : {}), ...(author.kind === 'agent' || chance(0.5) ? { basis } : {}) }; // an assistant has to state one
+    return { text: `words ${session.log.records.length}`, author, refs: refs(), ...(author.kind === 'agent' || chance(0.6) ? { basis } : {}) }; // an assistant has to state one
   };
   const describe = async (): Promise<void> => {
-    const at = { verb: 'describe', viewId: pick(['sheet', 'sheet', 'map', 'dashboard']), slot: pick(['title', 'caption'] as const), cause } as const;
+    const viewId = pick(['sheet', 'sheet', 'map', 'map', 'dots', 'dashboard', 'note:n1', 'note:n1', 'net', 'net~edges', 'list~nodes', 'list~cut']);
+    const at = { verb: 'describe', viewId, slot: pick(isNoteSubject(viewId) ? (['title', 'caption'] as const) : (['title', 'caption', 'howToRead'] as const)), cause } as const;
     const draft = session.log.records.filter(({ field }) => field.endsWith(':proposal')).at(-1);
     if (draft !== undefined && chance(0.4)) {
       const its = { ...at, viewId: draft.viewId.slice('prose:'.length), slot: draft.field.slice(0, -':proposal'.length) as 'title' };
       await session.dispatch(chance(0.6) ? { ...its, accept: draft.id } : { ...its, decline: { proposal: draft.id, reason: 'not yet' } });
-    } else await session.dispatch(chance(0.2) ? { ...at, record: null } : { ...at, record: words(at.viewId) as never, ...(chance(0.4) ? { proposal: true, cause: agent } : {}) });
+    } else await session.dispatch(chance(0.2) ? { ...at, record: null } : { ...at, record: (await words(viewId)) as never, ...(chance(0.3) ? { proposal: true, cause: agent } : {}) });
   };
   /** A person edits the words of an assistant, or an edit of them, as the library's own editor does it. Some bring their edit to another path at once. */
   const edit = async (): Promise<void> => {
     const theirs = () => [...(session as unknown as LiveSession).activeProse].flatMap(([viewId, slots]) => [...slots].filter(([, { author }]) => author.kind === 'agent' || author.kind === 'humanEdited').map(([slot, there]) => ({ viewId, slot, there })));
-    if (theirs().length === 0) await session.dispatch({ verb: 'describe', viewId: 'map', slot: 'title', record: words('map', ASSISTANT) as never, cause });
+    if (theirs().length === 0) await session.dispatch({ verb: 'describe', viewId: 'map', slot: 'title', record: (await words('map', ASSISTANT)) as never, cause });
     if (theirs().length === 0) return;
     const { viewId, slot, there: { author: { model }, basis } } = pick(theirs());
     const record = { text: `edit ${session.log.records.length}`, author: { kind: 'humanEdited', by: 'Kim', ...(model === undefined ? {} : { model }) }, basis };
@@ -351,8 +391,11 @@ export async function randomSession(seed: number, steps: number, { told = 'rows'
     const field = pick(fields);
     const cell = await cellOf(table, field);
     if (cell === undefined || cell === null) return;
-    // a part of a whole number makes nearly every range its own
-    const range = (value: number): [number, number] => (chance(0.5) ? [value - int(3) - int(1000) / 1000, 1000] : [-1000, value + int(3) + int(1000) / 1000]);
+    // a part of a whole number makes nearly every range its own, and a range may be open at one end, or leave its end out
+    const range = (value: number): IntervalBounds<number> => {
+      const [low, high] = [value - int(3) - int(1000) / 1000, value + int(3) + int(1000) / 1000];
+      return pick<IntervalBounds<number>>([[low, 1000], [-1000, high], [low, null], [null, high], [{ exclusive: low }, null], [-1000, { exclusive: high }]]);
+    };
     if (viewId === 'map' && chance(0.3)) {
       const other = pick(fields);
       const its = await cellOf(table, other);
@@ -372,6 +415,11 @@ export async function randomSession(seed: number, steps: number, { told = 'rows'
       : { verb: 'select', viewId, field: clause.field, values: null, cause },
     );
   };
+  /** The picks in force get a name, and stand again later under that name. */
+  const save = async (): Promise<unknown> => {
+    const name = pick(session.saved())?.name;
+    return name === undefined || chance(0.3) ? session.saveSelection(`these ${session.log.records.length}`, { live: 'all' }) : session.applySaved(name, cause, { mode: pick(['replace', 'layer'] as const) });
+  };
   const earlier = (): string | undefined => (session.log.records.length === 0 ? undefined : pick(session.log.records).id);
   const adopt = async (): Promise<void> => {
     const [there, on] = [earlier(), earlier()];
@@ -390,17 +438,24 @@ export async function randomSession(seed: number, steps: number, { told = 'rows'
     [6, () => asked(() => session.dispatch({ verb: 'select', viewId: pick(['net~edges', 'list~edges']), field: 'source', seed: pick(['p', 'q', 'r', 's']), cause }))],
     [4, clearOne],
     [1, () => session.dispatch({ verb: 'select', viewId: 'selections:clear', clear: 'all', cause })],
-    [3, () => session.dispatch({ verb: 'reencode', viewId: pick(['sheet', 'map']), channel: pick(['x', 'y']), field: pick(['size', 'slot', 'kind', ...MADE]), cause })],
+    [4, () => { const viewId = pick(['sheet', 'map', 'dots'] as const); return session.dispatch({ verb: 'reencode', viewId, channel: pick<string>(AXES[viewId]), field: pick(['size', 'slot', 'kind', 'shelf', ...MADE]), cause }); }],
     [2, () => session.dispatch({ verb: 'reencode', viewId: 'sheet', bindings: { x: pick(['kind', 'k1']), y: pick(['size', 'k2']) }, cause })],
-    [3, () => session.dispatch({ verb: 'link', source: 'sheet', kind: 'interval', target: 'map', response: pick(['filter', 'highlight', null]), ...(chance(0.5) ? { mapping: [{ from: pick(['size', 'k1']), to: pick(['slot', 'k2']) }] } : {}), cause })],
-    [7, describe],
+    [4, () => {
+      const [source, target, columns] = pick([['sheet', 'map', ['size', 'k1']], ['sheet', 'map', ['size', 'k1']], ['list~cut', 'sheet', ['total', 'k1']], ['net~made', 'net~nodes', ['total', 'k2']]] as const);
+      return session.dispatch({ verb: 'link', source, kind: 'interval', target, response: pick(['filter', 'highlight', null]), ...(chance(0.5) ? { mapping: [{ from: pick<string>(columns), to: pick(['slot', 'k2']) }] } : {}), cause });
+    }],
+    [3, () => session.dispatch({ verb: 'link', ...followLink(random, pick(FOLLOWERS)), response: pick(['follow', 'follow', 'none', null]), cause })],
+    [3, () => session.bookmark(`mark ${session.log.records.length}`)],
+    [2, save],
+    [10, describe],
     [3, edit],
     [2, () => session.dispatch({ verb: 'annotate', target: chance(0.6) ? earlier() ?? 'sheet' : 'sheet', note: 'a note', cause })],
     [1, () => session.dispatch({ verb: 'navigate', viewId: 'layout:dashboard', field: 'columns', value: pick(['1', '2']), cause })],
-    [2, () => session.proposeChart({ id: `chart${session.log.records.length}`, claim: 'they go together', spec: { mark: { type: 'circle' }, params: [{ name: 'b', select: { type: 'interval', encodings: ['x'] } }], encoding: { x: { field: pick(['size', 'k1']), type: 'quantitative' }, y: { field: pick(['slot', 'k2']), type: 'quantitative' } } } })],
+    [2, () => session.proposeChart({ id: `chart${session.log.records.length}`, claim: 'they go together', spec: { mark: { type: 'circle' }, params: [{ name: 'b', select: { type: 'interval', encodings: ['x'] } }], encoding: { x: { field: pick(['size', 'shelf', 'k1']), type: 'quantitative' }, y: { field: pick(['slot', 'k2']), type: 'quantitative' } } } })],
     [4, () => { const id = earlier(); return id === undefined ? undefined : session.seek(id, 'user'); }],
     [5, () => { const id = pick(session.commits('path'))?.id; return id === undefined ? undefined : session.undo(id, { as: 'user' }); }],
     [4, () => { const id = earlier(); return id === undefined ? undefined : session.bringOver(id, { as: 'user' }); }],
+    [3, () => { const id = pick(session.log.records.filter(({ viewId }) => viewId.startsWith('prose:')))?.id; return id === undefined ? undefined : session.bringOver(id, { as: 'user' }); }],
     [2, adopt],
   ];
   const lots = acts.flatMap(([weight, act]) => Array.from({ length: weight }, () => act));
@@ -408,9 +463,7 @@ export async function randomSession(seed: number, steps: number, { told = 'rows'
     if (step === openedAt) {
       const log = withThem ? withUncounted(session.log.records, random) : { saved: session.log.records, uncounted: [] };
       for (const id of log.uncounted) uncounted.add(id);
-      session = again();
-      const opened = await session.replay(serializeLog(log.saved));
-      if (!opened.ok) throw new Error(`the saved session does not open: ${JSON.stringify(opened)}`);
+      session = await opened(again, log.saved);
       listener = listenTo(session);
     }
     try {
@@ -422,19 +475,76 @@ export async function randomSession(seed: number, steps: number, { told = 'rows'
   return { def, session, heard, handed, uncounted, again };
 }
 
+/** Opens new sessions of a dashboard. The page's own engines are new ones each time: an engine holds the columns that a session made. */
+function opener(def: DashboardDef, told: Told, options: SessionOptions): () => Session {
+  const engines = () => Object.fromEntries((['nodes', 'edges'] as const).map((table) => [table, memoryProvider(ROWS[table].map((row) => ({ ...row })), { tableName: table })]));
+  return () => buildDashboard(def, told === 'rows' ? {} : { providers: engines() }).createSession(options);
+}
+
+async function opened(again: () => Session, log: readonly CommitRecord[]): Promise<Session> {
+  const session = again();
+  const answer = await session.replay(serializeLog(log));
+  if (log.length > 0 && !answer.ok) throw new Error(`the saved session does not open: ${JSON.stringify(answer)}`);
+  return session;
+}
+
 /**
  * The same session as a version before 11.8.0 would have saved it, opened here: no commit says which columns the page's own code
  * made, and none says that the page handed rows in.
  */
 export async function asOlder(one: RandomSession): Promise<RandomSession> {
-  const { session, again } = one;
-  const log = session.log.records.map((commit) => {
+  const log = one.session.log.records.map((commit) => {
     if (!commit.viewId.startsWith('analysis:')) return commit;
     const { lands: _, rows: __, ...value } = commit.value as Readonly<Record<string, unknown>>;
     return { ...commit, value };
   });
-  const older = again();
-  const opened = await older.replay(serializeLog(log));
-  if (log.length > 0 && !opened.ok) throw new Error(`the older session does not open: ${JSON.stringify(opened)}`);
-  return { ...one, session: older };
+  return { ...one, session: await opened(one.again, log) };
+}
+
+// ── a definition that has changed since ───────────────────────────────────────
+
+/** The definition with something less: one of its charts, a column of a table, or the table that code fills. What names it goes with it, as the definition's own door asks. */
+export function lessOf(def: DashboardDef, missing: { readonly chart: string } | { readonly column: 'shelf' } | { readonly table: 'made' }): DashboardDef {
+  if ('chart' in missing) {
+    const isAbout = ({ viewId }: { readonly viewId: string }): boolean => viewId === missing.chart;
+    return {
+      ...def,
+      actors: Object.fromEntries(Object.entries(def.actors).filter(([viewId]) => viewId !== missing.chart)),
+      encodings: def.encodings!.filter((its) => !isAbout(its)),
+      capabilities: def.capabilities!.filter((its) => !isAbout(its)),
+      links: def.links!.filter(({ source, target }) => source !== missing.chart && target !== missing.chart),
+      prose: def.prose!.filter((its) => !isAbout(its)),
+    };
+  }
+  if ('column' in missing) {
+    const kept = <T>(named: Readonly<Record<string, T>>): Record<string, T> => Object.fromEntries(Object.entries(named).filter(([name, column]) => name !== missing.column && column !== missing.column));
+    const { rows, columns, ...nodes } = def.data['nodes']!;
+    return {
+      ...def,
+      data: { ...def.data, nodes: { ...nodes, rows: (rows as readonly Row[]).map(kept), ...(columns === undefined ? {} : { columns: kept(columns) }) } },
+      encodings: def.encodings!.map((its) => ({ ...its, initial: kept(its.initial ?? {}) })),
+    };
+  }
+  const { made: _, ...data } = def.data;
+  const { fill: __, ...analyses } = def.analyses!;
+  return {
+    ...def, data, analyses,
+    relations: def.relations!.filter(({ to }) => to.table !== missing.table),
+    encodings: def.encodings!.map((its) => (its.layers === undefined ? its : { ...its, layers: its.layers.filter(({ table }) => table !== missing.table) })),
+  };
+}
+
+/**
+ * The same log, opened with another definition. A pick on a chart that it lacks is counted by no session, so the calculations are
+ * made anew without it, and what the engines heard before is of no use here. Nothing where the log has a calculation over a table
+ * that the definition lacks: that log does not open.
+ */
+export async function openedWith(one: RandomSession, told: Told, def: DashboardDef): Promise<RandomSession | undefined> {
+  const log = one.session.log.records;
+  const isLost = (table: string): boolean => table in one.def.data && !(table in def.data);
+  if (log.some(({ viewId, value }) => viewId.startsWith('analysis:') && isLost((value as { readonly table: string }).table))) return undefined;
+  const again = opener(def, told, {});
+  const session = await opened(again, log);
+  const picksElsewhere = log.filter(({ viewId }) => !viewId.includes(':') && !isHere({ session }, viewId));
+  return { ...one, def, session, heard: new Map(), uncounted: new Set([...one.uncounted, ...picksElsewhere.map(({ id }) => id)]), again };
 }
