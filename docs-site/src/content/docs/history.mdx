@@ -4,6 +4,7 @@ description: Go back, compare two paths, and turn the steps you keep into a stor
 ---
 
 import Snippet from '../../docs/Snippet.astro';
+import back from '../../snippets/back.ts?raw';
 import paths from '../../snippets/paths.ts?raw';
 import tell from '../../snippets/tell.ts?raw';
 
@@ -33,6 +34,14 @@ A bookmark marks a step worth telling. `toStory` gives you a section for each bo
 <Snippet file={tell} />
 
 The story is plain data. Nothing in it is drawn for you and nothing is made up: each heading, sentence and link comes from the session. Show it as a page, as slides, or in a layout of your own.
+
+## See what an answer stands on
+
+A number depends on what was picked, and on the columns it was worked out from. [foottrace](https://www.npmjs.com/package/foottrace) walks back from an answer to the steps that made both. `sessionRecord` gives it one path of your session:
+
+<Snippet file={back} />
+
+It needs the definition and the log, so it works for a saved session that nobody opened. Where a step used something that is on no log, such as rows your app handed in, it says so. This part is experimental: its shape may still change. [What it holds, and what it cannot know](https://github.com/footprintjs/vizfootprint/blob/main/src/record/README.md).
 
 ## What is not kept
 
