@@ -20,6 +20,7 @@ These pages will need it:
 
 - one with a chart of a computed column,
 - one that opens a definition or a saved session with one of the twelve in it,
+- one that calculates itself, with `declareAnalysis`,
 - one with an assistant that may calculate, or with Studio's data panel.
 
 A record stays the data that it is, `{ builtin: 'formula', … }`. Saved definitions and saved sessions need no change, in no version.

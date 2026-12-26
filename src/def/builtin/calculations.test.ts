@@ -1,4 +1,4 @@
-/** WHICH CALCULATIONS A PAGE MAY BRING ALONG (`./calculations.ts`): the library's own, and nothing of the page is run to find out. */
+/** WHICH CALCULATIONS A PAGE MAY BRING ALONG (`./calculations.ts`): the library's own, and nothing else. */
 import { describe, expect, it } from 'vitest';
 import { buildDashboard, buildDashboardAsync } from '../buildDashboard.js';
 import { openSession } from '../openSession.js';
@@ -38,7 +38,12 @@ describe('something else is refused in words', () => {
     expect(judgeCalculations(['formula', , formula])).toEqual([refusalOf(0), refusalOf(1)]);
   });
 
-  it('without a look into it: nothing of the page runs', () => {
+  it('whatever the list says of itself', () => {
+    const list = Object.assign(['formula'], { entries: () => [][Symbol.iterator]() });
+    expect(judgeCalculations(list)).toEqual([refusalOf(0)]);
+  });
+
+  it('without a look into it', () => {
     const asked: string[] = [];
     const traps = new Proxy({}, { get: (_, trap) => { asked.push(String(trap)); return undefined; } });
     expect(judgeCalculations([new Proxy(formula, traps)])).toEqual([refusalOf(0)]);
