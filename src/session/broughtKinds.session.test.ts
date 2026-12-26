@@ -9,6 +9,7 @@ import type { Row } from '../data/index.js';
 import { besideSum, BROUGHT, movingMean, perGroup } from '../def/builtin/brought/kinds.coverage.helpers.js';
 import { analysisRecord, buildDashboard, type CalculationKind, type DashboardDef } from '../def/index.js';
 import { sessionRecord, SessionRecordError } from '../record/index.js';
+import { serializeLog } from '../log/index.js';
 import { commitWords, openOrderedHistory, restoreOrderedHistory, type DeclareAnalysisOptions, type InteractionSession } from './index.js';
 
 const cause: Cause = { requestedBy: 'user', computedBy: 'user', intent: 'a test' };
@@ -29,6 +30,8 @@ const ALL = {
   lines: analysisRecord(perGroup, { by: 'zone', name: 'lines', table: 'stops' }),
   around: analysisRecord(besideSum, { from: 'zones', name: 'around' }),
 };
+
+const WEIGHED = { required: { ...movingMean.takes.required, weights: 'json' }, optional: movingMean.takes.optional };
 
 const act = (session: InteractionSession, id: keyof typeof ALL, options: Partial<DeclareAnalysisOptions> = {}) => session.declareAnalysis(id, { def: ALL[id], table: 'stops', cause, ...options });
 async function rows(session: InteractionSession, table: string, columns: readonly string[]): Promise<unknown> {
@@ -78,12 +81,15 @@ describe('a record of a kind that the page brings', () => {
     expect(session.log.records).toEqual([]);
   });
 
-  it('is not changed by the judge of its kind, which is refused where it tries', async () => {
-    const { required, optional } = movingMean.takes;
-    const judge = (record: Record<string, unknown>) => { (record['weights'] as number[]).sort(); };
-    const session = open([{ ...movingMean, takes: { required: { ...required, weights: 'json' }, optional, judge } } as CalculationKind]);
+  it.each([
+    ['its judge', (sort: (record: object) => object) => ({ takes: { ...WEIGHED, judge: sort } }), 'could not answer `judge`: TypeError'],
+    ['what fills it in', (sort: (record: object) => object) => ({ takes: WEIGHED, settled: sort }), 'could not answer `settled`: TypeError'],
+    ['a copy that fills it in', () => ({ takes: WEIGHED, settled: (record: { weights: number[] }) => ({ ...record, weights: [...record.weights].sort() }) }), 'may only fill in what a record leaves out (`settled`), and the same whenever it is asked: it changed "weights"'],
+  ])('is not changed by the code of its kind: %s is refused where it tries, and nothing lands', async (_, more, says) => {
+    const sort = (record: object): object => { (record as { weights: number[] }).weights.sort(); return record; };
+    const session = open([{ ...movingMean, ...more(sort) } as unknown as CalculationKind]);
     const weights = [3, 1, 2];
-    await expect(act(session, 'calm', { def: { ...ALL.calm, weights } as unknown as typeof ALL.calm })).rejects.toThrow('could not be judged by the "movingMean" analysis: TypeError');
+    await expect(act(session, 'calm', { def: { ...ALL.calm, weights } as unknown as typeof ALL.calm })).rejects.toThrow(says);
     expect([session.log.records, weights]).toEqual([[], [3, 1, 2]]);
   });
 
@@ -113,6 +119,30 @@ describe('a record of a kind that the page brings', () => {
 });
 
 describe('a saved session with acts of kinds that the page brings', () => {
+  /** `movingMean`, whose records may leave out how many rows it goes over. */
+  const filling = (settled: (record: { readonly window?: number }) => object) =>
+    ({ ...movingMean, takes: { required: { column: 'string', name: 'string' }, optional: { table: 'string', window: 'whole' } }, settled }) as unknown as CalculationKind;
+  const LOOSE = { builtin: 'movingMean', table: 'stops', column: 'minutes', name: 'calm' } as unknown as typeof ALL.calm;
+
+  it('shows the numbers that its log says, also where the kind filled in a part of the record', async () => {
+    let asked = 1;
+    const kinds = [filling((record) => ({ window: ++asked, ...record }))]; // another default each time that it is asked
+    const session = open(kinds);
+    await act(session, 'calm', { def: LOOSE });
+    expect([session.log.records[0]!.value, await rows(session, 'stops', ['calm'])]).toMatchObject([{ def: { window: 2 } }, [[2], [3], [6.5]]]);
+    const again = open(kinds);
+    expect([await again.replay(serializeLog(session.log.records)), await rows(again, 'stops', ['calm'])]).toMatchObject([{ ok: true }, [[2], [3], [6.5]]]);
+  });
+
+  it('is not begun where the kind would fill in a filled record otherwise, and is not opened where it does so since', async () => {
+    const odd = filling((record) => ({ ...record, window: (record.window ?? 1) + 1 }));
+    const session = open([odd]);
+    await expect(act(session, 'calm', { def: LOOSE })).rejects.toThrow('it changed "window"');
+    expect(session.log.records).toEqual([]);
+    const saved = serializeLog((await walked()).log.records.slice(0, 1));
+    expect(await open([odd]).replay(saved)).toMatchObject({ ok: false, gap: { detail: expect.stringContaining('it changed "window"') } });
+  });
+
   it('is made again, from its log and from its ordered history', async () => {
     const log = JSON.stringify((await walked()).log.records);
     const again = open();

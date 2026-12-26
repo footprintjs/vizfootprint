@@ -27,12 +27,16 @@ An object with two halves. The first says what a record means and runs nothing. 
 | `columns` | every column that lands, where that is more than the record names | only where it lands columns |
 | `cuts` | the table that it makes under a name of its own: grouped by what, with which measures | only where it lands a table |
 | `ownTable` | the table that its columns are for, where a record names none | |
-| `settled` | the record, with what this dashboard fills in for it | |
+| `settled` | the record, with what this dashboard fills in where it leaves something out | |
 | `keepsAbsence` | its answer depends on which cells the table calls missing, so it is made again for a table with other words for that | |
 | `tooLarge` | why this record is too much for a table with so many rows | |
 | `madeOf` | how the history says that the column was made | |
 
-`takes` names the type of every option. Besides those of the library there is `json`, for any JSON data that your `judge` looks at by itself. Every record may carry an `id`. A `judge` answers at once, and only reads the record that it is handed: a copy, frozen to the bottom. To sort a list in it, copy the list first.
+`takes` names the type of every option. Besides those of the library there is `json`, for any JSON data that your `judge` looks at by itself. Every record may carry an `id`.
+
+Every question answers at once, and only reads the record that it is handed: a copy, frozen to the bottom. To sort a list in it, copy the list first. A question that writes into the record, throws or answers with a promise is refused, with a sentence that names the kind and the question.
+
+`settled` is asked when a record acts, and again when a saved session is opened, then for the record that it filled in before. So it may only fill in what a record leaves out, and adds nothing to a record that is filled in. An act where it does something else is refused, because the opened session would show other numbers than its log says.
 
 `keepsAbsence` leaves no cell out by itself. `make` does that, with the words that the dashboard has for a missing cell: `context.absence`, for the table of the record or for `context.reads`, the table that this act reads. `reads` then has to name the column that holds those words, or the calculation is not handed it.
 
@@ -80,7 +84,10 @@ Three things nobody can check, and they are yours:
 | [contract.ts](contract.ts) | the type of a kind, and of what a door is handed |
 | [record.ts](record.ts) | `analysisRecord` |
 | [judge.ts](judge.ts) | judges the list that a page hands in, for pages without TypeScript |
-| [judgeRecord.ts](judgeRecord.ts) | judges a record against its kind, and keeps what the page's own `judge` does away from the record |
+| [judgeRecord.ts](judgeRecord.ts) | judges a record against its kind |
+| [readOnly.ts](readOnly.ts) | the kind as the library asks it: every question gets frozen copies |
+| [ask.ts](ask.ts) | asks one question, and says which one a kind could not answer |
+| [settledBy.ts](settledBy.ts) | asks `settled`, and holds it to filling in only |
 | [agreement.ts](agreement.ts) | holds the calculation to what its kind says: when it is made, and after each run |
 | [compare.ts](compare.ts) | the sentences for where the two differ |
 

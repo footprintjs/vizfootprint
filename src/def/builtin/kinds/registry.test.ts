@@ -18,8 +18,8 @@ describe('the kinds for a page', () => {
   it('are those of the library and its own beside them', () => {
     const kinds = kindsFrom(BROUGHT, []);
     expect(kinds.names).toEqual([...BUILTIN_ANALYSES, 'movingMean', 'perGroup', 'besideSum']);
-    expect([kinds.named('formula'), kinds.named('movingMean'), kinds.named('later')]).toEqual([BUILT_IN_KINDS.named('formula'), movingMean, undefined]);
-    expect([kinds.brought('formula'), kinds.brought('movingMean')]).toEqual([undefined, movingMean]);
+    expect([kinds.named('formula'), kinds.named('movingMean')?.takes, kinds.named('later')]).toEqual([BUILT_IN_KINDS.named('formula'), movingMean.takes, undefined]);
+    expect([kinds.brought('formula'), kinds.brought('movingMean')]).toEqual([undefined, kinds.named('movingMean')]);
     expect(kindsIn({ kinds })).toBe(kinds);
   });
 
@@ -27,8 +27,8 @@ describe('the kinds for a page', () => {
     const own = { ...perGroup, builtin: 'groupBy' } as CalculationKind;
     const kinds = kindsWith([own]);
     expect(kinds.names).toEqual([...BUILTIN_ANALYSES]);
-    expect([kinds.named('groupBy'), kinds.brought('groupBy')]).toEqual([own, own]);
-    expect(kinds.of({ builtin: 'groupBy', by: 'zone', name: 'zones' } as never)).toBe(own);
+    expect(kinds.named('groupBy')?.takes).toBe(own.takes);
+    expect([kinds.brought('groupBy'), kinds.of({ builtin: 'groupBy', by: 'zone', name: 'zones' } as never)]).toEqual([kinds.named('groupBy'), kinds.named('groupBy')]);
     // the library's own options are now of nobody: the kind in force does not take them
     expect(kinds.of({ builtin: 'groupBy', by: 'zone', measure: 'minutes' } as never).lands).toBeUndefined();
   });
@@ -42,8 +42,8 @@ describe('the kinds for a page', () => {
 
 describe('a kind that the page brought', () => {
   it('is asked only about records that it takes', () => {
-    const { of } = kindsWith(BROUGHT);
-    expect(of(MEAN)).toBe(movingMean);
+    const { of, named } = kindsWith(BROUGHT);
+    expect(of(MEAN)).toBe(named('movingMean'));
     for (const no of [{ ...MEAN, window: 0 }, { ...MEAN, name: undefined }, { ...MEAN, more: 1 }]) expect(of(no as never).reads({} as never, {})).toEqual({ own: [] });
   });
 
@@ -55,5 +55,10 @@ describe('a kind that the page brought', () => {
     expect(judge).toHaveBeenCalledTimes(1);
     for (const record of [free, free]) kinds.of(record);
     expect(judge).toHaveBeenCalledTimes(3);
+    // frozen on the outside only, so what is in its list may still change
+    const shell = Object.freeze({ ...MEAN, days: ['mon'] });
+    const listed = kindsWith([{ ...movingMean, takes: { ...movingMean.takes, optional: { ...movingMean.takes.optional, days: 'names' }, judge } } as CalculationKind]);
+    for (const record of [shell, shell]) listed.of(record);
+    expect(judge).toHaveBeenCalledTimes(5);
   });
 });

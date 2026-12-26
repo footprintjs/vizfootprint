@@ -1,25 +1,21 @@
-import { deepFreeze } from '../../../detach/deepFreeze.js';
+import { frozenCopy } from '../../../detach/index.js';
 import { judgeTypes } from '../options.js';
+import { ask } from './ask.js';
 import type { CalculationKind } from './contract.js';
 
 /**
  * Judge a record against the kind that a page brought for it: the types of its options, and then what the kind says itself
- * (`OptionsTaken.judge`). That is the page's own code, so what it throws is a sentence here, and so is an answer that comes later.
- *
- * It is handed a copy, frozen to the bottom. A record is judged many times, and one that a judge had changed, if only by sorting a
- * list in it, would be another record the next time.
+ * (`OptionsTaken.judge`). It is handed a frozen copy, as every question of such a kind is (`./readOnly.ts`), and a list of its own
+ * to write in: the problems that others found are not its to take back.
  */
-export function judgeBroughtRecord(kind: Pick<CalculationKind, 'builtin' | 'takes'>, decl: Record<string, unknown>, where: string, problems: string[]): void {
-  judgeTypes(kind, decl, where, problems);
-  const { builtin: name, takes } = kind;
+export function judgeBroughtRecord({ builtin, takes }: Pick<CalculationKind, 'builtin' | 'takes'>, decl: Record<string, unknown>, where: string, problems: string[]): void {
+  judgeTypes({ builtin, takes }, decl, where, problems);
   if (takes.judge === undefined) return;
-  const cannot = (why: string): void => void problems.push(`${where} could not be judged by the "${name}" analysis: ${why}`);
+  const found: string[] = [];
   try {
-    const answer: unknown = takes.judge(deepFreeze(structuredClone(decl)), where, problems);
-    if (!(answer instanceof Promise)) return;
-    answer.catch(() => undefined); // the sentence below is the answer, whatever comes later
-    cannot('its judge answers later, with a promise, and a record is judged at once');
+    ask(builtin, 'judge', () => takes.judge!(frozenCopy(decl), where, found));
   } catch (error) {
-    cannot(String(error));
+    found.push(`${where} could not be judged: ${(error as Error).message}`);
   }
+  for (const problem of [...found]) problems.push(problem);
 }

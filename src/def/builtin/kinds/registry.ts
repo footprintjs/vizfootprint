@@ -1,6 +1,8 @@
+import { isFrozenToTheBottom } from '../../../detach/index.js';
 import type { CalculationKind } from '../brought/contract.js';
 import { judgeBrought } from '../brought/judge.js';
 import { judgeBroughtRecord } from '../brought/judgeRecord.js';
+import { readOnly } from '../brought/readOnly.js';
 import type { KindFacts } from '../kind.js';
 import { BUILTIN_ANALYSES } from '../names.js';
 import { BUILT_IN } from './builtIn.js';
@@ -25,7 +27,7 @@ const UNKNOWN = { reads: () => ({ own: [] }) } as Partial<KindFacts> as KindFact
 
 /** The kinds of the library, and these beside them. One with the name of a kind of the library takes its place. */
 export function kindsWith(analyses: readonly CalculationKind[]): Kinds {
-  const brought = new Map(analyses.map((kind) => [kind.builtin, kind]));
+  const brought = new Map(analyses.map((kind) => [kind.builtin, readOnly(kind)]));
   const byName = new Map<string, KindFacts>([...Object.entries(BUILT_IN), ...(brought as unknown as ReadonlyMap<string, KindFacts>)]);
   const takes = remembered(taken);
   return {
@@ -48,13 +50,13 @@ const taken: Takes = (kind, record) => {
   return problems.length === 0;
 };
 
-/** …asked once for a record that is frozen, as every record in force is: nobody can change that one afterwards. */
+/** …asked once for a record that nobody can change any more, as every record in force is. */
 function remembered(takes: Takes): Takes {
   const known = new WeakSet<object>();
   return (kind, record) => {
     if (known.has(record)) return true;
     if (!takes(kind, record)) return false;
-    if (Object.isFrozen(record)) known.add(record);
+    if (isFrozenToTheBottom(record)) known.add(record);
     return true;
   };
 }

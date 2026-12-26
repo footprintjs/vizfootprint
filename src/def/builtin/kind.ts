@@ -80,7 +80,8 @@ interface Facts<R extends { readonly builtin: string }> {
 
   /**
    * The record with what this dashboard settles for it written in (`./factory.ts` · `settledRecord`). Left out: a record that lands
-   * columns and may leave its table out gets the one that its act reads, where the dashboard has settled one.
+   * columns and may leave its table out gets the one that its act reads, where the dashboard has settled one. It only fills in what
+   * a record leaves out: it is asked again for its own answer when a saved session is opened, and a kind of the page is held to that.
    */
   settled?(record: R, context: BuiltinAnalysisContext): R;
   /** Its answer leaves out the cells that a table calls missing: those of the table it names, else of the one its act reads. So it is made again for a table with other words for them; leaving them out is up to how it is made. */

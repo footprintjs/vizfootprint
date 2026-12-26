@@ -65,8 +65,8 @@ function judgeBuiltin(decl: unknown, kinds: Kinds): void {
 }
 
 /**
- * A record DETACHED from whoever handed it in: judged first (the judge never
- * runs a getter), then copied with `structuredClone` and frozen to the bottom.
+ * A record DETACHED from whoever handed it in: judged first (a kind of the
+ * library never runs a getter for that), then copied with `structuredClone` and frozen to the bottom.
  * The copy is the declaration in force — what the analysis is built from, what
  * every commit of it carries and what a replay rebuilds — so a caller that
  * keeps its object and changes it afterwards (a keyed column's `values`, a

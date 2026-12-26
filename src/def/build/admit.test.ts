@@ -23,7 +23,7 @@ const UNKNOWN = 'analyses["calm"].builtin "movingMean" is not a builtin analysis
 describe('admit', () => {
   it('hands out the kinds that a record may name on this dashboard', () => {
     expect(admit(DEF, {})).toBe(BUILT_IN_KINDS);
-    expect(admit(DEF, { analyses: [movingMean] as never }).named('movingMean')).toBe(movingMean);
+    expect(admit(DEF, { analyses: [movingMean] as never }).named('movingMean')).toMatchObject({ builtin: 'movingMean', takes: movingMean.takes });
   });
 
   it('refuses the first of the three that is wrong, with all of its sentences: what the page brings, the definition, its providers and engines', () => {

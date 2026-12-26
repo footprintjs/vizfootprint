@@ -1,5 +1,6 @@
 import type { RelationEdge, AbsenceDecl } from '../types.js';
 import { cellOf, nameRecord, setCell } from '../../data/rowRecord.js';
+import { frozenCopy } from '../../detach/index.js';
 
 /**
  * What the DASHBOARD knows that a record does not say — everything a builtin
@@ -52,9 +53,12 @@ export interface BuiltinAnalysisContext {
 /**
  * What a definition says for every record on its dashboard. Whoever builds a calculation, or asks its kind about one, takes it from
  * here, so all of them know the same. A session adds what its act reads (`../../session/runtime/analysis/context.ts`).
+ *
+ * All that is in it is frozen, as a kind that a page brought is handed it too (`./brought/readOnly.ts`). What the definition still
+ * holds unfrozen is copied for that.
  */
 export function contextOf(data: Readonly<Record<string, { readonly absence?: AbsenceDecl | readonly AbsenceDecl[]; readonly key?: string }>>, relations: readonly RelationEdge[]): BuiltinAnalysisContext {
-  return { relations, absence: absenceByTable(data), keys: keysByTable(data) };
+  return { relations: frozenCopy(relations), absence: Object.freeze(absenceByTable(data)), keys: Object.freeze(keysByTable(data)) };
 }
 
 /**
@@ -81,7 +85,7 @@ export function contextOf(data: Readonly<Record<string, { readonly absence?: Abs
 export function absenceByTable(data: Readonly<Record<string, { readonly absence?: AbsenceDecl | readonly AbsenceDecl[] }>>): Record<string, AbsenceDecl | readonly AbsenceDecl[]> {
   const out = nameRecord<AbsenceDecl | readonly AbsenceDecl[]>();
   for (const [table, decl] of Object.entries(data)) {
-    if (decl.absence !== undefined) setCell(out, table, decl.absence);
+    if (decl.absence !== undefined) setCell(out, table, frozenCopy(decl.absence));
   }
   return out;
 }
