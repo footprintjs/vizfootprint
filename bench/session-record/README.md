@@ -19,13 +19,13 @@ CI does not run benches.
 
 | Steps | Same names | of it foottrace's writer | New names | of it foottrace's writer |
 | ---: | ---: | ---: | ---: | ---: |
-| 1,000 | 14.8 | 6.7 | 35.1 | 28.0 |
-| 2,000 | 25.2 | 13.0 | 140.3 | 126.1 |
-| 4,000 | 49.4 | 25.3 | 639.9 | 607.8 |
-| 8,000 | 94.6 | 49.0 | 2,719.2 | 2,648.9 |
+| 1,000 | 16.1 | 7.4 | 39.0 | 29.2 |
+| 2,000 | 27.5 | 14.2 | 154.0 | 134.5 |
+| 4,000 | 55.8 | 27.6 | 698.2 | 667.7 |
+| 8,000 | 105.2 | 53.8 | 3,038.7 | 2,985.7 |
 
 - **With the same names the time grows with the number of steps.** About half of it is foottrace's writer, and about a fifth is reading the log.
-- **With new names it grows faster than the path.** Twice the steps take four times as long or more. Nearly all of that is foottrace's writer: for every commit it copies every name that stands at the top of the record. The part of this library is what is left between the two columns, 7 ms at 1,000 steps and 70 ms at 8,000.
-- **The walk back is quick**: under 3 ms at every length measured.
+- **With new names it grows faster than the path.** Twice the steps take about four times as long, or more. Nearly all of that is foottrace's writer: for every commit it copies every name that stands at the top of the record. The part of this library is what is left between the two columns, 10 ms at 1,000 steps and 53 ms at 8,000.
+- **The walk back is quick**: under 4 ms at every length measured.
 
 So a page asks for a record when somebody wants to see the way back, and not after every step.
