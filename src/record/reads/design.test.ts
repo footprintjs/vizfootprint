@@ -1,0 +1,56 @@
+import { describe, expect, it } from 'vitest';
+import { DOUBLE, formula, lastOf, ran, SHOPS, uses, type HandStep } from '../logs.coverage.helpers.js';
+
+const noChart = (viewId: string) => `The definition has no chart "${viewId}", so a session shows nothing of this step.`;
+
+describe('a change of an axis', () => {
+  const axis = (viewId: string, field: string, value: unknown): HandStep => ({ viewId: `encoding:${viewId}`, field, value });
+
+  it('stands on the step that made the column it shows', () => {
+    expect(lastOf(SHOPS, DOUBLE, axis('bars', 'y', 'twice'))).toEqual(uses('column:sales:twice'));
+    expect(lastOf(SHOPS, DOUBLE, axis('bars', 'y', 'heat'))).toEqual(uses());
+    expect(lastOf(SHOPS, DOUBLE, axis('bars', '*', { x: 'heat', y: 'twice' }))).toEqual(uses('column:sales:twice'));
+  });
+
+  it('is about the table of its layer', () => {
+    const half = ran('half', { table: 'shops', def: formula('half', 'id', 'shops') });
+    expect(lastOf(SHOPS, half, axis('map~shops', 'x', 'half'))).toEqual(uses('column:shops:half'));
+    expect(lastOf(SHOPS, half, axis('map~sales', 'x', 'half'))).toEqual(uses());
+  });
+
+  it('is of a chart that this definition lacks', () => {
+    expect(lastOf(SHOPS, DOUBLE, axis('pie', 'x', 'twice'))).toEqual({ keys: [], says: [noChart('pie')], marks: [] });
+  });
+});
+
+describe('a change of a link', () => {
+  const link = (value: object | null, id = 'bars:interval→dots'): HandStep => ({ viewId: `link:${id}`, field: 'response', value });
+
+  it('stands on the columns that it carries a pick between, where steps made them', () => {
+    const mapping = [{ from: 'heat', to: 'twice' }, { from: 'twice', to: 'cups' }, { from: 'nowhere', to: 'heat' }];
+    expect(lastOf(SHOPS, DOUBLE, link({ source: 'bars', kind: 'interval', target: 'dots', response: 'filter', mapping }))).toEqual(uses('column:sales:twice'));
+    expect(lastOf(SHOPS, DOUBLE, link({ source: 'map~shops', kind: 'interval', target: 'dots', response: 'filter', mapping: [{ from: 'twice', to: 'heat' }] }))).toEqual(uses());
+  });
+
+  it('stands on nothing where it names no column, and where it is taken back', () => {
+    expect(lastOf(SHOPS, DOUBLE, link({ source: 'bars', kind: 'interval', target: 'dots', response: 'filter' }))).toEqual(uses());
+    expect(lastOf(SHOPS, DOUBLE, link(null))).toEqual(uses());
+  });
+
+  it('is between charts of which this definition lacks one', () => {
+    expect(lastOf(SHOPS, link({ source: 'pie', kind: 'interval', target: 'cake', response: 'filter' }, 'pie:interval→cake'))).toEqual({ keys: [], says: [noChart('pie'), noChart('cake')], marks: [] });
+  });
+});
+
+describe('a chart that an assistant proposed', () => {
+  const chart = (value: unknown): HandStep => ({ viewId: 'chart:one', field: '__chart__', value });
+
+  it('stands on the columns that its picture shows, where steps made them', () => {
+    const spec = { mark: 'point', encoding: { x: { field: 'heat', type: 'quantitative' }, y: { field: 'twice', type: 'quantitative' } } };
+    expect(lastOf(SHOPS, DOUBLE, chart(JSON.stringify({ spec, claim: 'they go together', authoredBy: 'agent' })))).toEqual(uses('column:sales:twice'));
+  });
+
+  it('stands on nothing where its commit carries no picture', () => {
+    for (const value of [{ id: 'one', table: 'sales', pValue: 1 }, 'no picture', 'null', '{}']) expect(lastOf(SHOPS, DOUBLE, chart(value))).toEqual(uses());
+  });
+});
