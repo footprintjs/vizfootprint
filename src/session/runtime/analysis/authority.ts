@@ -1,6 +1,7 @@
 import type { Actor } from '../../../cause/index.js';
 import type { AgentCallIdentity } from '../../../log/index.js';
 import type { Approved } from '../../approvedAct.js';
+import { kindsIn } from '../../../def/builtin/kinds/index.js';
 import { registerAnalysisSlot, sameCode } from '../../../def/register.js';
 import type { RegisteredAnalysis } from '../../../def/types.js';
 import { PublicationScope } from '../../publicationScope.js';
@@ -59,7 +60,7 @@ export function otherAct(session: LiveSession, id: string, opts: DeclareAnalysis
   let how: Declaring | 'run' = 'run';
   let module = carried?.analysis;
   if (opts.def) {
-    module = built ?? registerAnalysisSlot(id, opts.def, broughtContext(session, opts.table));
+    module = built ?? registerAnalysisSlot(id, opts.def, broughtContext(session, opts.table), kindsIn(session.runtime));
     how = declaringHow(session, id, module, false);
     // the same record again changes nothing; a new one is nobody's act until its commit lands; an adopted one stays its agent's until then
     if (how !== 'same') session.localAnalyses.set(id, module);
@@ -119,7 +120,7 @@ export function agentAct(session: LiveSession, id: string, opts: DeclareAnalysis
   });
   let module = carried?.analysis;
   if (opts.def !== undefined) {
-    module = built ?? registerAnalysisSlot(id, opts.def, broughtContext(session, opts.table));
+    module = built ?? registerAnalysisSlot(id, opts.def, broughtContext(session, opts.table), kindsIn(session.runtime));
     const tooLarge = module.record === undefined ? undefined : declarationSizeRefusal(id, module.record);
     if (tooLarge !== undefined) return Promise.resolve(refuse(module.kind, refusalFor(tooLarge, stated)));
   }
@@ -139,7 +140,7 @@ export function agentAct(session: LiveSession, id: string, opts: DeclareAnalysis
   return performAnalysis(session, id, opts, agentCall, approved, publication, analysis, {
     agent: true,
     rowsRead: (rows) => {
-      const tooMany = opts.def !== undefined && module?.record !== undefined ? pairsRefusal(id, module.record, rows.length) : undefined;
+      const tooMany = opts.def !== undefined && module?.record !== undefined ? pairsRefusal(id, module.record, rows.length, kindsIn(session.runtime)) : undefined;
       return tooMany === undefined ? undefined : refusalFor(tooMany, stated);
     },
     admit: (lands) => {

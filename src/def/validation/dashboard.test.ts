@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { BUILT_IN_KINDS } from '../builtinAnalyses.js';
 import { validateDashboardDef, validateForBuild, parseDashboardDef } from '../validate.js';
 
 it('parse and build return the same ordered problems across validation phases', () => {
@@ -11,6 +12,6 @@ it('parse and build return the same ordered problems across validation phases', 
     'defaultTable "sales" is not a declared data table',
   ];
   expect(validateDashboardDef(bad)).toEqual(problems);
-  expect(validateForBuild(bad)).toEqual(problems);
+  expect(validateForBuild(bad, BUILT_IN_KINDS)).toEqual(problems);
   expect(parseDashboardDef(bad)).toEqual({ ok: false, problems });
 });

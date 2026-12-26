@@ -4,6 +4,7 @@
  * the bookkeeping that holds a name from its commit on.
  */
 import { describe, expect, it } from 'vitest';
+import { BUILT_IN_KINDS } from '../../def/builtinAnalyses.js';
 import { choseRows, decideTaking, holdersOf, judgeSource, refusalFor, UNNAMED_ACTOR, type DeclarationInForce, type NameWorld, type Taking } from './decide.js';
 import { NameLedger } from './ledger.js';
 import { AGENT_DECLARATION_MAX_BYTES, declarationSizeRefusal, pairsRefusal } from './bounds.js';
@@ -17,6 +18,7 @@ const formula = (name: string, table = 'cells') => ({ builtin: 'formula', expres
 /** A world: the declarations in force and the names landed, each `table → name → analysis`. */
 function world(declarations: DeclarationInForce[], landed: Record<string, Record<string, string>> = {}, ledger = new NameLedger()): NameWorld {
   return {
+    kinds: BUILT_IN_KINDS,
     declarations: () => declarations,
     declarerOf: (id) => declarations.find((d) => d.id === id)?.declarer,
     held: (kind, table) => ledger.held(kind, table, new Map(Object.entries(landed[kind === 'table' ? '*' : table] ?? {}))),
@@ -56,25 +58,25 @@ describe('the rows an act chose', () => {
     ['a correlation', { builtin: 'correlation', x: 'a', y: 'b' } as never],
     ['a module (no record)', undefined],
   ])('%s fixes no table: rows handed in, or any table but the default, are chosen; the default named aloud is not', (_label, record) => {
-    expect(choseRows(taking({ record, rows: rows(undefined, true) }))).toBe(true);
-    expect(choseRows(taking({ record, rows: rows('other') }))).toBe(true);
-    expect(choseRows(taking({ record, rows: rows('data') }))).toBe(true);
-    expect(choseRows(taking({ record, rows: rows('cells') }))).toBe(false);
-    expect(choseRows(taking({ record, rows: rows(undefined) }))).toBe(false);
+    expect(choseRows(taking({ record, rows: rows(undefined, true) }), BUILT_IN_KINDS)).toBe(true);
+    expect(choseRows(taking({ record, rows: rows('other') }), BUILT_IN_KINDS)).toBe(true);
+    expect(choseRows(taking({ record, rows: rows('data') }), BUILT_IN_KINDS)).toBe(true);
+    expect(choseRows(taking({ record, rows: rows('cells') }), BUILT_IN_KINDS)).toBe(false);
+    expect(choseRows(taking({ record, rows: rows(undefined) }), BUILT_IN_KINDS)).toBe(false);
   });
   it.each([
     ['a formula naming its table', formula('d', 'other'), 'other'],
     ['a layout naming none', { builtin: 'layout', algo: 'stress' } as never, 'nodes'],
     ['a bringOver naming none', { builtin: 'bringOver', from: 'nodes', columns: ['id'] } as never, 'edges'],
   ])('%s fixes table %s: naming it is not a choice, a third table is', (_label, record, fixed) => {
-    expect(choseRows(taking({ record, rows: rows(fixed) }))).toBe(false);
-    expect(choseRows(taking({ record, rows: rows('third') }))).toBe(true);
-    expect(choseRows(taking({ record, rows: rows(fixed, true) }))).toBe(true);
+    expect(choseRows(taking({ record, rows: rows(fixed) }), BUILT_IN_KINDS)).toBe(false);
+    expect(choseRows(taking({ record, rows: rows('third') }), BUILT_IN_KINDS)).toBe(true);
+    expect(choseRows(taking({ record, rows: rows(fixed, true) }), BUILT_IN_KINDS)).toBe(true);
   });
   it('a table a library door vouched it fixed is not the act\'s choice; rows handed to the run still are', () => {
-    expect(choseRows(taking({ rows: rows('third', false, true) }))).toBe(false);
-    expect(choseRows(taking({ rows: rows(undefined, true, true) }))).toBe(true);
-    expect(choseRows(taking({ rows: rows('third', true, true) }))).toBe(true);
+    expect(choseRows(taking({ rows: rows('third', false, true) }), BUILT_IN_KINDS)).toBe(false);
+    expect(choseRows(taking({ rows: rows(undefined, true, true) }), BUILT_IN_KINDS)).toBe(true);
+    expect(choseRows(taking({ rows: rows('third', true, true) }), BUILT_IN_KINDS)).toBe(true);
     expect(refusal(decideTaking(world([]), taking({ analysisId: 'd', declarer: { by: 'definition' }, declares: false, rows: rows('third', true, true) }), [])))
       .toContain('an agent runs that analysis as declared, or not at all — it handed the run its own rows');
   });
@@ -196,10 +198,10 @@ describe('what bounds an agent\'s declaration', () => {
   });
   it('a keyed column brings at most one pair per row', () => {
     const keyed = { builtin: 'keyedColumn', name: 'k', table: 'cells', values: [['a', 1], ['b', 2]] } as never;
-    expect(pairsRefusal('k', keyed, 2)).toBeUndefined();
-    expect(pairsRefusal('k', keyed, 1)).toBe('analysis "k": a keyed column has at most one value per row, and table "cells" has 1 row — this one brings 2 pairs');
-    expect(pairsRefusal('k', keyed, 0)).toContain('has 0 rows');
-    expect(pairsRefusal('k', formula('f'), 0)).toBeUndefined();
+    expect(pairsRefusal('k', keyed, 2, BUILT_IN_KINDS)).toBeUndefined();
+    expect(pairsRefusal('k', keyed, 1, BUILT_IN_KINDS)).toBe('analysis "k": a keyed column has at most one value per row, and table "cells" has 1 row — this one brings 2 pairs');
+    expect(pairsRefusal('k', keyed, 0, BUILT_IN_KINDS)).toContain('has 0 rows');
+    expect(pairsRefusal('k', formula('f'), 0, BUILT_IN_KINDS)).toBeUndefined();
   });
 });
 

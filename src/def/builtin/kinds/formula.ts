@@ -1,7 +1,6 @@
 import { parseFormula } from '../../../analysis/formula/parser.js';
 import type { FormulaDecl } from '../analyses.js';
 import type { KindFacts } from '../kind.js';
-import { onItsTable } from './shared.js';
 
 /** A column written as text: `cases / population * 1000`. */
 export const formula: KindFacts<FormulaDecl> = {
@@ -24,6 +23,5 @@ export const formula: KindFacts<FormulaDecl> = {
     return { own: parsed.ok ? parsed.columns : [] };
   },
   names: ({ name }) => ({ columns: [name], all: true }),
-  settled: onItsTable,
   madeOf: ({ expression }, say) => (typeof expression === 'string' && expression !== '' ? ` = ${say.text(expression)}` : ''),
 };

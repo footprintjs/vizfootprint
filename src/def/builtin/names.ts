@@ -6,6 +6,9 @@ export const BUILTIN_ANALYSES = ['groupBy', 'correlation', 'regression', 'cluste
 
 export type BuiltinAnalysisName = (typeof BUILTIN_ANALYSES)[number];
 
+/** Is this a name of the library's own? A record may also carry one that its page brought (`./brought/`). */
+export const isBuiltinName = (name: string): name is BuiltinAnalysisName => (BUILTIN_ANALYSES as readonly string[]).includes(name);
+
 /** An analysis named as data — the third form of {@link import('../types.js').AnalysisSlot}. */
 export type BuiltinAnalysisDecl =
   | GroupByDecl

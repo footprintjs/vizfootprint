@@ -15,6 +15,7 @@ import { memoryProvider } from '../../data/index.js';
 import type { Cause } from '../../cause/index.js';
 import type { DataRow } from '../../analysis/index.js';
 import { vizAsTools } from '../../agent/vizAsTools.js';
+import { BUILT_IN_KINDS } from '../../def/builtinAnalyses.js';
 import { fixedTableOf, NAME_CHANNELS } from './rule.js';
 import { UNNAMED_ACTOR } from './decide.js';
 
@@ -427,7 +428,7 @@ describe('an agent\'s run of every kind of analysis — every row of the README\
   for (const [kind, fixes, onFixed, third, handed, named, own] of rows) {
     it(`${kind!}: its record fixes ${fixes!}, as fixedTableOf says`, () => {
       const record = worldOf(kind!).record;
-      expect(kind === 'a module' ? undefined : fixedTableOf(record as never)).toBe(fixes === 'none' ? undefined : fixes);
+      expect(kind === 'a module' ? undefined : fixedTableOf(record as never, BUILT_IN_KINDS)).toBe(fixes === 'none' ? undefined : fixes);
     });
 
     if (onFixed !== '—') {

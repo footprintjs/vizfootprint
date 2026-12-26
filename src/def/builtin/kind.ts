@@ -3,7 +3,7 @@ import type { Expr, Measure } from '../../derive/types.js';
 import type { RelationEdge } from '../types.js';
 import type { BuiltinAnalysisContext } from './context.js';
 import type { BuiltinAnalysisDecl } from './names.js';
-import type { BuiltinSpec } from './spec.js';
+import type { OptionsTaken } from './spec.js';
 
 /** What an act of a record reads. */
 export interface ColumnsRead {
@@ -62,7 +62,7 @@ interface Facts<R extends { readonly builtin: string }> {
   /** The channel that its answer comes on. Its analysis says so too (`AnalysisDef.produces`), and a test holds the two together. */
   readonly lands: OutputChannel;
   /** The options it takes, and what each must be. */
-  readonly takes: BuiltinSpec;
+  readonly takes: OptionsTaken;
   reads(record: R, context: BuiltinAnalysisContext): ColumnsRead;
 
   /** The table that its columns are for where a record names none. Left out: `data`. */
@@ -70,12 +70,15 @@ interface Facts<R extends { readonly builtin: string }> {
   /** The table it cuts, for a kind that lands one of its own. Also asked of a record read as JSON, so nothing in it is certain. */
   cuts?(record: R): TableCut;
 
-  /** The record with what this dashboard settles for it written in (`./factory.ts` · `settledRecord`). */
+  /**
+   * The record with what this dashboard settles for it written in (`./factory.ts` · `settledRecord`). Left out: a record that lands
+   * columns and may leave its table out gets the one that its act reads, where the dashboard has settled one.
+   */
   settled?(record: R, context: BuiltinAnalysisContext): R;
   /** Its answer leaves out the cells that a table calls missing: those of the table it names, else of the one its act reads. */
   readonly keepsAbsence?: true;
   /** Why this record is more than a table with so many rows can take, or `undefined`. Asked for an assistant's act. */
   tooLarge?(record: R, rows: number): string | undefined;
-  /** How the column that it adds was made, as the history says it after the column's name. */
+  /** How the column that it adds was made, as the history says it after the column's name. Asked for a record with the text `name`, the column it adds. */
   madeOf?(record: Readonly<Record<string, unknown>>, say: HistoryWords): string;
 }

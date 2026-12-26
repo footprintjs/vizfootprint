@@ -1,4 +1,5 @@
 import { absenceByTable, keysByTable, type BuiltinAnalysisContext } from '../def/builtin/context.js';
+import { BUILT_IN_KINDS, type Kinds } from '../def/builtin/kinds/index.js';
 import { relationEdges } from '../def/relations.js';
 import type { DashboardDef, DataSourceDef, RelationEdge, ViewDecl } from '../def/types.js';
 import { declaredViews } from '../def/views.js';
@@ -31,6 +32,8 @@ export class Dashboard {
   constructor(
     readonly def: DashboardDef,
     defaultTable?: string,
+    /** The kinds of calculation that a record of the log may name. */
+    readonly kinds: Kinds = BUILT_IN_KINDS,
   ) {
     if (!isObject(def) || !isObject(def.data) || !isObject(def.actors)) throw new SessionRecordError('a definition has `data` and `actors`, and this one does not');
     this.views = declaredViews(def);

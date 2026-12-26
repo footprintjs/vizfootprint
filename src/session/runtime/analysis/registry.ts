@@ -1,5 +1,6 @@
 import { changed } from '../../../def/changeSignal.js';
 import { recordById } from '../../../log/log.js';
+import { kindsIn } from '../../../def/builtin/kinds/index.js';
 import { registerAnalysisSlot } from '../../../def/register.js';
 import type { AnalysisSlot, RegisteredAnalysis } from '../../../def/types.js';
 import type { AnalysisDeclarer } from '../../types.js';
@@ -8,7 +9,7 @@ import { builtinContext } from './context.js';
 import { sameDeclaration } from './declaration.js';
 
 export function registerAnalysis(session: LiveSession, id: string, slot: AnalysisSlot): void {
-  session.localAnalyses.set(id, registerAnalysisSlot(id, slot, builtinContext(session)));
+  session.localAnalyses.set(id, registerAnalysisSlot(id, slot, builtinContext(session), kindsIn(session.runtime)));
   // until an act's commit lands for it, the declaration in force is nobody's act
   session.localDeclaredBy.set(id, null);
   changed(session);

@@ -34,7 +34,8 @@
  * Pure: it is handed the name, one holder, and the taker, and answers.
  * `./decide.ts` asks it for every holder of every name an act would take.
  */
-import { kindOf } from '../../def/builtin/kinds/index.js';
+import { tableFixedBy } from '../../def/builtin/columns.js';
+import type { Kinds } from '../../def/builtin/kinds/index.js';
 import type { BuiltinAnalysisDecl } from '../../def/builtinAnalyses.js';
 import type { Actor } from '../../cause/index.js';
 import { escapeQuote } from '../../name/quote.js';
@@ -185,10 +186,8 @@ export type DeclaredName = LandedName;
  * fixes no table. An agent may run a declaration no agent made over this
  * table (`./decide.ts`): the record chose it, not the act.
  */
-export function fixedTableOf(record: BuiltinAnalysisDecl): string | undefined {
-  const table = 'table' in record ? record.table : undefined;
-  if (typeof table === 'string') return table;
-  return kindOf(record).ownTable;
+export function fixedTableOf(record: BuiltinAnalysisDecl, kinds: Kinds): string | undefined {
+  return tableFixedBy(record, kinds.of(record));
 }
 
 /**
@@ -200,8 +199,8 @@ export function fixedTableOf(record: BuiltinAnalysisDecl): string | undefined {
  * without a table `data` first writes one into it
  * (`../../def/builtin/context.ts` · `unnamedTable`), so there it fixes one.
  */
-export function ownTableOf(record: BuiltinAnalysisDecl): string {
-  return fixedTableOf(record) ?? 'data';
+export function ownTableOf(record: BuiltinAnalysisDecl, kinds: Kinds): string {
+  return fixedTableOf(record, kinds) ?? 'data';
 }
 
 /**
@@ -217,16 +216,16 @@ export function ownTableOf(record: BuiltinAnalysisDecl): string {
  * Each kind says its own (`../../def/builtin/kind.ts` · `names`, `cuts`). A kind
  * this version does not know, in a record read as JSON, says none.
  */
-export function namesDeclaredBy(record: BuiltinAnalysisDecl): readonly DeclaredName[] {
-  const kind = kindOf(record);
+export function namesDeclaredBy(record: BuiltinAnalysisDecl, kinds: Kinds): readonly DeclaredName[] {
+  const kind = kinds.of(record);
   const cut = kind.cuts?.(record);
   if (cut !== undefined) return [{ kind: 'table', name: cut.name, table: cut.name }];
-  const table = ownTableOf(record);
+  const table = ownTableOf(record, kinds);
   return (kind.names?.(record).columns ?? []).map((name) => ({ kind: 'column', name, table }));
 }
 
 /** Every name a record brings that a reader will see: the names it lands ({@link namesDeclaredBy}) and an aggregate's measures, the columns of its table. */
-export function namesIntroducedBy(record: BuiltinAnalysisDecl): readonly LandedName[] {
-  const { name: table, measures } = kindOf(record).cuts?.(record) ?? { name: '', measures: [] };
-  return [...namesDeclaredBy(record), ...measures.map(({ as }): LandedName => ({ kind: 'column', name: as, table }))];
+export function namesIntroducedBy(record: BuiltinAnalysisDecl, kinds: Kinds): readonly LandedName[] {
+  const { name: table, measures } = kinds.of(record).cuts?.(record) ?? { name: '', measures: [] };
+  return [...namesDeclaredBy(record, kinds), ...measures.map(({ as }): LandedName => ({ kind: 'column', name: as, table }))];
 }

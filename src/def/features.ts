@@ -40,7 +40,7 @@ import { EMISSION_KINDS, voiceOf } from '../links/index.js';
 import type { EmissionKind, LinkDefault, LinkKind, LinkOnClear, LinkResponse } from '../links/index.js';
 import type { SourceFormat, SourceVia } from '../source/index.js';
 import type { BuiltinAnalysisName } from './builtinAnalyses.js';
-import { isBuiltinRecord } from './builtinAnalyses.js';
+import { isBuiltinName, isBuiltinRecord, kindsFrom } from './builtinAnalyses.js';
 import { picturedViews } from './pictures.js';
 import type { Dashboard } from './buildDashboard.js';
 import { layerAddress } from './layerAddress.js';
@@ -125,6 +125,8 @@ export interface AnalysisFeature {
   readonly kind: AnalysisKind;
   /** Present exactly when the slot was a builtin RECORD — the two code forms name no builtin. */
   readonly builtin?: BuiltinAnalysisName;
+  /** …and this, instead of it, when the record is of a kind that the page brought under a name of its own. **Experimental.** */
+  readonly brought?: string;
 }
 
 /** The encoding plane's declared rule set. */
@@ -192,7 +194,7 @@ export function defFeatures(dashboard: Dashboard): DashboardFeatures {
     selectionKinds: EMISSION_KINDS.filter((kind) => views.some((v) => v.voice.includes(kind))),
     links: linksOf(def),
     relations,
-    analyses: analysesOf(def, relations),
+    analyses: analysesOf(dashboard, relations),
     proseSubjects: (def.prose ?? []).map((p) => p.viewId),
     encodingRules: encodingRulesOf(def),
     fdr: fdrOf(def),
@@ -288,17 +290,19 @@ function relationsOf(def: DashboardDef): readonly RelationEdge[] {
  * three — the same call `buildDashboard` already made over these same slots,
  * which is why it cannot throw here on a dashboard that built.
  */
-function analysesOf(def: DashboardDef, relations: readonly RelationEdge[]): readonly AnalysisFeature[] {
+function analysesOf({ def, analyses }: Dashboard, relations: readonly RelationEdge[]): readonly AnalysisFeature[] {
+  const kinds = kindsFrom(analyses, []);
   return Object.entries(def.analyses ?? {}).map(([id, slot]) => {
-    const registered = registerAnalysisSlot(id, slot, { relations });
-    const builtin = builtinNameOf(slot);
-    return { id, kind: registered.kind, ...(builtin === undefined ? {} : { builtin }) };
+    const registered = registerAnalysisSlot(id, slot, { relations }, kinds);
+    return { id, kind: registered.kind, ...nameOf(slot) };
   });
 }
 
-/** The builtin a slot names, when the slot is a record — the two code forms name none. */
-function builtinNameOf(slot: AnalysisSlot): BuiltinAnalysisName | undefined {
-  return isBuiltinRecord(slot) ? slot.builtin : undefined;
+/** The name a slot's record carries: one of the library's, or one that the page brought. The two code forms carry none. */
+function nameOf(slot: AnalysisSlot): Pick<AnalysisFeature, 'builtin' | 'brought'> {
+  if (!isBuiltinRecord(slot)) return {};
+  const { builtin } = slot;
+  return isBuiltinName(builtin) ? { builtin } : { brought: builtin };
 }
 
 function encodingRulesOf(def: DashboardDef): EncodingRulesFeature {

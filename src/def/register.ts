@@ -13,7 +13,7 @@
 
 import type { AnalysisOutput } from '../analysis/index.js';
 import { defineAnalysis } from '../analysis/defineAnalysis.js';
-import { buildDetached, detachedRecord, isBuiltinRecord, settledRecord, type BuiltinAnalysisContext, type BuiltinAnalysisDecl } from './builtinAnalyses.js';
+import { buildDetached, detachedRecord, isBuiltinRecord, settledRecord, type BuiltinAnalysisContext, type BuiltinAnalysisDecl, type Kinds } from './builtinAnalyses.js';
 import type { AnalysisSlot, RegisteredAnalysis } from './types.js';
 
 function isAnalysisModule(slot: AnalysisSlot): slot is Extract<AnalysisSlot, { run: unknown }> {
@@ -33,7 +33,7 @@ export function sameCode(one: RegisteredAnalysis, other: RegisteredAnalysis): bo
   return code !== undefined && code === moduleOf.get(other);
 }
 
-export function registerAnalysisSlot(id: string, slot: AnalysisSlot, context: BuiltinAnalysisContext = {}): RegisteredAnalysis {
+export function registerAnalysisSlot(id: string, slot: AnalysisSlot, context: BuiltinAnalysisContext, kinds: Kinds): RegisteredAnalysis {
   // A pre-built module (an L3 built-in), a builtin record resolved to its
   // factory, or a raw def promoted via defineAnalysis — routed on SHAPE by the
   // same two predicates the def door validates with, so what validates is what
@@ -66,11 +66,11 @@ export function registerAnalysisSlot(id: string, slot: AnalysisSlot, context: Bu
   // …and the record kept is a COPY, judged, cloned and frozen where it is
   // admitted (`detachedRecord`): the caller's object stays the caller's, so
   // changing it after the call changes no act, no commit and no declarer.
-  const record = isAnalysisModule(slot) || !isBuiltinRecord(slot) ? undefined : detachedRecord(settledRecord({ ...slot, id: slot.id ?? id } as BuiltinAnalysisDecl, context));
+  const record = isAnalysisModule(slot) || !isBuiltinRecord(slot) ? undefined : detachedRecord(settledRecord({ ...slot, id: slot.id ?? id } as BuiltinAnalysisDecl, context, kinds), kinds);
   const mod = isAnalysisModule(slot)
     ? slot
     : record !== undefined
-      ? buildDetached(record, context)
+      ? buildDetached(record, context, kinds)
       : defineAnalysis(slot as Parameters<typeof defineAnalysis>[0]);
   const registered: RegisteredAnalysis = {
     id,

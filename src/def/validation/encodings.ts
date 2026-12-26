@@ -1,4 +1,4 @@
-import { mintedTables } from '../builtinAnalyses.js';
+import { tablesMintedBy, type Kinds } from '../builtinAnalyses.js';
 import { type DeclaredVoice, validateLayers, validateFrame, validateDeclaredGestures, layerSurfacesOf } from '../layers.js';
 import { isObject } from '../record.js';
 import { ENCODINGS } from './actors.js';
@@ -17,12 +17,12 @@ import {
 } from '../../encoding/index.js';
 import { facetSourceOf } from './facets.js';
 
-export function validateEncodings(def: Record<string, unknown>, problems: string[], defaultTableName: string | undefined): void {
+export function validateEncodings(def: Record<string, unknown>, problems: string[], defaultTableName: string | undefined, kinds: Kinds): void {
   // ── encodings (optional) — the `reencode` verb's per-view validation surface ──
   // The tables the declared ACTS land — read ONCE, off the declaration, and handed to every door below that
   // judges a table name or a field against a table's columns, so the two can never disagree (../README.md,
   // "Layers", law 2). An aggregate declares the table it lands and its whole column list; nothing new is declared.
-  const minted = mintedTables(def);
+  const minted = tablesMintedBy(def, kinds);
   // LAW 13's evidence: the DECLARED voice per view, with the ADDRESS an author fixes it at. Read off
   // `capabilities[]` — already refused for shape above, so a malformed entry contributes nothing — and
   // keyed by view, because the gesture law is judged where the MARKS are declared (just below) and the

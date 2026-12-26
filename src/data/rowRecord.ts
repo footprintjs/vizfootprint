@@ -84,6 +84,11 @@ export function copyRow(row: Readonly<Row>): Row {
   return { ...row };
 }
 
+/** Plain copies of rows with these columns only, in this order. A row that has no such cell goes without it. */
+export function withColumns(rows: readonly Readonly<Row>[], columns: readonly string[]): readonly Row[] {
+  return rows.map((row) => rowFromEntries(columns.filter((name) => hasCell(row, name)).map((name) => [name, row[name]])));
+}
+
 /** The cell under `name`, by the reading law: `row[name]`, except that a name `Object.prototype` carries is read only when the row owns it. */
 export function cellOf(row: Readonly<Row>, name: string): unknown {
   return INHERITED_NAMES.has(name) && !Object.hasOwn(row, name) ? undefined : row[name];

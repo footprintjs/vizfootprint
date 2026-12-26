@@ -8,11 +8,12 @@ import { validateAbsence } from './absence.js';
 import { validateColumnDecls } from '../../encoding/index.js';
 import { absenceFieldsOf, judgeAbsenceKept, facetSourceOf } from './facets.js';
 import { validateActFilled } from '../actFilled.js';
+import type { Kinds } from '../builtinAnalyses.js';
 import { validateLevels } from './levels.js';
 
 const ENGINES = new Set(['memory', 'wasm', 'server', 'auto']);
 
-export function validateData(def: Record<string, unknown>, problems: string[], admitted?: HostDeclarations): void {
+export function validateData(def: Record<string, unknown>, problems: string[], kinds: Kinds, admitted?: HostDeclarations): void {
   // Absence columns declared by any table — the encodings pass refuses them on numeric channels.
   const absenceFields = new Set<string>();
   // ── data (required) ──
@@ -97,7 +98,7 @@ export function validateData(def: Record<string, unknown>, problems: string[], a
   // same one are questions about the def as a whole, not about one entry, so
   // they are asked once here rather than inside the loop above
   // (`../actFilled.ts`, the ONE owner of this declaration's laws).
-  validateActFilled(def, problems);
+  validateActFilled(def, problems, kinds);
 
   // ── resources (optional) — declared sources that are NOT tables ──
   if (def.resources !== undefined) {

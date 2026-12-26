@@ -1,7 +1,7 @@
 import { ANALYSIS_VIEW_PREFIX } from '../../../branches/index.js';
 import { clauseFields } from '../../../data/index.js';
 import { columnsCutBy } from '../../../def/builtin/columns.js';
-import { kindOf } from '../../../def/builtin/kinds/index.js';
+import { kindsIn } from '../../../def/builtin/kinds/index.js';
 import type { RegisteredAnalysis } from '../../../def/types.js';
 import { recordById } from '../../../log/log.js';
 import { escapeQuote } from '../../../name/quote.js';
@@ -144,7 +144,7 @@ function readsColumn(session: LiveSession, { analysis: { def, record }, table, a
   const code = record === undefined;
   const older = act?.lands === undefined;
   const rows = own ? columnsOfRows(act) : undefined;
-  const named = own ? def.inputs.map(({ column }) => column) : code ? [] : kindOf(record).reads(record, builtinContext(session)).beside!.columns;
+  const named = own ? def.inputs.map(({ column }) => column) : code ? [] : kindsIn(session.runtime).of(record).reads(record, builtinContext(session)).beside!.columns;
   const handed = code ? [...gone.values()].filter(({ given }) => given || !older).map(({ name }) => name) : [];
   const stood = columnsHadAt(session, on, madeOn);
   for (const name of [...named, ...handed]) {
@@ -160,7 +160,7 @@ function readsColumn(session: LiveSession, { analysis: { def, record }, table, a
 function columnsHadAt(session: LiveSession, table: string, at: string | null): ReadonlyMap<string, Standing> {
   const cut = tablesStandingAt(session, at).get(table);
   const record = cut === undefined ? undefined : analysisActOf(recordById(session.log, cut.commitId)!.value)?.def;
-  const own = columnsCutBy(record);
+  const own = columnsCutBy(record, kindsIn(session.runtime));
   return new Map([...own.map((name) => [name, cut!] as const), ...columnsStandingAt(session, table, at)]);
 }
 

@@ -1,7 +1,7 @@
 import type { TableOutput } from '../../../analysis/index.js';
 import { canNameSlot, mintDerivedTable, mintFilledTable, type Row } from '../../../data/index.js';
 import type { TableCut } from '../../../def/builtin/kind.js';
-import { kindOf } from '../../../def/builtin/kinds/index.js';
+import { kindsIn } from '../../../def/builtin/kinds/index.js';
 import { notTheDeclaredTable } from '../../../def/declaredTable.js';
 import type { RegisteredAnalysis } from '../../../def/types.js';
 import { judgeSource } from '../../names/decide.js';
@@ -139,6 +139,6 @@ export function writeFilledTable(session: LiveSession, analysisId: string, out: 
  * has no act to belong to, so its rows stay in its own answer, exactly where
  * they have always been.
  */
-export function cutOf({ record }: RegisteredAnalysis): TableCut | undefined {
-  return record === undefined ? undefined : kindOf(record).cuts?.(record);
+export function cutOf(session: LiveSession, { record }: RegisteredAnalysis): TableCut | undefined {
+  return record === undefined ? undefined : kindsIn(session.runtime).of(record).cuts?.(record);
 }

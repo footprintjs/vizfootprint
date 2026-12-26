@@ -15,7 +15,7 @@ import { isObject } from '../record.js';
 import { isFn } from './guards.js';
 import { holdsLayerMarker } from '../layerAddress.js';
 import { markerRefusal } from '../layers.js';
-import { isBuiltinRecord, validateBuiltinAnalysis } from '../builtinAnalyses.js';
+import { isBuiltinRecord, judgeRecord, type Kinds } from '../builtinAnalyses.js';
 import { validateAnalysisDef } from '../../analysis/index.js';
 
 const ACTORS = new Set(['user', 'agent', 'system']);
@@ -76,7 +76,7 @@ function validateActorMeta(meta: unknown, where: string, problems: string[]): vo
   }
 }
 
-export function validateActors(def: Record<string, unknown>, problems: string[]): void {
+export function validateActors(def: Record<string, unknown>, problems: string[], kinds: Kinds): void {
   // ── actors (required) — the ONE place a view identity is declared ──
   if (!isObject(def.actors)) {
     problems.push('actors must be an object mapping viewId -> { actor, label? }');
@@ -123,7 +123,7 @@ export function validateActors(def: Record<string, unknown>, problems: string[])
         // refusal, which names every missing piece.
         if (isAnalysisModule(slot)) continue; // built by defineAnalysis already — trusted
         if (isBuiltinRecord(slot)) {
-          validateBuiltinAnalysis(slot, `analyses["${id}"]`, problems);
+          judgeRecord(slot, `analyses["${id}"]`, problems, kinds);
           continue;
         }
         const sub = validateAnalysisDef(slot);

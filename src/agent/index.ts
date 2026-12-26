@@ -72,7 +72,7 @@ export type { Omission, OmissionReason, SinceDisclosure, OverviewPositionDisclos
 export type { AnswerBasis } from './basis.js';
 
 // Re-export the declare + connect halves so `vizfootprint/agent` is the one L5 entry.
-export { buildDashboard, openSession, validateDashboardDef, parseDashboardDef, DashboardDefError, DISPATCH_VERBS, DEFAULT_INTENTS, dispatchVerbs } from '../def/index.js';
+export { analysisRecord, buildDashboard, openSession, validateDashboardDef, parseDashboardDef, DashboardDefError, DISPATCH_VERBS, DEFAULT_INTENTS, dispatchVerbs } from '../def/index.js';
 export type {
   Dashboard,
   BuildDashboardOptions,
@@ -97,6 +97,9 @@ export type {
   AnalysisSlot,
   // an analysis named as data — what lets a whole def be JSON
   BuiltinAnalysisDecl,
+  // …and a kind of it that the page brings itself (`BuildDashboardOptions.analyses`)
+  CalculationKind,
+  CalculationRecord,
   ParsedDashboardDef,
   DispatchVerb,
 } from '../def/index.js';

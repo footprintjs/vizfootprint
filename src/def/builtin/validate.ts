@@ -1,7 +1,8 @@
-import { kindNamed } from './kinds/index.js';
-import { type BuiltinAnalysisDecl, BUILTIN_ANALYSES } from './names.js';
+import type { BringsAnalyses } from './brought/index.js';
+import { kindsFrom, type Kinds } from './kinds/index.js';
+import type { BuiltinAnalysisDecl } from './names.js';
 import { isObject } from '../record.js';
-import { optionNamesOf, holds, mustBe, DEEP } from './options.js';
+import { judgeOptions } from './options.js';
 
 /** Thrown when a builtin record is malformed. Carries every problem at once. */
 export class BuiltinAnalysisError extends Error {
@@ -27,34 +28,25 @@ export function isBuiltinRecord(slot: unknown): slot is BuiltinAnalysisDecl {
  * Judge a builtin record. Total over `unknown` (it is a firewall, not a
  * convenience): collects every problem, never throws, never constructs.
  */
-export function validateBuiltinAnalysis(decl: unknown, where: string, problems: string[]): void {
+export function judgeRecord(decl: unknown, where: string, problems: string[], kinds: Kinds): void {
   if (!isObject(decl)) {
     problems.push(`${where} must be an object { builtin, … }`);
     return;
   }
   const name = decl['builtin'];
   if (typeof name !== 'string') {
-    problems.push(`${where}.builtin must name a builtin analysis — one of ${BUILTIN_ANALYSES.join(' | ')}`);
+    problems.push(`${where}.builtin must name a builtin analysis — one of ${kinds.names.join(' | ')}`);
     return;
   }
-  const spec = kindNamed(name)?.takes;
-  if (spec === undefined) {
-    problems.push(`${where}.builtin "${name}" is not a builtin analysis — one of ${BUILTIN_ANALYSES.join(' | ')}`);
+  const kind = kinds.named(name);
+  if (kind === undefined) {
+    problems.push(`${where}.builtin "${name}" is not a builtin analysis — one of ${kinds.names.join(' | ')}`);
     return;
   }
-  for (const key of Object.keys(decl)) {
-    if (key !== 'builtin' && !(key in spec.required) && !(key in spec.optional)) {
-      problems.push(`${where}.${key} is not an option of the "${name}" analysis — it takes ${optionNamesOf(spec)}`);
-    }
-  }
-  for (const [key, type] of Object.entries(spec.required)) {
-    if (!holds(decl[key], type)) problems.push(`${where}.${key} ${mustBe(type)} (the "${name}" analysis needs it)`);
-    else DEEP[type]?.(decl[key], `${where}.${key}`, problems);
-  }
-  for (const [key, type] of Object.entries(spec.optional)) {
-    if (decl[key] === undefined) continue;
-    if (!holds(decl[key], type)) problems.push(`${where}.${key}, if present, ${mustBe(type)}`);
-    else DEEP[type]?.(decl[key], `${where}.${key}`, problems);
-  }
-  spec.judge?.(decl, where, problems);
+  judgeOptions(kind, decl, where, problems);
+}
+
+/** {@link judgeRecord} for a page: one that brings kinds of its own hands them in here too. */
+export function validateBuiltinAnalysis(decl: unknown, where: string, problems: string[], { analyses }: BringsAnalyses = {}): void {
+  judgeRecord(decl, where, problems, kindsFrom(analyses, problems));
 }

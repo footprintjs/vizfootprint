@@ -1,6 +1,7 @@
 import { LAYOUT_ALGORITHMS } from '../../analysis/layout/contract.js';
 import { isNodeSide } from '../../analysis/layout/sizes.js';
-import type { OptionType, BuiltinSpec } from './spec.js';
+import { isJsonData } from './jsonData.js';
+import type { OptionType, OptionsTaken } from './spec.js';
 import { isObject } from '../record.js';
 import { judgeKeyedValues } from '../../derive/keyedValues.js';
 import type { Measure } from '../../derive/types.js';
@@ -12,7 +13,7 @@ const COLUMN_TYPES = new Set(['int', 'float']);
 /** The values an `algorithm` option may take — read from the layout itself, so there is one list. */
 const ALGORITHMS = new Set<string>(LAYOUT_ALGORITHMS);
 
-export function holds(value: unknown, type: OptionType): boolean {
+function holds(value: unknown, type: OptionType): boolean {
   switch (type) {
     case 'string':
       return typeof value === 'string' && value.length > 0;
@@ -56,6 +57,8 @@ export function holds(value: unknown, type: OptionType): boolean {
     case 'receipt':
       // The SHAPE only; what it holds and how big it is are judged by {@link DEEP}.
       return isObject(value);
+    case 'json':
+      return isJsonData(value);
   }
 }
 
@@ -64,7 +67,7 @@ export function holds(value: unknown, type: OptionType): boolean {
  * names the first problem — run only once the shape holds, so one problem is
  * never two sentences.
  */
-export const DEEP: Partial<Record<OptionType, (value: unknown, where: string, problems: string[]) => void>> = {
+const DEEP: Partial<Record<OptionType, (value: unknown, where: string, problems: string[]) => void>> = {
   pairs: (value, where, problems) => {
     // run once the shape holds (a non-empty list), so the problem is always a pair's, spelled from its index
     const problem = judgeKeyedValues(value);
@@ -83,7 +86,7 @@ function isMeasure(value: unknown): boolean {
   return isObject(value) && typeof value['as'] === 'string' && value['as'].length > 0 && isObject(value['expr']);
 }
 
-export function mustBe(type: OptionType): string {
+function mustBe(type: OptionType): string {
   switch (type) {
     case 'string':
       return 'must be a non-empty string';
@@ -111,11 +114,13 @@ export function mustBe(type: OptionType): string {
       return 'must be a non-empty list of [key, value] pairs';
     case 'receipt':
       return 'must be a record of named values (formula, parameters, digests)';
+    case 'json':
+      return 'must be JSON data';
   }
 }
 
 /** The options a builtin takes, listed for its refusal sentence. */
-export function optionNamesOf(spec: BuiltinSpec): string {
+function optionNamesOf(spec: OptionsTaken): string {
   return [...Object.keys(spec.required), ...Object.keys(spec.optional)].join(', ');
 }
 
@@ -129,4 +134,29 @@ export function optionsOf<T extends { readonly builtin: string; readonly receipt
   void builtin;
   void receipt;
   return options;
+}
+
+/** Judge a record against the options that its kind takes. Total over what the record holds: it collects every problem and never throws. */
+export function judgeOptions({ builtin: name, takes }: { readonly builtin: string; readonly takes: OptionsTaken }, decl: Record<string, unknown>, where: string, problems: string[]): void {
+  const spec: OptionsTaken = { ...takes, optional: { ...takes.optional, id: 'string' } };
+  for (const key of Object.keys(decl)) {
+    if (key !== 'builtin' && !Object.hasOwn(spec.required, key) && !Object.hasOwn(spec.optional, key)) {
+      problems.push(`${where}.${key} is not an option of the "${name}" analysis — it takes ${optionNamesOf(spec)}`);
+    }
+  }
+  for (const [key, type] of Object.entries(spec.required)) {
+    if (!holds(decl[key], type)) problems.push(`${where}.${key} ${mustBe(type)} (the "${name}" analysis needs it)`);
+    else DEEP[type]?.(decl[key], `${where}.${key}`, problems);
+  }
+  for (const [key, type] of Object.entries(spec.optional)) {
+    if (decl[key] === undefined) continue;
+    if (!holds(decl[key], type)) problems.push(`${where}.${key}, if present, ${mustBe(type)}`);
+    else DEEP[type]?.(decl[key], `${where}.${key}`, problems);
+  }
+  try {
+    spec.judge?.(decl, where, problems);
+  } catch (error) {
+    // only a kind that the page brought can throw here: the record is then not one to act on, whatever is wrong
+    problems.push(`${where} could not be judged by the "${name}" analysis: ${String(error)}`);
+  }
 }

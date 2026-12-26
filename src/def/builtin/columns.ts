@@ -1,5 +1,6 @@
 import type { RelationEdge } from '../types.js';
-import { kindOf } from './kinds/index.js';
+import type { KindFacts } from './kind.js';
+import type { Kinds } from './kinds/index.js';
 import type { BuiltinAnalysisDecl } from './names.js';
 
 /**
@@ -8,14 +9,20 @@ import type { BuiltinAnalysisDecl } from './names.js';
  * a dashboard has nobody else to ask (`../../record/`).
  */
 
+/** The table that a record fixes for its columns: the one it names, else the one that its kind has of its own. Fixed by neither, it is `data`. */
+export function tableFixedBy(record: object, { ownTable }: Pick<KindFacts, 'ownTable'>): string | undefined {
+  const { table } = record as { readonly table?: unknown };
+  return typeof table === 'string' ? table : ownTable;
+}
+
 /** The columns that an act of this record lands, a kind's default names among them. None for a kind that lands no column. */
-export function columnsLandedBy(record: BuiltinAnalysisDecl, relations: readonly RelationEdge[]): readonly string[] {
-  const kind = kindOf(record);
+export function columnsLandedBy(record: BuiltinAnalysisDecl, relations: readonly RelationEdge[], kinds: Kinds): readonly string[] {
+  const kind = kinds.of(record);
   return kind.columns?.(record, relations) ?? kind.names?.(record).columns ?? [];
 }
 
 /** The columns of the table that an act of this record cuts, in the order they land. None for a kind that cuts none, and none for code. */
-export function columnsCutBy(record: BuiltinAnalysisDecl | undefined): readonly string[] {
-  const cut = record === undefined ? undefined : kindOf(record).cuts?.(record);
+export function columnsCutBy(record: BuiltinAnalysisDecl | undefined, kinds: Kinds): readonly string[] {
+  const cut = record === undefined ? undefined : kinds.of(record).cuts?.(record);
   return cut === undefined ? [] : [...cut.groupBy, ...cut.measures.map(({ as }) => as)];
 }

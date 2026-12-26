@@ -27,7 +27,7 @@ import { nextId } from '../changes/id.js';
 import { effectiveColumnsOf, relatedColumnsOf } from '../read/columns.js';
 import { heldRows } from './heldRows.js';
 import { givenRows, type RowsTold } from './givenRows.js';
-import { withColumns } from './handedRows.js';
+import { withColumns } from '../../../data/rowRecord.js';
 import { resolveAnalysisInput, resolveRelatedRows } from './rows.js';
 import { analysisOver, gapCodeFor } from './context.js';
 import { columnsToLand, writeColumns } from './columns.js';
@@ -177,7 +177,7 @@ export async function performGated(session: LiveSession,
   const stamped = stampCause(baseCause, 'analyze', opts.as); // computedBy FORCED to 'system' (R1)
 
   /** The table that the record cuts, for a kind that lands one of its own ({@link cutOf}). */
-  const cut = cutOf(analysis);
+  const cut = cutOf(session, analysis);
   /** …and the DECLARED table this act fills, when the def says it fills one ({@link writeFilledTable}). */
   const fills = tableFilledBy(session.runtime.def, id);
   let hypothesis: AnalysisCommit['hypothesis'];

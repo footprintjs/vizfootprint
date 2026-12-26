@@ -11,7 +11,7 @@
  * the cursor, the names still being written — `./ledger.ts`) and this file
  * answers.
  */
-import type { BuiltinAnalysisDecl } from '../../def/builtinAnalyses.js';
+import type { BuiltinAnalysisDecl, Kinds } from '../../def/builtinAnalyses.js';
 import { escapeQuote } from '../../name/quote.js';
 import { nameProblem, readsAs } from '../../name/visible.js';
 import {
@@ -40,6 +40,8 @@ export interface DeclarationInForce {
 
 /** What the rule reads, assembled by the session at the moment it asks. */
 export interface NameWorld {
+  /** The kinds of calculation a record may name here: each says which names a record of it lands. */
+  readonly kinds: Kinds;
   /** Every analysis in force. */
   declarations(): Iterable<DeclarationInForce>;
   /** Who declared the analysis in force under an id, or `undefined` for an id nothing declares. */
@@ -85,10 +87,10 @@ export type TakingDecision = { readonly refusal: string } | { readonly supersede
  * for every kind, a module included (a module fixes no table), before any row
  * is read.
  */
-function chosenTable(taking: Taking): string | undefined {
+function chosenTable(taking: Taking, kinds: Kinds): string | undefined {
   const named = taking.rows.table;
   if (named === undefined || named === taking.rows.defaultTable) return undefined;
-  return taking.record !== undefined && named === fixedTableOf(taking.record) ? undefined : named;
+  return taking.record !== undefined && named === fixedTableOf(taking.record, kinds) ? undefined : named;
 }
 
 /**
@@ -97,17 +99,17 @@ function chosenTable(taking: Taking): string | undefined {
  * for the TABLE only: rows handed to the run are the act's choice, whoever
  * dispatched it.
  */
-export function choseRows(taking: Taking): boolean {
+export function choseRows(taking: Taking, kinds: Kinds): boolean {
   if (taking.rows.input) return true;
-  return !taking.rows.fixedByHostDoor && chosenTable(taking) !== undefined;
+  return !taking.rows.fixedByHostDoor && chosenTable(taking, kinds) !== undefined;
 }
 
-function chosenRowsRefusal(taking: Taking, declarer: NameDeclarer | undefined): string {
-  const fixed = taking.record === undefined ? undefined : fixedTableOf(taking.record);
+function chosenRowsRefusal(taking: Taking, declarer: NameDeclarer | undefined, kinds: Kinds): string {
+  const fixed = taking.record === undefined ? undefined : fixedTableOf(taking.record, kinds);
   const may = fixed === undefined || fixed === taking.rows.defaultTable
     ? `it may name only the session's default table "${taking.rows.defaultTable}"${fixed === undefined ? ', its record fixing no table' : ''}`
     : `it may name only the session's default table "${taking.rows.defaultTable}" or the table its record fixes, "${fixed}"`;
-  const how = taking.rows.input ? 'it handed the run its own rows' : `it named table "${chosenTable(taking)!}", and ${may}`;
+  const how = taking.rows.input ? 'it handed the run its own rows' : `it named table "${chosenTable(taking, kinds)!}", and ${may}`;
   return `analysis "${taking.analysisId}" was not declared by an agent's act (${by(declarer)}): an agent runs that analysis as declared, or not at all — ${how}`;
 }
 
@@ -138,7 +140,7 @@ export function refusalFor(refusal: string, actorStated: boolean): string {
 function* reserved(world: NameWorld): Iterable<{ readonly name: LandedName; readonly id: string; readonly declarer: NameDeclarer | undefined }> {
   for (const { id, record, declarer } of world.declarations()) {
     if (record === undefined || isAgentDeclarer(declarer)) continue;
-    for (const name of namesDeclaredBy(record)) yield { name, id, declarer };
+    for (const name of namesDeclaredBy(record, world.kinds)) yield { name, id, declarer };
   }
 }
 
@@ -212,9 +214,9 @@ function decide(world: NameWorld, taking: Taking, landed: readonly LandedName[])
     }
     // the rows: an analysis an agent did not declare runs as declared, or not at all
     // (an agent's act bringing its own declaration takes as an agent, so the declarer here is one in force)
-    if (choseRows(taking) && !takesAsAgent(taking)) return { refusal: chosenRowsRefusal(taking, taking.declarer as NameDeclarer | undefined) };
+    if (choseRows(taking, world.kinds) && !takesAsAgent(taking)) return { refusal: chosenRowsRefusal(taking, taking.declarer as NameDeclarer | undefined, world.kinds) };
     if (takesAsAgent(taking)) {
-      const introduced = [...landed, ...(taking.record === undefined ? [] : namesIntroducedBy(taking.record))];
+      const introduced = [...landed, ...(taking.record === undefined ? [] : namesIntroducedBy(taking.record, world.kinds))];
       for (const name of introduced) {
         const refusal = badName(id, name) ?? readsLikeAnother(world, id, name);
         if (refusal !== undefined) return { refusal };

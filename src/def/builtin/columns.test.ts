@@ -10,7 +10,7 @@ import type { RelationEdge } from '../types.js';
 import type { BuiltinAnalysisContext } from './context.js';
 import { buildBuiltinAnalysis } from './factory.js';
 import { columnsLandedBy } from './columns.js';
-import { kindOf } from './kinds/index.js';
+import { BUILT_IN_KINDS } from './kinds/index.js';
 import type { BuiltinAnalysisDecl } from './names.js';
 
 const TIES: readonly RelationEdge[] = [
@@ -98,12 +98,12 @@ async function wentBy(record: BuiltinAnalysisDecl, context: BuiltinAnalysisConte
 describe('the columns of a record, without a run', () => {
   it.each(CASES)('lands: %s', async (_, record, context) => {
     const { ok, names } = await answer(record, context);
-    expect([ok, columnsLandedBy(record, context.relations!)]).toEqual([true, names]);
+    expect([ok, columnsLandedBy(record, context.relations!, BUILT_IN_KINDS)]).toEqual([true, names]);
   });
 
   it.each(CASES)('reads on its own table: %s', async (_, record, context) => {
     const plain = await answer(record, context);
-    expect(kindOf(record).reads(record, context).own).toEqual(plain.inputs);
+    expect(BUILT_IN_KINDS.of(record).reads(record, context).own).toEqual(plain.inputs);
     expect(plain.inputs.filter((name) => !lookedAt(record).includes(name)).sort()).toEqual(await wentBy(record, context, 'own', tableOf(record)));
     // …and no list of the columns there: rows with those alone, or with one more, give the same answer
     const alone: Change = (rows) => rows.map((row) => Object.fromEntries(plain.inputs.map((name) => [name, row[name]])));
@@ -113,7 +113,7 @@ describe('the columns of a record, without a run', () => {
 
   it.each(CASES)('reads beside its own table: %s', async (_, record, context) => {
     const { reads, values } = await answer(record, context);
-    const { beside } = kindOf(record).reads(record, context);
+    const { beside } = BUILT_IN_KINDS.of(record).reads(record, context);
     expect(beside === undefined ? [] : [beside.table]).toEqual(reads);
     if (beside === undefined) return;
     const said = beside.columns;
@@ -124,12 +124,12 @@ describe('the columns of a record, without a run', () => {
 
   it('a rollup that no one relation is settled for reads its measures alone: it has no column that ties', () => {
     const record = { builtin: 'rollup', table: 'nodes', from: 'edges', measures: [pull('pull', 'weight')] } as const;
-    expect([TIES, []].map((relations) => kindOf(record).reads(record, { relations })).map(({ own, beside }) => [own, beside!.columns])).toEqual([[[], ['weight']], [[], ['weight']]]);
+    expect([TIES, []].map((relations) => BUILT_IN_KINDS.of(record).reads(record, { relations })).map(({ own, beside }) => [own, beside!.columns])).toEqual([[[], ['weight']], [[], ['weight']]]);
   });
 
   it('reads nothing on its own table where nothing says what: values for a table without a key, a formula that is none', () => {
     const [keyed, formula] = [RECORDS.keyedColumn[0]![0], { builtin: 'formula', expression: 'size *', name: 'twice' } as const];
-    expect([{}, { keys: { edges: 'id' } }].map((context) => [kindOf(keyed).reads(keyed, context).own, buildBuiltinAnalysis(keyed, context).def.inputs])).toEqual([[[], []], [[], []]]);
-    expect(kindOf(formula).reads(formula, {}).own).toEqual([]);
+    expect([{}, { keys: { edges: 'id' } }].map((context) => [BUILT_IN_KINDS.of(keyed).reads(keyed, context).own, buildBuiltinAnalysis(keyed, context).def.inputs])).toEqual([[[], []], [[], []]]);
+    expect(BUILT_IN_KINDS.of(formula).reads(formula, {}).own).toEqual([]);
   });
 });

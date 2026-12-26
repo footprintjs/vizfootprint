@@ -3,7 +3,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { Row } from '../../../data/index.js';
-import { ownRowsHanded, plainCopies, withColumns } from './handedRows.js';
+import { withColumns } from '../../../data/rowRecord.js';
+import { ownRowsHanded, plainCopies } from './handedRows.js';
 
 const TABLE: readonly Row[] = [{ id: 'a', n: 1, zone: 'x' }, { id: 'b', n: 2, zone: 'y' }];
 const without = (...names: readonly string[]): Row[] => TABLE.map((row) => Object.fromEntries(Object.entries(row).filter(([name]) => !names.includes(name))));
@@ -82,13 +83,8 @@ describe('ownRowsHanded', () => {
   });
 });
 
-describe('withColumns', () => {
-  it('has these columns only, in this order, and no cell that the row has not', () => {
-    const rows = withColumns([{ id: 'a', n: 1, zone: 'x' }, { id: 'b', zone: 'y' }], ['zone', 'n', 'gone']);
-    expect(rows.map((row) => Object.entries(row))).toEqual([[['zone', 'x'], ['n', 1]], [['zone', 'y']]]);
-  });
-
-  it('gives back what was handed in, for whatever is the table\'s own', () => {
+describe('the rows of the table with the columns that were handed in', () => {
+  it('are what was handed in, for whatever is the table\'s own', () => {
     const uneven: readonly Row[] = [{ id: 'a', n: 1, risk: 5 }, { id: 'b', zone: 'y', n: 2, risk: 6 }, { id: 'c', zone: 'z', risk: 7 }];
     const handedIn: readonly (readonly [readonly Row[], readonly Row[]])[] = [
       [without(), TABLE],

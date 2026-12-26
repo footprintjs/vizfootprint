@@ -26,6 +26,9 @@ export type { ParsedDashboardDef } from './validate.js';
 // that makes a whole def JSON-serialisable. See ./README.md.
 export { BUILTIN_ANALYSES, BuiltinAnalysisError, isBuiltinRecord, validateBuiltinAnalysis } from './builtinAnalyses.js';
 export { buildBuiltinAnalysis } from './builtin/readyMade.js';
+// A kind of calculation that a page brings of its own, beside those: what it hands in, and what makes a record of it (./builtin/brought/README.md). Experimental.
+export { analysisRecord } from './builtinAnalyses.js';
+export type { BringsAnalyses, CalculationKind, CalculationRecord, ColumnsRead, HistoryWords, OptionsTaken, OptionType, TableCut } from './builtinAnalyses.js';
 // Which tables the declared ACTS land, read off the declaration — the one owner
 // every door that judges a table name reads (./README.md, "Layers", law 2).
 export { mintedColumnNames, mintedTables } from './builtinAnalyses.js';

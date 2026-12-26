@@ -32,7 +32,7 @@
  * which analysis, by its id, as before. A record that holds less says less,
  * never more.
  */
-import { kindNamed } from '../../../def/builtin/kinds/index.js';
+import type { Kinds } from '../../../def/builtin/kinds/index.js';
 import type { BuiltinAnalysisDecl } from '../../../def/builtinAnalyses.js';
 import { namesDeclaredBy } from '../../names/rule.js';
 import { listed } from '../../../prose/listed.js';
@@ -73,10 +73,10 @@ function receiptWords(def: Readonly<Record<string, unknown>>, text: Text, shown:
 }
 
 /** The words of an analysis act that lands one named column, or `undefined` when its record does not say one. */
-export function addedColumnWords(value: unknown, text: Text, shown: unknown): string | undefined {
+export function addedColumnWords(value: unknown, text: Text, shown: unknown, kinds: Kinds): string | undefined {
   const def = isRecord(value) ? value.def : undefined;
   if (!isRecord(def) || typeof def.name !== 'string' || typeof def.builtin !== 'string') return undefined;
-  const madeOf = kindNamed(def.builtin)?.madeOf?.(def, {
+  const madeOf = kinds.of(def as { readonly builtin: string }).madeOf?.(def, {
     text: (value) => textWords(value, text),
     list: (parts) => listed(parts, ', ', shown),
     receipt: () => receiptWords(def, text, shown),
@@ -91,11 +91,11 @@ export function addedColumnWords(value: unknown, text: Text, shown: unknown): st
  * and its table (`added table counts`). `undefined` when the record carries no
  * builtin declaration or one that names nothing it lands as text.
  */
-export function declaredNamesWords(value: unknown, text: Text, shown: unknown): string | undefined {
+export function declaredNamesWords(value: unknown, text: Text, shown: unknown, kinds: Kinds): string | undefined {
   const def = isRecord(value) ? value.def : undefined;
   if (!isRecord(def) || typeof def.builtin !== 'string') return undefined;
   // a record read as JSON: only a name that is text, and not empty, is said
-  const names = namesDeclaredBy(def as unknown as BuiltinAnalysisDecl).filter((declared) => typeof declared.name === 'string' && declared.name !== '');
+  const names = namesDeclaredBy(def as unknown as BuiltinAnalysisDecl, kinds).filter((declared) => typeof declared.name === 'string' && declared.name !== '');
   const said = (kind: 'column' | 'table'): string | undefined => {
     // a name the record gives twice (a layout whose two columns are one) is one name it lands, said once
     const of = [...new Set(names.filter((declared) => declared.kind === kind).map((declared) => declared.name))].map((name) => textWords(name, text));

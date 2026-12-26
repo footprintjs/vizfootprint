@@ -1,6 +1,7 @@
 import type { Actor } from '../../../cause/index.js';
 import type { AgentCallIdentity } from '../../../log/index.js';
 import type { Approved } from '../../approvedAct.js';
+import { kindsIn } from '../../../def/builtin/kinds/index.js';
 import { registerAnalysisSlot } from '../../../def/register.js';
 import type { RegisteredAnalysis } from '../../../def/types.js';
 import { messageOf } from '../../gapLedger.js';
@@ -34,7 +35,7 @@ export async function doAnalyze(session: LiveSession,
   let built: RegisteredAnalysis | undefined;
   if (def !== undefined) {
     try {
-      built = registerAnalysisSlot(analysisId, def, broughtContext(session, table));
+      built = registerAnalysisSlot(analysisId, def, broughtContext(session, table), kindsIn(session.runtime));
     } catch (error) {
       return reject(session, 'analyze', intent, session.gapLedger.file('guard-failed', 'analyze', `analysis "${analysisId}" could not be declared: ${messageOf(error)}`, analysisId), as);
     }
