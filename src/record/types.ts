@@ -52,7 +52,7 @@ export interface SessionRecord {
   readonly record: { readonly commitLog: CommitBundle[]; readonly initialState: Record<string, unknown> };
   /** The keys that each step used, by the step's id. Every step has a list, and an empty one where it used none. */
   readonly reads: ReadonlyMap<string, readonly string[]>;
-  /** What this record cannot say of a step, in sentences, by the step's id. A step that is not here has nothing open. */
+  /** What this record cannot say of a step, in sentences, by the step's id. A step that is not here has nothing open, as far as its log says. */
   readonly unknown: ReadonlyMap<string, readonly string[]>;
   /** The commit that each step is, by the step's id. Who asked, who computed and why is on the commit. */
   readonly commitOf: ReadonlyMap<string, string>;
