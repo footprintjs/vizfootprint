@@ -26,7 +26,8 @@ function canon(v: unknown): unknown {
   if (typeof v === 'object' && v !== null) return Object.fromEntries(Object.keys(v as Record<string, unknown>).sort().map((k) => [k, canon((v as Record<string, unknown>)[k])]));
   return v;
 }
-const same = (a: unknown, b: unknown): boolean => JSON.stringify(canon(a)) === JSON.stringify(canon(b));
+/** Do two pieces of JSON-safe data say the same, whatever the order of their keys? */
+export const sameData = (a: unknown, b: unknown): boolean => JSON.stringify(canon(a)) === JSON.stringify(canon(b));
 
 const isEmptyClause = (v: unknown): boolean => typeof v === 'object' && v !== null && !Array.isArray(v) && Object.keys(v as object).length === 0;
 /** A filters map with its empty clauses dropped: `{ map: {} }` says the same thing as `{}` — no selection on the map — so the two must compare equal. */
@@ -46,11 +47,11 @@ export function proseStatus(slot: ProseSlot, record: ProseRecord, now: ProseWorl
   const changed: string[] = [];
   const b = record.basis;
   if (b !== undefined) {
-    if (b.encodings !== undefined && !same(b.encodings, now.encodings)) changed.push('encodings');
+    if (b.encodings !== undefined && !sameData(b.encodings, now.encodings)) changed.push('encodings');
     // a basis that states `filters` was written under exactly those selections: in a crossfiltered dashboard every
     // selection moves the data under every chart, so the whole live set must match. Omit `filters` for words that
     // do not depend on selections at all.
-    if (b.filters !== undefined && !same(liveClauses(b.filters), liveClauses(now.filters))) changed.push('filters');
+    if (b.filters !== undefined && !sameData(liveClauses(b.filters), liveClauses(now.filters))) changed.push('filters');
     if (b.columns !== undefined && b.columns.some((c) => !now.columns.has(c))) changed.push('columns');
     if (b.analysisId !== undefined && !now.analyses.has(b.analysisId)) changed.push('analysis');
   }

@@ -85,6 +85,7 @@ The last two lines are the law twice over. A `correlationId` is a caller's own j
 | `derive.ts` | `deriveBranches` — deterministic names for every lane of an anonymous log |
 | `walk.ts` | the parent-pointer walks: `chainToRoot`, `indexById`, and the loop-safe `commonAncestor` |
 | `fold.ts` | the synthetic-viewId namespaces (the one owner), `keyOf` / `keysOf`, `familyOf`, what one commit changes (`changesOf`), and the state fold + `foldDiff` |
+| `keys.ts` | how a key of the state is spelled, one function per kind: the fold writes them, and whoever asks for one asks by the same spelling |
 | `plans.ts` | `planBringOver` / `planUndo` — `{recipe, conflicts}`, never an execution |
 | `slug.ts` | `slugForCommit` / `slugify` / `uniqueSlug` — the slug a lane names itself with: the reason given, else what the act did |
 | `features.ts` | `logFeatures` — what a trace SHOWS somebody doing, and the three verbs it is honestly blind to |
