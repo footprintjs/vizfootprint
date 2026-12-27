@@ -4,7 +4,7 @@
  * from its own file instead, and a dashboard that only declares a calculation does without the engine until it runs one
  * (`./engine/README.md`).
  *
- * Loading this file hands the engine over, and does nothing else. In Node that is when `vizfootprint` is opened. A
+ * Loading this file hands the engine over, and does nothing else. In Node that is when `vizfootprint/calculations` is opened. A
  * bundler leaves the whole file out of a page that uses none of these functions (`sideEffects` in package.json), and
  * the engine with it. Each one is a function of its own here, so that using one does not bring the others.
  */

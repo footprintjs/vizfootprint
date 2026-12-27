@@ -34,7 +34,7 @@ export function provideEngine(parts: Engine): void {
 /** The engine, for code that runs once it is here. */
 export function engine(): Engine {
   if (loaded === undefined) {
-    throw new Error('vizfootprint: the calculation engine is not here yet. It loads when the first calculation runs. To build a chart before that, make the calculation with a function of "vizfootprint/analysis"');
+    throw new Error('vizfootprint: the calculation engine is not here yet. It loads when the first calculation runs. To build a chart before that, make the calculation with a function of "vizfootprint/calculations"');
   }
   return loaded;
 }

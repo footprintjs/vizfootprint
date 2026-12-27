@@ -344,7 +344,7 @@ tables* — filterable through ordinary predicates, with **zero new dispatch ver
 > degenerate fit carries `{n, fitDegenerate:true}` (R14) — 17 tests, all four channels **survived**
 > (`spikes/l3-channels/channels.test.ts`). The frozen API below promotes exactly what the spike proved.
 
-### Frozen public API (`src/analysis/`, barrelled at `src/analysis/index.ts`)
+### Frozen public API (`src/analysis/`: what makes a calculation at `vizfootprint/calculations`, what one answers at `vizfootprint/analysis`)
 
 ```ts
 type AnalysisKind = 'test' | 'transform';   // types.ts:34 — 'test' arms L4 (R6/R7); 'transform' is FDR-exempt

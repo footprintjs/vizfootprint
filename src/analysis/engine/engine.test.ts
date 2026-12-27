@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const ROWS = [{ x: 1, y: 2 }, { x: 2, y: 3 }, { x: 3, y: 5 }];
-const TOO_EARLY = 'vizfootprint: the calculation engine is not here yet. It loads when the first calculation runs. To build a chart before that, make the calculation with a function of "vizfootprint/analysis"';
+const TOO_EARLY = 'vizfootprint: the calculation engine is not here yet. It loads when the first calculation runs. To build a chart before that, make the calculation with a function of "vizfootprint/calculations"';
 
 beforeEach(() => void vi.resetModules());
 afterEach(() => void vi.doUnmock('./parts.js'));

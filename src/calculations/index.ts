@@ -29,7 +29,7 @@ export type { RankAnalysisOptions } from '../analysis/rankOptions.js';
 // The record of each of the twelve, as a definition or an act writes it.
 export { BUILTIN_ANALYSES } from '../def/builtinAnalyses.js';
 export type {
-  AggregateDecl, BringOverDecl, BuiltinAnalysisName, Calculation, ClusteringDecl, CorrelationDecl, DeriveDecl, FormulaDecl, GroupByDecl, KeyedColumnDecl,
+  AggregateDecl, BringOverDecl, Calculation, ClusteringDecl, CorrelationDecl, DeriveDecl, FormulaDecl, GroupByDecl, KeyedColumnDecl,
   LayoutDecl, RankDecl, RegressionDecl, RollupDecl,
 } from '../def/builtinAnalyses.js';
 // What a keyed column's record holds, and the join counts its act answers with.
