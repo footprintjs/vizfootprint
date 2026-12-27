@@ -5,7 +5,7 @@ import {
 import type { Reply } from '../overviewBudget/wire.js';
 import type { VizToolNameStyle } from '../toolNames.js';
 import { walkAuthority, type WalkSelectionGrant } from './authority.js';
-import { prepareWalk } from './prepareChart.js';
+import { prepareWalk } from './prepareWalk.js';
 import { unavailableWalk, walkPage, walkRefusalBytes, walkSummary, walkWireLimit } from './projection.js';
 import { parseWalkRequest, validAddress, walkCatalogue } from './request.js';
 
