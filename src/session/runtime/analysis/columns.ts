@@ -5,7 +5,7 @@ import type { RegisteredAnalysis } from '../../../def/types.js';
 import { landedColumnProblems, landedMeaning } from '../../../encoding/index.js';
 import { messageOf } from '../../gapLedger.js';
 import { judgeSource } from '../../names/decide.js';
-import type { RuntimeSnapshot } from 'footprintjs';
+import type { RunTrace } from '../../../why/types.js';
 import type { GapCode, GapRow } from '../../types.js';
 import type { LiveSession } from '../state.js';
 import { physicalTableOf } from '../read/derived.js';
@@ -24,7 +24,7 @@ export interface LandingRefusal {
 export interface ColumnsLanding {
   readonly analysisId: string;
   readonly out: ColumnsOutput;
-  readonly snapshot: RuntimeSnapshot | undefined;
+  readonly trace: RunTrace | undefined;
   readonly analysis: RegisteredAnalysis | undefined;
   readonly takenAsAgent: boolean;
   /** The act's commit. Absent before there is one, and what depends on it is then judged only as it is written. */
@@ -71,7 +71,7 @@ function landsOnto(session: LiveSession, landing: ColumnsLanding, provider: Data
 
 /** Why ONE of the columns may not be written, or `undefined` where it may: judged before a value moves. */
 function columnRefusal(session: LiveSession, landing: ColumnsLanding, name: string, own: ReadonlySet<string>): LandingRefusal | undefined {
-  const { analysisId, out, snapshot, analysis, takenAsAgent, commitId } = landing;
+  const { analysisId, out, trace, analysis, takenAsAgent, commitId } = landing;
   // THE ACT'S OWN DECLARATION — the vocabulary it used, and whether the def also claims this
   // column. One owner per column and the act owns the one it lands (`../../../encoding/facets.ts` ·
   // `meaningOf`), so two speakers is refused exactly as the collision below is: named, filed, and
@@ -81,7 +81,7 @@ function columnRefusal(session: LiveSession, landing: ColumnsLanding, name: stri
   const problems = landedColumnProblems(out.columns[name], `analysis "${analysisId}" lands column "${name}" on table "${out.table}"`, name, defColumns === undefined ? undefined : (cellOf(defColumns, name) as (typeof defColumns)[string] | undefined));
   const invalid = (detail: string): LandingRefusal => ({ code: gapCodeFor(session, analysisId, 'invalid', analysis), detail, target: name });
   if (problems.length > 0) return invalid(problems.join(' '));
-  if (!Array.isArray(snapshot?.sharedState[name])) return { code: 'guard-failed', detail: `analysis "${analysisId}" produced no values for column "${name}"`, target: name };
+  if (!Array.isArray(trace?.state[name])) return { code: 'guard-failed', detail: `analysis "${analysisId}" produced no values for column "${name}"`, target: name };
   // A DERIVED column may never take a DECLARED column's name. Source data is the map: it is not
   // the trace's to edit, and overwriting it would destroy real values for every branch and every
   // session on this dashboard, with no commit recording the destruction. A refusal, not a merge.
@@ -141,7 +141,7 @@ export function noColumnLands(session: LiveSession, landing: ColumnsLanding, own
 export async function writeColumns(session: LiveSession,
   analysisId: string,
   out: ColumnsOutput,
-  snapshot: RuntimeSnapshot | undefined,
+  trace: RunTrace | undefined,
   commitId: string,
   op: 'declareAnalysis' | 'replay',
   analysis: RegisteredAnalysis,
@@ -152,7 +152,7 @@ export async function writeColumns(session: LiveSession,
   const slots = new Map<string, string>();
   let gap: GapRow | undefined;
   const refuse = ({ code, detail, target }: LandingRefusal): GapRow => session.gapLedger.file(code, op, detail, target);
-  const landing: ColumnsLanding = { analysisId, out, snapshot, analysis, takenAsAgent, commitId };
+  const landing: ColumnsLanding = { analysisId, out, trace, analysis, takenAsAgent, commitId };
   const provider = providerOf(session, out.table);
   // JUDGE FIRST (../../../session/README.md): which names on this table are the
   // MAP's — declared source data — decides, before a single value moves,
@@ -169,7 +169,7 @@ export async function writeColumns(session: LiveSession,
         continue;
       }
       const slot = derivedColumnName(name, commitId);
-      const values = snapshot!.sharedState[name] as readonly unknown[]; // an array: `columnRefusal` refuses a column with no values
+      const values = trace!.state[name] as readonly unknown[]; // an array: `columnRefusal` refuses a column with no values
       // OUTBOUND, and after the declaring commit already landed: writing a
       // column back into the data space reaches a provider (a wasm engine,
       // an HTTP backend), which may reject — handled below — or THROW. A

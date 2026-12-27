@@ -25,6 +25,8 @@ export type {
   DroppedRef,
   RelatedCommit,
   RelatedCommitKind,
+  RunSlice,
+  RunTrace,
   Tier,
   TierCommit,
   TierCommitKind,

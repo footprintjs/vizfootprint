@@ -12,7 +12,7 @@ import { rankAnalysis } from './rank.js';
 import type * as readyMade from './readyMade.js';
 import type { AnalysisModule, RelatedRows } from './types.js';
 
-type Name = keyof typeof readyMade;
+type Name = Exclude<keyof typeof readyMade, 'traceOf'>; // which makes no calculation (`trace/trace.test.ts`)
 type Make = (options: never) => AnalysisModule<never>;
 
 const CORE: Record<Name, unknown> = {

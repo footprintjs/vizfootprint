@@ -16,6 +16,7 @@
  */
 
 import type { RuntimeSnapshot } from 'footprintjs';
+import type { RunTrace } from '../why/types.js';
 import type { ColumnInfo, ColumnMeaning, DataProviderRejection, NamedColumn, Row } from '../data/types.js';
 import type { HypothesisRecord } from '../fdr/index.js';
 
@@ -386,7 +387,9 @@ export interface RunAnalysisOptions {
 
 export interface AnalysisRunResult<O extends AnalysisOutput = AnalysisOutput> {
   readonly result: AnalysisResult<O>;
-  /** The finished run's snapshot. ABSENT when a pre-run honesty gate short-circuited (R14). */
+  /** What the run left, for the session and for `why`. ABSENT when a pre-run honesty gate short-circuited (R14). */
+  readonly trace?: RunTrace;
+  /** The whole record of the run, for the one who runs the module by hand. No part of the library reads it. */
   readonly snapshot?: RuntimeSnapshot;
   /** Present only for a kind:'test' run that produced an output (never for degenerate/transform). */
   readonly hypothesis?: HypothesisRecord;

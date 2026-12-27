@@ -1,4 +1,4 @@
-import type { RuntimeSnapshot } from 'footprintjs';
+import type { RunTrace } from '../../../why/types.js';
 import type { AnalysisOutput, RelatedRows } from '../../../analysis/index.js';
 import { copyRow, isRejection, type Row } from '../../../data/index.js';
 import type { RegisteredAnalysis } from '../../../def/types.js';
@@ -28,7 +28,7 @@ export interface GivenAct {
 /** What a run answered, and where its values go. */
 export interface Answered {
   readonly output: AnalysisOutput;
-  readonly snapshot: RuntimeSnapshot | undefined;
+  readonly trace: RunTrace | undefined;
   readonly placing: Placing | undefined;
 }
 
@@ -134,18 +134,18 @@ async function ownRows(session: LiveSession, { analysis, table, rows, leavesTabl
 
 /** The same calculation over the table's own rows, as a replay makes it: is the answer the same? */
 async function sameOver(session: LiveSession, { id, analysis, table, related }: GivenAct, answered: Answered, own: readonly Row[]): Promise<boolean> {
-  const { result, snapshot } = await analysis.run(own.map(copyRow), { related }); // copies: the engine freezes what it is given
+  const { result, trace } = await analysis.run(own.map(copyRow), { related }); // copies: the engine freezes what it is given
   if (!result.ok) return false;
   const placing = await placementFor(session, id, table, own, result.output, false);
   if (placing !== undefined && !('place' in placing)) return false;
-  return textOf(valuesOf({ output: result.output, snapshot, placing })) === textOf(valuesOf(answered));
+  return textOf(valuesOf({ output: result.output, trace, placing })) === textOf(valuesOf(answered));
 }
 
 /** An answer's values: the columns as they lie on the rows they land on, a table's rows whatever their order, or the one value. */
-function valuesOf({ output, snapshot, placing }: Answered): unknown {
+function valuesOf({ output, trace, placing }: Answered): unknown {
   if (output.as === 'columns') {
     return Object.keys(output.columns).map((name) => {
-      const values = snapshot!.sharedState[name] as readonly unknown[];
+      const values = trace!.state[name] as readonly unknown[];
       return [name, placing === undefined ? values : placing.place(values)];
     });
   }

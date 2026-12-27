@@ -5,13 +5,14 @@
  * wait: the rows are as fresh as ever, a step taken meanwhile is not overrun, and an engine that does not arrive
  * costs that act and nothing else.
  */
-import { FlowChartExecutor, flowChart } from 'footprintjs';
+import { flowChart } from 'footprintjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AnalysisModule, ColumnsOutput } from '../analysis/index.js';
 import type { Cause } from '../cause/index.js';
 import type { Row } from '../data/index.js';
 import type { Dashboard, DashboardDef } from '../def/index.js';
 import type { SourceAdapter } from '../source/index.js';
+import type { RunSlice } from '../why/index.js';
 import type { InteractionSession } from './index.js';
 
 const ENGINE = '../analysis/engine/index.js';
@@ -60,22 +61,20 @@ async function column(session: InteractionSession, name: string): Promise<unknow
   return read.ok ? read.rows.map((row) => row[name]) : read.rejected;
 }
 
-/** An analysis that runs itself, on a chart of its own, and hands over the record of that run. */
+/** An analysis that runs itself, without a flowchart, and says itself which of its steps led to its column. */
 function ownRunner(): AnalysisModule<never, ColumnsOutput> {
-  const chart = flowChart('read', (scope) => { scope.$setValue('n', 2); }, 'read')
-    .addFunction('double', (scope) => { scope.$setValue('own', [(scope.$getValue('n') as number) * 2, 8]); }, 'double').build();
   const result = { ok: true, output: { as: 'columns', table: 'legs', columns: { own: { type: 'int' } } } } as const;
   return {
     id: 'O', kind: 'transform',
-    def: { id: 'O', kind: 'transform', produces: 'columns', inputs: [], build: () => chart, toRunInput: () => undefined, readOutput: () => result },
-    run: async () => {
-      const executor = new FlowChartExecutor(chart);
-      await executor.run();
-      return { result, snapshot: executor.getSnapshot() };
-    },
+    def: { id: 'O', kind: 'transform', produces: 'columns', inputs: [], build: () => { throw new Error('there is no flowchart'); }, toRunInput: () => undefined, readOutput: () => result },
+    run: async () => ({ result, trace: { runId: null, state: { own: [4, 8] }, leadTo: (key) => (key === 'own' ? OWN_STEPS : undefined) } }),
   };
 }
-const OWN_RECORD = { ok: true, kernel: { writerId: 'double#1', stageIds: ['double', 'read'] } };
+const OWN_STEPS: RunSlice = {
+  writerId: 'double#1', commitIds: ['double#1', 'read#0'], stageIds: ['double', 'read'],
+  limits: { truncated: null, readsKind: 'own', readsCoverage: null, untracked: [], preRun: [], uncertainEdges: 0, notes: [] },
+};
+const OWN_RECORD = { ok: true, kernel: OWN_STEPS };
 
 describe('the first calculation of a page', () => {
   it('reads its rows once the engine is here, so a table refreshed during the wait is calculated as it is now', async () => {
@@ -163,10 +162,11 @@ describe('the first calculation of a page', () => {
     expect(loadEngine).toHaveBeenCalledTimes(1);
   });
 
-  it('is asked of an analysis with a runner of its own too, because `why` reads the record that one left', async () => {
-    const { session } = await newPage(async () => {});
+  it('is not asked of an analysis with a runner of its own: `why` reads what that one says of its run', async () => {
+    const { session, loadEngine } = await newPage(async () => {});
     expect((await session.declareAnalysis('O', { def: ownRunner(), cause })).materialized).toEqual(['own']);
     expect(session.why({ kind: 'column', column: 'own' })).toMatchObject(OWN_RECORD);
+    expect(loadEngine).not.toHaveBeenCalled();
   });
 });
 

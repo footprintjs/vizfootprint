@@ -89,7 +89,7 @@ function check(engine, pinnedReader, { namesAbsentReads = false } = {}) {
     const said = JSON.parse(run(process.execPath, ['reader.mjs']));
     assert.deepEqual(said, { namesAbsentReads }, 'the reader names a read that found nothing from Foottrace 4.3.0 on');
     // The lists of every field `why()` knows of the reader's slice, compiled against this reader's own types.
-    copyFileSync(join(root, 'src/why/readerShape.fixture.ts'), join(scratch, 'reader-shape.mts'));
+    copyFileSync(join(root, 'src/analysis/trace/readerShape.fixture.ts'), join(scratch, 'reader-shape.mts'));
     run(process.execPath, ['node_modules/typescript/bin/tsc', '--noEmit', '--strict', '--module', 'nodenext', 'reader-shape.mts']);
     console.log(JSON.stringify({ core: core.integrity, engine, reader: reader.version, writer: 'recorded and missing', ...said }));
   } finally {

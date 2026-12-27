@@ -4,7 +4,7 @@ You can help by reducing a bug to a small example, improving a guide, or sending
 
 ## Compatibility
 
-11.x is the stable launch line. Keep all existing 11.0.0 imports working, including specialized entries. Keep every 11.x release backward compatible. A breaking change requires a major release, which comes when it is ready and not on a fixed date. First document any deprecation with a working replacement, a migration example and a changelog entry. Verify the old and new paths together in an installed consumer.
+`main` is on its way to version 12. A change there may break an import or a call where that makes the library simpler. Take the old way out, without a bridge to the new one, and show both in the changelog. Within one released major version, keep existing imports, saved definitions and saved sessions working. A new major version comes when it is ready and not on a fixed date.
 
 The starter list in the [quick start](README.md#quick-start) is a learning path. The same guarantees cover existing specialist imports. For a new experimental API, mark it **Experimental** in its documentation and declarations before its first release. Keep it opt-in, separate from stable imports and document changes to it in the changelog.
 

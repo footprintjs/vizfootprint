@@ -88,7 +88,7 @@ Both checksum lists and the registry pins are checked before
 the program runs. The installed reader probe checks an exact writer and a
 missing link through the session and tool, and that a read that found nothing
 is in the answer in the reader's own words. Each host also compiles the
-[list of every field](../../../src/why/readerShape.fixture.ts) that `why()` knows
+[list of every field](../../../src/analysis/trace/readerShape.fixture.ts) that `why()` knows
 of the reader's slice: raise a reader here, and a field it added stops the
 check. This host requires no React, Vega-Lite, StoryDeck or AgentFootprint. The full example check above
 continues to exercise the original FootPrintJS 14 combination.

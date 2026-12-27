@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { sliceHasLimits, sliceLimits } from './resolvers.js';
-import { buildDashboard, vizAsTools } from '../agent/index.js';
-import { makeDashboardDef } from '../session/dashboard.fixture.js';
+import { buildDashboard, vizAsTools } from '../../agent/index.js';
+import { makeDashboardDef } from '../../session/dashboard.fixture.js';
+import { sliceHasLimits } from '../../why/resolvers.js';
+import { sliceLimits } from './limits.js';
 
 const clean = {
   keysReadKind: 'execution-tree',

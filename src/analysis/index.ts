@@ -25,6 +25,7 @@ export {
   layoutAnalysis,
   rankAnalysis,
   regressionAnalysis,
+  traceOf,
 } from './readyMade.js';
 export {
   parseFormula,

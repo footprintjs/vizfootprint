@@ -1,7 +1,7 @@
 /**
  * THE READER'S SLICE, FIELD BY FIELD.
  *
- * `sliceLimits` (`./resolvers.ts`) reads the reader's JSON through a structural type, so a new
+ * `sliceLimits` (`./limits.ts`) reads the reader's JSON through a structural type, so a new
  * honesty field would be left out without an error. These lists are every key of the installed
  * reader's slice, node and edge, and of every record inside them that is copied field by field.
  * A reader that changes one stops this file compiling, and whoever updates the list decides

@@ -1,5 +1,5 @@
 import type { FdrStep } from '../../../fdr/index.js';
-import type { RuntimeSnapshot } from 'footprintjs';
+import type { RunTrace } from '../../../why/types.js';
 
 /**
  * Per-invocation provenance the session captures DURING a `declareAnalysis` (the
@@ -12,9 +12,9 @@ export interface WhyProvenance {
   readonly declaringCommitId: string;
   /** The select/filter commits that formed the analysis input (empty for a full-table transform). */
   readonly inputSelectionCommitIds: readonly string[];
-  /** The footprintjs run this analysis executed (the kernel tier), if it ran. */
-  readonly snapshot?: RuntimeSnapshot;
-  /** The kernel state key the target's value lives under (column name / resolved scalar key). */
+  /** What the run of this analysis left (the kernel tier), if it ran. */
+  readonly trace?: RunTrace;
+  /** The key in it that the target's value stands under (a column's name, or where the run proves its one number). */
   readonly kernelKey?: string;
   /** The cross-tier join key stamped on the landed commit. */
   readonly correlationId?: string;

@@ -1,6 +1,6 @@
 import type { CommitRecord } from '../../log/index.js';
 import type { CommitResponse, ClauseTravel, AgentEventFrame } from './records.js';
-import type { RuntimeSnapshot } from 'footprintjs';
+import type { RunTrace } from './trace.js';
 import type { FdrStep } from '../../fdr/index.js';
 import type { RelatedCommit } from './requests.js';
 
@@ -32,8 +32,8 @@ export interface WhySources {
   readonly declaringRows?: 'given';
   /** Viz select/filter commits that formed the analysis input (empty for a full-table transform). */
   readonly inputSelectionCommitIds: readonly string[];
-  /** The footprintjs run that computed the target (the kernel tier). Absent → `no-kernel-snapshot`. */
-  readonly kernelSnapshot?: RuntimeSnapshot;
+  /** What the run left that computed the target (the kernel tier). Absent → `no-kernel-snapshot`. */
+  readonly kernelTrace?: RunTrace;
   /** The kernel state key the target's value lives under. Absent → `kernel-key-unresolved`. */
   readonly kernelKey?: string;
   /** Turn/batch label for viz grouping; cannot prove an agent call. */

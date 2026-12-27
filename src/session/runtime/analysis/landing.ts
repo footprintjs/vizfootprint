@@ -1,6 +1,6 @@
 import type { AnalysisOutput } from '../../../analysis/index.js';
 import type { RegisteredAnalysis } from '../../../def/types.js';
-import type { RuntimeSnapshot } from 'footprintjs';
+import type { RunTrace } from '../../../why/types.js';
 import type { LiveSession } from '../state.js';
 import { declaredColumnsOf, ownColumnsOf } from '../read/columns.js';
 import { noColumnLands, type ColumnsLanding, type LandingRefusal } from './columns.js';
@@ -11,7 +11,7 @@ export interface Computed {
   readonly analysisId: string;
   readonly analysis: RegisteredAnalysis;
   readonly output: AnalysisOutput;
-  readonly snapshot: RuntimeSnapshot | undefined;
+  readonly trace: RunTrace | undefined;
   /** The table the act read. */
   readonly reads: string;
   readonly takenAsAgent: boolean;
@@ -38,9 +38,9 @@ export interface Computed {
  * refused, its engine is asked: a refusal is never given on a remembered list.
  */
 export function nothingLands(session: LiveSession, computed: Computed): readonly LandingRefusal[] | Promise<readonly LandingRefusal[]> {
-  const { analysisId, analysis, output, snapshot, reads, takenAsAgent, cuts, fills } = computed;
+  const { analysisId, analysis, output, trace, reads, takenAsAgent, cuts, fills } = computed;
   if (output.as === 'columns') {
-    const landing: ColumnsLanding = { analysisId, out: output, snapshot, analysis, takenAsAgent, reads };
+    const landing: ColumnsLanding = { analysisId, out: output, trace, analysis, takenAsAgent, reads };
     const known = ownColumnsOf(session, output.table);
     if (known !== undefined && noColumnLands(session, landing, known).length === 0) return [];
     return declaredColumnsOf(session, output.table).then((own) => noColumnLands(session, landing, own));

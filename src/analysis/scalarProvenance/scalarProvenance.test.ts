@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FlowChartExecutor, flowChart } from 'footprintjs';
 import { vizAsTools } from 'vizfootprint/agent';
 import { buildDashboard } from 'vizfootprint/def';
-import { correlationAnalysis, readRecordedScalar, type AnalysisDef, type ScalarOutput } from 'vizfootprint/analysis';
+import { correlationAnalysis, readRecordedScalar, traceOf, type AnalysisDef, type ScalarOutput } from 'vizfootprint/analysis';
 
 function session() {
   return buildDashboard({
@@ -141,7 +141,7 @@ describe('scalar kernel provenance', () => {
       id: def.id,
       kind: def.kind,
       def,
-      run: async () => ({ snapshot, result: def.readOutput({ snapshot, input: undefined }) }),
+      run: async () => ({ trace: traceOf(snapshot), result: def.readOutput({ snapshot, input: undefined }) }),
     });
     const act = await s.declareAnalysis('statistic');
     expect(act.result).toEqual({ ok: true, output: { as: 'scalar', name: 'Recorded', value: 7 } });

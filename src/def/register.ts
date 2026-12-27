@@ -13,6 +13,7 @@
 
 import type { AnalysisOutput } from '../analysis/index.js';
 import { defineAnalysis } from '../analysis/defineAnalysis.js';
+import { engineHere, loadEngine } from '../analysis/engine/index.js';
 import { buildDetached, detachedRecord, isBuiltinRecord, settledRecord, type BuiltinAnalysisContext, type BuiltinAnalysisDecl } from './builtinAnalyses.js';
 import type { AnalysisSlot, RegisteredAnalysis } from './types.js';
 
@@ -76,6 +77,7 @@ export function registerAnalysisSlot(id: string, slot: AnalysisSlot, context: Bu
     id,
     kind: mod.kind,
     def: mod.def as RegisteredAnalysis['def'],
+    ...(isAnalysisModule(slot) ? {} : { load: () => (engineHere() ? undefined : loadEngine()) }),
     run: (input, opts) => mod.run(input as never, opts),
     ...(record !== undefined ? { record } : {}),
   };

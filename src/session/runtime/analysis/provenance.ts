@@ -1,5 +1,4 @@
 import type { AnalysisOutput } from '../../../analysis/index.js';
-import { recordedScalarKey } from '../../../analysis/scalarProvenance/index.js';
 import type { RegisteredAnalysis } from '../../../def/types.js';
 import type { LiveSession } from '../state.js';
 import type { WhyProvenance } from './record.js';
@@ -25,7 +24,7 @@ export interface Computed {
 export function noteProvenance(session: LiveSession, { kind, output, slots }: Computed, prov: WhyProvenance): void {
   if (output.as === 'columns') session.noteColumnProvenance(slots, prov);
   if (output.as === 'columns' && kind !== 'test') return;
-  const kernelKey = output.as === 'scalar' ? recordedScalarKey(prov.snapshot, output) : undefined;
+  const kernelKey = output.as === 'scalar' ? prov.trace?.answerKey : undefined;
   noteAnalysisProvenance(session, prov.analysisId, { ...prov, ...(kernelKey !== undefined ? { kernelKey } : {}) });
 }
 

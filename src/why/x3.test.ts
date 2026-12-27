@@ -76,7 +76,7 @@ beforeAll(async () => {
     vizRecords,
     declaringCommitId: `viz-${TRACKED}`,
     inputSelectionCommitIds: [],
-    kernelSnapshot: kernel.snapshot,
+    kernelTrace: kernel.trace,
     kernelKey: 'rowCount',
     correlationId: TRACKED,
     agentEventLog,

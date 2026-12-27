@@ -135,7 +135,7 @@ describe('A3 — sanctioned agent-tier path (C4)', () => {
       vizRecords: viz.records,
       declaringCommitId: `viz-${CORR}`,
       inputSelectionCommitIds: [],
-      kernelSnapshot: kernel.snapshot,
+      kernelTrace: kernel.trace,
       kernelKey: 'rowCount',
       correlationId: CORR,
       agentEventLog: frames,

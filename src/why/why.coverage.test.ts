@@ -139,7 +139,7 @@ describe('why() — the kernel tier honestly misses INSIDE the composed answer',
       vizRecords: s.records,
       declaringCommitId: declaring.id,
       inputSelectionCommitIds: [],
-      kernelSnapshot: kernel.snapshot,
+      kernelTrace: kernel.trace,
       kernelKey: 'never-written-key',
     };
     const r = why({ kind: 'column', column: 'never-written-key' }, sources);
