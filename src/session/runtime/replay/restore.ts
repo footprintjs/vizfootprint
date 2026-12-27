@@ -212,9 +212,9 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
       // `acts` holds exactly the records the judge accepted as re-performable,
       // with the table each one read — so the rule for "does anything of this
       // act live outside the log?" is asked once, in `actToReperform`, and
-      // never restated here. Every other channel — a statistic, a fit, a
-      // summary table — leaves nothing outside the log, so it is not in the map
-      // and is not re-run. (No `sink` is passed either: a re-performance is not
+      // never restated here. An act that made no column and no table — a statistic,
+      // a fit, a `groupBy` that fills none — leaves nothing outside the log, so it
+      // is not in the map and is not re-run. (No `sink` is passed either: a re-performance is not
       // a new test. The budget each test spent was carried from the log above,
       // once; stepping again here would charge for it twice.)
       if (act === undefined) continue;

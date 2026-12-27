@@ -372,26 +372,14 @@ conceal missing files and undeclared dependencies.
    check that `import.meta.resolve` points to a built module, then import the
    symbol and run the example.
 
-## Shared assertion dependency
+## A claim against a statistic
 
 `profileStatisticAssertion` is exported through the existing `vizfootprint/data`
-entry. It projects one computed profile statistic into ContextFootprint's
-`Assertion` shape; it does not collect data, infer claims or enforce answers.
-See `src/data/profile/README.md` and `examples/profile-assertion.mjs`.
-
-ContextFootprint is NOT a dependency of the packed library. `profileStatisticAssertion`
-returns the library's own `ProfileAssertion` (`src/data/profile/assertion.types.ts`),
-which is structurally ContextFootprint's `Assertion` — the port is our shape, and a
-host that uses ContextFootprint hands the record to its comparator untouched. The
-package is pinned at published 0.1.1 as a dev-time dependency of this repository
-only, for the compile-time pin that both assertion shapes stay assignable and for
-the comparison example. Normal `npm ci` supplies the comparator from the committed
-lock. The package check copies that actual installed package into its disposable
-consumer, including its license and both module builds; it never fetches a live
-release or reads a stored sibling archive. Viz's packed runtime does not depend
-on the comparator.
+entry. It projects one computed profile statistic into `ProfileAssertion`; it does
+not collect data, infer claims or enforce answers. The app holds a claim against it
+by a rule of its own. See `src/data/profile/README.md` and
+`examples/profile-assertion.mjs`.
 
 The package check runs the observation/comparison example against the actual
-packed archive, then bundles and runs it without any installed packages. Ordinary
-profile operations do not retain the shared comparator in their browser bundle.
+packed archive, then bundles and runs it without any installed packages.
 No renderer, Node, agent or optional engine dependency may survive either bundle.

@@ -37,7 +37,6 @@ document('examples/README.md', [
   'Find a [public import, source file or feature guide](../src/library.md) in VizFootprint.', '',
   'Run a file with Node 22 or 24 from a built checkout or an installed package. For example, run `node examples/selection-history.mjs` from the package root.', '',
   'These calculate, so they also need `npm install footprintjs` in your app: ' + calculating.join(', ') + '.', '',
-  'The `profile-assertion.mjs` example also needs `npm install contextfootprint@0.1.1` in your app.', '',
   '| Program | What to look for |', '| --- | --- |', ...rows, '',
   'For the two-turn assistant, see the [agent example](../skills/vizfootprint/README.md).', '',
   '[Run the complete browser walkthrough](' + exampleSource + 'host-walkthrough/README.md) from the source checkout with the release archive. Follow two turns, decline a change, approve another and reopen a saved citation.', '',

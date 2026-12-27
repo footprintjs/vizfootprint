@@ -7,8 +7,6 @@ Run a file with Node 22 or 24 from a built checkout or an installed package. For
 
 These calculate, so they also need `npm install footprintjs` in your app: `bring-calculations.mjs`, `network-layouts.mjs`, `roll-up.mjs`, `session-record.mjs`.
 
-The `profile-assertion.mjs` example also needs `npm install contextfootprint@0.1.1` in your app.
-
 | Program | What to look for |
 | --- | --- |
 | [bring-calculations.mjs](bring-calculations.mjs) | Bring the calculations that a page uses along by name, and see what a page without them says of a saved session. |
@@ -22,7 +20,7 @@ The `profile-assertion.mjs` example also needs `npm install contextfootprint@0.1
 | [nearby.mjs](nearby.mjs) | Find the closest other locations, keep tied marks and select an area. |
 | [network-inside.mjs](network-inside.mjs) | Go inside a box of a network, and see another table follow. |
 | [network-layouts.mjs](network-layouts.mjs) | Lay a network out from top to bottom, on shelves and by distance, each in its own columns. |
-| [profile-assertion.mjs](profile-assertion.mjs) | Check a statistic against a claim with the optional ContextFootprint peer. |
+| [profile-assertion.mjs](profile-assertion.mjs) | Hold a claim against a statistic, with a rule of the app's own. |
 | [profile-data.mjs](profile-data.mjs) | Summarize observed request data without a database. |
 | [profile-semantics.mjs](profile-semantics.mjs) | Discover supported analyses and report their limits. |
 | [roll-up.mjs](roll-up.mjs) | Put on each book how many loans point at it, and how long they were, from another table. |

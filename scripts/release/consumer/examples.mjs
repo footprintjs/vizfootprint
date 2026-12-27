@@ -60,7 +60,7 @@ export function examples(context) {
     }
   });
   for (const name of programs.map(file => file.slice(0, -'.mjs'.length))) {
-    if (full || name !== 'profile-assertion') execute(name, read(join(folder, name + '.mjs')));
+    execute(name, read(join(folder, name + '.mjs')));
   }
   checkSkill(context, core);
   for (const name of ['react', 'vega', 'reader', ...(full ? ['agent'] : [])]) execute(name, fixture(name + '.mjs'));

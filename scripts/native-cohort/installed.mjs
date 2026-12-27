@@ -5,7 +5,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { hash, regular } from './files.mjs';
 import { manifestPaths, requireWorkspaceDeclarations } from './manifests.mjs';
 
-const family = new Set(['agentfootprint', 'agentthinkingui', 'footprintjs', 'foottrace', 'footprint-storydeck', 'contextfootprint']);
+const family = new Set(['agentfootprint', 'agentthinkingui', 'footprintjs', 'foottrace', 'footprint-storydeck']);
 const childPath = (root, path) => path === root || path.startsWith(root + '/');
 
 export function owner(entry, name, parse) {

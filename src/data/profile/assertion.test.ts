@@ -1,6 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { conflictsOf, participates } from 'contextfootprint';
-import type { Assertion as TheirAssertion } from 'contextfootprint';
 import type { ProfileAssertion } from './assertion.types.js';
 import { profileStatisticAssertion } from '../index.js';
 import { createArrayProfileProvider } from './memory.js';
@@ -27,24 +25,21 @@ const fixture = (values: (number | null)[] = [0, null, 20], s = schema, p = plan
 );
 const observed = (result: ProfileResult) => profileStatisticAssertion(result, stamp);
 
+/** A host's own rule, in its smallest form: two current claims about one thing that differ. An unknown value takes no part. */
+const known = ({ value }: ProfileAssertion): boolean => (value as { kind?: unknown } | null)?.kind !== 'unknown';
+const about = ({ subject, predicate, epoch }: ProfileAssertion): string => JSON.stringify([subject.kind, subject.id, predicate, epoch]);
+const contradicts = (a: ProfileAssertion, b: ProfileAssertion): boolean =>
+  [a, b].every((claim) => claim.stratum === 'asserted' && known(claim)) && about(a) === about(b) && a.value !== b.value;
+
 describe('profile statistic assertions', () => {
-  it('is ContextFootprint\'s shape, structurally, in both directions — the port is OUR shape, pinned at compile time', async () => {
-    const ours: ProfileAssertion = observed(await fixture());
-    const theirs: TheirAssertion = ours; // a host hands our record to `conflictsOf` untouched
-    const back: ProfileAssertion = theirs; // and could hand one of theirs to us
-    expect(back).toBe(ours);
-  });
-  it('projects the computed value, then shares exact conflict witnesses with the core', async () => {
+  it('projects the computed value, and a claim about this exact measure can be held against it', async () => {
     const result = await fixture();
     const observation = observed(result);
     const correct = { ...observation, value: 10, provenance: 'explicit claim about this exact measure' };
     const wrong = { ...correct, value: 20 };
     expect(observation.value).toBe(10);
-    expect(conflictsOf([observation, correct])).toEqual([]);
-    const conflicts = conflictsOf([observation, wrong]);
-    expect(conflicts).toHaveLength(1);
-    expect(conflicts[0]!.assertions[0]).toBe(observation);
-    expect(conflicts[0]!.assertions[1]).toBe(wrong);
+    expect(contradicts(observation, correct)).toBe(false);
+    expect(contradicts(observation, wrong)).toBe(true);
     expect(JSON.parse(observation.provenance)).toMatchObject({ resultRef: 'result-1', operationId: 'profile-1', known: 2, unknown: 1 });
   });
 
@@ -52,11 +47,11 @@ describe('profile statistic assertions', () => {
     const zero = observed(await fixture([0, 0]));
     const unknown = observed(await fixture([null, null]));
     expect(zero.value).toBe(0);
-    expect(participates(zero.value)).toBe(true);
+    expect(known(zero)).toBe(true);
     expect(unknown.value).toMatchObject({ kind: 'unknown' });
-    expect(participates(unknown.value)).toBe(false);
+    expect(known(unknown)).toBe(false);
     // Absence of a contradiction is not proof of a claim.
-    expect(conflictsOf([unknown, { ...unknown, value: 99 }])).toEqual([]);
+    expect(contradicts(unknown, { ...unknown, value: 99 })).toBe(false);
     const sample = profileStatisticAssertion(await fixture([0]), { ...stamp, statistic: 'stddevSample' });
     expect(sample.value).toMatchObject({ kind: 'unknown' });
   });
@@ -66,7 +61,7 @@ describe('profile statistic assertions', () => {
     const current = observed(result);
     for (const option of [{ scope: 'another-investigation' }, { epoch: 4 }, { stratum: 'quoted' as const }]) {
       const other = profileStatisticAssertion(result, { ...stamp, ...option });
-      expect(conflictsOf([current, { ...other, value: 999 }])).toEqual([]);
+      expect(contradicts(current, { ...other, value: 999 })).toBe(false);
     }
   });
 
@@ -83,7 +78,7 @@ describe('profile statistic assertions', () => {
     for (const variant of variants) {
       const other = observed(variant);
       expect(other.subject).not.toEqual(current.subject);
-      expect(conflictsOf([current, { ...other, value: 999 }])).toEqual([]);
+      expect(contradicts(current, { ...other, value: 999 })).toBe(false);
     }
     // Object property insertion order is not predicate meaning.
     expect(observed({ ...result, plan: { ...result.plan, where: { args: [{ col: 'client' }, { lit: 'a' }], op: 'eq' } } }).subject).toEqual(current.subject);
@@ -98,7 +93,7 @@ describe('profile statistic assertions', () => {
     ]) {
       const other = observed(await fixture(undefined, s));
       expect(other.predicate).not.toBe(current.predicate);
-      expect(conflictsOf([current, { ...other, value: 999 }])).toEqual([]);
+      expect(contradicts(current, { ...other, value: 999 })).toBe(false);
     }
   });
 
@@ -125,7 +120,7 @@ describe('profile statistic assertions', () => {
     expect(duration.value).toBe(0);
     expect(processing.value).toBe(20);
     expect(duration.predicate).not.toBe(processing.predicate);
-    expect(conflictsOf([duration, processing])).toEqual([]);
+    expect(contradicts(duration, processing)).toBe(false);
   });
 
   it('uses collision-free tuple addresses and keeps operation references as provenance only', async () => {
@@ -209,7 +204,7 @@ describe('profile statistic assertions', () => {
       ]
     `);
     const saved = JSON.parse(JSON.stringify(projected)) as ProfileAssertion;
-    expect(conflictsOf([saved, { ...projected, value: 99 }])).toHaveLength(1);
+    expect(contradicts(saved, { ...projected, value: 99 })).toBe(true);
   });
 
   it.each(['known', 'unknown', 'resultRef', 'operationId'] as const)(

@@ -1,27 +1,15 @@
 /**
- * THE ASSERTION SHAPE THIS LIBRARY SPEAKS — its own, not a dependency's.
+ * THE SHAPE OF ONE CLAIM: one subject, one predicate, one value, an epoch, a
+ * stratum, a provenance.
  *
  * `profileStatisticAssertion` (`./assertion.ts`) projects one computed profile
- * statistic into a claim a comparator can judge: one subject, one predicate,
- * one value, an epoch, a stratum, a provenance. The first comparator is
- * ContextFootprint's `conflictsOf` (a sibling library), and its `Assertion`
- * is structurally this shape — so a host that uses it hands our record over
- * untouched. WHY the shape is declared HERE (the port law — a port is OUR
- * shape; `../../..//README` "interface + adapter + strategy"): a library that
- * imports another library's type makes every consumer carry that library in
- * its install just to read a `.d.ts`, and ties the wire's shape to a
- * dependency it never calls at runtime (`assertion.ts` never did — its import
- * was `import type`, erased on emit). ContextFootprint is a dev-time
- * dependency of THIS repository only, kept to prove the two shapes stay
- * assignable both ways (`./assertion.test.ts`, a compile-time pin) and to run
- * the comparison example; the packed library carries no dependency on it.
+ * statistic into it, so that a host can hold a claim against the statistic. The
+ * comparison is the host's own: this library ships no comparator.
  *
- * The three sentences ContextFootprint's algebra rests on, restated so a
- * reader of this file needs no other: serving is asserting and history is
- * quotation (`stratum`); a key is (subject, predicate, epoch) and only
- * `asserted` facts can contradict; a value that is an unknown never
- * participates in a comparison (honest absence — the consumer owns how
- * absence propagates).
+ * Three sentences the shape rests on. Serving is asserting and history is
+ * quotation (`stratum`). A key is (subject, predicate, epoch), and only
+ * `asserted` facts can contradict. A value that is an unknown never takes part
+ * in a comparison: the consumer owns what an absence means.
  */
 
 /** WHO a claim is about — a stamped identity, read off the record, never inferred. `kind` is open by design. */

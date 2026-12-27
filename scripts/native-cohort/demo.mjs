@@ -8,7 +8,7 @@ import { regular } from './files.mjs';
 import { owner, scanNamespaces } from './installed.mjs';
 import { registryEntry } from './registry-lock.mjs';
 
-const shared = ['footprintjs', 'foottrace', 'contextfootprint', 'react', 'react-dom'];
+const shared = ['footprintjs', 'foottrace', 'react', 'react-dom'];
 const local = ['agentfootprint', 'agentthinkingui'];
 const parse = bytes => JSON.parse(bytes);
 const read = path => parse(regular(path, 1024 * 1024));

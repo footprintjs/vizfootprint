@@ -100,7 +100,7 @@ continues to exercise the original FootPrintJS 14 combination.
 
 ## Separate diagnostics
 
-- Without `--full` the host omits AgentFootprint, ContextFootprint, MCP and Mosaic. It rejects an installed
+- Without `--full` the host omits AgentFootprint, MCP and Mosaic. It rejects an installed
   AgentFootprint even under an alias or a nested dependency. Both profiles install the locked
   Vega peers and the `storydeck` alias for `footprint-storydeck` to exercise Studio's desk, make and story entries.
   The library must resolve the host's single physical engine and reader.
