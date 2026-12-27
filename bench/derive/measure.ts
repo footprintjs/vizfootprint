@@ -146,7 +146,7 @@ export const SIZE_ORDER: readonly Size[] = Object.keys(SIZES) as Size[];
 /**
  * The three expressions, of rising depth — the brief's three, as DECLARATIONS
  * so the bench walks them through the door a def's column takes
- * (`valuesOf`, `src/derive/groups.ts`) and the judge can be asked about each.
+ * (`valuesOf`, `src/calculations/derived/groups.ts`) and the judge can be asked about each.
  *
  * - `read`  — a bare column read: the reader's cost, and nothing above it.
  * - `ratio` — `div(cases, population)`: one strict op over a governed read and a bare one.

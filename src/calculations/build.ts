@@ -1,7 +1,7 @@
-import { provideEngine } from '../analysis/engine/index.js';
-import * as parts from '../analysis/engine/parts.js';
-import type { DataRow } from '../analysis/builtins.js';
-import type { DefinedAnalysis } from '../analysis/types/definition.js';
+import { provideEngine } from './engine/index.js';
+import * as parts from './engine/parts.js';
+import type { DataRow } from './statistics/index.js';
+import type { DefinedAnalysis } from './making/index.js';
 import type { AnalysisOutput } from '../analysis/types.js';
 import { broughtFrom } from '../def/builtin/calculations.js';
 import type { BuiltinAnalysisContext } from '../def/builtin/context.js';
@@ -9,7 +9,7 @@ import type { BuiltinAnalysisDecl } from '../def/builtin/names.js';
 import { judgeRecord } from '../def/builtin/record.js';
 import { allCalculations } from './all.js';
 
-// With the engine in the same download, as every ready-made calculation an app makes itself (`../analysis/readyMade.ts`).
+// With the engine in the same download, as every ready-made calculation an app makes itself (`./making/readyMade.ts`).
 provideEngine(parts);
 
 /**

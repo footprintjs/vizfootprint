@@ -12,7 +12,7 @@ import { allCalculations, defineAnalysis } from '../../../calculations/index.js'
 import type { Cause } from '../../../cause/index.js';
 import type { Row } from '../../../data/index.js';
 import { buildDashboard, type AnalysisSlot, type BuiltinAnalysisDecl, type DashboardDef } from '../../../def/index.js';
-import { aggregateAnalysis } from '../../../derive/index.js';
+import { aggregateAnalysis } from '../../../calculations/derived/index.js';
 import type { DeclareAnalysisOptions, InteractionSession } from '../../index.js';
 
 const cause: Cause = { requestedBy: 'user', computedBy: 'user', intent: 'a test' };

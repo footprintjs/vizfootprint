@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { allCalculations, correlationAnalysis, defineAnalysis, formulaAnalysis, groupByAnalysis, type DataRow } from '../../../calculations/index.js';
 import type { Cause } from '../../../cause/index.js';
 import { buildDashboard, type AnalysisSlot, type DashboardDef } from '../../../def/index.js';
-import { aggregateAnalysis } from '../../../derive/index.js';
+import { aggregateAnalysis } from '../../../calculations/derived/index.js';
 import { openOrderedHistory, restoreOrderedHistory, type InteractionSession } from '../../index.js';
 
 const cause: Cause = { requestedBy: 'user', computedBy: 'user' };

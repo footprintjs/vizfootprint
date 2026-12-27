@@ -13,7 +13,7 @@ import { resultTypeOf } from '../../derive/resultType.js';
  * follow them (`measures[].as`, in the order they land) — so a minted table's
  * name and its whole column list are known at declaration time, before a
  * single row is folded. Nothing here is guessed: the order is
- * `../../derive/aggregate.ts` · `schemaOf`'s order, and the key is the one the
+ * `../../calculations/derived/aggregate.ts` · `schemaOf`'s order, and the key is the one the
  * session mints the relation back to the parent from.
  *
  * And it carries their TYPES, because the declaration already knows them: a

@@ -1,5 +1,5 @@
 /**
- * AN ACT WAITS FOR THE CALCULATION ENGINE, ONCE (`../analysis/engine/README.md`).
+ * AN ACT WAITS FOR THE CALCULATION ENGINE, ONCE (`../calculations/engine/README.md`).
  *
  * The first calculation of a page may take as long as a download. What a session promises has to hold across that
  * wait: the rows are as fresh as ever, a step taken meanwhile is not overrun, and an engine that does not arrive
@@ -15,7 +15,7 @@ import type { SourceAdapter } from '../source/index.js';
 import type { RunSlice } from '../why/index.js';
 import type { InteractionSession } from './index.js';
 
-const ENGINE = '../analysis/engine/index.js';
+const ENGINE = '../calculations/engine/index.js';
 const cause = { requestedBy: 'user', computedBy: 'user' } as const;
 const twice = { builtin: 'formula', expression: 'n * 2', name: 'twice', table: 'legs' } as const;
 const thrice = { builtin: 'formula', expression: 'twice + n', name: 'thrice', table: 'legs' } as const;
@@ -25,9 +25,9 @@ afterEach(() => void vi.doUnmock(ENGINE));
 /** A new page. Nothing is loaded, and `arrival` is how the engine gets here: when it settles, or not at all when it rejects. */
 async function newPage(arrival: () => Promise<void>) {
   vi.resetModules();
-  const real = await vi.importActual<typeof import('../analysis/engine/index.js')>(ENGINE);
+  const real = await vi.importActual<typeof import('../calculations/engine/index.js')>(ENGINE);
   const loadEngine = vi.fn(async () => { await arrival(); return real.loadEngine(); });
-  // A bundler leaves the file out that hands the engine over at the start (`../analysis/readyMade.ts`). Here it loads, and hands it to nobody.
+  // A bundler leaves the file out that hands the engine over at the start (`../calculations/making/readyMade.ts`). Here it loads, and hands it to nobody.
   vi.doMock(ENGINE, () => ({ ...real, loadEngine, provideEngine: () => {} }));
   const { buildDashboardAsync } = await import('../def/index.js');
   const { allCalculations, defineAnalysis } = await import('../calculations/index.js');

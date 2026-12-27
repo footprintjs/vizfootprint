@@ -60,7 +60,7 @@ export function readerOver(read: CellReader, silence: TableSilence = silenceOfNo
  * The same law over one ROW — the door a caller holding rows wants.
  *
  * WHY it is spelled through {@link readerOver} and not beside it: the columnar
- * walk (`../analysis.ts`, one closure over a moving index) and the row door must
+ * walk (`../../calculations/derived/analysis.ts`, one closure over a moving index) and the row door must
  * keep ONE absence law, and a second copy would agree with this one until the
  * day somebody edited one of them.
  */

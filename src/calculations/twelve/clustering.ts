@@ -1,4 +1,4 @@
-import { clusteringAnalysis } from '../../analysis/builtins.js';
+import { clusteringAnalysis } from '../statistics/index.js';
 import { optionsOf } from '../../def/builtin/options.js';
 import { recorded } from './recorded.js';
 

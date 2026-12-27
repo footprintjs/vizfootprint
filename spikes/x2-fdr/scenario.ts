@@ -9,7 +9,7 @@
  *
  * REWIRED onto REAL L1 (P3-L4): declared-analysis test results are authored
  * as real `CommitRecord`s through a live `CauseSelectionSession` (the SAME
- * class `src/log/log.test.ts` and `src/analysis/builtins.test.ts` use), then
+ * class `src/log/log.test.ts` and `src/calculations/statistics/builtins.test.ts` use), then
  * read back through `hypothesisRecordsFromLog` (`src/fdr/fromLog.ts`) — the
  * adapter that replaces the throwaway `spikes/x2-fdr/commit-log-stub.ts`
  * (deleted; SPEC.md §3 always called it "explicitly throwaway ... L1 replaces

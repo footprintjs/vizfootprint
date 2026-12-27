@@ -17,7 +17,7 @@
  * `Infinity → absent` arm is not what a size is measuring.
  */
 import type { ColumnInfo, Row } from '../../src/data/types.js';
-import type { Rows } from '../../src/derive/rows.js';
+import type { Rows } from '../../src/calculations/derived/rows.js';
 import type { CellReader } from '../../src/derive/types.js';
 import { readerOver } from '../../src/derive/walk.js';
 import type { AbsenceDecl } from '../../src/def/types.js';
@@ -53,7 +53,7 @@ export function benchSilence(): TableSilence {
   return silenceOfDecl(ABSENCE);
 }
 
-/** The rows, and the same values column by column — the shape `deriveAnalysis` walks (`src/derive/analysis.ts` · `DeriveInput.columns`). */
+/** The rows, and the same values column by column — the shape `deriveAnalysis` walks (`src/calculations/derived/analysis.ts` · `DeriveInput.columns`). */
 export interface BenchTable {
   readonly rows: readonly Row[];
   readonly columns: Readonly<Record<string, readonly unknown[]>>;
@@ -95,7 +95,7 @@ export function benchTable(n: number, seed = 42): BenchTable {
 }
 
 /**
- * The table as the Rows shape `deriveAnalysis` walks (`src/derive/analysis.ts`
+ * The table as the Rows shape `deriveAnalysis` walks (`src/calculations/derived/analysis.ts`
  * · 'evaluate the declaration'): ONE reader over a moving index, wrapped once
  * in the absence law's reader. Copied here and not imported because it is
  * built inline inside a stage function there — the bench measures the same

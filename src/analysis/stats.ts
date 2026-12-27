@@ -6,7 +6,7 @@
  * byte-identical committed state on every run.
  *
  * NOT a stats library. The default p-value judge of a correlation is the exact
- * t test (`./tdist.ts · correlationPValue`); `normalApproxPValue` below is a
+ * t test (`../calculations/statistics/tdist.ts · correlationPValue`); `normalApproxPValue` below is a
  * large-sample approximation that no default uses, kept for callers who pass
  * it as their own judge.
  */

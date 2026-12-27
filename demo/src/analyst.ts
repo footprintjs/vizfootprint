@@ -308,7 +308,7 @@ export async function mountAnalyst(root: HTMLElement): Promise<void> {
         }),
       ]);
     } else {
-      // `correlationAnalysis` (src/analysis/builtins.ts) hardcodes `as:'scalar'` on every `ok:true`
+      // `correlationAnalysis` (src/calculations/statistics/builtins.ts) hardcodes `as:'scalar'` on every `ok:true`
       // result — this analysis module can never produce anything else, so the false arm of this
       // (no matching branch) is unreachable regardless of what selection is analyzed.
       /* v8 ignore else */
@@ -428,7 +428,7 @@ export async function mountAnalyst(root: HTMLElement): Promise<void> {
       ]);
       return;
     }
-    /* v8 ignore next -- `regressionAnalysis` (src/analysis/builtins.ts) hardcodes `as:'geometry'`
+    /* v8 ignore next -- `regressionAnalysis` (src/calculations/statistics/builtins.ts) hardcodes `as:'geometry'`
      * on every `ok:true` result — unreachable via this analysis module's own contract. */
     if (commit.result.output.as !== 'geometry') return;
     const g = commit.result.output.features;
@@ -444,7 +444,7 @@ export async function mountAnalyst(root: HTMLElement): Promise<void> {
     const commit = await runAnalyze('groupby', 'declare group-by');
     /* v8 ignore next -- all three disjuncts are unreachable via this file's own call site: `commit`
      * is never null for the hardcoded 'groupby' id (see `runAnalyze`'s doc comment); `groupByAnalysis`
-     * (src/analysis/builtins.ts) has no honesty precheck and always returns `ok:true`; and it
+     * (src/calculations/statistics/builtins.ts) has no honesty precheck and always returns `ok:true`; and it
      * hardcodes `as:'table'` on that result. */
     if (!commit || !commit.result.ok || commit.result.output.as !== 'table') return;
     const out = commit.result.output;

@@ -5,7 +5,7 @@ import type { ArgWant } from '../ops.js';
 
 /**
  * What one reducer node came to for THIS row's group — the answer
- * {@link ../groups.ts} broadcasts back.
+ * {@link ../../calculations/derived/groups.ts} broadcasts back.
  *
  * Keyed by the NODE itself and not by a position, because `case` and
  * `coalesce` do not evaluate the arms they did not pick: a counter that
@@ -83,7 +83,7 @@ const HOLDS: Readonly<Record<ArgWant, Holds>> = Object.freeze({
  * Is a present value the kind the position wanted? — the test, chosen ONCE for
  * a position, so the per-row work is the test itself and never the choosing
  * of it. {@link compile} binds one into every strict position; a reducer's
- * fold (`../groups.ts`) binds one before its row loop.
+ * fold (`../../calculations/derived/groups.ts`) binds one before its row loop.
  *
  * Read from the same `wants` the judge read, so the check a person was refused
  * by is the check their data is held to. `date` is where "non-ISO date text is

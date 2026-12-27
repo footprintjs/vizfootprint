@@ -7,7 +7,7 @@ import { flowChart } from 'footprintjs';
 import { describe, expect, it } from 'vitest';
 import { type ColumnsOutput, type ScalarOutput } from '../../../analysis/index.js';
 import { allCalculations, defineAnalysis } from '../../../calculations/index.js';
-import type { DefinedAnalysis } from '../../../analysis/types/definition.js';
+import type { DefinedAnalysis } from '../../../calculations/making/index.js';
 import type { Cause } from '../../../cause/index.js';
 import { memoryProvider, reject, type DataProvider, type Row } from '../../../data/index.js';
 import { buildDashboard, type AnalysisSlot, type BuiltinAnalysisDecl, type DashboardDef } from '../../../def/index.js';

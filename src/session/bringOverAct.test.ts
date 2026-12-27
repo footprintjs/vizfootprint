@@ -1,5 +1,5 @@
 /**
- * TWO ACTS, ONE PICTURE — the end of the road for `../analysis/bringOver.ts`.
+ * TWO ACTS, ONE PICTURE — the end of the road for `../calculations/bringOver/index.ts`.
  *
  * A layout act writes `x` and `y` onto the nodes; a bringOver act then carries
  * them across the two declared relations onto the edges, as `source_x`,
@@ -95,7 +95,7 @@ describe('a layout and a bringOver put the whole picture on the trace', () => {
     const res = await s.viewQuery({ table: 'edges', columns: ['source_x', 'source_y', 'target_x', 'target_y'], limit: 5 });
     expect(res.ok && res.rows[0]).toEqual({ source_x: 1, source_y: 2, target_x: null, target_y: null });
     // and how many rows the answer really covers is on the analysis's own
-    // committed state — `../analysis/bringOver.test.ts` reads the counters there
+    // committed state — `../calculations/bringOver/bringOver.test.ts` reads the counters there
   });
 });
 
@@ -157,7 +157,7 @@ describe('the refusals — a bringOver that cannot be honest does not happen', (
     // would be reading its OWN table — and it is told exactly that, rather than
     // sent to declare a self-join the relation door refuses. The sentence
     // `bringOverProblems` keeps for the case law 6 lets through (a THIRD table,
-    // joined to the related one) is pinned in `../analysis/bringOver.test.ts`.
+    // joined to the related one) is pinned in `../calculations/bringOver/bringOver.test.ts`.
     expect(out.gap!.detail).toBe('analysis "ends" reads table "nodes", which is the table it already runs over — `reads` names the tables BESIDE it');
     expect(s.log.records).toHaveLength(0);
   });

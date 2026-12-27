@@ -28,8 +28,8 @@
  * everywhere would post the best time in every arm.
  */
 import { judgeDerivedColumn } from '../../src/derive/judge.js';
-import { valuesOf } from '../../src/derive/groups.js';
-import { rowsOver, type Rows } from '../../src/derive/rows.js';
+import { valuesOf } from '../../src/calculations/derived/groups.js';
+import { rowsOver, type Rows } from '../../src/calculations/derived/rows.js';
 import type { Cell } from '../../src/derive/types.js';
 import { stats } from '../step0/gen.js';
 import { FLOOR_OVER_COLUMNS, FLOOR_OVER_READER } from './floors.js';

@@ -25,9 +25,9 @@
 
 import { flowChart, FlowChartExecutor } from 'footprintjs';
 import type { RuntimeSnapshot } from 'footprintjs';
-import { traceOf } from '../analysis/trace/index.js';
+import { traceOf } from '../calculations/trace/index.js';
 import type { RunTrace } from './types.js';
-import { loadEngine } from '../analysis/engine/index.js';
+import { loadEngine } from '../calculations/engine/index.js';
 
 /** One row of the toy dataset. */
 export interface Row {

@@ -3,7 +3,7 @@
  * loans are tied to it. The act, a filter in another view, a step back in
  * time, a replay from an export, the other table loaded again, and each
  * refusal followed to the way out it names. The arithmetic is
- * `../derive/rollup/`'s own tests; the laws are `../derive/rollup/README.md`.
+ * `../calculations/derived/rollup/index/`'s own tests; the laws are `../calculations/derived/rollup/README.md`.
  */
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';

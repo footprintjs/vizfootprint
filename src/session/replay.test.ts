@@ -17,7 +17,7 @@ import { flowChart } from 'footprintjs';
 import { buildDashboard } from '../def/index.js';
 import { allCalculations, defineAnalysis, type DataRow } from '../calculations/index.js';
 import type { ColumnsOutput } from '../analysis/index.js';
-import type { DefinedAnalysis } from '../analysis/types/definition.js';
+import type { DefinedAnalysis } from '../calculations/making/index.js';
 import { foldOnce, numbers } from '../data/fold.js';
 import { quantileBins } from '../analysis/stats.js';
 import { reject, type DataProvider } from '../data/index.js';

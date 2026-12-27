@@ -1,4 +1,4 @@
-import { aggregateAnalysis } from '../../derive/aggregate.js';
+import { aggregateAnalysis } from '../derived/index.js';
 import { absenceRead } from '../../def/builtin/context.js';
 import { optionsOf } from '../../def/builtin/options.js';
 import { recorded } from './recorded.js';
