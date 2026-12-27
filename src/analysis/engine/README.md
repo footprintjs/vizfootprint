@@ -2,7 +2,7 @@
 
 A calculation runs as a footprintjs flowchart, and what it [leaves for `why`](../trace/README.md) is read with foottrace. A page that only draws, filters and links charts needs neither. So `buildDashboard` starts without them, and the first calculation of the page loads them, once.
 
-They come in a file of their own. Vite, Rollup and webpack split it off by themselves; esbuild does it with `splitting: true`, and puts them in the one file without it. In Node no act waits: opening `vizfootprint` opens them too.
+They come in a file of their own. Vite, Rollup and webpack split it off by themselves; esbuild does it with `splitting: true`, and puts them in the one file without it. In Node no act waits: opening `vizfootprint/calculations` opens them too.
 
 ## What an app notices
 
@@ -28,5 +28,5 @@ Named in the definition, `{ builtin: 'correlation', x: 'price', y: 'units' }`, a
 
 - Take `flowChart` from `./index.js`, and from `footprintjs` only a type. One value imported from there anywhere in the core puts the engine back in the first download. [`firstDownload.test.ts`](firstDownload.test.ts) asks a bundler, and names the file.
 - Take `defineAnalysis` and a built-in calculation from their own files, never from `../../calculations/index.js`. That door takes them from [`../readyMade.ts`](../readyMade.ts), which hands the engine over as it loads. A bundler leaves that file out of a page that uses none of its functions, because `sideEffects` in `package.json` does not name it.
-- No door but `vizfootprint/calculations` may reach a file that imports `footprintjs`, a type included. So an app that calculates nothing need not install it. [`doors.test.ts`](doors.test.ts) walks every door, and `scripts/release/consumer/plain.mjs` opens them all in an app without the engine before a release.
+- No other door of the core than `vizfootprint/calculations` may reach a file that imports `footprintjs`, a type included. So an app that calculates nothing need not install it. [`doors.test.ts`](doors.test.ts) walks the doors of the core. Before a release, `scripts/release/consumer/plain.mjs` and `plain-react.mjs` open every door that needs no add-on in an app without the engine. Beside the calculations only `vizfootprint/studio/make` needs it, because it brings all twelve.
 - Only the calculations themselves may ask for it: what makes one, and [`../../calculations/`](../../calculations/README.md), which makes one from its record ([`whoAsks.test.ts`](whoAsks.test.ts)). An act knows of no engine: it asks the calculation itself what it still has to `load`. Nothing comes back once that is here, so a later act waits for nothing, and acts land in the order they always did. An analysis that was handed over as a module has no `load`, because it brought all it needs.

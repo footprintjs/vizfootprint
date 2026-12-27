@@ -63,9 +63,13 @@ contents, the host versions and each result. Any failure gives a nonzero exit st
 ## One installation and deferred loading
 
 Run `VIZ_ARCHIVES=release node scripts/release/consumer/current.mjs --online` to test four fresh apps.
-A headless app installs only the tarball. Its reader and CommonJS entry run without React.
-Adding React enables the chart and report. That host checks the missing Vega and StoryDeck
-diagnostics, then exercises the pinned minimum Vega pair. A second app installs the latest
+A headless app installs only the tarball. `plain.mjs` opens every entry of the core there that asks for no add-on
+of its own, and is refused at `vizfootprint/calculations`, because FootPrintJS is not installed. It runs a session,
+saves it and opens it again. Adding React enables the charts and the report, still without FootPrintJS:
+`plain-react.mjs` opens the entries of the charts and of Studio, except the three that ask for StoryDeck or for
+the calculations. Then the app installs FootPrintJS, and the reader
+of a calculation runs. That host checks the missing Vega and StoryDeck diagnostics, then exercises the pinned
+minimum Vega pair. A second app installs the latest
 Vega and Vega-Lite first, adds the archive and compiles a chart without changing either engine.
 It then adds StoryDeck 0.45.0 beside the newest FootPrintJS that npm chose, and seeks through a story.
 The two other apps compile the README chart, lazy chart and layout examples under React 18 and 19,
@@ -74,7 +78,8 @@ of VizFootprint, including nested and aliased dependencies.
 
 The smoke test bundles the installed README lazy chart and a report import. The stylesheet must survive
 the build. Each feature needs its own dynamic entry outside the startup imports. A bundled `buildDashboard`
-must start without FootPrintJS and Foottrace, and hold both in a later file. The server rendering
+must hold FootPrintJS and Foottrace in no file. One that brings `formula` must start without them, and hold both
+in a later file. The server rendering
 check verifies identity between the direct chart and context imports and their UI exports.
 
 ## FootPrintJS 15, 16 and 17 and the chart core

@@ -18,6 +18,8 @@ const rows = programs.map(file => {
   return '| [' + file + '](' + file + ') | ' + title + ' |';
 });
 
+const calculating = programs.filter(file => read('examples/' + file).includes("'vizfootprint/calculations'")).map(file => '`' + file + '`');
+
 // Retag feature guides in the checkout even when only their links ship.
 const guides = new Set(guideFiles('', [...files, 'src', ...workspaces.map(dir => dir + '/src')]));
 const generated = ['src/library.md', 'examples/README.md', 'skills/vizfootprint/README.md', 'skills/vizfootprint/references/comparison.md'];
@@ -34,6 +36,7 @@ document('examples/README.md', [
   '# Runnable examples', '',
   'Find a [public import, source file or feature guide](../src/library.md) in VizFootprint.', '',
   'Run a file with Node 22 or 24 from a built checkout or an installed package. For example, run `node examples/selection-history.mjs` from the package root.', '',
+  'These calculate, so they also need `npm install footprintjs` in your app: ' + calculating.join(', ') + '.', '',
   'The `profile-assertion.mjs` example also needs `npm install contextfootprint@0.1.1` in your app.', '',
   '| Program | What to look for |', '| --- | --- |', ...rows, '',
   'For the two-turn assistant, see the [agent example](../skills/vizfootprint/README.md).', '',

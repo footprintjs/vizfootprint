@@ -1,6 +1,6 @@
 import type { MakeChartKind } from '../types.js';
-import { type EncodingRules, numberText } from 'vizfootprint/def';
-import { type BuiltinAnalysisName, BUILTIN_ANALYSES } from 'vizfootprint/calculations';
+import { type BuiltinAnalysisName, type EncodingRules, numberText } from 'vizfootprint/def';
+import { BUILTIN_ANALYSES } from 'vizfootprint/calculations';
 
 /**
  * The one table's name in the definition this wizard writes.

@@ -173,9 +173,10 @@ soon as it loads, and a page that only opens a session loads Foottrace
 [with its first calculation](src/analysis/engine/README.md) and not before.
 `vizfootprint/calculations` is there so that a page which calculates nothing asks
 for nothing: only this door knows how a calculation is made and run, so only this
-door imports the optional `footprintjs` peer. An app without it opens every other one.
+door of the core imports the optional `footprintjs` peer. An app without it opens every
+other one, except `vizfootprint/studio/make`, which brings all twelve calculations.
 
-### The third optional peer, and the one that needs no subpath at all
+### The optional peer that needs no subpath at all
 
 `@duckdb/duckdb-wasm` (`>=1.29.0 || >=1.33.1-dev`, `peerDependenciesMeta.optional`) is the
 in-browser SQL engine behind `engine: 'wasm'`. It is on `vizfootprint/data`,
