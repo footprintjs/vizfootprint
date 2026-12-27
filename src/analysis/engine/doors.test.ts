@@ -18,6 +18,8 @@ const DOORS = Object.entries(entries).flatMap(([door, to]) => {
   return file === undefined ? [] : [[door, `${ROOT}src/${file}.ts`] as const];
 });
 
+const DOOR_FILES = new Map(DOORS.map(([door, file]) => [`vizfootprint${door.slice(1)}`, file]));
+
 /** The packages that a file and everything it imports name, as code or as a type. What is loaded later (`import()`) counts too. */
 function packagesOf(start: string): string[] {
   const named = new Set<string>();
@@ -26,7 +28,7 @@ function packagesOf(start: string): string[] {
     for (const { fileName: to } of ts.preProcessFile(readFileSync(file, 'utf8'), true, true).importedFiles) {
       const [, name] = PACKAGE.exec(to) ?? [];
       if (name !== undefined) named.add(name);
-      const next = [to.replace(/\.js$/, '.ts'), to.replace(/\.js$/, '.tsx')].map((path) => resolve(dirname(file), path)).find((path) => to.startsWith('.') && existsSync(path));
+      const next = [to.replace(/\.js$/, '.ts'), to.replace(/\.js$/, '.tsx')].map((path) => resolve(dirname(file), path)).find((path) => to.startsWith('.') && existsSync(path)) ?? DOOR_FILES.get(to);
       if (next !== undefined) files.add(next);
     }
   }

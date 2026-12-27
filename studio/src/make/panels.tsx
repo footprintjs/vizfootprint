@@ -11,8 +11,7 @@
  * package of its own.
  */
 import type { MakeDraft, MakeView, MakeChartKind } from './types.js';
-import type { ChartProposal } from 'vizfootprint/def';
-import type { BuiltinAnalysisName } from 'vizfootprint/calculations';
+import type { BuiltinAnalysisName, ChartProposal } from 'vizfootprint/def';
 import type { ReactNode } from 'react';
 import { card, field, box, note, Choice } from './panels/fields.js';
 import { T } from '../desk/tokens.js';

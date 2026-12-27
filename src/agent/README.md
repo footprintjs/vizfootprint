@@ -1356,10 +1356,10 @@ and after declines, and finds none.
 
 ## Reading committed scalar selections
 
-Install the candidate Viz archive and its FootPrintJS peer in the consumer. The runnable example imports only `vizfootprint/agent` and uses one live dashboard session. With an archive at `./vizfootprint-2.0.0.tgz`, run:
+Install the candidate Viz archive in the consumer. The runnable example imports only `vizfootprint/agent` and uses one live dashboard session. With an archive at `./vizfootprint-2.0.0.tgz`, run:
 
 ```sh
-npm install ./vizfootprint-2.0.0.tgz footprintjs@14.0.0
+npm install ./vizfootprint-2.0.0.tgz
 node node_modules/vizfootprint/examples/selection-history.mjs
 ```
 

@@ -26,6 +26,7 @@ inHost(options, host => {
   noExtras(react, { react: true });
   host.verify(react, { defaults: true, engine: false });
   checkCharts(host);
+  runExample(host, 'plain-react.mjs');
   checkPlainTypes(host);
   // The first calculation of a page asks for the engine. Let npm choose which.
   const engine = host.install(['footprintjs']);

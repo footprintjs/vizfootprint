@@ -5,7 +5,7 @@ import { broughtFrom, kindOf } from './builtinAnalyses.js';
 import { NOT_AN_ANALYSIS, registerAnalysisSlot } from './register.js';
 import { allCalculations, buildBuiltinAnalysis, groupByAnalysis } from '../calculations/index.js';
 import type { BuiltinAnalysisDecl, DashboardDef } from './index.js';
-import type { BuiltinAnalysisName } from '../calculations/index.js';
+import type { BuiltinAnalysisName } from './index.js';
 
 const problemsOf = (decl: unknown): string[] => {
   const out: string[] = [];

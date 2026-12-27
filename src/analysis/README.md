@@ -289,7 +289,7 @@ await session.declareAnalysis('map');   // relations: edges.source → nodes.id,
 // x = [ -1.87, 0.42, … ]  y = [ 0.11, -2.03, … ]  — two derived columns on `nodes`, at this act's slot
 ```
 
-`layoutAnalysis` (`layout.ts`) is `produces: 'columns'` and `reads: ['edges']`. It writes `x` and `y` back through the same derived-column path a formula uses, which means every word of [`../data/README.md`](../data/README.md) about a derived column is true of a position: the per-act slot, the branch resolution, the refusal to take a source column's name.
+`layoutAnalysis` (`layout/analysis.ts`) is `produces: 'columns'` and `reads: ['edges']`. It writes `x` and `y` back through the same derived-column path a formula uses, which means every word of [`../data/README.md`](../data/README.md) about a derived column is true of a position: the per-act slot, the branch resolution, the refusal to take a source column's name.
 
 **The law: a position not on the trace is a position a replay cannot promise.** That is the whole reason the layout is an analysis instead of a step inside a renderer. A renderer that computed positions would draw a picture no log could reproduce, and every later act — a brush over a region of the picture, a second layout that starts from this one — would rest on numbers nobody wrote down.
 

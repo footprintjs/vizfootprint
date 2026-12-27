@@ -254,7 +254,7 @@ flowchart LR
 
 Each section below gives the reason for one capability, a small example and a link to the folder that holds the details.
 
-The examples are one script. Copy them in order into one `.mjs` file and run it with Node. A comment that starts `// →` shows the value of the expression before it. In a checkout, `npm run docs:check` runs the script and checks every `// →` line. The examples are JavaScript. In strict TypeScript the same calls need type annotations, and a check of `ok` before a result is read.
+The examples are one script. Copy them in order into one `.mjs` file and run it with Node. They calculate, so install `footprintjs` beside VizFootprint. A comment that starts `// →` shows the value of the expression before it. In a checkout, `npm run docs:check` runs the script and checks every `// →` line. The examples are JavaScript. In strict TypeScript the same calls need type annotations, and a check of `ok` before a result is read.
 
 ### A dashboard is data
 
