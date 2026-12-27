@@ -27,12 +27,14 @@ import { ACTORS, isActor } from '../cause/index.js';
 import { identifier, parseApproval, plainKeys, type Approval } from '../log/approval.js';
 import { MEANING_MAX_CHARACTERS } from '../meaning/bounds.js';
 import { escapeQuote, quoteCharacters } from '../name/quote.js';
+import { notedOn, type IsReplaced } from './shownAnalysis.js';
 import type { DispatchAction, GapOp, GapRow } from './types.js';
 
-/** An approval as the act door read it: what the commit records, and the position to judge. */
+/** An approval as the act door read it: what the commit records, the position to judge and, for an analysis run by its name, whether that is still the one that was shown. */
 export interface Approved {
   readonly approval: Approval;
   readonly asOf?: string;
+  readonly isReplaced?: IsReplaced;
 }
 
 /** Read the act door's `approval` option: `undefined` is none; anything unreadable is a sentence. */
@@ -40,7 +42,8 @@ export function readApproved(raw: unknown): { readonly ok: true; readonly approv
   const parsed = parseApproval(raw, { optional: true, position: true });
   if (!parsed.ok) return parsed;
   if (parsed.approval === undefined) return { ok: true, approved: undefined };
-  return { ok: true, approved: { approval: parsed.approval, ...(parsed.asOf !== undefined ? { asOf: parsed.asOf } : {}) } };
+  const isReplaced = notedOn(raw);
+  return { ok: true, approved: { approval: parsed.approval, ...(parsed.asOf !== undefined ? { asOf: parsed.asOf } : {}), ...(isReplaced !== undefined ? { isReplaced } : {}) } };
 }
 
 /** The key a commit lands with: none when nobody approved, so such a commit keeps the bytes it always had. */

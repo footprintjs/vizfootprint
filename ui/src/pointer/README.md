@@ -523,7 +523,7 @@ called again, and the stage is cleared; if it never settles, neither does
 - **A play that would no longer land**: `play(placement, land, { stale })`
   asks `stale()` just before the act is drawn as done (the press, the drag's
   end, the highlight with no gesture). True: nothing is pressed or highlighted
-  at the place, the sentence `The session moved on before the act on <target>
+  at the place, the sentence `The session changed before the act on <target>
   was performed, so nothing was pressed and nothing landed.` is shown alone,
   and the play ends `moved` and does NOT land, whatever `landOn` says. An end
   with no place, not seen or moved on the page does not ask it.
@@ -848,8 +848,8 @@ meanwhile: a later call waits, as it waits for a play.
 | the answer | drawn | lands | result |
 |---|---|---|---|
 | `{ approval: { by, approver? } }` | the press, after the answer | at the press, with that approval on every commit | the tool's result plus `shown` |
-| …and the port's `stale()` says the session moved (asked just before the press) | no press: the session-moved sentence | NO | `NOT_LANDED`, `shown: { status: 'moved' }`, its own `detail` |
-| …an act with no place, and the port's `stale()` says the session moved (asked just before the land) | nothing: `The session moved on before the act was performed, so nothing landed.` and then why nothing was drawn (no place, or rows that could not be lit) | NO; nothing recorded | the same `NOT_LANDED` and `shown: { status: 'moved' }`: one rule with a place or none. It is asked before the land, so a port with no place for the yes (a session the library did not build) does not land the call plainly after a move |
+| …and the port's `stale()` says the session moved, or that the call would run another analysis than the one shown (asked just before the press) | no press: the session-moved sentence | NO | `NOT_LANDED`, `shown: { status: 'moved' }`, its own `detail` |
+| …an act with no place, and the port's `stale()` says one of the two (asked just before the land) | nothing: `The session changed before the act was performed, so nothing landed.` and then why nothing was drawn (no place, or rows that could not be lit) | NO; nothing recorded | the same `NOT_LANDED` and `shown: { status: 'moved' }`: one rule with a place or none. It is asked before the land, so a port with no place for the yes (a session the library did not build) does not land the call plainly after a move |
 | …the person moved and then sought back to the very position the call was read at | as a yes | yes, with the approval, on a new branch from there | the position is the cursor, so `stale()` is `false` again (the session's position rule) |
 | …on a port with no `stale` | the place highlighted, NOT pressed | yes, with the approval | plus `shown: { status: 'shown', reason: 'cannot-tell-moved' }`; a play that ends another way (moved or not seen on the page), and an act with no place, keep their end, and their `says` adds that the session was not checked: with the same `reason`, unless the act had no place, whose reason stays |
 | …on a call the port has no place for a yes on (`NOTHING_TO_APPROVE`: it lands no commit, or its session has no door) | as its act is | yes, with no approval | `shown.says` adds that the yes is recorded nowhere |

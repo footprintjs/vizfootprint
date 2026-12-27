@@ -1281,12 +1281,15 @@ to record the no through, and must not report it as recorded.
   that changes under an unchanged cursor (a table the host replaced) is not
   a moved position: `stale()` stays false and an approved land still lands.
 - **An analysis that is run by its name** (`analyze` without a `def`) is the
-  one that stood under that name at `prepare`. A page can put another one there
-  with no commit (`registerAnalysis`). Then `stale()` is true, and an approved
-  land lands nothing: the session refuses it (`guard-failed`) and says to
-  prepare the call again. The same record or the same code registered again is
-  no other analysis, so a page may register its own on every draw. A land with
-  no approval runs what stands there now, as always.
+  one that stood under that name at `prepare`. A page can register another one
+  there with no commit (`registerAnalysis`). Then `stale()` is true, and an
+  approved land lands nothing: the session refuses it (`guard-failed`) and says
+  to prepare the call again. A land with no approval runs what stands there
+  now, as always. The same record, its keys in the same order, or the very same
+  module may be registered again meanwhile. Two pieces of code cannot be
+  compared, so code made anew does not count as the same, and neither does a
+  raw def that is registered again. Make the module once (`defineAnalysis`) and
+  keep it.
 - **`decline({ by, approver?, reason? })`** records the no and lands nothing
   (`VizDeclineOptions`). The session files one `declined` gap and, when a
   host opened the ordered journal, one `refused` act that says who asked, who

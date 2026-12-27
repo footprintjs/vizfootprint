@@ -122,8 +122,8 @@ export const said = {
   notLit: (): string => 'Not shown: the host could not light the rows this look points at.',
   sessionMoved: (target: PointerTarget, rows?: readonly string[]): string => rows !== undefined
     ? 'The session moved before the row pick landed. The pick was stopped and nothing was changed.'
-    : `The session moved on before the act on ${targetWords(target)} was performed, so nothing was pressed and nothing landed.`,
-  sessionMovedWithNoPlace: (why: string): string => `The session moved on before the act was performed, so nothing landed. ${why}`,
+    : `The session changed before the act on ${targetWords(target)} was performed, so nothing was pressed and nothing landed.`,
+  sessionMovedWithNoPlace: (why: string): string => `The session changed before the act was performed, so nothing landed. ${why}`,
   asking: (target: PointerTarget): string => `Waiting for a yes or a no before the act on ${targetWords(target)}.`,
   askingWithNoPlace: (): string => 'Waiting for a yes or a no before the act, which has no place on screen.',
   nothingShown: (): string => 'This call shows nothing on screen: it was asked with nothing drawn.',
@@ -149,7 +149,7 @@ const NO_ANSWER: Readonly<Record<NoAnswer, string>> = {
 export const ASKED_DETAIL = {
   notAnswered: 'No yes or no was given for this call, so it was not landed: nothing was changed, and nothing was recorded.',
   declinedNowhere: 'The call was declined, and the port has no place to record a no (it hands no `decline`, the call lands no commit, or its session has no door for one): nothing was changed, and the no was recorded nowhere.',
-  sessionMoved: 'The session moved on after the call was prepared, so the approved act was not performed: nothing was changed, and the yes was recorded nowhere.',
+  sessionMoved: 'The session changed after the call was prepared, so the approved act was not performed: nothing was changed, and the yes was recorded nowhere.',
   wrappedElsewhere: 'This call was handed out by another `onScreen`, whose pointer shows it and lands it: this one asks a person before a call lands, and cannot add its question to a call another pointer plays. Nothing was done; hand it the call as the port prepared it, or the tool name.',
   askedTwice: 'This call already has an ask: the port this `onScreen` wraps asks a person before it lands. One call can have one ask, so nobody was asked and nothing was done: give `ask` to one `onScreen` only.',
   oneSource: 'This call is landed with the answer of the person it asks (`ask`), and that answer is its approval: an approval stated at `land` as well is refused. Nothing was done; land it with no approval.',
