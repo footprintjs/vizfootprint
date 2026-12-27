@@ -176,9 +176,12 @@ describe('the def door: a table declared with no carrier', () => {
   });
 
   it('a slot this door cannot READ says nothing about `filledBy` — the slot is already refused on its own line', () => {
-    const problems = validateDashboardDef({ ...(withTable({ filledBy: 'act' }) as Record<string, unknown>), analyses: { act: 42 } }) as string[];
-    expect(problems.filter((p) => p.includes('filledBy'))).toEqual([]);
-    expect(problems.some((p) => p.startsWith('analyses["act"]'))).toBe(true);
+    // a number, and a definition that nobody made into a module: its channel is the wrong one, and one sentence is enough
+    const { def: bare } = columnAnalysis('act');
+    for (const act of [42, bare]) {
+      const problems = validateDashboardDef({ ...(withTable({ filledBy: 'act' }) as Record<string, unknown>), analyses: { act } }) as string[];
+      expect(problems).toEqual([expect.stringMatching(/^analyses\["act"\] must be a builtin record/)]);
+    }
 
     // …and the same for a slot that names a channel this library does not have. There are FOUR
     // (`../analysis/types.ts` · `OUTPUT_CHANNELS`) and "fit" is not one of them — a fit lands on
