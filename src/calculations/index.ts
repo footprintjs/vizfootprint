@@ -1,6 +1,6 @@
 /**
  * `vizfootprint/calculations` — the calculations of the library, to bring along by name, and what one of your own is made
- * with. The one door that needs the engine (`footprintjs`, an optional peer). See `./README.md`.
+ * with. The one door of the core that needs the engine (`footprintjs`, an optional peer). See `./README.md`.
  */
 export { aggregate, bringOver, clustering, correlation, derive, formula, groupBy, keyedColumn, layout, rank, regression, rollup } from './twelve/index.js';
 export { allCalculations } from './all.js';
