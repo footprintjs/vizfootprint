@@ -6,7 +6,6 @@ import { openOrdinaryCutReader, type HistoryGrant, type OrdinaryReaderCut, type 
 import type { StreamIdentity } from '../orderedHistory/types.js';
 import type { OmissionJoinTransition } from '../orderedHistory/valueOmission/joinAdmission.js';
 import { captureCheckpoint, stageNativeSuccessor, type CheckpointProfile } from './checkpoint.js';
-import { mayPublishColumn } from './publishChart.js';
 import { MAX_HISTORY, requireProof } from './profile.js';
 
 export interface ColumnHistoryReader {
@@ -150,13 +149,11 @@ export function ownContinuity(profile: CheckpointProfile, history: OrderedHistor
         if (!plan) return unavailable;
         plans.delete(ticket);
         const live = await liveCut();
-        const permitted = await mayPublishColumn({
-          checkpointMatches: live?.checkpoint.sha256 === plan.sourceCheckpoint.sha256,
-          readerMatches: live !== undefined && live.stamp === plan.sourceStamp &&
-            stableJson(live.reader) === stableJson(plan.sourceReader),
-        });
-        // No await between the fresh authority check and entry to the host transaction.
-        if (!permitted || !activeGrant()) return unavailable;
+        const isUnchanged = live !== undefined && live.stamp === plan.sourceStamp &&
+          live.checkpoint.sha256 === plan.sourceCheckpoint.sha256 &&
+          stableJson(live.reader) === stableJson(plan.sourceReader);
+        // No await between these checks and entry to the host transaction.
+        if (!isUnchanged || !activeGrant()) return unavailable;
         try {
           const result = await commit(plan);
           if (result === 'refused') return unavailable;

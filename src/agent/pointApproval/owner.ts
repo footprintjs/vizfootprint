@@ -13,7 +13,6 @@ import { dispatchApprovedPoint, readPointTip } from '../../session/pointApproval
 import type { VizPrepare, VizPrepared, VizToolCallContext, VizToolsPort } from '../port.js';
 import { heldAt, landPrepared, readyCall, refusedCall } from '../prepared.js';
 import { vizAsTools } from '../vizAsTools.js';
-import { runPointApplication } from './applyChart.js';
 import { admit } from '../toolArguments/admit.js';
 import { heldCopy } from '../heldCopy.js';
 
@@ -279,7 +278,8 @@ export function openPointApproval(definition: DashboardDef, identity: StreamIden
   }
 
   async function apply(askId: string, decisionId: string) {
-    return await runPointApplication(() => reserve(askId, decisionId)) ?? unavailable;
+    const landReserved = reserve(askId, decisionId);
+    return (landReserved && await landReserved()) ?? unavailable;
   }
 
   function setAuditGrant(grant?: PointAuditGrant) {

@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import { openWalkSelectionReader } from '../index.js';
 import type { WalkSelectionAsk } from './authority.js';
-import * as chart from './prepareChart.js';
+import * as preparing from './prepareWalk.js';
 import { selectWalk, walkSession, edges } from './fixture.coverage.helpers.js';
 
 const tool = 'viz.selection_value';
@@ -82,8 +82,8 @@ for (const mode of ['page', 'first-page retry'] as const) {
       let signal!: () => void;
       const stopped = new Promise<void>(resolve => { signal = resolve; });
       const bound = new Promise<void>(resolve => { release = resolve; });
-      const real = chart.prepareWalk;
-      const stub = vi.spyOn(chart, 'prepareWalk').mockImplementationOnce(async (...inputs) => {
+      const real = preparing.prepareWalk;
+      const stub = vi.spyOn(preparing, 'prepareWalk').mockImplementationOnce(async (...inputs) => {
         const prepared = await real(...inputs);
         signal();
         await bound;
@@ -164,10 +164,10 @@ it('withholds cases abandoned during preparation or at final grant lookup', asyn
   expect(reader.receive()).toBeUndefined();
 
   const active = openWalkSelectionReader(session, { overviewMaxBytes: 16_000, currentGrant: () => grant });
-  const real = chart.prepareWalk;
-  const stub = vi.spyOn(chart, 'prepareWalk');
+  const real = preparing.prepareWalk;
+  const stub = vi.spyOn(preparing, 'prepareWalk');
   try {
-    stub.mockRejectedValueOnce(new Error('fixture chart unavailable'));
+    stub.mockRejectedValueOnce(new Error('fixture: preparing broke'));
     expect(await active.call(tool, start(a.id))).toEqual(refused);
     stub.mockImplementationOnce(async (...input) => {
       const result = await real(...input);

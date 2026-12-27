@@ -32,6 +32,6 @@ registration with `dispose()` at withdrawal or replacement before enrolling
 another. Observing a changed, absent or failed grant also retires the old
 registration. Confirmed delivery remains in custody of its original recipient.
 
-The preparation chart keeps the raw record and proof out of its scope. The
-shared overview wire helper bounds and detaches each finished reply. Ordinary
+Preparing a reply admits the read first and projects it only then. The host checks
+the current state again before it releases any prepared bytes. The shared overview wire helper bounds and detaches each finished reply. Ordinary
 tools, scalar history and event paging have separate contracts.
