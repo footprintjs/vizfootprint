@@ -16,7 +16,7 @@ The next release is 12.0.0. See the [compatibility policy](CONTRIBUTING.md#compa
   ```
 
   `buildDashboardAsync` takes the same list, and `openSession` takes it as `{ build: { analyses } }`. `allCalculations` is all twelve, for a page that opens definitions other people wrote. Definitions and sessions that were saved by 11.x need no change.
-  - Without the line, a definition that names a calculation is refused, and so is an act that brings one (`needs-analysis-kind`). The sentence says what to write. A saved session opens with every step, and `gaps()` says which column or table is missing and why. `restoreOrderedHistory` opens a history whole or not at all, so it refuses one with such a column or table. A step that left neither, such as a correlation, has its answer on its commit and misses nothing.
+  - Without the line, a definition that names a calculation is refused, and so is an act that brings one (`needs-analysis-kind`). The sentence says what to write. A saved session opens with every step, and `gaps()` says which column or table is missing and why. `restoreOrderedHistory` opens a history whole or not at all, so it refuses one with such a column or table. A step that left neither, such as a `groupBy`, has no gap: opening a session never makes such an answer again, with its calculation or without.
   - `vizAsTools` offers an assistant only the calculations that the page brought, and none where it brought none. A call with another one is refused. `vizToolDescriptors({ calculations })` describes such a menu without a dashboard.
   - The host of `openDashboardJoin` brings `groupBy`: `{ analyses: [groupBy], … }`. The join is refused in words without it.
   - Studio's desk brings all twelve itself.

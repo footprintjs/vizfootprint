@@ -29,7 +29,7 @@ A record stays the data that it is, `{ builtin: 'formula', … }`. Definitions a
 | in an act of a person | The act is refused under `needs-analysis-kind`. Nothing lands. |
 | in a call of an assistant | It was offered only what the page brought. A call with another one is refused, and nothing lands. |
 | in the page's own call of `declareAnalysis` or `registerAnalysis`, as `def` | The call throws the sentence, as for any record it cannot take. Nothing lands. |
-| in a saved session, at `replay` | It opens with every step. If the step made a column or a table, that is missing, and `gaps()` names it and says why, under `needs-analysis-kind`. Any other answer, such as a correlation, is on its commit and is not missing. |
+| in a saved session, at `replay` | It opens with every step. If the step made a column or a table, that is missing, and `gaps()` names it and says why, under `needs-analysis-kind`. There is no gap for any other answer, such as that of `groupBy`: opening a session never makes one again, with the calculation or without. A test keeps its p-value and its place in the error budget. |
 | in an [ordered history](../session/orderedHistory/README.md) | It does not open if a column or a table would be missing, because it opens whole or not at all. |
 
 ## What is here
