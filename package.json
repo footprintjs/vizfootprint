@@ -518,7 +518,6 @@
     "exports:sync": "node scripts/release/unified/sync.mjs"
   },
   "devDependencies": {
-    "contextfootprint": "0.1.1",
     "@duckdb/duckdb-wasm": "1.33.1-dev45.0",
     "@modelcontextprotocol/sdk": "^1.29.0",
     "@trrack/core": "^1.6.1",

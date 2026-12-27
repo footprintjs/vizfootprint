@@ -6,7 +6,6 @@
   "dependencies": {
     "agentfootprint": "21.3.0",
     "agentthinkingui": "0.23.0",
-    "contextfootprint": "file:../node_modules/contextfootprint",
     "footprintjs": "file:../node_modules/footprintjs",
     "foottrace": "file:../node_modules/foottrace",
     "react": "file:../node_modules/react",

@@ -746,7 +746,7 @@ The [routing example](#routing-with-a-consumer-owned-rule) uses a host-owned sco
 
 Update the host’s engine and reader together and regenerate its lock. Use `npm ls footprintjs foottrace --all` to check for duplicate versions.
 
-The [profile comparison](examples/profile-assertion.mjs) uses `contextfootprint@0.1.1`. Install it to run that example outside a source checkout. To keep the native Mosaic dependency out of a strict TypeScript app, use [built-in selections](src/selection/README.md). See the [Mosaic guide](src/mosaic/README.md) for the optional adapter’s type requirements.
+To keep the native Mosaic dependency out of a strict TypeScript app, use [built-in selections](src/selection/README.md). See the [Mosaic guide](src/mosaic/README.md) for the optional adapter’s type requirements.
 
 ## Data analysis without a dashboard
 

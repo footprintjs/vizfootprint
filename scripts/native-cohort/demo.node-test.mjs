@@ -23,9 +23,9 @@ function setup(t) {
       integrity: 'sha512-inert',
     };
   }
-  for (const name of ['contextfootprint', 'react', 'react-dom'])
+  for (const name of ['react', 'react-dom'])
     put(root, 'node_modules/' + name + '/package.json', { name, version: '1.0.0' });
-  for (const name of ['footprintjs', 'foottrace', 'contextfootprint', 'react', 'react-dom']) {
+  for (const name of ['footprintjs', 'foottrace', 'react', 'react-dom']) {
     const target = 'node_modules/' + name;
     const { version } = read(root, target + '/package.json');
     dependencies[name] = 'file:../' + target;
@@ -44,7 +44,7 @@ test('the demo is a private host outside the four clean chart namespaces', t => 
   const result = inspect(root);
   assert.equal(result.workspaces, 4);
   assert.equal(result.demo.versions.agentfootprint, '21.3.0');
-  assert.equal(result.demo.links.length, 5);
+  assert.equal(result.demo.links.length, 4);
 });
 
 for (const [where, file, edit, reason] of [

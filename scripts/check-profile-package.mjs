@@ -2,7 +2,7 @@
 // This is a local check: no registry install, network, live database, or browser.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtemp, mkdir, readFile, readdir, rm, writeFile, cp, lstat, realpath } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -40,7 +40,7 @@ try {
   assert.equal(packed.length, 1);
   verifyPackedFiles(sourceManifest, packed[0]);
   assert(!packed[0].files.some(file => file.path.startsWith('node_modules/')),
-    'The packed library bundles no dependency: ContextFootprint is a host\'s install, never ours');
+    'The packed library bundles no dependency');
   await checkAgentConsumer(root, scratch, join(scratch, packed[0].filename), run);
   const consumer = join(scratch, 'consumer');
   const packageDir = join(consumer, 'node_modules', 'vizfootprint');
@@ -101,24 +101,11 @@ try {
   const namespaceDirect = JSON.parse(run(process.execPath, ['namespace.mjs'], consumer));
   assert.equal(namespaceDirect.bindings.length, 2);
   assert.notEqual(namespaceDirect.bindings[0].nativeField, namespaceDirect.distinctTableAddress);
-  // The comparison example needs ContextFootprint, which the LIBRARY does not depend on (its assertion
-  // is the library's own shape, `src/data/profile/assertion.types.ts`): install it as a host would —
-  // the normal locked development install, offline, beside the packed library.
-  const installedComparator = join(root, 'node_modules', 'contextfootprint');
-  assert((await lstat(installedComparator)).isDirectory());
-  assert.equal(await realpath(installedComparator), installedComparator, 'canonical comparator owner required');
-  const comparator = JSON.parse(await readFile(join(installedComparator, 'package.json'), 'utf8'));
-  assert.equal(comparator.name, 'contextfootprint');
-  assert.equal(comparator.version, sourceManifest.devDependencies.contextfootprint);
-  assert.equal(Object.keys(comparator.dependencies ?? {}).length, 0);
-  assert.equal(Object.keys(comparator.peerDependencies ?? {}).length, 0);
-  const comparatorDir = join(consumer, 'node_modules', 'contextfootprint');
-  await cp(installedComparator, comparatorDir, { recursive: true, force: false, errorOnExist: true });
   const assertionExample = join(packageDir, 'examples/profile-assertion.mjs');
   const assertionDirect = JSON.parse(run(process.execPath, [assertionExample], consumer));
   assert.equal(assertionDirect.observedValue, 10);
-  assert.equal(assertionDirect.mismatchConflicts, 1);
-  assert.equal(assertionDirect.unknownParticipates, false);
+  assert.equal(assertionDirect.claimContradicted, true);
+  assert.equal(assertionDirect.unknownContradicted, false);
   const assertionBundle = await build({
     absWorkingDir: consumer, entryPoints: [assertionExample], outfile: join(consumer, 'assertion-only.mjs'),
     bundle: true, format: 'esm', platform: 'neutral', target: 'es2022', treeShaking: true, metafile: true,
@@ -130,8 +117,6 @@ try {
     assert.deepEqual(output.imports, [], 'An external dependency escaped the assertion bundle');
     for (const [path, contribution] of Object.entries(output.inputs)) if (contribution.bytesInOutput > 0) assertionInputs.add(path.replaceAll('\\', '/'));
   }
-  assert([...assertionInputs].some(path => path.endsWith('/contextfootprint/dist/esm/conflicts.js')),
-    'The example must use the shared comparator');
   assert([...assertionInputs].some(path => path.endsWith('/data/profile/assertion.js')),
     'The example must use the Viz observation adapter');
   const entry = join(consumer, 'profile-entry.mjs');
@@ -154,8 +139,6 @@ try {
   const forbidden = /(?:^|\/)(?:ui|renderer|session|agent|mcp|mosaic)\/|(?:react|sqlite|duckdb|wasmProvider|serverProvider|footprintjs)/i;
   for (const path of retained) assert(!forbidden.test(path), `Profile bundle retained a forbidden dependency: ${path}`);
   for (const path of assertionInputs) assert(!forbidden.test(path), `Assertion bundle retained a forbidden dependency: ${path}`);
-  assert(![...retained].some(path => path.includes('/contextfootprint/')),
-    'Using ordinary profile operations must not retain the shared comparator');
   assert([...retained].some((path) => path.endsWith('/data/profile/run.js')));
   assert([...retained].some((path) => path.endsWith('/data/profile/groups.js')));
   assert([...retained].some((path) => path.endsWith('/data/rank/summary.js')));

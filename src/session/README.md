@@ -2410,9 +2410,11 @@ that made it"). So a replay re-performs the acts it can:
   (`risk@s2`), which is the same slot the original run used, because the replay
   kept the id. Two branches keep their own numbers, exactly as they did on the
   walk;
-- an analysis on **any other channel** — a statistic, a fit, a summary table —
-  is never re-run. Nothing of it lives outside the log, so re-running it would
-  buy nothing and cost real time. No hypothesis sink is passed either: a
+- an analysis that **makes a table** is re-run too: an aggregate cuts its table
+  again, and one that fills a declared table fills it again;
+- an analysis that made **neither** — a statistic, a fit, the answer of a
+  `groupBy` that fills no table — is never re-run. Nothing of it lives outside
+  the log, so re-running it would buy nothing and cost real time. No hypothesis sink is passed either: a
   re-performance is not a new test, and the budget each test spent was already
   carried from the log (see "The error budget comes with the log" below);
 - an act **over rows that the app handed in** is made again only where the table
