@@ -14,10 +14,11 @@ import type { CommitRecord } from 'vizfootprint/log';
 import { makeDashboardDef, SAMPLE_ROWS } from '../../../../src/session/dashboard.fixture.js';
 import { bootStory, type StoryPageSession } from './boot.js';
 import type { StoryPayload } from './payload.js';
+import { allCalculations } from 'vizfootprint/calculations';
 
 const cause = { requestedBy: 'user', computedBy: 'user' } as const;
 
-const freshDashboard = (): Dashboard => buildDashboard({ ...makeDashboardDef(), data: { data: { source: { format: 'rows', via: 'inline', at: SAMPLE_ROWS } } } });
+const freshDashboard = (): Dashboard => buildDashboard({ ...makeDashboardDef(), data: { data: { source: { format: 'rows', via: 'inline', at: SAMPLE_ROWS } } } }, { analyses: allCalculations });
 
 const meta = { builtAt: '2026-09-05T00:00:00.000Z', data: { via: 'inline' as const, label: '40 rows' } };
 
@@ -149,7 +150,7 @@ describe('bootStory — a record that could not come back is NAMED', () => {
 
   it('names a computed column whose rows the app had handed in: no log carries them', async () => {
     // other rows land on a table by its key
-    const keyed = () => buildDashboard({ ...makeDashboardDef(), data: { data: { rows: SAMPLE_ROWS, key: 'id' } } }).createSession();
+    const keyed = () => buildDashboard({ ...makeDashboardDef(), data: { data: { rows: SAMPLE_ROWS, key: 'id' } } }, { analyses: allCalculations }).createSession();
     const session = keyed();
     const def = { builtin: 'formula', expression: 'price / 10', name: 'tenth', table: 'data' } as const;
     const act = await session.declareAnalysis('tenth', { def, input: SAMPLE_ROWS.map((row) => ({ ...row, price: 1000 })), cause });

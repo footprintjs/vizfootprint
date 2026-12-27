@@ -1,4 +1,5 @@
 import type { RelationEdge, AbsenceDecl } from '../types.js';
+import type { Brought } from './calculations.js';
 import { cellOf, nameRecord, setCell } from '../../data/rowRecord.js';
 
 /**
@@ -11,6 +12,8 @@ import { cellOf, nameRecord, setCell } from '../../data/rowRecord.js';
  * door and every other builtin but the layout is indifferent to.
  */
 export interface BuiltinAnalysisContext {
+  /** The calculations that the page brought. A record can be run where its own is among them. */
+  readonly calculations?: Brought;
   readonly relations?: readonly RelationEdge[];
   /**
    * Each table's declared absence vocabulary, by table name — the def's

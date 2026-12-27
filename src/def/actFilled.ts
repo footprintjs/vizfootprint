@@ -83,12 +83,11 @@ export const withdrawnTableRefusal = (table: string, act: string, refreshed: str
 
 /**
  * The CHANNEL a declared analysis slot produces, or `undefined` when nothing
- * here can say — the three slot forms, read as data:
+ * here can say — the two slot forms, read as data:
  *
  *  - a builtin RECORD names a factory, and the factory's channel is fixed
  *    (`./builtin/kind.ts` · `lands`);
- *  - a built MODULE carries its own def, so the channel is `slot.def.produces`;
- *  - a raw `AnalysisDef` IS that def, so it is `slot.produces`.
+ *  - a MODULE says it of itself, in `slot.def.produces`.
  *
  * `undefined` is the answer for a slot this door cannot read, and it is
  * DELIBERATE that nothing is said about it here: such a slot is already refused
@@ -98,9 +97,7 @@ export const withdrawnTableRefusal = (table: string, act: string, refreshed: str
 function channelOf(slot: unknown): OutputChannel | undefined {
   if (!isObject(slot)) return undefined;
   if (isBuiltinRecord(slot)) return kindOf(slot).lands;
-  // a module carries its def; a raw def is one — one line, so this file never becomes a third copy of the module predicate
-  const def = isObject(slot['def']) ? slot['def'] : slot;
-  const produces = def['produces'];
+  const produces = isObject(slot['def']) ? slot['def']['produces'] : undefined;
   return typeof produces === 'string' && (OUTPUT_CHANNELS as readonly string[]).includes(produces) ? (produces as OutputChannel) : undefined;
 }
 

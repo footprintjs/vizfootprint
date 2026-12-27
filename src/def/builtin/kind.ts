@@ -7,9 +7,9 @@ import type { BuiltinSpec } from './spec.js';
 
 /** What an act of a record reads. */
 export interface ColumnsRead {
-  /** On its own table: what its analysis declares (`AnalysisDef.inputs`), in that order. */
+  /** On its own table: what its analysis declares (`AnalysisFacts.inputs`), in that order. */
   readonly own: readonly string[];
-  /** The other table it reads (`AnalysisDef.reads`), and the columns there: an analysis declares only the name of that table. */
+  /** The other table it reads (`AnalysisFacts.reads`), and the columns there: an analysis declares only the name of that table. */
   readonly beside?: { readonly table: string; readonly columns: readonly string[] };
 }
 
@@ -31,7 +31,7 @@ export interface HistoryWords {
 
 /**
  * WHAT A RECORD OF ONE KIND OF CALCULATION SAYS, without running it. Everybody who has to know something about a kind asks
- * its object here, and never its name. How an act of it is made stands apart (`./factory.ts`), because a saved session is read
+ * its object here, and never its name. How an act of it is made stands apart (`../../calculations/`), because a saved session is read
  * by people who run nothing (`../../record/`).
  *
  * A part that a kind leaves out is a question it has nothing to say to. A kind that lands columns has to say which of them
@@ -59,8 +59,10 @@ interface LandsOther<R extends { readonly builtin: string }> extends Facts<R> {
 interface Facts<R extends { readonly builtin: string }> {
   /** The word on a record. Saved sessions carry it, so it never changes. */
   readonly builtin: R['builtin'];
-  /** The channel that its answer comes on. Its analysis says so too (`AnalysisDef.produces`), and a test holds the two together. */
+  /** The channel that its answer comes on. Its analysis says so too (`AnalysisFacts.produces`), and a test holds the two together. */
   readonly lands: OutputChannel;
+  /** Its analysis is a test: it answers with a p-value, and each run spends of the error budget. The others only compute. */
+  readonly tests?: true;
   /** The options it takes, and what each must be. */
   readonly takes: BuiltinSpec;
   reads(record: R, context: BuiltinAnalysisContext): ColumnsRead;
@@ -70,7 +72,7 @@ interface Facts<R extends { readonly builtin: string }> {
   /** The table it cuts, for a kind that lands one of its own. Also asked of a record read as JSON, so nothing in it is certain. */
   cuts?(record: R): TableCut;
 
-  /** The record with what this dashboard settles for it written in (`./factory.ts` · `settledRecord`). */
+  /** The record with what this dashboard settles for it written in (`./record.ts` · `settledRecord`). */
   settled?(record: R, context: BuiltinAnalysisContext): R;
   /** Its answer leaves out the cells that a table calls missing: those of the table it names, else of the one its act reads. */
   readonly keepsAbsence?: true;

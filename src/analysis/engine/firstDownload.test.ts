@@ -19,31 +19,37 @@ const PAGE = {
 /** The two packages in what the page loads first, with each file that asks for them, and the two in what it may load later. */
 async function engineIn(page: string): Promise<{ readonly first: readonly string[]; readonly later: readonly string[] }> {
   const { metafile: { inputs, outputs } } = await build({ ...PAGE, stdin: { ...FROM, contents: page }, metafile: true });
-  const first = new Set<string>();
-  const follow = (file: string): void => {
-    if (first.has(file)) return;
-    first.add(file);
-    for (const { path, kind, external } of outputs[file]!.imports) if (kind === 'import-statement' && external !== true) follow(path);
+  // the files that the page can get to, by these kinds of import. A bundler also writes files that nothing asks for.
+  const reached = (kinds: readonly string[]): Set<string> => {
+    const files = new Set<string>();
+    const follow = (file: string): void => {
+      if (files.has(file)) return;
+      files.add(file);
+      for (const { path, kind, external } of outputs[file]!.imports) if (kinds.includes(kind) && external !== true) follow(path);
+    };
+    follow(Object.keys(outputs).find((file) => outputs[file]!.entryPoint === '<stdin>')!);
+    return files;
   };
-  follow(Object.keys(outputs).find((file) => outputs[file]!.entryPoint === '<stdin>')!);
+  const first = reached(['import-statement']);
+  const all = reached(['import-statement', 'dynamic-import']);
   const foundIn = (files: readonly string[]): string[] => {
     const used = files.flatMap((file) => Object.entries(outputs[file]!.inputs).filter(([, { bytesInOutput }]) => bytesInOutput > 0).map(([source]) => source));
     const asks = (source: string): boolean => !ENGINE.test(source) && inputs[source]!.imports.some(({ path, kind }) => kind === 'import-statement' && (ENGINE.test(path) || path === DOOR));
     return [...new Set([...used.flatMap((source) => ENGINE.exec(source)?.[1] ?? []), ...used.filter(asks)])].sort();
   };
-  return { first: foundIn([...first]), later: foundIn(Object.keys(outputs).filter((file) => !first.has(file))) };
+  return { first: foundIn([...first]), later: foundIn([...all].filter((file) => !first.has(file))) };
 }
 
-it('a dashboard, its assistant, a saved session and the plain functions beside them load it later', async () => {
+it('a dashboard, its assistant, a saved session and the plain functions beside them never load it', async () => {
   expect(await engineIn(`
     export { buildDashboard, buildDashboardAsync, vizAsTools } from './src/agent/index.ts';
     export { openOrderedHistory, restoreOrderedHistory } from './src/session/index.ts';
     export { validateDashboardDef } from './src/def/index.ts';
-    export { layered, networkMap, placesOnMap, validateAnalysisDef } from './src/analysis/index.ts';
-  `)).toEqual({ first: [], later: ['footprintjs', 'foottrace'] });
+    export { layered, networkMap, placesOnMap } from './src/analysis/index.ts';
+  `)).toEqual({ first: [], later: [] });
 });
 
-it('a page that brings the calculations of the library along by name loads it later too', async () => {
+it('a page that brings the calculations of the library along by name loads it with the first one', async () => {
   expect(await engineIn(`
     import { correlation, formula } from './src/calculations/index.ts';
     import { buildDashboard } from './src/def/index.ts';
@@ -52,7 +58,7 @@ it('a page that brings the calculations of the library along by name loads it la
 });
 
 const ANALYSIS = { door: './src/analysis/index.ts', file: 'src/analysis/readyMade.ts' } as const;
-const DEF = { door: './src/def/index.ts', file: 'src/def/builtin/readyMade.ts' } as const;
+const BUILD = { door: './src/calculations/index.ts', file: 'src/calculations/build.ts' } as const;
 const source = { id: 'src', version: '1' };
 const RANK = {
   schema: { source, table: 't', grain: 'one row', columns: [
@@ -66,7 +72,7 @@ const RANK = {
 /** Every function that makes a calculation: its door, the file that hands the engine over for it, and what an app writes to make one. The chart of `defineAnalysis` is the app's own. */
 const MADE: Readonly<Record<string, { readonly door: string; readonly file: string; readonly made?: string }>> = {
   bringOverAnalysis: { ...ANALYSIS, made: 'bringOverAnalysis()' },
-  buildBuiltinAnalysis: { ...DEF, made: "buildBuiltinAnalysis({ builtin: 'correlation', x: 'x', y: 'y' })" },
+  buildBuiltinAnalysis: { ...BUILD, made: "buildBuiltinAnalysis({ builtin: 'correlation', x: 'x', y: 'y' })" },
   clusteringAnalysis: { ...ANALYSIS, made: "clusteringAnalysis({ column: 'x', k: 2 })" },
   correlationAnalysis: { ...ANALYSIS, made: "correlationAnalysis({ x: 'x', y: 'y' })" },
   defineAnalysis: ANALYSIS,
@@ -78,7 +84,7 @@ const MADE: Readonly<Record<string, { readonly door: string; readonly file: stri
 };
 
 it('the list above holds every one of them', async () => {
-  const doors = { ...(await import('../index.js')), ...(await import('../../def/index.js')) };
+  const doors = { ...(await import('../index.js')), ...(await import('../../calculations/index.js')) };
   expect(Object.keys(doors).filter((name) => /^(?!validate).+Analysis$/.test(name)).sort()).toEqual(Object.keys(MADE));
 });
 

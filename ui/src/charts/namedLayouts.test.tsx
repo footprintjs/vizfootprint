@@ -6,6 +6,7 @@ import { buildDashboard } from 'vizfootprint/def';
 import { networkRenderer } from '../contract/renderers.js';
 import { selectionForView } from '../contract/selection.js';
 import { RENDERER_PROTOCOL_VERSION, type RenderState } from '../contract/types.js';
+import { allCalculations } from 'vizfootprint/calculations';
 
 const GOODS = [
   { id: 'bread', shelf: 2, slot: 0 },
@@ -39,7 +40,7 @@ async function drawn(name: 'layers' | 'shelves') {
       layers: { ...LAYOUT, algo: 'layered', xColumn: 'layers_x', yColumn: 'layers_y' },
       shelves: { ...LAYOUT, algo: 'grid', row: 'shelf', column: 'slot', xColumn: 'shelves_x', yColumn: 'shelves_y' },
     },
-  } as never).createSession();
+  } as never, { analyses: allCalculations }).createSession();
   for (const each of ['layers', 'shelves']) expect((await session.declareAnalysis(each)).gap).toBeUndefined();
   const [x, y] = [`${name}_x`, `${name}_y`];
   const answer = await session.viewQuery({ columns: ['id', x, y], limit: 50 });

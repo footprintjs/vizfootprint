@@ -27,6 +27,7 @@ import { defineAnalysis } from '../analysis/index.js';
 import type { AnalysisModule, AnalysisOutput, DataRow, ScalarOutput, TableOutput } from '../analysis/index.js';
 import { flowChart } from 'footprintjs';
 import type { Row } from '../data/index.js';
+import { allCalculations } from '../calculations/index.js';
 
 const cause: Cause = { requestedBy: 'user', computedBy: 'user', intent: 'a test' };
 const id = (r: { ok: boolean; commit?: { id: string } }): string => (r.ok && r.commit ? r.commit.id : '');
@@ -126,7 +127,7 @@ function network(extra: Partial<DashboardDef> = {}, analyses?: DashboardDef['ana
 }
 
 type Session = ReturnType<ReturnType<typeof buildDashboard>['createSession']>;
-const fresh = (extra: Partial<DashboardDef> = {}, analyses?: DashboardDef['analyses']): Session => buildDashboard(network(extra, analyses)).createSession();
+const fresh = (extra: Partial<DashboardDef> = {}, analyses?: DashboardDef['analyses']): Session => buildDashboard(network(extra, analyses), { analyses: allCalculations }).createSession();
 
 /** One table's rows at the cursor, or the sentence the read was refused with. */
 async function rowsOf(s: Session, table = 'edges'): Promise<unknown[]> {
@@ -363,7 +364,7 @@ describe('TWO relations to one parent — the capability this door exists for', 
     // …and the post-build lint says nothing about a relation whose source column is on a table with
     // no carrier: what arrived is judged where it arrives, and an engine holding no rows yet
     // contradicts nothing (`../def/buildDashboard.ts` · `lintData`)
-    expect(await buildDashboard(network()).lintData()).toEqual([]);
+    expect(await buildDashboard(network(), { analyses: allCalculations }).lintData()).toEqual([]);
   });
 });
 
@@ -432,7 +433,7 @@ describe('the arrived columns are judged at the landing, and a moved parent take
     const def = network();
     const dash = await buildDashboardAsync(
       { ...def, data: { ...def.data, nodes: { source: { format: 'rows', via: 'http', at: 'https://viz.example/nodes.json' }, key: 'id', columns: def.data['nodes']!.columns } } } as DashboardDef,
-      { sources: [carrier.adapter] },
+      { analyses: allCalculations, sources: [carrier.adapter] },
     );
     const s = dash.createSession();
     await s.declareAnalysis('buildEdges', { cause });
@@ -464,7 +465,7 @@ describe('the OTHER door is untouched — two doors, two questions', () => {
       analyses: { byDisease: { builtin: 'aggregate', table: 'cells', name: 'by_disease', ops: 1, groupBy: ['disease'], measures: [{ as: 'total', expr: { op: 'sum', args: [{ col: 'cases' }] } }] } },
       defaultTable: 'cells',
     } as DashboardDef;
-    const s = buildDashboard(cells).createSession();
+    const s = buildDashboard(cells, { analyses: allCalculations }).createSession();
     const made = await s.declareAnalysis('byDisease', { cause });
     const o = await s.overview();
     expect(o.tables.at(-1)).toEqual({
@@ -518,7 +519,7 @@ describe('a refresh takes every generation with it — the cascade is a fixpoint
       },
       analyses: { ...base.analyses, ...(extra.analyses ?? {}) },
     } as DashboardDef;
-    const dash = await buildDashboardAsync(def, { sources: [carrier.adapter] });
+    const dash = await buildDashboardAsync(def, { analyses: allCalculations, sources: [carrier.adapter] });
     return { dash, s: dash.createSession(), move: () => carrier.move({ rows: [...NODES, { id: 'measles', size: 4, group: 'viral' }], version: 'v2' }) };
   }
 

@@ -26,7 +26,7 @@ import { buildDashboard } from '../def/index.js';
 import { makeDashboardDef, REACHES_FROM_BAR } from './dashboard.fixture.js';
 import { foldStateAt } from '../branches/index.js';
 import type { Cause } from '../cause/index.js';
-import type { AnalysisDef, AnalysisModule, ScalarOutput } from '../analysis/index.js';
+import type { AnalysisFacts, AnalysisModule, ScalarOutput } from '../analysis/index.js';
 
 const userCause = (intent?: string): Cause => ({ requestedBy: 'user', computedBy: 'user', ...(intent ? { intent } : {}) });
 
@@ -50,15 +50,7 @@ async function mainLine(s: Session): Promise<{ aId: string; bId: string }> {
  */
 function throwsOnReplay(message: string, how: 'error' | 'bare' = 'error', meanwhile?: () => void): AnalysisModule<void, ScalarOutput> {
   let runs = 0;
-  const def: AnalysisDef<void, ScalarOutput> = {
-    id: 'flaky',
-    kind: 'transform',
-    produces: 'scalar',
-    inputs: [],
-    build: () => ({}) as never,
-    toRunInput: () => undefined,
-    readOutput: () => ({ ok: true, output: { as: 'scalar', name: 'flaky', value: 1 } }),
-  };
+  const def: AnalysisFacts<ScalarOutput> = { id: 'flaky', produces: 'scalar', inputs: [] };
   return {
     id: 'flaky',
     kind: 'transform',

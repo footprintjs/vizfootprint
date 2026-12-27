@@ -618,8 +618,8 @@ The agent-driving surface. Mirrors hcifootprint's grammar exactly: a declarative
 >    the `AnalysisCommit` in the L1 log as a `pValue` point commit for a test / an `__analysis__` commit for a
 >    transform, steps the L4 stepper, materializes columns via the provider). Runtime registration folds into
 >    `opts.def` (+ `def.analyses` at build time) — the SPEC's `(id, def)` intent is preserved.
-> 2. `analyses` accepts an L3 built-in `AnalysisModule` (e.g. `clusteringAnalysis(...)`) as well as a raw
->    `AnalysisDef` — the built-ins are the common case; raw defs are re-firewalled through `validateAnalysisDef`.
+> 2. `analyses` accepts an L3 `AnalysisModule` (e.g. `clusteringAnalysis(...)`, or one of the page's own made with
+>    `defineAnalysis`) and a builtin record that names one of the calculations the page brought. A raw `AnalysisDef` is refused.
 > 3. `gaps` is a METHOD `gaps()` (+ a `gapLedger` field), not a bare `readonly gaps` field.
 > 4. `why` is a typed not-implemented STUB here — L6 (`vizfootprint/why`) owns the real join.
 > 5. `fdr.gamma` is an optional developer-authored `GammaSequence` (a function, like `AnalysisDef.build`), never a
@@ -728,9 +728,8 @@ five SpecHead top-level keys `{ meta, config, data, params, plotDefaults }` (`pa
 the `...views` plot tree — as **opaque pass-through** (vizfootprint renders nothing, SPEC §1; the VL
 encodings ride untouched). Additions built as specified, with two shape refinements: `data[table]` is a
 `DataSourceDef` `{ rows | csv, engine?, layout? }` (the D24 engine key routed to `chooseEngine`/providers);
-`analyses` also accepts an L3 built-in `AnalysisModule` (not only a raw `AnalysisDef`). `validateDashboardDef`
-is the R12 firewall (strict key allowlist, rejects `__proto__`; a raw `AnalysisDef` is re-run through L3's
-`validateAnalysisDef`).
+`analyses` accepts an L3 `AnalysisModule` or a builtin record, never a raw `AnalysisDef`. `validateDashboardDef`
+is the R12 firewall (strict key allowlist, rejects `__proto__`).
 
 ### Consumes
 - L0/L1/L2 (cause, log, registry+clauses), L3 (`analyses`), L4 (`fdr`), L6 (`why`), and — for the

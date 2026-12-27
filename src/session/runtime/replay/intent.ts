@@ -2,7 +2,7 @@ import { changed } from '../../../def/changeSignal.js';
 import type { CommitRecord } from '../../../log/index.js';
 import type { TableCut } from '../../../def/builtin/kind.js';
 import { tableFilledBy } from '../../../def/filledBy.js';
-import { registerAnalysisSlot } from '../../../def/register.js';
+import { fromRecord } from '../../../def/register.js';
 import type { RegisteredAnalysis } from '../../../def/types.js';
 import { messageOf } from '../../gapLedger.js';
 import { analysisActOf } from '../../namespaces.js';
@@ -80,7 +80,8 @@ export function actToReperform(session: LiveSession, record: CommitRecord, cuts:
       // joins the session it is landing in permits — and follows none where
       // none are declared — and a replayed derived column keeps the silence
       // this dashboard declares rather than one a log could have carried in.
-      module = registerAnalysisSlot(analysisId, carried, builtinContext(session));
+      // One that the page did not bring stands for itself, and is said to be missing where it would run (`./restore.ts`).
+      module = fromRecord(analysisId, carried, builtinContext(session));
     } catch (error) {
       return { unperformable: `analysis "${analysisId}" carries a declaration this library cannot build: ${messageOf(error)}` };
     }

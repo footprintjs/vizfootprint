@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { flowChart } from 'footprintjs';
 import { keysReadFromExecutionTree, sliceForKey, sliceToJSON } from 'foottrace';
 import { buildDashboard, vizAsTools } from 'vizfootprint';
-import { readRecordedScalar } from 'vizfootprint/analysis';
+import { defineAnalysis, readRecordedScalar } from 'vizfootprint/calculations';
 
 let namesAbsentReads;
 for (const recorded of [true, false]) {
@@ -30,7 +30,7 @@ for (const recorded of [true, false]) {
       };
     },
   };
-  const act = await session.declareAnalysis(def.id, { def });
+  const act = await session.declareAnalysis(def.id, { def: defineAnalysis(def) });
   assert.deepEqual(act.result, { ok: true, output: { as: 'scalar', name: 'Count', value: 7 } });
   const target = { kind: 'hypothesis', analysisId: def.id };
   const why = session.why(target);

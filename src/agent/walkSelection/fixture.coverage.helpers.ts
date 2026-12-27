@@ -2,6 +2,7 @@ import { buildDashboard } from '../../def/index.js';
 import { makeNetworkDef, NETWORK_RELATIONS, NODES, EDGES } from '../../def/network.fixture.js';
 import type { DashboardDef } from '../../def/types.js';
 import type { InteractionSession } from '../../session/session.js';
+import { allCalculations } from '../../calculations/index.js';
 
 export const edges = 'net~edges';
 
@@ -9,7 +10,7 @@ export function walkSession(def?: DashboardDef) {
   return buildDashboard(def ?? makeNetworkDef(undefined, {
     relations: NETWORK_RELATIONS,
     capabilities: [{ viewId: 'net', canProbe: true, encodings: ['point', 'neighbourhood'] }],
-  })).createSession();
+  }), { analyses: allCalculations }).createSession();
 }
 
 export function chainSession(size: number) {

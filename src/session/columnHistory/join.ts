@@ -1,4 +1,5 @@
 import { buildDashboard } from '../../def/buildDashboard.js';
+import type { Calculation } from '../../def/builtin/calculations.js';
 import type { DashboardDef, RestorableSaved } from '../../def/types.js';
 import { PICTURE_ID_PREFIX } from '../../def/recordIds.js';
 import type { Cause } from '../../cause/index.js';
@@ -15,7 +16,10 @@ import { joinProfile } from './joinProfile.js';
 import { vouchRowsFixed } from '../names/hostDoor.js';
 import { copyData, MAX_HISTORY, MAX_ROWS, requireProof } from './profile.js';
 
-export interface JoinHost extends ColumnHistoryReader, JoinCustody {}
+export interface JoinHost extends ColumnHistoryReader, JoinCustody {
+  /** What the page brings, as it does to `buildDashboard`: the joined table is grouped by `groupBy`. */
+  readonly analyses: readonly Calculation[];
+}
 
 export interface JoinExtension {
   readonly definition: DashboardDef;
@@ -23,6 +27,7 @@ export interface JoinExtension {
   readonly expectedSource: string;
 }
 
+const built = (def: DashboardDef, {analyses}: JoinHost) => buildDashboard(def, {analyses});
 const user: Cause = Object.freeze({ requestedBy:'user', computedBy:'user' });
 const agent: Cause = Object.freeze({ requestedBy:'agent', computedBy:'agent' });
 
@@ -49,7 +54,7 @@ function ownJoin(profile: ReturnType<typeof joinProfile>, history: OrderedHistor
   function stage({definition, dataRevision, expectedSource}: JoinExtension, inboxId?: string) {
     const target = joinProfile(definition);
     requireProof(!addition && target.addition && target.prefix === profile.prefix);
-    return owner.stage(target.proof, () => buildDashboard(target.def), dataRevision, expectedSource, inboxId);
+    return owner.stage(target.proof, () => built(target.def, host), dataRevision, expectedSource, inboxId);
   }
 
 
@@ -128,14 +133,14 @@ export async function prepareJoinSource(definition: DashboardDef, identity: Stre
 export function openJoinHistory(definition: DashboardDef, identity: StreamIdentity, host: JoinHost) {
   const profile = joinProfile(definition);
   requireProof(!profile.addition);
-  return ownJoin(profile, openOrderedHistory(buildDashboard(profile.def).createSession(), identity), host);
+  return ownJoin(profile, openOrderedHistory(built(profile.def, host).createSession(), identity), host);
 }
 
 export async function reopenJoinHistory(definition: DashboardDef, identity: StreamIdentity, host: JoinHost, capsule: Checkpoint, expectedReaderKey?: string,
   moved?: 'moved') {
   const profile = joinProfile(definition);
   const detachedIdentity = Object.freeze(copyData(identity)) as unknown as StreamIdentity;
-  const history = await reopenNative(profile.proof, buildDashboard(profile.def), detachedIdentity, capsule, moved);
+  const history = await reopenNative(profile.proof, built(profile.def, host), detachedIdentity, capsule, moved);
   if (expectedReaderKey !== undefined) {
     const grant = host.current();
     requireProof(grant && historyReaderKey(history, grant.reader, grant.revision) === expectedReaderKey);
@@ -163,7 +168,7 @@ export function reopenJoinWithOmission(definition: DashboardDef, identity: Strea
     const profile = joinProfile(definition);
     requireProof(profile.addition);
     const detachedIdentity = Object.freeze(copyData(identity)) as unknown as StreamIdentity;
-    const history = await reopenNative(profile.proof, buildDashboard(profile.def), detachedIdentity, {body,sha256}, moved);
+    const history = await reopenNative(profile.proof, built(profile.def, host), detachedIdentity, {body,sha256}, moved);
     requireProof(custody.transition.transitionId === transitionId && consumer.receiver === endpoint &&
       isCurrent());
     const reader = joinedReceiver(history, host, {custody,consumer,current}, isCurrent);

@@ -22,6 +22,7 @@ import { logFeatures } from 'vizfootprint/branches';
 import type { LogFeatures } from 'vizfootprint/branches';
 import type { DemoSurface, GestureNote } from './types.js';
 import { defFeatures } from 'vizfootprint/def';
+import { allCalculations } from 'vizfootprint/calculations';
 
 const cause = { requestedBy: 'user', computedBy: 'user' } as const;
 
@@ -110,7 +111,7 @@ export const LIBRARY_GESTURES: readonly GestureNote[] = [
  * suite holds the card to drawing the first as a sentence.
  */
 export async function librarySurfaces(): Promise<{ readonly desk: DemoSurface; readonly story: DemoSurface }> {
-  const deskBuild = buildDashboard(libraryDef({ writers: WRITERS }));
+  const deskBuild = buildDashboard(libraryDef({ writers: WRITERS }), { analyses: allCalculations });
   const session = deskBuild.createSession();
   await session.dispatch({ verb: 'select', viewId: 'shelves', field: 'shelf', value: 'poetry', cause });
   await session.dispatch({ verb: 'filter', viewId: 'years', field: 'year', range: [1950, 1975], cause });
@@ -129,7 +130,7 @@ export async function librarySurfaces(): Promise<{ readonly desk: DemoSurface; r
     story: {
       demo: 'the library',
       surface: 'story page',
-      declares: defFeatures(buildDashboard(libraryDef())),
+      declares: defFeatures(buildDashboard(libraryDef(), { analyses: allCalculations })),
     },
   };
 }
@@ -151,7 +152,7 @@ const agentCause = { requestedBy: 'agent', computedBy: 'agent' } as const;
 
 /** Two acts, then a seek back to the first and a third act — the second lane, landed rather than declared. */
 async function walkBranched(): Promise<LogFeatures> {
-  const session = buildDashboard(libraryDef()).createSession();
+  const session = buildDashboard(libraryDef(), { analyses: allCalculations }).createSession();
   await session.dispatch({ verb: 'select', viewId: 'shelves', field: 'shelf', value: 'poetry', cause });
   await session.dispatch({ verb: 'select', viewId: 'shelves', field: 'shelf', value: 'letters', cause });
   const first = session.commits('anywhere')[0]!;
@@ -162,7 +163,7 @@ async function walkBranched(): Promise<LogFeatures> {
 
 /** One act carrying a caller's join key — under whichever cause is handed in. */
 async function walkCorrelated(under: typeof cause | typeof agentCause): Promise<LogFeatures> {
-  const session = buildDashboard(libraryDef()).createSession();
+  const session = buildDashboard(libraryDef(), { analyses: allCalculations }).createSession();
   await session.dispatch({ verb: 'select', viewId: 'shelves', field: 'shelf', value: 'poetry', cause: under, correlationId: 'batch-1' });
   return logFeatures(session.commits('anywhere'));
 }

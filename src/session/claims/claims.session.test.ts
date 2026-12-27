@@ -41,6 +41,7 @@ import type { Cause } from '../../cause/index.js';
 import type { InteractionSession } from '../index.js';
 import type { ProseRecord, ServedRef } from '../../prose/index.js';
 import { CLAIMS_PER_READ } from './checkClaims.js';
+import { allCalculations } from '../../calculations/index.js';
 
 const person = (intent = 'act'): Cause => ({ requestedBy: 'user', computedBy: 'user', intent });
 
@@ -61,7 +62,7 @@ const human = { kind: 'human' } as const;
 
 describe('rows 2–5: a claim on a commit is read at the commit it cites', () => {
   it('holds, differs and cites — and the stored record carries the claim as written', async () => {
-    const s = buildDashboard(makeDashboardDef()).createSession();
+    const s = buildDashboard(makeDashboardDef(), { analyses: allCalculations }).createSession();
     const pick = await pickFormal(s);
     const refs = await noteRefs(s, { text: '8 formal, 9 formal, see it.', author: human, refs: [{ span: [0, 8], commit: pick, claim: { measure: 'rows', value: 8 } }, { span: [10, 18], commit: pick, claim: { measure: 'rows', value: 9 } }, { span: [20, 26], commit: pick }] });
     expect(refs.map((r) => r.check)).toEqual([
@@ -74,14 +75,14 @@ describe('rows 2–5: a claim on a commit is read at the commit it cites', () =>
   });
 
   it('the describe reply carries the same checks a later read serves', async () => {
-    const s = buildDashboard(makeDashboardDef()).createSession();
+    const s = buildDashboard(makeDashboardDef(), { analyses: allCalculations }).createSession();
     const pick = await pickFormal(s);
     const r = await s.dispatch({ verb: 'describe', viewId: 'note:n1', slot: 'caption', record: { text: '8 formal', author: human, refs: [{ span: [0, 1], commit: pick, claim: { measure: 'rows', value: 8 } }] }, cause: person() });
     expect(r.ok && r.described?.refs[0]!.check).toEqual({ status: 'holds', recorded: 8, at: pick });
   });
 
   it('row 5: filtered differently at a later commit, the old claim still holds at its own position — and the cursor reads its own count', async () => {
-    const s = buildDashboard(makeDashboardDef()).createSession();
+    const s = buildDashboard(makeDashboardDef(), { analyses: allCalculations }).createSession();
     const pick = await pickFormal(s);
     await noteRefs(s, { text: 'There are 8 formal dresses.', author: human, refs: [{ span: [10, 11], commit: pick, claim: { measure: 'rows', value: 8 } }] });
     await act(s, { verb: 'filter', viewId: 'scatter', field: 'price', range: [60, 90], cause: person('cheap') });
@@ -91,7 +92,7 @@ describe('rows 2–5: a claim on a commit is read at the commit it cites', () =>
   });
 
   it('a claim on a view caption and on the dashboard caption is checked too', async () => {
-    const s = buildDashboard(makeDashboardDef()).createSession();
+    const s = buildDashboard(makeDashboardDef(), { analyses: allCalculations }).createSession();
     const pick = await pickFormal(s);
     await act(s, { verb: 'describe', viewId: 'bar', slot: 'caption', record: { text: '8 formal', author: human, refs: [{ span: [0, 1], commit: pick, claim: { measure: 'rows', value: 8 } }] }, cause: person() });
     await act(s, { verb: 'describe', viewId: 'dashboard', slot: 'title', record: { text: '7 formal', author: human, refs: [{ span: [0, 1], commit: pick, claim: { measure: 'rows', value: 7 } }] }, cause: person() });
@@ -103,7 +104,7 @@ describe('rows 2–5: a claim on a commit is read at the commit it cites', () =>
 
 describe('the digit rule through describe: every script\'s digits are numbers', () => {
   it.each([['٣ formal'], ['۳ formal'], ['３ formal']])('%j claiming 8 is refused — those words say 3; claiming 3 is read and differs from the 8 the record holds', async (text) => {
-    const s = buildDashboard(makeDashboardDef()).createSession();
+    const s = buildDashboard(makeDashboardDef(), { analyses: allCalculations }).createSession();
     const pick = await pickFormal(s);
     const refused = await s.dispatch({ verb: 'describe', viewId: 'note:n1', slot: 'caption', record: { text, author: human, refs: [{ span: [0, 1], commit: pick, claim: { measure: 'rows', value: 8 } }] }, cause: person() });
     expect(!refused.ok && refused.rejection.detail).toContain('claims 8, but no number in its span is 8');
@@ -114,7 +115,7 @@ describe('the digit rule through describe: every script\'s digits are numbers', 
 
 describe('rows 6–9: a claim is made about a commit, never about a bookmark; bookmarks and saved selections without one are cited', () => {
   it('row 6: a claim on a bookmark is refused, naming the commit it marks — and citing that commit, as the sentence says, holds', async () => {
-    const s = buildDashboard(makeDashboardDef()).createSession();
+    const s = buildDashboard(makeDashboardDef(), { analyses: allCalculations }).createSession();
     const pick = await pickFormal(s);
     const b = s.bookmark('formal');
     if (!b.ok) throw new Error('bookmark');
@@ -133,13 +134,13 @@ describe('rows 6–9: a claim is made about a commit, never about a bookmark; bo
 
   it('row 6b: a claim on a bookmark in the definition\'s prose is refused at build', () => {
     const def = makeDashboardDef();
-    expect(() => buildDashboard({ ...def, prose: [{ viewId: 'dashboard', slots: { title: { text: '40 dresses', author: human, refs: [{ span: [0, 2], bookmark: 'b1', claim: { measure: 'rows', value: 40 } }] } } }] })).toThrow(
+    expect(() => buildDashboard({ ...def, prose: [{ viewId: 'dashboard', slots: { title: { text: '40 dresses', author: human, refs: [{ span: [0, 2], bookmark: 'b1', claim: { measure: 'rows', value: 40 } }] } } }] }, { analyses: allCalculations })).toThrow(
       'carries a claim but cites a bookmark, a name that can move — a claim is made about a commit: cite the commit the bookmark marks in place of the bookmark',
     );
   });
 
   it('row 7: a bookmark ref with no claim, beside a claimed one, cites the commit it marks; forgotten by another session it is not held', async () => {
-    const dash = buildDashboard(makeDashboardDef());
+    const dash = buildDashboard(makeDashboardDef(), { analyses: allCalculations });
     const s = dash.createSession();
     const pick = await pickFormal(s);
     const b = s.bookmark('formal');
@@ -153,7 +154,7 @@ describe('rows 6–9: a claim is made about a commit, never about a bookmark; bo
   });
 
   it('row 7b: a stored claim on a bookmark (another build, a hand-written log) is never read — before or after the id is minted again, or restored', async () => {
-    const s = buildDashboard(makeDashboardDef()).createSession();
+    const s = buildDashboard(makeDashboardDef(), { analyses: allCalculations }).createSession();
     const wide = await act(s, { verb: 'filter', viewId: 'scatter', field: 'price', range: [0, 1000], cause: person('everything') });
     const pick = await pickFormal(s);
     const b = s.bookmark('formal', pick);
@@ -165,21 +166,21 @@ describe('rows 6–9: a claim is made about a commit, never about a bookmark; bo
     delete note.refs[0]!['commit'];
     note.refs[0]!['bookmark'] = b.bookmark.id;
     const NOT_READ = { status: 'not-checked', reason: 'claim-not-read' };
-    const fresh = buildDashboard(makeDashboardDef()).createSession();
+    const fresh = buildDashboard(makeDashboardDef(), { analyses: allCalculations }).createSession();
     expect((await fresh.replay(JSON.stringify(log))).ok).toBe(true);
     expect((await fresh.overview()).notes[0]!.prose[0]!.refs[0]!.check).toEqual(NOT_READ);
     const minted = fresh.bookmark('everything', wide); // a fresh store mints the cited id again, at another moment
     expect(minted.ok && minted.bookmark.id).toBe(b.bookmark.id);
     expect((await fresh.overview()).notes[0]!.prose[0]!.refs[0]!.check).toEqual(NOT_READ);
     // and in the session that holds the bookmark the log names, at the commit it names
-    const held = buildDashboard(makeDashboardDef()).createSession();
+    const held = buildDashboard(makeDashboardDef(), { analyses: allCalculations }).createSession();
     expect((await held.replay(JSON.stringify(log))).ok).toBe(true);
     expect(held.bookmark('formal', pick).ok).toBe(true);
     expect((await held.overview()).notes[0]!.prose[0]!.refs[0]!.check).toEqual(NOT_READ);
   });
 
   it('row 8: a bookmark that marks a commit on another branch is off-branch', async () => {
-    const s = buildDashboard(makeDashboardDef()).createSession();
+    const s = buildDashboard(makeDashboardDef(), { analyses: allCalculations }).createSession();
     const pick = await pickFormal(s);
     const party = await act(s, { verb: 'select', viewId: 'bar', field: 'category', value: 'Party', cause: person('party') });
     const elsewhere = s.bookmark('party', party);
@@ -191,7 +192,7 @@ describe('rows 6–9: a claim is made about a commit, never about a bookmark; bo
   });
 
   it('a saved selection is cited (it has no position) and, forgotten, not held', async () => {
-    const dash = buildDashboard(makeDashboardDef());
+    const dash = buildDashboard(makeDashboardDef(), { analyses: allCalculations });
     const s = dash.createSession();
     const pick = await pickFormal(s);
     const saved = s.saveSelection('formal', { viewId: 'bar' });
@@ -205,7 +206,7 @@ describe('rows 6–9: a claim is made about a commit, never about a bookmark; bo
 
 describe('row 1b: a record with no claim says which link is broken', () => {
   it('served as stored while every ref reaches its target; a bookmark and a saved selection let go are not held, and the held refs say they cite', async () => {
-    const dash = buildDashboard(makeDashboardDef());
+    const dash = buildDashboard(makeDashboardDef(), { analyses: allCalculations });
     const s = dash.createSession();
     const pick = await pickFormal(s);
     const b = s.bookmark('formal');
@@ -222,7 +223,7 @@ describe('row 1b: a record with no claim says which link is broken', () => {
   });
 
   it('a broken record with no claim and a record with a claim are served together, each by its own rule', async () => {
-    const dash = buildDashboard(makeDashboardDef());
+    const dash = buildDashboard(makeDashboardDef(), { analyses: allCalculations });
     const s = dash.createSession();
     const pick = await pickFormal(s);
     const b = s.bookmark('formal');
@@ -239,7 +240,7 @@ describe('row 1b: a record with no claim says which link is broken', () => {
 
   it('declared words with no claim citing a LATER commit, seen from an earlier cursor, are served as stored — never another path', async () => {
     const def = makeDashboardDef();
-    const s = buildDashboard({ ...def, prose: [{ viewId: 'bar', slots: { caption: { text: 'see the party pick', author: human, refs: [{ span: [8, 18], commit: 's2' }] } } }] }).createSession();
+    const s = buildDashboard({ ...def, prose: [{ viewId: 'bar', slots: { caption: { text: 'see the party pick', author: human, refs: [{ span: [8, 18], commit: 's2' }] } } }] }, { analyses: allCalculations }).createSession();
     const first = await pickFormal(s);
     const second = await act(s, { verb: 'select', viewId: 'bar', field: 'category', value: 'Party', cause: person('party') });
     expect(second).toBe('s2');
@@ -250,7 +251,7 @@ describe('row 1b: a record with no claim says which link is broken', () => {
 
   it('declared words WITH a claim on a commit that descends from the cursor are judged there, never another path', async () => {
     const def = makeDashboardDef();
-    const s = buildDashboard({ ...def, prose: [{ viewId: 'bar', slots: { caption: { text: '8 party, see', author: human, refs: [{ span: [0, 1], commit: 's2', claim: { measure: 'rows', value: 8 } }, { span: [9, 12], commit: 's2' }] } } }] }).createSession();
+    const s = buildDashboard({ ...def, prose: [{ viewId: 'bar', slots: { caption: { text: '8 party, see', author: human, refs: [{ span: [0, 1], commit: 's2', claim: { measure: 'rows', value: 8 } }, { span: [9, 12], commit: 's2' }] } } }] }, { analyses: allCalculations }).createSession();
     const first = await pickFormal(s);
     await act(s, { verb: 'select', viewId: 'bar', field: 'category', value: 'Party', cause: person('party') });
     s.seek(first);
@@ -259,7 +260,7 @@ describe('row 1b: a record with no claim says which link is broken', () => {
   });
 
   it('a record with no claim is judged only for a target the session no longer holds: a bookmark on another path still cites', async () => {
-    const s = buildDashboard(makeDashboardDef()).createSession();
+    const s = buildDashboard(makeDashboardDef(), { analyses: allCalculations }).createSession();
     const pick = await pickFormal(s);
     const party = await act(s, { verb: 'select', viewId: 'bar', field: 'category', value: 'Party', cause: person('party') });
     const elsewhere = s.bookmark('party', party);
@@ -278,7 +279,7 @@ describe('rows 11–13: a position that cannot be read again is not checked, and
       const file = join(dir, 'data.csv');
       await writeFile(file, 'id,price,rating,category\n1,40,3,Formal\n2,160,5,Formal\n3,220,2,Party\n');
       const def: DashboardDef = { ...makeDashboardDef(), data: { data: { source: { format: 'csv', via: 'file', at: file }, key: 'id' } } };
-      const dash = await buildDashboardAsync(def, { sources: [fileSource] });
+      const dash = await buildDashboardAsync(def, { analyses: allCalculations, sources: [fileSource] });
       const s = dash.createSession();
       const pick = await pickFormal(s);
       const before = await noteRefs(s, { text: '2 formal', author: human, refs: [{ span: [0, 1], commit: pick, claim: { measure: 'rows', value: 2 } }] });
@@ -299,13 +300,13 @@ describe('rows 11–13: a position that cannot be read again is not checked, and
       await writeFile(file, 'sku,qty\na,1\nb,2\n');
       const base = makeDashboardDef();
       const def: DashboardDef = { ...base, data: { ...base.data, stock: { source: { format: 'csv', via: 'file', at: file } } } };
-      const s = (await buildDashboardAsync(def, { sources: [fileSource] })).createSession();
+      const s = (await buildDashboardAsync(def, { analyses: allCalculations, sources: [fileSource] })).createSession();
       const pick = await pickFormal(s);
       const note = { text: '2 skus', author: human, refs: [{ span: [0, 1] as const, commit: pick, claim: { measure: 'rows' as const, value: 2, table: 'stock' } }, { span: [2, 6] as const, commit: pick, claim: { measure: 'rows' as const, value: 8, table: 'data' } }] };
       expect((await noteRefs(s, note)).map((r) => r.check)).toEqual([{ status: 'holds', recorded: 2, at: pick }, { status: 'holds', recorded: 8, at: pick }]);
       // the same walk as a 3.x log wrote it: the commit names the first table's version only
       const old = s.log.records.map((r) => (r.data === undefined ? r : { ...r, data: Object.fromEntries(Object.entries(r.data).filter(([t]) => t !== 'stock')) }));
-      const fresh = (await buildDashboardAsync(def, { sources: [fileSource] })).createSession();
+      const fresh = (await buildDashboardAsync(def, { analyses: allCalculations, sources: [fileSource] })).createSession();
       expect((await fresh.replay(JSON.stringify(old))).ok).toBe(true);
       expect((await noteRefs(fresh, note)).map((r) => r.check)).toEqual([{ status: 'not-checked', at: pick, reason: 'version-unknown' }, { status: 'holds', recorded: 8, at: pick }]);
     } finally {
@@ -314,7 +315,7 @@ describe('rows 11–13: a position that cannot be read again is not checked, and
   });
 
   it('row 13: a clause on a column an act computed is not rebuilt at an old position — computed', async () => {
-    const s = buildDashboard(makeDashboardDef()).createSession();
+    const s = buildDashboard(makeDashboardDef(), { analyses: allCalculations }).createSession();
     expect((await s.declareAnalysis('clustering')).materialized).toEqual(['cluster_id']);
     const pick = await act(s, { verb: 'select', viewId: 'cluster', field: 'cluster_id', value: 0, cause: person('a cluster') });
     const refs = await noteRefs(s, { text: '10 in it', author: human, refs: [{ span: [0, 2], commit: pick, claim: { measure: 'rows', value: 10 } }] });
@@ -330,7 +331,7 @@ describe('row 13b: a table an act cut is held, and computed — not missing', ()
       analyses: { by_disease: { builtin: 'aggregate', table: 'cells', name: 'by_disease', ops: 1, groupBy: ['disease'], measures: [{ as: 'total', expr: { op: 'sum', args: [{ col: 'cases' }] } }] } },
       defaultTable: 'cells',
     };
-    const s = buildDashboard(def).createSession();
+    const s = buildDashboard(def, { analyses: allCalculations }).createSession();
     const made = await s.declareAnalysis('by_disease', { cause: person('cut') });
     const at = made.commit!.id;
     expect(s.tablesAt()).toEqual(['cells', 'by_disease']);
@@ -341,7 +342,7 @@ describe('row 13b: a table an act cut is held, and computed — not missing', ()
 
 describe('row 15: one read counts at most CLAIMS_PER_READ claims, and names the rest', () => {
   it(`the first ${CLAIMS_PER_READ} are read; every one past them is not-checked with the reason limit, never left out`, async () => {
-    const s = buildDashboard(makeDashboardDef()).createSession();
+    const s = buildDashboard(makeDashboardDef(), { analyses: allCalculations }).createSession();
     const pick = await pickFormal(s);
     const n = CLAIMS_PER_READ + 3;
     const text = '8 '.repeat(n);
@@ -352,7 +353,7 @@ describe('row 15: one read counts at most CLAIMS_PER_READ claims, and names the 
   });
 
   it('the limit picks claims by subject name, then slot, then ref order — the same ones after the cursor steps away and back', async () => {
-    const s = buildDashboard(makeDashboardDef()).createSession();
+    const s = buildDashboard(makeDashboardDef(), { analyses: allCalculations }).createSession();
     const pick = await pickFormal(s);
     const many = (k: number): ProseRecord => ({ text: '8 '.repeat(k), author: human, refs: Array.from({ length: k }, (_, i) => ({ span: [2 * i, 2 * i + 1] as const, commit: pick, claim: { measure: 'rows' as const, value: 8 } })) });
     await noteRefs(s, many(CLAIMS_PER_READ), 'zz'); // written first, read last: it is named after the other
@@ -371,7 +372,7 @@ describe('row 15: one read counts at most CLAIMS_PER_READ claims, and names the 
 
 describe('a read never moves the cursor and lands nothing', () => {
   it('cursor, log length, gap count and every part of the overview are equal before and after a read that checks claims elsewhere', async () => {
-    const s = buildDashboard(makeDashboardDef()).createSession();
+    const s = buildDashboard(makeDashboardDef(), { analyses: allCalculations }).createSession();
     const pick = await pickFormal(s);
     await act(s, { verb: 'filter', viewId: 'scatter', field: 'price', range: [60, 90], cause: person('cheap') });
     await noteRefs(s, { text: '8 then', author: human, refs: [{ span: [0, 1], commit: pick, claim: { measure: 'rows', value: 8 } }] });
@@ -392,12 +393,12 @@ describe('words the definition declares stand at every position', () => {
   it('a declared claim is judged at build, and read against the cursor\'s lineage', async () => {
     const def = makeDashboardDef();
     const declared = (refs: unknown[]) => [{ viewId: 'dashboard', slots: { title: { text: '40 dresses', author: human, refs } } }] as DashboardDef['prose'];
-    const s = buildDashboard({ ...def, prose: declared([{ span: [0, 2], commit: 's1', claim: { measure: 'rows', value: 40 } }]) }).createSession();
+    const s = buildDashboard({ ...def, prose: declared([{ span: [0, 2], commit: 's1', claim: { measure: 'rows', value: 40 } }]) }, { analyses: allCalculations }).createSession();
     expect((await s.overview()).dashboard.prose[0]!.refs[0]!.check).toEqual({ status: 'not-held' }); // no commit yet
     const root = await act(s, { verb: 'select', viewId: 'bar', field: 'category', value: null, cause: person('nothing') });
     expect(root).toBe('s1');
     expect((await s.overview()).dashboard.prose[0]!.refs[0]!.check).toEqual({ status: 'holds', recorded: SAMPLE_ROWS.length, at: root });
-    expect(() => buildDashboard({ ...def, data: { ...def.data, more: { rows: [] } }, prose: declared([{ span: [0, 2], commit: 's1', claim: { measure: 'rows', value: 40 } }]) })).toThrow('claims a count of rows but names no table, and the dashboard holds 2 tables');
+    expect(() => buildDashboard({ ...def, data: { ...def.data, more: { rows: [] } }, prose: declared([{ span: [0, 2], commit: 's1', claim: { measure: 'rows', value: 40 } }]) }, { analyses: allCalculations })).toThrow('claims a count of rows but names no table, and the dashboard holds 2 tables');
     // a def whose data is not a table map is refused for that; its claims are not judged against tables it does not have
     const problems = validateDashboardDef({ ...def, data: 'no tables' as never, prose: declared([{ span: [0, 2], commit: 's1', claim: { measure: 'rows', value: 40, table: 'x' } }]) });
     expect(problems).toContain('data must be an object mapping table name -> { rows | csv | source }');

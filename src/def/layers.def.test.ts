@@ -18,30 +18,31 @@ import { POSITIONAL_CHANNELS, drawsZeroGuide, noZeroOnALogAxis, zeroGuideKindRef
 import { mintedTables } from './builtinAnalyses.js';
 import { makeDashboardDef } from '../session/dashboard.fixture.js';
 import { edgesLayer, makeNetworkDef, nodesLayer } from './network.fixture.js';
+import { allCalculations } from '../calculations/index.js';
 
 const at = (layers: unknown, extra: Partial<DashboardDef> = {}): string[] => validateDashboardDef({ ...makeNetworkDef(undefined, extra), encodings: [{ viewId: 'net', chartKind: 'network', channels: ['x', 'y'], layers }] } as unknown);
 
 describe('lintFrames — the frame’s own advice, on a row of its own kind', () => {
   it('a view stacking more than four layers earns a NOTE under its own name; a two-layer view earns none, and no view is refused', () => {
-    expect(buildDashboard(makeNetworkDef()).lintFrames()).toEqual([]); // the two-layer fixture reads fine
+    expect(buildDashboard(makeNetworkDef(), { analyses: allCalculations }).lintFrames()).toEqual([]); // the two-layer fixture reads fine
     const many = Array.from({ length: 5 }, (_, i) => ({ ...nodesLayer, layerId: `l${String(i)}` }));
     const def = { ...makeNetworkDef(), encodings: [{ viewId: 'net', chartKind: 'network' as const, channels: ['x', 'y'], layers: many }] };
     // a lint is never a refusal: the def still builds, and the note names the view and what to move
     expect(validateDashboardDef(def)).toEqual([]);
-    expect(buildDashboard(def).lintFrames()).toEqual([
+    expect(buildDashboard(def, { analyses: allCalculations }).lintFrames()).toEqual([
       { viewId: 'net', sentence: '5 layers on one frame — past 4 a reader cannot tell the marks apart; consider a frame of its own for "l4"' },
     ]);
   });
 
   it('a dashboard whose views declare no layers has no frames to lint', () => {
-    expect(buildDashboard(makeDashboardDef()).lintFrames()).toEqual([]);
+    expect(buildDashboard(makeDashboardDef(), { analyses: allCalculations }).lintFrames()).toEqual([]);
   });
 });
 
 describe('layers — the def door', () => {
   it('accepts the two-layer fixture and builds it', () => {
     expect(validateDashboardDef(makeNetworkDef())).toEqual([]);
-    const dashboard = buildDashboard(makeNetworkDef());
+    const dashboard = buildDashboard(makeNetworkDef(), { analyses: allCalculations });
     // the resolved layers are the declared list, frozen at build (the def is deep-frozen); `ViewDecl.layers` is that same list — `lint()` below walks it
     const layers = dashboard.def.encodings![0]!.layers!;
     expect(layers).toEqual([nodesLayer, edgesLayer]);
@@ -138,8 +139,8 @@ describe('layers — the def door', () => {
   });
 
   it('lint() judges each layer against the columns its own table lists, under the layer address', async () => {
-    expect(await buildDashboard(makeNetworkDef()).lint()).toEqual([]);
-    const problems = await buildDashboard(makeNetworkDef([{ ...nodesLayer, initial: { size: 'weight' } }, edgesLayer])).lint();
+    expect(await buildDashboard(makeNetworkDef(), { analyses: allCalculations }).lint()).toEqual([]);
+    const problems = await buildDashboard(makeNetworkDef([{ ...nodesLayer, initial: { size: 'weight' } }, edgesLayer]), { analyses: allCalculations }).lint();
     expect(problems).toHaveLength(1);
     expect(problems[0]!.viewId).toBe(layerAddress('net', 'nodes'));
     expect(problems[0]!.channel).toBe('size');
@@ -156,18 +157,18 @@ describe('layers — the def door', () => {
     // THE DECLARATION IS THE EVIDENCE (`../def/buildDashboard.ts` · `columnsToJudge`): `edges`
     // declares its three columns, and the edge layer binds one of them, so there is nothing wrong
     // — where this door used to THROW, losing the whole report over a table that had said what it is.
-    expect(await buildDashboard(stubbed, cannotOpen).lint()).toEqual([]);
+    expect(await buildDashboard(stubbed, { analyses: allCalculations, ...cannotOpen }).lint()).toEqual([]);
     // …and a binding the declaration does NOT name is refused by name, exactly as it is on a table
     // whose rows are there: same rule, same row (this is the question an act-filled table's layer
     // asks too, `../def/actFilled.def.test.ts`)
     const ghost: DashboardDef = { ...stubbed, encodings: [{ viewId: 'net', chartKind: 'network', channels: ['x', 'y'], layers: [nodesLayer, { ...edgesLayer, initial: { size: 'ghost' } }] }] };
-    expect((await buildDashboard(ghost, cannotOpen).lint()).map((p) => [p.rule, p.viewId, p.channel, p.field, p.severity])).toEqual([
+    expect((await buildDashboard(ghost, { analyses: allCalculations, ...cannotOpen }).lint()).map((p) => [p.rule, p.viewId, p.channel, p.field, p.severity])).toEqual([
       ['column', layerAddress('net', 'edges'), 'size', 'ghost', 'refused'],
     ]);
     // …and when the table declares NOTHING, nothing was judged and the row says so — one per
     // binding, carrying the engine's own reason, never a throw
     const bare: DashboardDef = { ...stubbed, data: { ...stubbed.data, edges: { rows: [], engine: 'wasm' } } };
-    const unjudged = await buildDashboard(bare, cannotOpen).lint();
+    const unjudged = await buildDashboard(bare, { analyses: allCalculations, ...cannotOpen }).lint();
     expect(unjudged.map((p) => [p.rule, p.viewId, p.channel, p.field, p.severity])).toEqual([['table', layerAddress('net', 'edges'), 'size', 'weight', 'refused']]);
     expect(unjudged[0]!.sentence).toMatch(/^the "edges" provider cannot list its columns and the def declares none, so nothing was judged against it — /);
   });
@@ -195,7 +196,7 @@ describe('layers — the def door', () => {
   });
 
   it('a view with no layers is byte-identical to a view built before layers existed', async () => {
-    const before = buildDashboard(makeDashboardDef());
+    const before = buildDashboard(makeDashboardDef(), { analyses: allCalculations });
     expect(JSON.stringify(before.def)).not.toContain('layers');
     // the overview (a projection of every ViewDecl) shows no trace of the key; the door says nothing new
     expect(JSON.stringify(await before.createSession().overview())).not.toContain('layers');
@@ -473,13 +474,13 @@ describe('the frame — per channel, how its scale is resolved across the layers
   });
 
   it('a view with no frame is byte-identical to a view built before the frame existed', () => {
-    expect(JSON.stringify(buildDashboard(makeNetworkDef()).def)).not.toContain('frame');
+    expect(JSON.stringify(buildDashboard(makeNetworkDef(), { analyses: allCalculations }).def)).not.toContain('frame');
     expect(validateDashboardDef(makeNetworkDef())).toEqual([]);
   });
 
   it('the frame rides on the view’s encoding, so it is frozen at build and reaches the session with it', () => {
     const frame = { size: { mode: 'shared', basis: 'rows' } } as const;
-    const dashboard = buildDashboard({ ...makeNetworkDef(), encodings: [{ viewId: 'net', chartKind: 'network', channels: ['x', 'y'], layers: [nodesLayer, edgesLayer], frame }] });
+    const dashboard = buildDashboard({ ...makeNetworkDef(), encodings: [{ viewId: 'net', chartKind: 'network', channels: ['x', 'y'], layers: [nodesLayer, edgesLayer], frame }] }, { analyses: allCalculations });
     expect(dashboard.def.encodings![0]!.frame).toEqual(frame);
     expect(Object.isFrozen(dashboard.def.encodings![0]!.frame)).toBe(true);
     expect(Object.isFrozen(dashboard.def.encodings![0]!.frame!['size'])).toBe(true);
@@ -548,7 +549,7 @@ describe('LAW 11 — the logarithmic axis: the frame owns whether an axis is lin
 
   it('the transform rides on the view’s encoding, frozen at build, on a view with NO layers', () => {
     const frame = { y: { transform: 'log' } } as const;
-    const dashboard = buildDashboard({ ...makeNetworkDef(), encodings: [{ viewId: 'net', chartKind: 'point', channels: ['x', 'y'], frame }] });
+    const dashboard = buildDashboard({ ...makeNetworkDef(), encodings: [{ viewId: 'net', chartKind: 'point', channels: ['x', 'y'], frame }] }, { analyses: allCalculations });
     expect(dashboard.def.encodings![0]!.frame).toEqual(frame);
     expect(Object.isFrozen(dashboard.def.encodings![0]!.frame!['y'])).toBe(true);
   });
@@ -591,7 +592,7 @@ describe('layers — a layer may draw a table an ACT mints', () => {
   it('a layer drawing the minted table validates, builds, and keeps its voice', async () => {
     expect(at([nodesLayer, bars], acts)).toEqual([]);
     const def = { ...makeNetworkDef([nodesLayer, bars], acts) };
-    const dashboard = buildDashboard(def);
+    const dashboard = buildDashboard(def, { analyses: allCalculations });
     expect(dashboard.def.encodings![0]!.layers![1]!.table).toBe('sizes_per_group');
     // `lint()` judges a layer against its table's REAL columns; a table no act has landed has no provider
     // to ask, so the minted layer is skipped there — it refuses nothing and, above all, does not throw
@@ -747,9 +748,9 @@ describe('LAW 12 — zero is a place on the axis, and a chart may be TOLD to dra
   });
 
   it('a def declaring no zero guide is byte-identical to one written before the key existed, and a declared one rides frozen onto the view', () => {
-    expect(JSON.stringify(buildDashboard(makeNetworkDef([...sharesX])).def)).not.toContain('zeroGuide');
+    expect(JSON.stringify(buildDashboard(makeNetworkDef([...sharesX]), { analyses: allCalculations }).def)).not.toContain('zeroGuide');
     const frame = { x: { mode: 'shared', zeroGuide: true }, y: { mode: 'shared', zeroGuide: true } } as const;
-    const dashboard = buildDashboard({ ...makeNetworkDef(), encodings: [{ viewId: 'net', chartKind: 'point', channels: ['x', 'y'], layers: [...sharesX], frame }] });
+    const dashboard = buildDashboard({ ...makeNetworkDef(), encodings: [{ viewId: 'net', chartKind: 'point', channels: ['x', 'y'], layers: [...sharesX], frame }] }, { analyses: allCalculations });
     expect(dashboard.def.encodings![0]!.frame).toEqual(frame);
     expect(Object.isFrozen(dashboard.def.encodings![0]!.frame)).toBe(true);
   });
@@ -854,7 +855,7 @@ describe('LAW 14 — what the quantity can be: a numeric extent CAN be declared'
 
   it('the declared pair rides on the view’s encoding, frozen at build — on a view with NO layers', () => {
     const frame = { x: { bounds: [-180, 180] }, y: { bounds: [-180, 180] } } as const;
-    const dashboard = buildDashboard({ ...makeNetworkDef(), encodings: [{ viewId: 'net', chartKind: 'point', channels: ['x', 'y'], frame }] });
+    const dashboard = buildDashboard({ ...makeNetworkDef(), encodings: [{ viewId: 'net', chartKind: 'point', channels: ['x', 'y'], frame }] }, { analyses: allCalculations });
     expect(dashboard.def.encodings![0]!.frame).toEqual(frame);
     expect(Object.isFrozen(dashboard.def.encodings![0]!.frame!['x'])).toBe(true);
   });
@@ -874,7 +875,7 @@ describe('a def declaring no zero guide is byte-identical to one written before 
   async function run(frame?: unknown): Promise<{ overview: unknown; record: unknown; why: unknown; view: unknown }> {
     const base = makeDashboardDef();
     const def = frame === undefined ? base : { ...base, encodings: base.encodings!.map((e) => (e.viewId === 'scatter' ? { ...e, frame } : e)) };
-    const dashboard = buildDashboard(def as never);
+    const dashboard = buildDashboard(def as never, { analyses: allCalculations });
     const session = dashboard.createSession();
     await session.dispatch({ verb: 'select', viewId: 'bar', field: 'category', value: 'Formal', cause: USER });
     const overview = await session.overview();

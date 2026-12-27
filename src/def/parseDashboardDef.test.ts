@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildDashboard, parseDashboardDef, validateDashboardDef } from './index.js';
+import { allCalculations } from '../calculations/index.js';
 
 const JSON_DEF = `{
   "data": { "cases": { "rows": [{ "disease": "Lyme", "cases": 12 }, { "disease": "Zika", "cases": 3 }] } },
@@ -17,7 +18,7 @@ describe('parseDashboardDef — the door that narrows', () => {
     // narrowed: these are reads off a `DashboardDef`, not off an `unknown`
     expect(Object.keys(parsed.def.data)).toEqual(['cases']);
     expect(parsed.def.defaultTable).toBe('cases');
-    expect(Object.keys(buildDashboard(parsed.def).engines)).toEqual(['cases']);
+    expect(Object.keys(buildDashboard(parsed.def, { analyses: allCalculations }).engines)).toEqual(['cases']);
   });
 
   it('hands back the sentences instead, and never a half-typed def', () => {

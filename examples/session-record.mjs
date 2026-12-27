@@ -1,6 +1,7 @@
 // @example Ask a saved session which steps an answer stands on, and walk it step by step, with Foottrace.
 import assert from 'node:assert/strict';
 import { formatSlice, keysReadFromMap, sliceForKey, sliceToJSON, stateAt } from 'foottrace';
+import { correlation, formula } from 'vizfootprint/calculations';
 import { buildDashboard } from 'vizfootprint/def';
 import { serializeLog } from 'vizfootprint/log';
 import { columnKey, sessionRecord } from 'vizfootprint/record';
@@ -20,7 +21,7 @@ const def = {
     { viewId: 'dots', chartKind: 'point', channels: ['x', 'y'], initial: { x: 'heat', y: 'cups' } },
   ],
 };
-const session = buildDashboard(def).createSession();
+const session = buildDashboard(def, { analyses: [correlation, formula] }).createSession();
 const cause = (intent) => ({ requestedBy: 'user', computedBy: 'user', intent });
 const range = (viewId, field, ends, intent) => session.dispatch({ verb: 'filter', viewId, field, range: ends, cause: cause(intent) });
 

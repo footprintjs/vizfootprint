@@ -21,6 +21,7 @@ import type { DashboardDef, SourceAdapter } from '../def/index.js';
 import { memoryProvider, type DataProvider, type Row } from '../data/index.js';
 import { linkedDef, person, SALES } from './rowCount.fixture.js';
 import type { DispatchAction, InteractionSession } from './index.js';
+import { allCalculations } from '../calculations/index.js';
 
 const FLOORED = { reg: { builtin: 'regression', x: 'units', y: 'price', minPoints: 4 }, revenue: { builtin: 'formula', expression: 'units * price', name: 'revenue', table: 'sales' } };
 const pickB = (region: string): DispatchAction => ({ verb: 'select', viewId: 'B', field: 'region', value: region, cause: person('pick') });
@@ -44,7 +45,7 @@ describe('a minimum-points guard over a count that could not be read', () => {
       open: async () => ({ capabilities: { live: false, pushdown: false as const }, snapshot: async () => ({ rows: current.rows.map((r) => ({ ...r })), version: current.version, retrievedAt: 'now' }), close: async () => {} }),
     };
     const def = { ...linkedDef(), data: { sales: { source: { format: 'rows', via: 'http', at: 'https://example.test/sales' }, key: 'id' } }, analyses: FLOORED } as unknown as DashboardDef;
-    const dash = await buildDashboardAsync(def, { sources: [carrier] });
+    const dash = await buildDashboardAsync(def, { analyses: allCalculations, sources: [carrier] });
     const s = dash.createSession();
     const pick = await act(s, pickB('North'));
     expect(await readiness(s)).toEqual({ selectedRowCount: 3, analyses: [{ id: 'reg', ready: false, blockedBy: 'guard-failed', guardNotJudged: undefined, selectedRows: 3 }, { id: 'revenue', ready: true, blockedBy: undefined, guardNotJudged: undefined, selectedRows: 3 }] });
@@ -64,7 +65,7 @@ describe('a minimum-points guard over a count that could not be read', () => {
       evaluate: async (table, clause, options) =>
         options?.mode === 'count' && refusing && clause !== null ? { ok: false, engine: 'memory', operation: 'evaluate', reason: 'no-backend-connection', detail: 'the test refuses counts' } : real.evaluate(table, clause, options),
     };
-    const s = buildDashboard({ ...linkedDef(), analyses: FLOORED } as unknown as DashboardDef, { providers: { sales: provider } }).createSession();
+    const s = buildDashboard({ ...linkedDef(), analyses: FLOORED } as unknown as DashboardDef, { analyses: allCalculations, providers: { sales: provider } }).createSession();
     await act(s, pickB('North'));
     refusing = true;
     expect(await readiness(s)).toEqual({ selectedRowCount: null, analyses: [{ id: 'reg', ready: false, blockedBy: undefined, guardNotJudged: 'count-refused', selectedRows: undefined }, { id: 'revenue', ready: true, blockedBy: undefined, guardNotJudged: undefined, selectedRows: undefined }] });

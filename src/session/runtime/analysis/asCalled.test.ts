@@ -6,6 +6,7 @@ import type { Cause } from '../../../cause/index.js';
 import { buildDashboard } from '../../../def/index.js';
 import type { AnalysisCommit, DeclareAnalysisOptions } from '../../types.js';
 import { asCalled } from './asCalled.js';
+import { allCalculations } from '../../../calculations/index.js';
 
 /** An app's own object, before the library's `readonly`. */
 type Own = { -readonly [K in keyof DeclareAnalysisOptions]: DeclareAnalysisOptions[K] } & { cause: Cause; input?: Record<string, unknown>[] };
@@ -17,7 +18,7 @@ const newSession = () => buildDashboard({
   },
   defaultTable: 'legs', actors: { sheet: { actor: 'user' } },
   analyses: { byId: { builtin: 'groupBy', by: 'id', measure: 'n' }, trend: { builtin: 'correlation', x: 'at', y: 'n' } },
-}).createSession();
+}, { analyses: allCalculations }).createSession();
 
 const overTable = (): Own => ({ table: 'legs', cause: { requestedBy: 'agent', computedBy: 'agent', intent: 'first' }, correlationId: 'one' });
 const overRows = (): Own => ({ input: [{ id: 'y', n: 7 }, { id: 'z', n: 9 }], cause: { requestedBy: 'user', computedBy: 'user', intent: 'first' } });

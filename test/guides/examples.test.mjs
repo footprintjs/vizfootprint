@@ -5,6 +5,7 @@ import { read, readme } from './fixture.mjs';
 const MODULES = {
   foottrace: () => import('foottrace'),
   vizfootprint: () => import('vizfootprint'),
+  'vizfootprint/calculations': () => import('vizfootprint/calculations'),
   'vizfootprint/record': () => import('vizfootprint/record'),
   'vizfootprint/ui': () => import('../../ui/src/index.ts'),
   'vizfootprint/ui/story': () => import('../../ui/src/story/index.ts'),

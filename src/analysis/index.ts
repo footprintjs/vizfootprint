@@ -104,10 +104,7 @@ export type {
   HonestyDecl,
   InputBinding,
   InputRole,
-  TestDecl,
-  TestContext,
-  ReadContext,
-  AnalysisDef,
+  AnalysisFacts,
   AnalysisModule,
   // the two halves of one shape, read together
   RelatedRows,

@@ -20,12 +20,13 @@ import { buildDashboard } from '../def/index.js';
 import { makeDashboardDef, REACHES_FROM_BAR, REACHES_FROM_SCATTER } from './dashboard.fixture.js';
 import { serializeLog, replayLog } from '../log/index.js';
 import type { Cause } from '../cause/index.js';
-import type { DataRow } from '../analysis/index.js';
+import { defineAnalysis, type DataRow } from '../analysis/index.js';
+import { allCalculations } from '../calculations/index.js';
 
 const userCause = (intent?: string): Cause => ({ requestedBy: 'user', computedBy: 'user', ...(intent ? { intent } : {}) });
 
 function freshSession() {
-  return buildDashboard(makeDashboardDef()).createSession();
+  return buildDashboard(makeDashboardDef(), { analyses: allCalculations }).createSession();
 }
 
 /** A deterministic WEAK-correlation input (r ≈ -0.22, n=8) → p ≈ 0.58 → never a
@@ -293,7 +294,7 @@ describe('R8/R11 — materialized columns are branch-scoped by the fold', () => 
     const a = await s.dispatch({ verb: 'select', viewId: 'bar', field: 'category', value: 'Party', cause: userCause() });
     const aId = a.ok ? a.commit!.id : '';
     // register a transform that reads cluster_id
-    s.registerAnalysis('needs-cluster', {
+    s.registerAnalysis('needs-cluster', defineAnalysis({
       id: 'needs-cluster',
       kind: 'transform',
       produces: 'scalar',
@@ -301,7 +302,7 @@ describe('R8/R11 — materialized columns are branch-scoped by the fold', () => 
       build: () => ({}) as never,
       toRunInput: () => ({}),
       readOutput: () => ({ ok: true, output: { as: 'scalar', name: 'x', value: 1 } }),
-    });
+    }));
 
     await s.declareAnalysis('clustering'); // materialize cluster_id on branch A
     const readyA = (await s.overview()).analyses.find((x) => x.id === 'needs-cluster')!;

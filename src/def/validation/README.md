@@ -6,6 +6,6 @@ Parsing leaves host locators writable. Building may seal locators only after eve
 
 ## Collect issues without executing declarations
 
-`validateDashboardDef` returns the problems together. It should never call a supplied function or interpret a string while inspecting the definition. Validate a raw `AnalysisDef` through the same `validateAnalysisDef` used for a standalone analysis. A previously constructed `AnalysisModule` has already passed its constructor checks and needs a shape check here.
+`validateDashboardDef` returns the problems together. It should never call a supplied function or interpret a string while inspecting the definition. An analysis in code is an `AnalysisModule`, made with `defineAnalysis`. It has passed its constructor checks and needs a shape check here. Anything else that is no builtin record is refused in one sentence, a definition of an analysis included.
 
 Run `../validate.coverage.test.ts` for invalid declarations.

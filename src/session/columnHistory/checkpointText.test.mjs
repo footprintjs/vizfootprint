@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { groupBy } from '../../calculations/index.js';
 import { buildDashboard } from '../../def/buildDashboard.js';
 import { extension, source } from './joinCase.fixture.mjs';
 import { joinProfile } from './joinProfile.js';
@@ -30,7 +31,7 @@ it('writes the released joined definition and nested per-table row digests', asy
   const def = withEdgeCells(extension().definition);
   const joined = joinProfile(def);
   expect(joined.prefix).toBe(joinProfile(withEdgeCells(source())).prefix);
-  expect([await joined.proof.identity(), await joined.proof.rowDigest(buildDashboard(def).createSession())])
+  expect([await joined.proof.identity(), await joined.proof.rowDigest(buildDashboard(def, { analyses: [groupBy] }).createSession())])
     .toMatchInlineSnapshot(`
       [
         "7995eb266f83ed40ea4cf99130afa3c42558938c6d745f4d8fd0dca027b6adb9",

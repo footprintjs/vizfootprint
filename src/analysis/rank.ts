@@ -1,6 +1,7 @@
 import { flowChart } from './engine/index.js';
 import { defineAnalysis } from './defineAnalysis.js';
-import type { AnalysisModule, TableOutput } from './types.js';
+import type { TableOutput } from './types.js';
+import type { DefinedAnalysis } from './types/definition.js';
 import type { Row } from '../data/types.js';
 import { rowFromEntries } from '../data/rowRecord.js';
 import { rankData } from '../data/rank/run.js';
@@ -12,7 +13,7 @@ import { normalizeRankAnalysisOptions, type RankAnalysisOptions } from './rankOp
 export interface RankTableOutput extends TableOutput { readonly ranking: RankResult }
 
 /** Existing analyze/table channel: a receipt, not a newly materialized native table or row-selection act. */
-export function rankAnalysis(input: RankAnalysisOptions): AnalysisModule<readonly Row[], RankTableOutput> {
+export function rankAnalysis(input: RankAnalysisOptions): DefinedAnalysis<readonly Row[], RankTableOutput> {
   const opts = normalizeRankAnalysisOptions(input);
   return defineAnalysis<readonly Row[], RankTableOutput>({
     id: opts.id ?? `rank:${opts.schema.table}:${opts.plan.metric}`, kind: 'transform', produces: 'table', requiresCompleteInput: true,

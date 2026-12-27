@@ -17,7 +17,7 @@ Everything else is borrowed, so it cannot drift:
 
 ## Laws
 
-1. **One relation is followed, and it is a declared one.** The record has no `joins`. `by` picks among the relations that point here, and with several it must. The record on the commit always carries it (`settledRecord`, [`../../def/builtin/factory.ts`](../../def/builtin/factory.ts)), so a relation declared later changes no saved session. It stands last in the record, whoever wrote it, because two records are one declaration when their text is the same. While several point here and the definition names none, its rollup cannot run, and a replayed one counts as declared by the act that brought it.
+1. **One relation is followed, and it is a declared one.** The record has no `joins`. `by` picks among the relations that point here, and with several it must. The record on the commit always carries it (`settledRecord`, [`../../def/builtin/record.ts`](../../def/builtin/record.ts)), so a relation declared later changes no saved session. It stands last in the record, whoever wrote it, because two records are one declaration when their text is the same. While several point here and the definition names none, its rollup cannot run, and a replayed one counts as declared by the act that brought it.
 2. **A column is called what its measure is called.** The record alone says every name it lands, so the session can hold them ([who holds a name](../../session/names/README.md)) and no other declaration can rename them.
 3. **Every row answers.** A row nothing points at holds `0` for a count and nothing for a sum, a mean, a smallest or a largest. A silence is not a zero.
 4. **No row over there goes missing in silence.** `tied` counts the rows that named a row here and the rows that did not.

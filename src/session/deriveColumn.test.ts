@@ -23,6 +23,7 @@ import type { Cause } from '../cause/index.js';
 import type { DataRow } from '../analysis/index.js';
 import type { DerivedColumnDecl, Expr } from '../derive/index.js';
 import { noSqlConnection } from './dashboard.fixture.js';
+import { allCalculations } from '../calculations/index.js';
 
 const cause: Cause = { requestedBy: 'user', computedBy: 'user', intent: 'a test' };
 
@@ -74,7 +75,7 @@ async function read(s: Session, column: string): Promise<unknown[]> {
 
 describe('a declared column lands, as an act', () => {
   it('runs row-wise and reads back under the name it was given', async () => {
-    const s = buildDashboard(defWith({ rate: { builtin: 'derive', table: 'cells', name: 'rate', column: RATE } })).createSession();
+    const s = buildDashboard(defWith({ rate: { builtin: 'derive', table: 'cells', name: 'rate', column: RATE } }), { analyses: allCalculations }).createSession();
     const made = await s.declareAnalysis('rate', { cause });
 
     expect(made.materialized).toEqual(['rate']);
@@ -84,7 +85,7 @@ describe('a declared column lands, as an act', () => {
   });
 
   it('carries the whole declaration on the commit, so the act can be performed again from bytes', async () => {
-    const s = buildDashboard(defWith({ rate: { builtin: 'derive', table: 'cells', name: 'rate', column: RATE } })).createSession();
+    const s = buildDashboard(defWith({ rate: { builtin: 'derive', table: 'cells', name: 'rate', column: RATE } }), { analyses: allCalculations }).createSession();
     const made = await s.declareAnalysis('rate', { cause });
     expect(made.commit?.value).toEqual({
       id: 'rate',
@@ -96,7 +97,7 @@ describe('a declared column lands, as an act', () => {
   });
 
   it('lands through the dispatch door with a record the act brought itself', async () => {
-    const s = buildDashboard(defWith(undefined)).createSession();
+    const s = buildDashboard(defWith(undefined), { analyses: allCalculations }).createSession();
     const res = await s.dispatch({ verb: 'analyze', analysisId: 'rate', def: { builtin: 'derive', table: 'cells', name: 'rate', column: RATE }, cause });
     expect(res.ok).toBe(true);
     expect(res.ok && res.analysis?.materialized).toEqual(['rate']);
@@ -110,7 +111,7 @@ describe('a declared column lands, as an act', () => {
         big: { builtin: 'derive', table: 'cells', name: 'big', column: tree({ op: 'gt', args: [{ col: 'cases' }, { lit: 50 }] }) },
         loud: { builtin: 'derive', table: 'cells', name: 'loud', column: tree({ op: 'upper', args: [{ col: 'region' }] }) },
         month: { builtin: 'derive', table: 'cells', name: 'month', column: tree({ op: 'dateTrunc', args: [{ op: 'cast', args: [{ col: 'report_date' }, { lit: 'date' }] }, { lit: 'month' }] }) },
-      }),
+      }), { analyses: allCalculations },
     ).createSession();
     const of = async (id: string): Promise<unknown> => {
       const made = await s.declareAnalysis(id, { cause });
@@ -130,7 +131,7 @@ describe('a declared column lands, as an act', () => {
       defWith({
         rate: { builtin: 'derive', table: 'cells', name: 'rate', column: RATE },
         per100k: { builtin: 'derive', table: 'cells', name: 'per100k', column: tree({ op: 'mul', args: [{ col: 'rate' }, { lit: 100000 }] }) },
-      }),
+      }), { analyses: allCalculations },
     ).createSession();
     await s.declareAnalysis('rate', { cause });
     const second = await s.declareAnalysis('per100k', { cause });
@@ -144,7 +145,7 @@ describe('a declared column lands, as an act', () => {
         loud: { builtin: 'derive', table: 'cells', name: 'loud', column: tree({ op: 'upper', args: [{ col: 'region' }] }) },
         rate: { builtin: 'derive', table: 'cells', name: 'rate', column: RATE },
         per100k: { builtin: 'derive', table: 'cells', name: 'per100k', column: tree({ op: 'mul', args: [{ col: 'rate' }, { lit: 100000 }] }) },
-      }),
+      }), { analyses: allCalculations },
     ).createSession();
     // one act first, so there is a position to stand at that is BEFORE `rate`
     const before = await s.declareAnalysis('loud', { cause });
@@ -159,20 +160,20 @@ describe('a declared column lands, as an act', () => {
 
 describe('the absence law, end to end', () => {
   it('is absent on a row the table says is not present — never the reported zero', async () => {
-    const s = buildDashboard(defWith({ rate: { builtin: 'derive', table: 'cells', name: 'rate', column: RATE } })).createSession();
+    const s = buildDashboard(defWith({ rate: { builtin: 'derive', table: 'cells', name: 'rate', column: RATE } }), { analyses: allCalculations }).createSession();
     await s.declareAnalysis('rate', { cause });
     expect(await read(s, 'rate')).toEqual([2, null, 2, 5]);
   });
 
   it('and the same rows on a table declaring no absence column give the zero — the DECL is what does it', async () => {
-    const s = buildDashboard(defWith({ rate: { builtin: 'derive', table: 'cells', name: 'rate', column: RATE } }, { absence: false })).createSession();
+    const s = buildDashboard(defWith({ rate: { builtin: 'derive', table: 'cells', name: 'rate', column: RATE } }, { absence: false }), { analyses: allCalculations }).createSession();
     await s.declareAnalysis('rate', { cause });
     expect(await read(s, 'rate')).toEqual([2, 0, 2, 5]);
   });
 
   it('leaves the absence column itself readable, so a column ABOUT the silence stays honest', async () => {
     const s = buildDashboard(
-      defWith({ gone: { builtin: 'derive', table: 'cells', name: 'gone', column: tree({ op: 'eq', args: [{ col: 'report_state' }, { lit: 'unavailable' }] }) } }),
+      defWith({ gone: { builtin: 'derive', table: 'cells', name: 'gone', column: tree({ op: 'eq', args: [{ col: 'report_state' }, { lit: 'unavailable' }] }) } }), { analyses: allCalculations },
     ).createSession();
     await s.declareAnalysis('gone', { cause });
     expect(await read(s, 'gone')).toEqual([false, true, false, false]);
@@ -187,7 +188,7 @@ describe('the absence law, end to end', () => {
           name: 'counted',
           column: tree({ op: 'if', args: [{ op: 'gt', args: [{ col: 'cases' }, { lit: 50 }] }, { col: 'cases' }, { lit: null }] }),
         },
-      }),
+      }), { analyses: allCalculations },
     ).createSession();
     await s.declareAnalysis('counted', { cause });
     // row b is absent because its CONDITION is absent — not because it failed the test
@@ -201,7 +202,7 @@ describe('calendars are data', () => {
       defWith({
         iso: { builtin: 'derive', table: 'cells', name: 'iso_week', column: tree({ op: 'week', args: [{ op: 'cast', args: [{ col: 'report_date' }, { lit: 'date' }] }], calendar: 'iso' }) },
         mmwr: { builtin: 'derive', table: 'cells', name: 'mmwr_week', column: tree({ op: 'week', args: [{ op: 'cast', args: [{ col: 'report_date' }, { lit: 'date' }] }], calendar: 'mmwr' }) },
-      }),
+      }), { analyses: allCalculations },
     ).createSession();
     await s.declareAnalysis('iso', { cause });
     await s.declareAnalysis('mmwr', { cause });
@@ -219,7 +220,7 @@ describe('calendars are data', () => {
 describe('judged before anything moves, in the derive taxonomy', () => {
   /** Declare one column through the act's own door and hand back what it refused with. */
   async function refusal(column: unknown, name = 'rate'): Promise<{ code?: string; detail?: string; records: number }> {
-    const s = buildDashboard(defWith({ [name]: { builtin: 'derive', table: 'cells', name, column } as never })).createSession();
+    const s = buildDashboard(defWith({ [name]: { builtin: 'derive', table: 'cells', name, column } as never }), { analyses: allCalculations }).createSession();
     const made = await s.declareAnalysis(name, { cause });
     return { code: made.gap?.code, detail: made.gap?.detail, records: s.log.records.length };
   }
@@ -283,7 +284,7 @@ describe('judged before anything moves, in the derive taxonomy', () => {
   });
 
   it('refuses the same way through the dispatch door, with no commit', async () => {
-    const s = buildDashboard(defWith(undefined)).createSession();
+    const s = buildDashboard(defWith(undefined), { analyses: allCalculations }).createSession();
     const res = await s.dispatch({
       verb: 'analyze',
       analysisId: 'rate',
@@ -296,7 +297,7 @@ describe('judged before anything moves, in the derive taxonomy', () => {
   });
 
   it('refuses to write over a declared source column, and no step stands for the act', async () => {
-    const s = buildDashboard(defWith({ over: { builtin: 'derive', table: 'cells', name: 'cases', column: tree({ op: 'mul', args: [{ col: 'cases' }, { lit: 2 }] }) } })).createSession();
+    const s = buildDashboard(defWith({ over: { builtin: 'derive', table: 'cells', name: 'cases', column: tree({ op: 'mul', args: [{ col: 'cases' }, { lit: 2 }] }) } }), { analyses: allCalculations }).createSession();
     const made = await s.declareAnalysis('over', { cause });
     expect([made.result.ok, made.commit, s.log.records.length]).toEqual([false, undefined, 0]);
     expect(made.gap).toMatchObject({ code: 'derive-invalid', op: 'declareAnalysis', target: 'cases' });
@@ -305,7 +306,7 @@ describe('judged before anything moves, in the derive taxonomy', () => {
   });
 
   it('refuses when the rows behind it could not be read — a source refusal, not a bad declaration', async () => {
-    const s = buildDashboard(defWith({ rate: { builtin: 'derive', table: 'cells', name: 'rate', column: RATE } }, { engine: 'wasm' }), noSqlConnection).createSession();
+    const s = buildDashboard(defWith({ rate: { builtin: 'derive', table: 'cells', name: 'rate', column: RATE } }, { engine: 'wasm' }), { analyses: allCalculations, ...noSqlConnection }).createSession();
     const made = await s.declareAnalysis('rate', { cause });
     expect(made.commit).toBeUndefined();
     expect(made.gap).toMatchObject({ code: 'derive-source-refused', op: 'declareAnalysis', target: 'rate' });
@@ -315,7 +316,7 @@ describe('judged before anything moves, in the derive taxonomy', () => {
 
   it('files a SOURCE refusal — in the derive taxonomy — when the table it writes into has no provider, or cannot say which columns are its own', async () => {
     // a record naming a table nobody declared: the act runs over the session's table and finds no provider to write into
-    const ghost = buildDashboard(defWith({ rate: { builtin: 'derive', table: 'ghost', name: 'rate', column: RATE } })).createSession();
+    const ghost = buildDashboard(defWith({ rate: { builtin: 'derive', table: 'ghost', name: 'rate', column: RATE } }), { analyses: allCalculations }).createSession();
     const noProvider = await ghost.declareAnalysis('rate', { cause });
     expect(noProvider.gap).toMatchObject({ code: 'derive-source-refused', op: 'declareAnalysis', target: 'ghost' });
     expect(noProvider.gap?.detail).toBe('no provider for table "ghost"');
@@ -325,7 +326,7 @@ describe('judged before anything moves, in the derive taxonomy', () => {
       ...defWith({ twice: { builtin: 'derive', table: 'notes', name: 'twice', column: tree({ op: 'mul', args: [{ col: 'cases' }, { lit: 2 }] }) } }),
       data: { cells: { rows: [...ROWS], key: 'id' }, notes: { rows: [...ROWS], key: 'id', engine: 'wasm' } },
     };
-    const notes = buildDashboard(def, noSqlConnection).createSession();
+    const notes = buildDashboard(def, { analyses: allCalculations, ...noSqlConnection }).createSession();
     const unsaid = await notes.declareAnalysis('twice', { cause });
     expect(unsaid.commit).toBeUndefined();
     expect(unsaid.gap).toMatchObject({ code: 'derive-source-refused', op: 'declareAnalysis', target: 'twice' });
@@ -333,13 +334,13 @@ describe('judged before anything moves, in the derive taxonomy', () => {
   });
 
   it('leaves every other analysis on the general codes, exactly as before', async () => {
-    const s = buildDashboard(defWith({ rate: { builtin: 'formula', expression: 'cases / deaths', name: 'rate', table: 'cells' } })).createSession();
+    const s = buildDashboard(defWith({ rate: { builtin: 'formula', expression: 'cases / deaths', name: 'rate', table: 'cells' } }), { analyses: allCalculations }).createSession();
     const made = await s.declareAnalysis('rate', { cause });
     expect(made.gap?.code).toBe('guard-failed');
   });
 
   it('refuses a record that is not a declaration at all, at the def’s own door', async () => {
-    const s = buildDashboard(defWith(undefined)).createSession();
+    const s = buildDashboard(defWith(undefined), { analyses: allCalculations }).createSession();
     const res = await s.dispatch({ verb: 'analyze', analysisId: 'rate', def: { builtin: 'derive', table: 'cells', name: 'rate', column: 'cases / population' } as never, cause });
     expect(res.ok).toBe(false);
     expect(res.ok === false && res.rejection.detail).toContain('must be a derived-column declaration — { ops, kind, expr }');
@@ -353,7 +354,7 @@ describe('a definition holding a declared column is still JSON', () => {
     const def = defWith({ rate: { builtin: 'derive', table: 'cells', name: 'rate', column: RATE } });
     const back = JSON.parse(JSON.stringify(def)) as DashboardDef;
     expect(back).toEqual(def);
-    const s = buildDashboard(back).createSession();
+    const s = buildDashboard(back, { analyses: allCalculations }).createSession();
     await s.declareAnalysis('rate', { cause });
     expect(await read(s, 'rate')).toEqual([2, null, 2, 5]);
   });
@@ -366,7 +367,7 @@ describe('two branches, one column name, two declarations', () => {
   });
 
   it('each branch reads its own numbers, and a replay rebuilds both at their own positions', async () => {
-    const source = buildDashboard(TWO).createSession();
+    const source = buildDashboard(TWO, { analyses: allCalculations }).createSession();
     const a = await source.declareAnalysis('byPeople', { cause });
     source.seek(a.commit!.id);
     const b = await source.declareAnalysis('byTen', { cause });
@@ -376,7 +377,7 @@ describe('two branches, one column name, two declarations', () => {
     source.seek(b.commit!.id);
     expect(await read(source, 'rate')).toEqual([12, null, 3, 4.5]);
 
-    const fresh = buildDashboard(TWO).createSession();
+    const fresh = buildDashboard(TWO, { analyses: allCalculations }).createSession();
     const replayed = await fresh.replay(JSON.stringify(source.log.records));
     expect(replayed).toMatchObject({ ok: true, landed: 2, reran: 2, filed: 0 });
     fresh.seek(a.commit!.id);
@@ -386,7 +387,7 @@ describe('two branches, one column name, two declarations', () => {
   });
 
   it('re-declaring one id lands two acts, and a replay re-performs each with ITS OWN declaration — never the last one on the log', async () => {
-    const source = buildDashboard(defWith(undefined)).createSession();
+    const source = buildDashboard(defWith(undefined), { analyses: allCalculations }).createSession();
     const a = await source.dispatch({ verb: 'analyze', analysisId: 'rate', def: { builtin: 'derive', table: 'cells', name: 'rate', column: RATE }, cause });
     const b = await source.dispatch({ verb: 'analyze', analysisId: 'rate', def: { builtin: 'derive', table: 'cells', name: 'rate', column: tree({ op: 'div', args: [{ col: 'cases' }, { lit: 10 }] }) }, cause });
     expect(a.ok && b.ok).toBe(true);
@@ -398,7 +399,7 @@ describe('two branches, one column name, two declarations', () => {
     expect(await read(source, 'rate')).toEqual([12, null, 3, 4.5]);
 
     // both commits carry their own declaration, so each act is rebuilt from ITS bytes
-    const fresh = buildDashboard(defWith(undefined)).createSession();
+    const fresh = buildDashboard(defWith(undefined), { analyses: allCalculations }).createSession();
     expect(await fresh.replay(JSON.stringify(source.log.records))).toMatchObject({ ok: true, landed: 2, reran: 2, filed: 0 });
     fresh.seek(first);
     expect(await read(fresh, 'rate')).toEqual([2, null, 2, 5]);
@@ -414,7 +415,7 @@ describe('two branches, one column name, two declarations', () => {
       expr: { op: 'div', args: [{ col: 'cases' }, { op: 'sum', args: [{ col: 'cases' }] }] },
       over: { groupBy: ['region'], where: { op: 'eq', args: [{ col: 'report_state' }, { lit: 'present' }] } },
     };
-    const source = buildDashboard(defWith(undefined)).createSession();
+    const source = buildDashboard(defWith(undefined), { analyses: allCalculations }).createSession();
     const res = await source.dispatch({ verb: 'analyze', analysisId: 'share', def: { builtin: 'derive', table: 'cells', name: 'share', column: share }, cause });
     expect(res.ok).toBe(true);
     // north's present cases are 120 alone; south's are 30 + 45. The `unavailable`
@@ -425,17 +426,17 @@ describe('two branches, one column name, two declarations', () => {
     const landed = source.log.records.at(-1) as { readonly value: { readonly def: { readonly column: DerivedColumnDecl } } };
     expect(landed.value.def.column.over).toEqual(share.over);
 
-    const fresh = buildDashboard(defWith(undefined)).createSession();
+    const fresh = buildDashboard(defWith(undefined), { analyses: allCalculations }).createSession();
     expect(await fresh.replay(JSON.stringify(source.log.records))).toMatchObject({ ok: true, landed: 1, reran: 1, filed: 0 });
     expect(await read(fresh, 'share')).toEqual([1, null, 30 / 75, 45 / 75]);
   });
 
   it('replays into a session that declares NOTHING — the tree rode on the commit', async () => {
-    const source = buildDashboard(defWith(undefined)).createSession();
+    const source = buildDashboard(defWith(undefined), { analyses: allCalculations }).createSession();
     const res = await source.dispatch({ verb: 'analyze', analysisId: 'rate', def: { builtin: 'derive', table: 'cells', name: 'rate', column: RATE }, cause });
     expect(res.ok).toBe(true);
 
-    const fresh = buildDashboard(defWith(undefined)).createSession();
+    const fresh = buildDashboard(defWith(undefined), { analyses: allCalculations }).createSession();
     expect(fresh.hasAnalysis('rate')).toBe(false);
     const replayed = await fresh.replay(JSON.stringify(source.log.records));
     expect(replayed).toMatchObject({ ok: true, landed: 1, reran: 1, filed: 0 });
@@ -445,12 +446,12 @@ describe('two branches, one column name, two declarations', () => {
   });
 
   it('refuses a replay of a declaration this library cannot build, with nothing landed', async () => {
-    const source = buildDashboard(defWith(undefined)).createSession();
+    const source = buildDashboard(defWith(undefined), { analyses: allCalculations }).createSession();
     await source.dispatch({ verb: 'analyze', analysisId: 'rate', def: { builtin: 'derive', table: 'cells', name: 'rate', column: RATE }, cause });
     const wire = JSON.parse(JSON.stringify(source.log.records)) as { value: { def: { column: unknown } } }[];
     wire[0]!.value.def.column = 'cases / population'; // a log nobody in this library wrote
 
-    const fresh = buildDashboard(defWith(undefined)).createSession();
+    const fresh = buildDashboard(defWith(undefined), { analyses: allCalculations }).createSession();
     const replayed = await fresh.replay(JSON.stringify(wire));
     expect(replayed.ok).toBe(false);
     expect(!replayed.ok && replayed.gap.detail).toContain('carries a declaration this library cannot build');

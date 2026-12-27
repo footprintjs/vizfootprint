@@ -15,15 +15,16 @@ import type { InteractionSession } from '../../session/index.js';
 import { MEANING_MAX_CHARACTERS, PHRASE_MAX_CHARACTERS, PHRASES_MAX, readMeanings, type ActMeaning, type Meanings } from '../../meaning/index.js';
 import { DISPATCH_MEANINGS_SENTENCE, WHATS_HERE_MEANINGS_SENTENCE } from './descriptions.js';
 import { withDeclared } from './answer.js';
+import { allCalculations } from '../../calculations/index.js';
 
 type Answer = Record<string, unknown>;
 const MENU_DIGEST = '1ecc947637501b369f367fab5139188289c530163e0a9fe3a2da25d6d3136781';
 const digest = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
-const fresh = (): InteractionSession => buildDashboard(makeDashboardDef()).createSession({ as: 'agent' });
+const fresh = (): InteractionSession => buildDashboard(makeDashboardDef(), { analyses: allCalculations }).createSession({ as: 'agent' });
 const network = (): InteractionSession => buildDashboard(makeNetworkDef(undefined, {
   relations: NETWORK_RELATIONS,
   capabilities: [{ viewId: 'net', canProbe: true, encodings: ['point', 'neighbourhood'] }],
-})).createSession({ as: 'agent' });
+}), { analyses: allCalculations }).createSession({ as: 'agent' });
 
 /** The fixture's table: `bar` says every kind it makes, `scatter` says none, `cluster` one. */
 const TABLE: readonly ActMeaning[] = [
@@ -255,7 +256,7 @@ describe('C2, R3: the part `meanings`', () => {
       actors: Object.fromEntries(ids.map((viewId) => [viewId, { actor: 'user' as const }])),
       capabilities: ids.map((viewId) => ({ viewId, canProbe: true, encodings: ['point', 'interval', 'cell', 'match'] as const })),
     } as unknown as DashboardDef;
-    const session = buildDashboard(def).createSession({ as: 'agent' });
+    const session = buildDashboard(def, { analyses: allCalculations }).createSession({ as: 'agent' });
     const longest = (n: number, i: number) => `${String(i).padStart(4, '0')} ${'x'.repeat(n - 5)}`;
     const table: ActMeaning[] = ids.flatMap((viewId, v) => ['point', 'interval', 'cell', 'match'].map((kind, k) => ({
       viewId, kind, means: longest(MEANING_MAX_CHARACTERS, v * 4 + k),

@@ -31,6 +31,7 @@ import type { AnalysisModule, ColumnsOutput, DataRow } from '../analysis/index.j
 import type { Expr, Measure } from '../derive/index.js';
 import { vizAsTools } from '../agent/index.js';
 import { noSqlConnection } from './dashboard.fixture.js';
+import { allCalculations } from '../calculations/index.js';
 
 const cause: Cause = { requestedBy: 'user', computedBy: 'user', intent: 'a test' };
 
@@ -92,7 +93,7 @@ async function rowsOf(s: Session, table: string): Promise<unknown[]> {
 
 describe('one act, one commit, one table', () => {
   it('lands a named table at its cursor — with the key and the relation it minted, and whats_here serves all three', async () => {
-    const s = buildDashboard(defWith(byDisease())).createSession();
+    const s = buildDashboard(defWith(byDisease()), { analyses: allCalculations }).createSession();
     const made = await s.declareAnalysis('by_disease', { cause });
 
     expect(made.result.ok).toBe(true);
@@ -136,7 +137,7 @@ describe('one act, one commit, one table', () => {
     const s = buildDashboard(defWith({
       ...byDisease(),
       pairs: { builtin: 'aggregate', table: 'cells', name: 'pairs', ops: 1, groupBy: ['disease', 'kind'], measures: [TOTAL] },
-    })).createSession();
+    }), { analyses: allCalculations }).createSession();
     await s.declareAnalysis('pairs', { cause });
     expect(await rowsOf(s, 'pairs')).toHaveLength(3);
     expect((await s.overview()).relations).toEqual([]);
@@ -155,7 +156,7 @@ describe('one act, one commit, one table', () => {
         other: { source: { format: 'rows', via: 'inline', at: [...ROWS] as unknown as Record<string, unknown>[] }, key: 'id' },
       },
     };
-    const dash = buildDashboard(both);
+    const dash = buildDashboard(both, { analyses: allCalculations });
     const s = dash.createSession();
     const made = await s.declareAnalysis('by_disease', { table: 'other', cause });
     expect(made.commit!.data).toEqual({ other: dash.sources['other']!.version });
@@ -174,7 +175,7 @@ describe('one act, one commit, one table', () => {
       }),
       data: { cells: { source: { format: 'rows', via: 'inline', at: [...ROWS] as unknown as Record<string, unknown>[] }, key: 'id' } },
     };
-    const dash = buildDashboard(sourced);
+    const dash = buildDashboard(sourced, { analyses: allCalculations });
     const s = dash.createSession();
     const v = dash.sources['cells']!.version;
     await s.declareAnalysis('by_disease', { cause });
@@ -191,7 +192,7 @@ describe('one act, one commit, one table', () => {
 
 describe('the table is the ACT’s, and moves with the cursor', () => {
   it('seeking before the act makes the name stop being a table, and the read says so', async () => {
-    const s = buildDashboard(defWith(byDisease())).createSession();
+    const s = buildDashboard(defWith(byDisease()), { analyses: allCalculations }).createSession();
     const root = await s.dispatch({ verb: 'select', viewId: 'grid', field: 'kind', value: 'state', cause });
     const rootId = root.ok ? root.commit!.id : '';
     await s.declareAnalysis('by_disease', { cause });
@@ -208,7 +209,7 @@ describe('the table is the ACT’s, and moves with the cursor', () => {
   });
 
   it('a branch that grows out of the act sees it; a sibling branch does not', async () => {
-    const s = buildDashboard(defWith(byDisease())).createSession();
+    const s = buildDashboard(defWith(byDisease()), { analyses: allCalculations }).createSession();
     const root = await s.dispatch({ verb: 'select', viewId: 'grid', field: 'kind', value: 'state', cause });
     const rootId = root.ok ? root.commit!.id : '';
     const made = await s.declareAnalysis('by_disease', { cause });
@@ -236,7 +237,7 @@ describe('the table is the ACT’s, and moves with the cursor', () => {
 
 describe('the rows are recomputed from the bytes, never serialised', () => {
   it('a replay into a fresh session with NOTHING registered rebuilds the identical table', async () => {
-    const source = buildDashboard(defWith(byDisease())).createSession();
+    const source = buildDashboard(defWith(byDisease()), { analyses: allCalculations }).createSession();
     await source.declareAnalysis('by_disease', { cause });
     const before = await rowsOf(source, 'by_disease');
     const wire = JSON.stringify(source.log.records);
@@ -244,7 +245,7 @@ describe('the rows are recomputed from the bytes, never serialised', () => {
     expect(wire).not.toContain('"disease":"flu"');
     expect(wire).toContain('"groupBy":["disease"]');
 
-    const fresh = buildDashboard(defWith(undefined)).createSession(); // no analyses declared at all
+    const fresh = buildDashboard(defWith(undefined), { analyses: allCalculations }).createSession(); // no analyses declared at all
     const res = await fresh.replay(wire);
     expect(res.ok && [res.landed, res.reran, res.filed]).toEqual([1, 1, 0]);
     expect(await rowsOf(fresh, 'by_disease')).toEqual(before);
@@ -257,7 +258,7 @@ describe('the selection is the fold at the cursor', () => {
     const s = buildDashboard(defWith({
       ...byDisease(),
       again: { builtin: 'aggregate', table: 'cells', name: 'again', ops: 1, groupBy: ['disease'], measures: [TOTAL] },
-    })).createSession();
+    }), { analyses: allCalculations }).createSession();
 
     const whole = await s.declareAnalysis('by_disease', { cause });
     expect(whole.result.ok).toBe(true);
@@ -289,7 +290,7 @@ describe('the selection is the fold at the cursor', () => {
     const s = buildDashboard(defWith({
       filtered: { builtin: 'aggregate', table: 'cells', name: 'filtered', ops: 1, groupBy: ['disease'], measures: [TOTAL], where: { op: 'eq', args: [{ col: 'kind' }, { lit: 'city' }] } },
       none: { builtin: 'aggregate', table: 'cells', name: 'none', ops: 1, groupBy: ['disease'], measures: [TOTAL], where: { op: 'eq', args: [{ col: 'kind' }, { lit: 'nowhere' }] } },
-    })).createSession();
+    }), { analyses: allCalculations }).createSession();
 
     await s.declareAnalysis('filtered', { cause });
     expect(await rowsOf(s, 'filtered')).toEqual([{ disease: 'measles', total: 7 }]);
@@ -310,7 +311,7 @@ describe('the minted relation routes both ways, with no new code', () => {
         { source: 'bars', kind: 'point', target: 'grid', response: 'filter' },
         { source: 'grid', kind: 'point', target: 'bars', response: 'highlight' },
       ],
-    })).createSession();
+    }), { analyses: allCalculations }).createSession();
     await s.declareAnalysis('by_disease', { cause });
 
     // FORWARD: the group column keeps its name, so the identity mapping carries the clause to the parent
@@ -334,7 +335,7 @@ describe('an aggregate can be a parent in turn', () => {
     const s = buildDashboard(defWith({
       ...byDisease(),
       grand: { builtin: 'aggregate', table: 'by_disease', name: 'grand', ops: 1, groupBy: [], measures: [{ as: 'everything', expr: sum('total') }] },
-    })).createSession();
+    }), { analyses: allCalculations }).createSession();
 
     await s.declareAnalysis('by_disease', { cause });
     const made = await s.declareAnalysis('grand', { table: 'by_disease', cause });
@@ -354,7 +355,7 @@ describe('an aggregate can be a parent in turn', () => {
     const s = buildDashboard(defWith({
       ...byDisease(),
       half: { builtin: 'derive', table: 'by_disease', name: 'half', column: { ops: 1, kind: 'row', expr: { op: 'div', args: [{ col: 'total' }, { lit: 2 }] } } },
-    })).createSession();
+    }), { analyses: allCalculations }).createSession();
 
     await s.declareAnalysis('by_disease', { cause });
     const made = await s.declareAnalysis('half', { table: 'by_disease', cause });
@@ -367,7 +368,7 @@ describe('an aggregate can be a parent in turn', () => {
   });
 
   it('the rows the store holds are its own — writing into the answer the act handed back changes nothing', async () => {
-    const s = buildDashboard(defWith(byDisease())).createSession();
+    const s = buildDashboard(defWith(byDisease()), { analyses: allCalculations }).createSession();
     const made = await s.declareAnalysis('by_disease', { cause });
     const answered = made.result.ok && made.result.output.as === 'table' ? made.result.output.rows : [];
     (answered[0] as Record<string, unknown>)['total'] = 'FORGED';
@@ -381,7 +382,7 @@ describe('an aggregate can be a parent in turn', () => {
 
 describe('the three outcomes stay distinct', () => {
   it('a parent whose engine refuses the read is UNAVAILABLE — the engine’s own rejection, never a fabricated degenerate fit', async () => {
-    const s = buildDashboard(defWith(byDisease(), { engine: 'wasm' }), noSqlConnection).createSession();
+    const s = buildDashboard(defWith(byDisease(), { engine: 'wasm' }), { analyses: allCalculations, ...noSqlConnection }).createSession();
     const made = await s.declareAnalysis('by_disease', { cause });
 
     expect(made.result).toEqual({ ok: false, reason: 'unavailable', rejection: { ok: false, engine: 'wasm', operation: 'columns', reason: 'no-backend-connection', detail: expect.any(String) } });
@@ -394,7 +395,7 @@ describe('the three outcomes stay distinct', () => {
     const s = buildDashboard(defWith({
       ghost: { builtin: 'aggregate', table: 'cells', name: 'ghost', ops: 1, groupBy: ['nowhere'], measures: [TOTAL] },
       shadow: { builtin: 'aggregate', table: 'cells', name: 'cells', ops: 1, groupBy: ['disease'], measures: [TOTAL] },
-    })).createSession();
+    }), { analyses: allCalculations }).createSession();
 
     const refused = await s.declareAnalysis('ghost', { cause });
     expect(refused.result).toEqual({ ok: false, reason: 'degenerate-fit', n: 0, fitDegenerate: true });
@@ -421,13 +422,13 @@ describe('the three outcomes stay distinct', () => {
 describe('what a replay could not cut, it says', () => {
   it('a commit id that cannot name a slot lands nothing and quotes the id — the replayed-log id no session mints', async () => {
     const def = defWith(byDisease());
-    const source = buildDashboard(def).createSession();
+    const source = buildDashboard(def, { analyses: allCalculations }).createSession();
     const landed = await source.declareAnalysis('by_disease', { cause });
     // a foreign log: `parseCommitLog` judges shape and lineage, never the character set, so an
     // id carrying the slot grammar's reserved marker reaches `writeTable` intact
     const wire = source.log.records.map((r) => (r.id === landed.commit!.id ? { ...r, id: 'a@b' } : r));
 
-    const fresh = buildDashboard(def).createSession();
+    const fresh = buildDashboard(def, { analyses: allCalculations }).createSession();
     const replayed = await fresh.replay(JSON.stringify(wire));
     expect(replayed.ok).toBe(true);
     expect(fresh.gaps().at(-1)).toMatchObject({ code: 'guard-failed', target: 'by_disease' });
@@ -438,12 +439,12 @@ describe('what a replay could not cut, it says', () => {
 
   it('an act that lands a TABLE and does not say which table it read is refused before anything moves', async () => {
     const def = defWith(byDisease());
-    const source = buildDashboard(def).createSession();
+    const source = buildDashboard(def, { analyses: allCalculations }).createSession();
     await source.declareAnalysis('by_disease', { cause });
     const wire = JSON.parse(JSON.stringify(source.log.records)) as { value: unknown }[];
     wire[0]!.value = 'by_disease'; // the shape before the law: the id alone
 
-    const s = buildDashboard(def).createSession();
+    const s = buildDashboard(def, { analyses: allCalculations }).createSession();
     const res = await s.replay(JSON.stringify(wire));
     expect(res.ok).toBe(false);
     if (res.ok) return;
@@ -453,10 +454,10 @@ describe('what a replay could not cut, it says', () => {
 
   it('an act that declares columns and answers with a table is named, not guessed at', async () => {
     const def = defWith({ shifty: columnAnalysis('shifty') });
-    const source = buildDashboard(def).createSession();
+    const source = buildDashboard(def, { analyses: allCalculations }).createSession();
     expect((await source.declareAnalysis('shifty', { cause })).materialized).toEqual(['n']);
 
-    const fresh = buildDashboard(def).createSession();
+    const fresh = buildDashboard(def, { analyses: allCalculations }).createSession();
     // the same id, re-registered to answer on the OTHER channel — the shape a module can take
     fresh.registerAnalysis('shifty', {
       ...columnAnalysis('shifty'),
@@ -488,7 +489,7 @@ describe('a refresh of the parent takes the table with it', () => {
       }),
       data: { cells: { source: { format: 'rows', via: 'http', at: 'https://example.test/cells' }, key: 'id' } },
     };
-    const dash = await buildDashboardAsync(def, { sources: [moving] });
+    const dash = await buildDashboardAsync(def, { analyses: allCalculations, sources: [moving] });
     const s = dash.createSession();
     await s.declareAnalysis('by_disease', { cause });
     await s.declareAnalysis('grand', { table: 'by_disease', cause });
@@ -533,7 +534,7 @@ describe('a view may DRAW the minted table, and the door says why it cannot spea
   it('the def accepts the chart; the probe is refused before the act, lands after it, and is refused again after a seek back', async () => {
     const def = drawingTheAggregate();
     expect(validateDashboardDef(def)).toEqual([]); // the layer draws a table the DEFINITION already declares, under the act that mints it
-    const s = buildDashboard(def).createSession();
+    const s = buildDashboard(def, { analyses: allCalculations }).createSession();
     const root = await s.dispatch({ verb: 'select', viewId: 'grid', field: 'kind', value: 'state', cause });
     const rootId = root.ok ? root.commit!.id : '';
 
@@ -571,14 +572,14 @@ describe('a view may DRAW the minted table, and the door says why it cannot spea
   it('a minted name that collides with a declared table is still refused by the session', async () => {
     // the act door's law, unmoved: the def may now NAME a minted table, and a computed table may still
     // never take a declared one's name — one name, one owner (`cutOf`, the landing door)
-    const s = buildDashboard(defWith({ shadow: { builtin: 'aggregate', table: 'cells', name: 'cells', ops: 1, groupBy: ['disease'], measures: [TOTAL] } })).createSession();
+    const s = buildDashboard(defWith({ shadow: { builtin: 'aggregate', table: 'cells', name: 'cells', ops: 1, groupBy: ['disease'], measures: [TOTAL] } }), { analyses: allCalculations }).createSession();
     const made = await s.declareAnalysis('shadow', { cause });
     expect(made.gap!.detail).toBe('analysis "shadow" would land the derived table "cells" over the declared table "cells" — a computed table may not take a declared table\'s name');
     expect(s.tablesAt()).toEqual(['cells']);
   });
 
   it('a SAVED selection on the minted view is refused as its own CONDITION, honestly and by name — not as a whole-apply abort', async () => {
-    const s = buildDashboard(drawingTheAggregate()).createSession();
+    const s = buildDashboard(drawingTheAggregate(), { analyses: allCalculations }).createSession();
     const root = await s.dispatch({ verb: 'select', viewId: 'grid', field: 'kind', value: null, cause });
     const rootId = root.ok ? root.commit!.id : '';
     await s.declareAnalysis('byDisease', { cause });

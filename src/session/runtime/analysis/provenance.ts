@@ -1,5 +1,6 @@
 import type { AnalysisOutput } from '../../../analysis/index.js';
 import type { RegisteredAnalysis } from '../../../def/types.js';
+import type { RunTrace } from '../../../why/types.js';
 import type { LiveSession } from '../state.js';
 import type { WhyProvenance } from './record.js';
 import { branchPath } from '../navigation/lineage.js';
@@ -24,8 +25,21 @@ export interface Computed {
 export function noteProvenance(session: LiveSession, { kind, output, slots }: Computed, prov: WhyProvenance): void {
   if (output.as === 'columns') session.noteColumnProvenance(slots, prov);
   if (output.as === 'columns' && kind !== 'test') return;
-  const kernelKey = output.as === 'scalar' ? prov.trace?.keyOf?.(output) : undefined; // asked of the output that LANDS: whoever wraps a calculation may have changed the number
+  const kernelKey = provenName(output, prov.trace);
   noteAnalysisProvenance(session, prov.analysisId, { ...prov, ...(kernelKey !== undefined ? { kernelKey } : {}) });
+}
+
+/**
+ * The name under which the run wrote this very answer, asked of the output that LANDS: whoever wraps a calculation may
+ * have changed the number. The commit stands by now, so a `keyOf` that an app wrote and that throws proves nothing, and undoes nothing.
+ */
+function provenName(output: AnalysisOutput, trace: RunTrace | undefined): string | undefined {
+  if (output.as !== 'scalar') return undefined;
+  try {
+    return trace?.keyOf?.(output);
+  } catch {
+    return undefined;
+  }
 }
 
 /**

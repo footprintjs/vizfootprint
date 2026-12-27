@@ -62,7 +62,8 @@ import type { FlowChart } from 'footprintjs';
 import { flowChart } from '../analysis/engine/index.js';
 import { defineAnalysis } from '../analysis/defineAnalysis.js';
 import type { DataRow } from '../analysis/builtins.js';
-import type { AnalysisModule, ColumnsOutput, InputBinding } from '../analysis/types.js';
+import type { ColumnsOutput, InputBinding } from '../analysis/types.js';
+import type { DefinedAnalysis } from '../analysis/types/definition.js';
 import type { NamedColumn } from '../data/types.js';
 import { columnar, foldOnce } from '../data/fold.js';
 import { silenceOfDecl, silenceOfNothing, type TableSilence } from '../data/silence.js';
@@ -189,7 +190,7 @@ export function absenceRefusal(subject: string, field: string, table: string, co
  * carries its values and says `unknown` for its type rather than tallying one
  * from them: a tallied type is the thing this whole folder exists to avoid.
  */
-export function deriveAnalysis(opts: DeriveOptions): AnalysisModule<readonly DataRow[], ColumnsOutput> {
+export function deriveAnalysis(opts: DeriveOptions): DefinedAnalysis<readonly DataRow[], ColumnsOutput> {
   const column = opts.name;
   const table = opts.table ?? 'data';
   const declared = opts.column;

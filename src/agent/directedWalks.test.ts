@@ -9,12 +9,13 @@ import { buildDashboard, layerAddress, type RelationDecl } from '../def/index.js
 import { NETWORK_RELATIONS, makeNetworkDef } from '../def/network.fixture.js';
 import type { InteractionSession } from '../session/index.js';
 import { openWalkSelectionReader, vizAsTools, vizToolDescriptors } from './index.js';
+import { allCalculations } from '../calculations/index.js';
 
 const EDGES_ADDRESS = layerAddress('net', 'edges');
 const plainRelations: readonly RelationDecl[] = NETWORK_RELATIONS;
 const pointedRelations: readonly RelationDecl[] = [{ ...NETWORK_RELATIONS[0]!, end: 'source' }, { ...NETWORK_RELATIONS[1]!, end: 'target' }];
 const networkSession = (relations: readonly RelationDecl[]) =>
-  buildDashboard(makeNetworkDef(undefined, { relations, capabilities: [{ viewId: 'net', canProbe: true, encodings: ['point', 'neighbourhood'] }] })).createSession();
+  buildDashboard(makeNetworkDef(undefined, { relations, capabilities: [{ viewId: 'net', canProbe: true, encodings: ['point', 'neighbourhood'] }] }), { analyses: allCalculations }).createSession();
 
 const dispatchOf = (tools: readonly { name: string; description?: string; inputSchema?: unknown }[]) => tools.find((t) => t.name.endsWith('dispatch'))!;
 const walkWords = (tools: Parameters<typeof dispatchOf>[0]): string =>

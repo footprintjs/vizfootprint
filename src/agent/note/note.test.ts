@@ -37,8 +37,9 @@ import { mcpServer } from '../../mcp/index.js';
 import { makeDashboardDef } from '../../session/dashboard.fixture.js';
 import type { InteractionSession } from '../../session/index.js';
 import { NOTE_DESCRIPTION } from './menu.js';
+import { allCalculations } from '../../calculations/index.js';
 
-const fresh = (): InteractionSession => buildDashboard(makeDashboardDef()).createSession();
+const fresh = (): InteractionSession => buildDashboard(makeDashboardDef(), { analyses: allCalculations }).createSession();
 const portOf = (session: InteractionSession, options: VizToolsOptions = { notes: { model: 'model-a' } }) => vizAsTools(session, options);
 const digest = (value: unknown): string => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const standing = (s: InteractionSession): string => JSON.stringify({ log: s.log.records, gaps: s.gaps(), cursor: s.cursor() });

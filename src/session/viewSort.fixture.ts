@@ -5,6 +5,7 @@
 import { buildDashboard } from '../def/index.js';
 import type { DashboardDef } from '../def/index.js';
 import type { Cause } from '../cause/index.js';
+import { allCalculations } from '../calculations/index.js';
 
 /** Six rows; `r3` has no price. */
 export const SORT_ROWS = [
@@ -29,6 +30,6 @@ export function sortDef(): DashboardDef {
   };
 }
 
-export const sortSession = () => buildDashboard(sortDef()).createSession();
+export const sortSession = () => buildDashboard(sortDef(), { analyses: allCalculations }).createSession();
 
 export const userCause = (intent?: string): Cause => ({ requestedBy: 'user', computedBy: 'user', ...(intent !== undefined ? { intent } : {}) });

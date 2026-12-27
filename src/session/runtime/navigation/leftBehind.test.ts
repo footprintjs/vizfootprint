@@ -12,6 +12,7 @@ import type { Cause } from '../../../cause/index.js';
 import { memoryProvider, type DataProvider, type Row } from '../../../data/index.js';
 import { buildDashboard, layerAddress, type BuiltinAnalysisDecl, type DashboardDef } from '../../../def/index.js';
 import { openOrderedHistory, type DeclareAnalysisOptions, type InteractionSession } from '../../index.js';
+import { allCalculations } from '../../../calculations/index.js';
 
 const cause: Cause = { requestedBy: 'user', computedBy: 'user', intent: 'a test' };
 const STOPS: readonly Row[] = [['a', 'n', 2], ['b', 's', 4], ['c', 's', 6]].map(([id, zone, minutes]) => ({ id, zone, minutes }));
@@ -38,7 +39,7 @@ const defOf = (analyses: DashboardDef['analyses'] = { grade: GRADE }): Dashboard
   capabilities: [{ viewId: 'map', canProbe: true, encodings: ['interval', 'cell'] }],
   analyses,
 });
-const open = (def = defOf()): InteractionSession => buildDashboard(def).createSession();
+const open = (def = defOf()): InteractionSession => buildDashboard(def, { analyses: allCalculations }).createSession();
 
 type Step = (session: InteractionSession) => Promise<string>;
 const run = (id: string, options: Omit<DeclareAnalysisOptions, 'cause'> = {}): Step => async (session) => {
@@ -309,7 +310,7 @@ describe('a path of an opened session', () => {
     const memory = memoryProvider({ stops: STOPS });
     let closed = false;
     const engine: DataProvider = { ...memory, columns: async (table) => { if (closed) throw new Error('the source is closed'); return memory.columns(table); } };
-    const again = buildDashboard(defOf(), { providers: { stops: engine } }).createSession();
+    const again = buildDashboard(defOf(), { analyses: allCalculations, providers: { stops: engine } }).createSession();
     expect(await again.replay(JSON.stringify(session.log.records))).toMatchObject({ ok: true });
     again.newPathAt(steps.at(-1)!, 'side');
     again.newPathAt(session.log.records.at(-1)!.id, 'here');

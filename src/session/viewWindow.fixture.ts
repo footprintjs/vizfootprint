@@ -5,6 +5,7 @@
 import { buildDashboard } from '../def/index.js';
 import type { DashboardDef } from '../def/index.js';
 import type { Cause } from '../cause/index.js';
+import { allCalculations } from '../calculations/index.js';
 
 export const KINDS = ['Casual', 'Formal', 'Party'] as const;
 
@@ -40,6 +41,6 @@ export function windowDef(): DashboardDef {
   };
 }
 
-export const windowSession = () => buildDashboard(windowDef()).createSession();
+export const windowSession = () => buildDashboard(windowDef(), { analyses: allCalculations }).createSession();
 
 export const userCause = (intent?: string): Cause => ({ requestedBy: 'user', computedBy: 'user', ...(intent !== undefined ? { intent } : {}) });

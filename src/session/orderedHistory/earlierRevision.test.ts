@@ -32,6 +32,7 @@ import {
   openColumnHistory, openDashboardJoin, openOrderedHistory, reopenColumnHistory, restoreOrderedHistory,
   type Checkpoint, type InteractionSession,
 } from '../index.js';
+import { groupBy } from '../../calculations/index.js';
 import { digest } from './journal.js';
 import { durable } from './readerHost.coverage.helpers.js';
 
@@ -181,8 +182,8 @@ describe('column history and the dashboard join: a capsule whose body 3.x wrote'
   it('openDashboardJoin create-source reads no checkpoint, so a 3.x body cannot stop it, even one passed to it by mistake', async () => {
     const { old } = await capsule();
     const touched: string[] = [];
-    const host = new Proxy({ store: { transaction: () => undefined } }, {
-      get: (target, key) => (key === 'store' ? target.store : (touched.push(String(key)), () => undefined)),
+    const host = new Proxy({ store: { transaction: () => undefined }, analyses: [groupBy] }, {
+      get: (target, key) => (key === 'store' || key === 'analyses' ? target[key as 'store'] : (touched.push(String(key)), () => undefined)),
     });
     // past the words-refusals, the door asks the host for its recipient: with none, it answers `unavailable`, as before
     const result = await openDashboardJoin({ mode: 'create-source', definition: columnDefinition(), identity: column, host, inboxId: 'inbox', checkpoint: old } as never);

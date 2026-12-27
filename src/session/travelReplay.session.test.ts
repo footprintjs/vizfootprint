@@ -48,6 +48,7 @@ import { NETWORK_RELATIONS, edgesLayer, makeNetworkDef, nodesLayer } from '../de
 import { vizAsTools } from '../agent/vizAsTools.js';
 import type { DispatchAction, InteractionSession } from './index.js';
 import type { PredicateClause } from '../data/index.js';
+import { allCalculations } from '../calculations/index.js';
 
 const cause = (who: 'user' | 'agent' = 'user'): Cause => ({ requestedBy: who, computedBy: who, intent: 'a test' });
 
@@ -112,13 +113,13 @@ async function layerReads(s: InteractionSession): Promise<Record<string, string>
 
 /** The walk's answer read straight after the acts (synchronously first), and the replay's after an import and a seek. */
 async function liveAndReplayed(d: DashboardDef, acts: readonly DispatchAction[], at = -1): Promise<{ live: Record<string, string>; replayed: Record<string, string>; liveClauses: unknown; replayedClauses: unknown }> {
-  const s = buildDashboard(d).createSession();
+  const s = buildDashboard(d, { analyses: allCalculations }).createSession();
   const ids = await land(s, acts);
   const k = ids.at(at)!;
   s.seek(k);
   const liveClauses = LAYERS.map((v) => s.clausesFor(v));
   const live = await layerReads(s);
-  const f = buildDashboard(d).createSession();
+  const f = buildDashboard(d, { analyses: allCalculations }).createSession();
   expect((await f.replay(serializeLog(s.log.records))).ok).toBe(true);
   f.seek(k);
   const replayedClauses = LAYERS.map((v) => f.clausesFor(v));
@@ -160,13 +161,13 @@ describe('9b a table no relation touches, on a dashboard with a relation', () =>
       actors: { ...base.actors, N: { actor: 'user' } },
       encodings: [...base.encodings, { viewId: 'N', chartKind: 'bar', channels: ['x'], layers: [{ layerId: 'L', table: 'notes', chartKind: 'bar', channels: ['x'], initial: { x: 'tag' } }] }],
     } as unknown as DashboardDef;
-    const s = buildDashboard(d).createSession();
+    const s = buildDashboard(d, { analyses: allCalculations }).createSession();
     const [pick] = await land(s, [
       { verb: 'select', viewId: 'N~L', field: 'tag', value: 'x', cause: cause() },
       { verb: 'select', viewId: 'N~L', field: 'tag', value: 'y', cause: cause() },
       { verb: 'select', viewId: 'N~L', field: 'tag', value: null, cause: cause() },
     ]);
-    const f = buildDashboard(d).createSession();
+    const f = buildDashboard(d, { analyses: allCalculations }).createSession();
     expect((await f.replay(serializeLog(s.log.records))).ok).toBe(true);
     // the first pick is neither live nor remembered at the tip, and its table has no near column, so no door folds for it: the sought commit holds no record — and needs none
     expect(f.seek(pick!).ok && s.seek(pick!).ok).toBe(true);
@@ -182,11 +183,11 @@ describe('7 a walk travels by identity, whenever its edge is declared', () => {
   const WALKABLE = [{ viewId: 'net', canProbe: true, encodings: ['point', 'neighbourhood'] as const }];
   it('a walk, then the link edges→nodes added: travelled on the walk and after replay, with the walked ids', async () => {
     const d = makeNetworkDef([nodesLayer, edgesLayer], { relations: NETWORK_RELATIONS, capabilities: WALKABLE, links: [], linkDefault: 'none' } as Partial<DashboardDef>);
-    const s = buildDashboard(d).createSession();
+    const s = buildDashboard(d, { analyses: allCalculations }).createSession();
     expect((await s.dispatch({ verb: 'select', viewId: EDGES, field: 'source', seed: 'cold', cause: cause() })).ok).toBe(true);
     expect((await s.dispatch({ verb: 'link', source: EDGES, kind: 'neighbourhood', target: NODES, response: 'filter', cause: cause() })).ok).toBe(true);
     expect(s.clausesFor(NODES)[0]?.clause).toEqual({ kind: 'match', field: 'id', values: ['cold', 'flu', 'strep'] });
-    const f = buildDashboard(d).createSession();
+    const f = buildDashboard(d, { analyses: allCalculations }).createSession();
     expect((await f.replay(serializeLog(s.log.records))).ok).toBe(true);
     expect(f.clausesFor(NODES)).toEqual(s.clausesFor(NODES));
     expect((await f.overview()).activeSelections).toEqual((await s.overview()).activeSelections);
@@ -202,7 +203,7 @@ describe('8 the rows move: a refresh folds again at the next engine-side door, o
     };
     const base = salesDef();
     const sourced = { ...base, data: { ...base.data, sales: { source: { format: 'rows', via: 'http', at: 'https://example.test/sales' }, key: 'id' } } } as unknown as DashboardDef;
-    const dash = await buildDashboardAsync(sourced, { sources: [carrier] });
+    const dash = await buildDashboardAsync(sourced, { analyses: allCalculations, sources: [carrier] });
     const s = dash.createSession();
     await land(s, [link('R~L', 'filter'), brush()]);
     expect(s.clausesFor('R~L')[0]?.clause).toEqual({ kind: 'match', field: 'k', values: ['k2', 'k3'] });
@@ -210,7 +211,7 @@ describe('8 the rows move: a refresh folds again at the next engine-side door, o
     expect((await dash.refresh(['sales'])).tables['sales']).toMatchObject({ changed: true });
     expect(s.clausesFor('R~L')[0]?.clause).toEqual({ kind: 'match', field: 'k', values: ['k2', 'k3'] }); // the window, as stated
     expect((await s.overview()).activeSelections[0]?.travelled?.['R~L']?.clause).toEqual({ kind: 'match', field: 'k', values: ['k1', 'k3'] });
-    const f = (await buildDashboardAsync(sourced, { sources: [carrier] })).createSession();
+    const f = (await buildDashboardAsync(sourced, { analyses: allCalculations, sources: [carrier] })).createSession();
     expect((await f.replay(serializeLog(s.log.records))).ok).toBe(true);
     expect(f.clausesFor('R~L')).toEqual(s.clausesFor('R~L'));
   });
@@ -406,7 +407,7 @@ async function runSession(seed: number, tally: Tally): Promise<void> {
   };
   const growing = seed % 3 === 0; // read off the seed, so the generator's own draws are the same as before tables grew
   const d = generatedDef(g, true, growing);
-  const dash = await buildDashboardAsync(d, { sources: [carrier] });
+  const dash = await buildDashboardAsync(d, { analyses: allCalculations, sources: [carrier] });
   const s = dash.createSession();
   const port = vizAsTools(s);
   /** every answer the walk served, read straight after the step that left the cursor there, with the log it held then. */
@@ -462,7 +463,7 @@ async function runSession(seed: number, tally: Tally): Promise<void> {
   }
   if (landed.length === 0) return;
   // the exported log, replayed into a fresh session of a fresh dashboard over the same rows
-  const fresh = (await buildDashboardAsync(d, { sources: [carrier] })).createSession();
+  const fresh = (await buildDashboardAsync(d, { analyses: allCalculations, sources: [carrier] })).createSession();
   expect((await fresh.replay(serializeLog(s.log.records))).ok).toBe(true);
   // the exported log holds the records, not the path the walk stood on: a replay ends on the last lineage it landed.
   // The head is the present (a count there reads every row now; behind it, only what its commit saw), so the fresh
@@ -492,7 +493,7 @@ async function runSession(seed: number, tally: Tally): Promise<void> {
   // the same rows (a capture from before the last refresh was read over rows no dashboard serves any more)
   for (const shown of atTheTime) {
     if (shown.version !== current.version) continue;
-    const then = (await buildDashboardAsync(d, { sources: [carrier] })).createSession();
+    const then = (await buildDashboardAsync(d, { analyses: allCalculations, sources: [carrier] })).createSession();
     expect((await then.replay(shown.log)).ok).toBe(true);
     if (then.head !== shown.head) expect(then.newPathAt(shown.head, 'the-walk-head').ok).toBe(true); // the head the walk stood on, as above
     then.seek(shown.k);

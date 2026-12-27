@@ -1,23 +1,32 @@
-/** WHICH CALCULATIONS A PAGE MAY BRING ALONG (`./calculations.ts`): the library's own, and nothing else. */
+/** WHICH CALCULATIONS A PAGE MAY BRING ALONG (`./calculations.ts`): the library's own, and nothing else. What a page then has is in `../../calculations/brought.session.test.ts`. */
 import { describe, expect, it } from 'vitest';
 import { buildDashboard, buildDashboardAsync } from '../buildDashboard.js';
 import { openSession } from '../openSession.js';
 import type { DashboardDef } from '../types.js';
-import { CALCULATIONS, judgeCalculations, type Calculation } from './calculations.js';
+import { allCalculations, formula, rank } from '../../calculations/index.js';
+import { broughtFrom, judgeCalculations, notBroughtWords, type Calculation } from './calculations.js';
 import { BUILTIN_ANALYSES } from './names.js';
 
-const { formula, rank } = CALCULATIONS;
 const refusalOf = (at: number): string =>
   `options.analyses[${at}] is not a calculation of the library — import it by name from "vizfootprint/calculations", of the same copy of the library, and hand it in as it is. One of your own goes into the definition, under analyses`;
 
 describe('the calculations of the library', () => {
   it('are one for each name, and nobody can change one', () => {
-    expect(Object.entries(CALCULATIONS)).toEqual(BUILTIN_ANALYSES.map((builtin) => [builtin, { builtin }]));
-    expect(Object.values(CALCULATIONS).every(Object.isFrozen)).toBe(true);
+    expect(allCalculations.map((one) => ({ ...one }))).toEqual([...BUILTIN_ANALYSES].sort().map((builtin) => ({ builtin })));
+    expect([allCalculations, ...allCalculations].every(Object.isFrozen)).toBe(true);
   });
 
   it('may be brought: none, one, one twice, or all', () => {
-    for (const analyses of [undefined, [], [formula], [formula, formula], Object.values(CALCULATIONS)]) expect(judgeCalculations(analyses)).toEqual([]);
+    for (const analyses of [undefined, [], [formula], [formula, formula], allCalculations]) expect(judgeCalculations(analyses)).toEqual([]);
+  });
+});
+
+describe('one that was not brought', () => {
+  it.each([
+    [[], 'the page did not bring the "rank" calculation — import { rank } from "vizfootprint/calculations" and name it where the dashboard is built: { analyses: [rank] }'],
+    [[formula], 'the page did not bring the "rank" calculation, only formula — import { rank } from "vizfootprint/calculations" and name it where the dashboard is built: { analyses: [formula, rank] }'],
+  ])('is said with what the page has, and with the line that brings it: %j', (list, words) => {
+    expect(notBroughtWords('rank', broughtFrom(list))).toBe(words);
   });
 });
 

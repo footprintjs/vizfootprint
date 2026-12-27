@@ -31,6 +31,7 @@ import { readAnswer } from './ask.js';
 import { handFrames, recordingStage, runFrames, scriptedWhere, type HandFrames } from './fakes.coverage.helpers.js';
 import { ASKED_DETAIL, notLandedDetail, said } from './words.js';
 import { createPointer, onScreen, placementOf, type OnScreenAnswer, type OnScreenAsking, type OnScreenOptions, type OnScreenPort, type Placement, type Pointer, type Spot, type ViewOnScreen } from './index.js';
+import { allCalculations } from 'vizfootprint/calculations';
 
 type Port = VizToolsPort & VizPrepare;
 
@@ -117,7 +118,7 @@ interface RigOptions extends Partial<Omit<OnScreenOptions, 'pointer' | 'views'>>
 function rig(options: RigOptions = {}): Rig {
   const log: string[] = [];
   const frames = handFrames();
-  const session = buildDashboard(DEF).createSession();
+  const session = buildDashboard(DEF, { analyses: allCalculations }).createSession();
   const pointer = createPointer({
     stage: options.rings === true
       ? Object.assign(recordingStage(log), { highlightMany: (boxes: readonly unknown[], text: string) => void log.push(`rings ${boxes.length} ${text}`) })

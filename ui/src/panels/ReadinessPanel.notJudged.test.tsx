@@ -13,6 +13,7 @@ import { cleanup, render } from '@testing-library/react';
 import { buildDashboardAsync, type DashboardDef, type SourceAdapter } from 'vizfootprint/def';
 import { createSessionView, mapPollState, sessionSource } from '../adapter/sessionView.js';
 import { ReadinessPanel } from './ReadinessPanel.js';
+import { allCalculations } from 'vizfootprint/calculations';
 
 afterEach(cleanup);
 
@@ -34,7 +35,7 @@ describe('the readiness panel at a position whose minimum could not be checked',
       encodings: [{ viewId: 'bar', chartKind: 'bar', channels: ['category'], initial: { category: 'region' } }],
       analyses: { reg: { builtin: 'regression', x: 'units', y: 'price', minPoints: 2 } },
     } as unknown as DashboardDef;
-    const dash = await buildDashboardAsync(def, { sources: [carrier] });
+    const dash = await buildDashboardAsync(def, { analyses: allCalculations, sources: [carrier] });
     const session = dash.createSession();
     const view = createSessionView(sessionSource(session));
     const first = await session.dispatch({ verb: 'select', viewId: 'bar', field: 'region', value: 'North', cause: cause('north') });

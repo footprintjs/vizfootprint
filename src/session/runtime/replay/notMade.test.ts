@@ -12,6 +12,7 @@ import { memoryProvider, reject, type DataProvider, type Row } from '../../../da
 import { buildDashboard, layerAddress, type AnalysisSlot, type BuildDashboardOptions, type BuiltinAnalysisDecl, type DashboardDef } from '../../../def/index.js';
 import { aggregateAnalysis } from '../../../derive/index.js';
 import { openOrderedHistory, restoreOrderedHistory, type DeclareAnalysisOptions, type InteractionSession } from '../../index.js';
+import { allCalculations } from '../../../calculations/index.js';
 
 const cause: Cause = { requestedBy: 'user', computedBy: 'user', intent: 'a test' };
 const STOPS: readonly Row[] = [['a', 'n', 2], ['b', 's', 4], ['c', 's', 6]].map(([id, zone, minutes]) => ({ id, zone, minutes }));
@@ -34,7 +35,7 @@ const defOf = (analyses: Record<string, AnalysisSlot> = {}, rest: Partial<Dashbo
   analyses,
   ...rest,
 });
-const open = (analyses: Record<string, AnalysisSlot> = {}, rest: Partial<DashboardDef> = {}, options: BuildDashboardOptions = {}): InteractionSession => buildDashboard(defOf(analyses, rest), options).createSession();
+const open = (analyses: Record<string, AnalysisSlot> = {}, rest: Partial<DashboardDef> = {}, options: BuildDashboardOptions = {}): InteractionSession => buildDashboard(defOf(analyses, rest), { analyses: allCalculations, ...options }).createSession();
 
 const formula = (name: string, expression: string, table = 'stops') => ({ builtin: 'formula', expression, name, table }) as const;
 const cut = (name: string, col: string, table = 'stops', by = 'zone') => ({ builtin: 'aggregate', name, table, ops: 1, groupBy: [by], measures: [{ as: 'total', expr: { op: 'sum', args: [{ col }] } }] }) as const;

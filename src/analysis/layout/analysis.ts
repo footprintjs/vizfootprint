@@ -3,7 +3,8 @@ import { flowChart } from '../engine/index.js';
 import type { ColumnInfo } from '../../data/types.js';
 import type { DataRow } from '../builtins.js';
 import { defineAnalysis } from '../defineAnalysis.js';
-import type { AnalysisModule, ColumnsOutput, RelatedRows } from '../types.js';
+import type { ColumnsOutput, RelatedRows } from '../types.js';
+import type { DefinedAnalysis } from '../types/definition.js';
 import {
   type GraphColumns,
   type LayoutAlgorithm,
@@ -164,7 +165,7 @@ function plainOptions(name: string, options: Readonly<Record<string, unknown>> =
  * permission `reads` is judged against (`../../def/README.md`, law 6). Without it
  * the act does not happen and the session says which relation to declare.
  */
-export function layoutAnalysis(opts: LayoutOptions = {}): AnalysisModule<readonly DataRow[], ColumnsOutput> {
+export function layoutAnalysis(opts: LayoutOptions = {}): DefinedAnalysis<readonly DataRow[], ColumnsOutput> {
   const layout = chosenLayout(opts);
   const table = opts.table ?? 'nodes';
   const edgeTable = opts.edges ?? 'edges';

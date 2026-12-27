@@ -19,6 +19,7 @@ import { effectiveColumnsOf } from '../session/runtime/read/columns.js';
 import { tableFor } from '../session/runtime/read/views.js';
 import type { LiveSession } from '../session/runtime/state.js';
 import { axesOf, isHere } from './shown.coverage.helpers.js';
+import { allCalculations } from '../calculations/index.js';
 
 export type Session = ReturnType<ReturnType<typeof buildDashboard>['createSession']>;
 
@@ -478,7 +479,7 @@ export async function randomSession(seed: number, steps: number, { told = 'rows'
 /** Opens new sessions of a dashboard. The page's own engines are new ones each time: an engine holds the columns that a session made. */
 function opener(def: DashboardDef, told: Told, options: SessionOptions): () => Session {
   const engines = () => Object.fromEntries((['nodes', 'edges'] as const).map((table) => [table, memoryProvider(ROWS[table].map((row) => ({ ...row })), { tableName: table })]));
-  return () => buildDashboard(def, told === 'rows' ? {} : { providers: engines() }).createSession(options);
+  return () => buildDashboard(def, { analyses: allCalculations, ...told === 'rows' ? {} : { providers: engines() } }).createSession(options);
 }
 
 async function opened(again: () => Session, log: readonly CommitRecord[]): Promise<Session> {

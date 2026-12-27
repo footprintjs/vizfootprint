@@ -4,11 +4,30 @@
 
 The next release is 12.0.0. See the [compatibility policy](CONTRIBUTING.md#compatibility).
 
+- **Breaking.** A dashboard has the calculations of the library that its page brings along, and no others. Before, every dashboard had all twelve. A page that only shows, filters and links charts changes nothing. A page that calculates adds one line, with the ones that it uses:
+
+  ```js
+  // 11.x
+  const dashboard = buildDashboard(def);
+
+  // 12
+  import { correlation, formula } from 'vizfootprint/calculations';
+  const dashboard = buildDashboard(def, { analyses: [correlation, formula] });
+  ```
+
+  `buildDashboardAsync` takes the same list, and `openSession` takes it as `{ build: { analyses } }`. `allCalculations` is all twelve, for a page that opens definitions other people wrote. Definitions and sessions that were saved by 11.x need no change.
+  - Without the line, a definition that names a calculation is refused, and so is an act of a person or an assistant. The sentence says what to write. A saved session opens with every step, and `gaps()` says which column or table is missing and why (`needs-analysis-kind`). `restoreOrderedHistory` opens a history whole or not at all, so it refuses.
+  - `vizAsTools` offers an assistant only the calculations that the page brought. `vizToolDescriptors({ calculations })` describes such a menu without a dashboard.
+  - The host of `openDashboardJoin` brings `groupBy`: `{ analyses: [groupBy], … }`. The join is refused in words without it.
+  - Studio's desk brings all twelve itself.
+  - The list is no longer experimental. [Which pages need it](src/calculations/README.md)
+- **Breaking.** An analysis in code is made with `defineAnalysis` before a dashboard gets it. Before, `analyses`, `registerAnalysis` and `declareAnalysis` also took the bare definition and made it into one: `{ mine: definition }` is now `{ mine: defineAnalysis(definition) }`, with `defineAnalysis` from `vizfootprint/calculations` or `vizfootprint/analysis`. Make it once and keep it.
+- **Breaking.** `buildBuiltinAnalysis` moved from `vizfootprint/def` to `vizfootprint/calculations`, and so did the types `AnalysisDef`, `ReadContext`, `TestContext` and `TestDecl` from `vizfootprint/analysis`. The type of what a dashboard knows of an analysis, `AnalysisModule['def']`, is now `AnalysisFacts`: it has no functions in it.
 - **Breaking.** The core reads a calculation's run through a small plain reader, `RunTrace`, and no longer through a snapshot of FootPrintJS. Nothing changes for a calculation of the library or one made with `defineAnalysis`. Three kinds of code change a line:
   - An analysis with a runner of its own returns `trace` where it returned `snapshot`: `return { result, trace: traceOf(executor.getSnapshot()) }`, with `traceOf` from `vizfootprint/analysis`. It may also write the reader itself, so such an analysis needs no flowchart. The session no longer loads FootPrintJS for it. [Both ways](src/analysis/trace/README.md)
   - A tool that wraps such an analysis passes `trace` on. A number it changed has no proof of the run it came from, as before.
   - The type `CorrelationEnvelope` of `vizfootprint/session` holds `kernel.trace` where it held `kernel.snapshot`. `RunTrace` and `RunSlice` are exported from there and from `vizfootprint/analysis`.
-- Fixed: a person's yes could count for an analysis that they were not shown. A page holds a call that runs an analysis by its name, shows it to a person, and puts another analysis under that name (`registerAnalysis`) before it lands the call with their yes. The new one ran, and its commit said that the person approved it. Now `stale()` is true then, and `land({ approval })` lands nothing and says to prepare the call again. A call that lands without a yes runs what stands there, as before. A page may register the same record or the same module again meanwhile. But code that is made anew on each draw, or a raw definition that is registered again, is not known to be the same, so a yes is refused after that: make the module once with `defineAnalysis` and keep it. `onScreen` says "the session changed" where it said "the session moved on", as either can be the reason. [What a yes is good for](src/agent/README.md#a-persons-yes-or-no-on-a-held-call)
+- Fixed: a person's yes could count for an analysis that they were not shown. A page holds a call that runs an analysis by its name, shows it to a person, and puts another analysis under that name (`registerAnalysis`) before it lands the call with their yes. The new one ran, and its commit said that the person approved it. Now `stale()` is true then, and `land({ approval })` lands nothing and says to prepare the call again. A call that lands without a yes runs what stands there, as before. A page may register the same record or the same module again meanwhile. But code that is made anew on each draw is not known to be the same, so a yes is refused after that: make the module once with `defineAnalysis` and keep it. `onScreen` says "the session changed" where it said "the session moved on", as either can be the reason. [What a yes is good for](src/agent/README.md#a-persons-yes-or-no-on-a-held-call)
 
 ## 11.10.0 — 2026-12-27
 

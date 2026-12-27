@@ -23,13 +23,8 @@ import { CLUSTER_COLUMN } from './landedNames.js';
 import { readRecordedScalar } from './scalarProvenance/index.js';
 import { mean, ols, pearson, quantileBins } from './stats.js';
 import { correlationPValue } from './tdist.js';
-import type {
-  AnalysisModule,
-  ColumnsOutput,
-  GeometryOutput,
-  ScalarOutput,
-  TableOutput,
-} from './types.js';
+import type { ColumnsOutput, GeometryOutput, ScalarOutput, TableOutput } from './types.js';
+import type { DefinedAnalysis } from './types/definition.js';
 
 /** A generic data-space row: named columns of numbers or strings. */
 export type DataRow = Record<string, number | string>;
@@ -71,7 +66,7 @@ export function clusteringAnalysis(opts: {
   id?: string;
   table?: string;
   outColumn?: string;
-}): AnalysisModule<readonly DataRow[], ColumnsOutput> {
+}): DefinedAnalysis<readonly DataRow[], ColumnsOutput> {
   const outColumn = opts.outColumn ?? CLUSTER_COLUMN;
   const table = opts.table ?? 'data';
   const arg = `${outColumn} input`;
@@ -136,7 +131,7 @@ export function correlationAnalysis(opts: {
    */
   pValue?: (r: number, n: number) => number | undefined;
   branchId?: string;
-}): AnalysisModule<readonly DataRow[], ScalarOutput> {
+}): DefinedAnalysis<readonly DataRow[], ScalarOutput> {
   const judge = opts.pValue ?? correlationPValue;
   // The judge is asked ONCE, where the answer can still refuse the run
   // (`readOutput`: no p ⇒ not tested), and its p is handed to `test.pValue`
@@ -213,7 +208,7 @@ export function regressionAnalysis(opts: {
   layer?: string;
   id?: string;
   minPoints?: number;
-}): AnalysisModule<readonly DataRow[], GeometryOutput> {
+}): DefinedAnalysis<readonly DataRow[], GeometryOutput> {
   const minPoints = opts.minPoints ?? REGRESSION_MIN_POINTS;
   const layer = opts.layer ?? `reg_${opts.x}_${opts.y}`;
   return defineAnalysis<readonly DataRow[], GeometryOutput>({
@@ -299,7 +294,7 @@ export function groupByAnalysis(opts: {
   measure: string;
   name?: string;
   id?: string;
-}): AnalysisModule<readonly DataRow[], TableOutput> {
+}): DefinedAnalysis<readonly DataRow[], TableOutput> {
   const name = opts.name ?? `by_${opts.by}`;
   return defineAnalysis<readonly DataRow[], TableOutput>({
     id: opts.id ?? `groupby:${opts.by}:${opts.measure}`,

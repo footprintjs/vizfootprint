@@ -13,6 +13,7 @@ import { serializeLog, type CommitRecord } from '../log/index.js';
 import type { DeclareAnalysisOptions } from '../session/index.js';
 import { columnKey, sessionRecord, SessionRecordError, type SessionRecord } from './index.js';
 import { shownBy } from './shown.coverage.helpers.js';
+import { allCalculations } from '../calculations/index.js';
 
 const cause: Cause = { requestedBy: 'user', computedBy: 'user', intent: 'a test' };
 const DAYS: readonly Row[] = ([['mon', 12, 40, 'n'], ['tue', 15, 38, 'n'], ['wed', 21, 30, 's'], ['thu', 27, 18, 's'], ['fri', 30, 12, 's']] as const).map(([id, heat, cups, shop]) => ({ id, heat, cups, shop }));
@@ -35,7 +36,7 @@ const CAFE: DashboardDef = {
   ],
   analyses: { ranked: coded('ranked', 'rank'), judged: coded('judged', 'verdict', true), stopped: coded('stopped', 'cups', true) },
 };
-const open = (def = CAFE) => buildDashboard(def).createSession();
+const open = (def = CAFE) => buildDashboard(def, { analyses: allCalculations }).createSession();
 type Session = ReturnType<typeof open>;
 
 const TWICE: BuiltinAnalysisDecl = { builtin: 'formula', table: 'days', name: 'twice', expression: 'heat * 2' };
@@ -267,7 +268,7 @@ describe('a column stands as the step made it', () => {
       via: 'http',
       open: async () => ({ capabilities: { live: false, pushdown: false as const }, snapshot: async () => ({ ...current, rows: current.rows.map((row) => ({ ...row })), retrievedAt: 'now' }), close: async () => {} }),
     };
-    const dashboard = await buildDashboardAsync({ ...CAFE, data: { ...CAFE.data, days: { source: { format: 'rows', via: 'http', at: 'https://example.test/days' }, key: 'id' } } }, { sources: [carrier] });
+    const dashboard = await buildDashboardAsync({ ...CAFE, data: { ...CAFE.data, days: { source: { format: 'rows', via: 'http', at: 'https://example.test/days' }, key: 'id' } } }, { analyses: allCalculations, sources: [carrier] });
     const session = dashboard.createSession();
     await compute(session, 'twice', TWICE);
     expect(twiceIn(session)).toEqual({ record: true, session: true });
@@ -317,7 +318,7 @@ describe('what a page hands in and gets back', () => {
 
   it('has the default table of the session where the session had one of its own', async () => {
     const def: DashboardDef = { ...CAFE, encodings: CAFE.encodings!.map(({ initial: _, ...view }) => view) };
-    const session = buildDashboard(def).createSession({ defaultTable: 'shops' });
+    const session = buildDashboard(def, { analyses: allCalculations }).createSession({ defaultTable: 'shops' });
     await compute(session, 'room', { builtin: 'formula', table: 'shops', name: 'room', expression: 'seats * 2' }, { table: 'shops' });
     await act(session, { verb: 'reencode', viewId: 'bars', channel: 'y', field: 'room' });
     const saved = { def, log: session.log.records };

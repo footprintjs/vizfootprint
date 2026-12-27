@@ -27,7 +27,7 @@
  * measures `added column loans`, an aggregate's table `added table counts`
  * ({@link declaredNamesWords}).
  *
- * A record that holds no such declaration (a module, a raw def, a group-by,
+ * A record that holds no such declaration (a module, a group-by,
  * a declaration that names nothing it lands) is `undefined`: the caller says
  * which analysis, by its id, as before. A record that holds less says less,
  * never more.

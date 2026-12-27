@@ -17,6 +17,7 @@ import { describe, expect, it } from 'vitest';
 import { buildDashboard } from '../def/index.js';
 import type { DashboardDef, RelationDecl } from '../def/index.js';
 import { makeNetworkDef } from '../def/network.fixture.js';
+import { allCalculations } from '../calculations/index.js';
 
 /** `edges.source → nodes.id` and `edges.target → nodes.id` — two ties, so two columns come over per name. */
 const RELATIONS: readonly RelationDecl[] = [
@@ -29,7 +30,7 @@ const MAP = { builtin: 'layout', algo: 'stress', table: 'nodes', edges: 'edges',
 const ENDS = { builtin: 'bringOver', table: 'edges', from: 'nodes', columns: ['x', 'y'] } as const;
 
 const netWith = (extra: Partial<DashboardDef>): DashboardDef => makeNetworkDef(undefined, extra);
-const sessionOn = (def: DashboardDef) => buildDashboard(def).createSession();
+const sessionOn = (def: DashboardDef) => buildDashboard(def, { analyses: allCalculations }).createSession();
 const wired = (): DashboardDef => netWith({ relations: RELATIONS, analyses: { map: { ...MAP }, ends: { ...ENDS } } });
 
 type Session = ReturnType<typeof sessionOn>;

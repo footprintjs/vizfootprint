@@ -14,9 +14,10 @@ import { buildDashboard } from '../../../def/index.js';
 import type { AnalysisModule } from '../../../analysis/index.js';
 import type { FdrStep } from '../../../fdr/index.js';
 import { makeDashboardDef } from '../../dashboard.fixture.js';
+import { allCalculations } from '../../../calculations/index.js';
 
 const cause = { requestedBy: 'agent', computedBy: 'system' } as const;
-const fresh = () => buildDashboard(makeDashboardDef()).createSession({ as: 'agent' });
+const fresh = () => buildDashboard(makeDashboardDef(), { analyses: allCalculations }).createSession({ as: 'agent' });
 const analyze = (analysisId: string) => ({ verb: 'analyze', analysisId, cause }) as const;
 const spec = {
   mark: { type: 'circle' },
@@ -139,7 +140,7 @@ describe('a carried row is named as the row it replaces was', () => {
     await source.declareAnalysis('correlation');
     const def = makeDashboardDef();
     const { correlation: _gone, ...others } = def.analyses!;
-    const without = buildDashboard({ ...def, analyses: others }).createSession({ as: 'agent' });
+    const without = buildDashboard({ ...def, analyses: others }, { analyses: allCalculations }).createSession({ as: 'agent' });
     const res = await without.replay(source.log.records);
     expect(res.ok && res.tests.carried).toBe(1);
     // the row the test recorded names it; the session needs no declaration to read that
@@ -147,7 +148,7 @@ describe('a carried row is named as the row it replaces was', () => {
     // …and with no recorded row (a log written before rows were recorded) it falls back to the act's id
     const older = structuredClone(source.log.records) as unknown as { value: { ledgerRow?: unknown } }[];
     for (const r of older) if (r.value !== null && typeof r.value === 'object') delete r.value.ledgerRow;
-    const before = buildDashboard({ ...def, analyses: others }).createSession({ as: 'agent' });
+    const before = buildDashboard({ ...def, analyses: others }, { analyses: allCalculations }).createSession({ as: 'agent' });
     await before.replay(older as never);
     expect(before.ledger()[0]).toMatchObject({ step: 1, hypothesisId: 'correlation' });
     expect((await without.overview()).fdr.wealth).toBe((await source.overview()).fdr.wealth);
@@ -203,7 +204,7 @@ describe('a test the log holds and nobody can read', () => {
 });
 
 describe('what a carried budget does not claim', () => {
-  const investing = () => buildDashboard({ ...makeDashboardDef(), fdr: { procedure: 'alpha-investing', alpha: 0.05 } }).createSession({ as: 'agent' });
+  const investing = () => buildDashboard({ ...makeDashboardDef(), fdr: { procedure: 'alpha-investing', alpha: 0.05 } }, { analyses: allCalculations }).createSession({ as: 'agent' });
 
   it('the verdicts are the replaying dashboard\u2019s: the log records p-values, not the settings it was made under', async () => {
     // one log, two dashboards. The rows are computed where the log is replayed.
@@ -267,7 +268,7 @@ describe('only a declared test spends budget', () => {
         return result;
       },
     };
-    const s = buildDashboard({ ...def, analyses: { ...def.analyses, regression: reporting } }).createSession({ as: 'agent' });
+    const s = buildDashboard({ ...def, analyses: { ...def.analyses, regression: reporting } }, { analyses: allCalculations }).createSession({ as: 'agent' });
     await expect(s.dispatch(analyze('regression'))).rejects.toThrow(`reported a test result, but is declared as "${real.kind}", not as a test`);
     expect(s.ledger()).toEqual([]);
     expect(s.log.records).toEqual([]);

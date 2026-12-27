@@ -23,8 +23,9 @@ import { CLEAR_ALL_VIEW_ID, clearAllAction, clearAllActions, stepBackTarget, ste
 import { DASHBOARD_LAYOUT } from '../../def/index.js';
 import { makeDashboardDef } from '../../session/dashboard.fixture.js';
 import { GESTURE_TOOLS, gestureDescriptors, type VizGestureTool } from './menu.js';
+import { allCalculations } from '../../calculations/index.js';
 
-const fresh = (): InteractionSession => buildDashboard(makeDashboardDef()).createSession();
+const fresh = (): InteractionSession => buildDashboard(makeDashboardDef(), { analyses: allCalculations }).createSession();
 const ALL: VizGestureTool[] = ['step', 'clear_all', 'rows', 'open', 'hover'];
 const portOf = (session: InteractionSession, gestures: readonly VizGestureTool[] = ALL) => vizAsTools(session, { gestures });
 const digest = (value: unknown): string => createHash('sha256').update(JSON.stringify(value)).digest('hex');
@@ -309,7 +310,7 @@ describe('open', () => {
 });
 
 describe('G1–G3: the session judges the position each step expects, at the commit', () => {
-  const offered = (): InteractionSession => buildDashboard(makeDashboardDef()).createSession({ requireOffer: true });
+  const offered = (): InteractionSession => buildDashboard(makeDashboardDef(), { analyses: allCalculations }).createSession({ requireOffer: true });
   /** The two selections of `twoSelections`, each naming the offer of the position it lands at. */
   async function twoOffered(s: InteractionSession): Promise<void> {
     for (const act of [FORMAL, MID]) await vizAsTools(s).call('viz.dispatch', { ...act, asOf: (await s.overview()).asOf });

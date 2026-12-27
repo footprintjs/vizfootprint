@@ -12,6 +12,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { createSessionView, sessionSource, pollingSource } from './sessionView.js';
 import { buildDashboard } from 'vizfootprint/def';
 import type { DashboardDef } from 'vizfootprint/def';
+import { allCalculations } from 'vizfootprint/calculations';
 
 const DEF: DashboardDef = {
   data: { data: { rows: [
@@ -24,7 +25,7 @@ const DEF: DashboardDef = {
 };
 
 function open() {
-  const session = buildDashboard(DEF).createSession();
+  const session = buildDashboard(DEF, { analyses: allCalculations }).createSession();
   return { session, view: createSessionView(sessionSource(session), { as: 'user' }) };
 }
 
@@ -79,7 +80,7 @@ describe('SessionView.addColumn — over a live session', () => {
     await view.refresh();
     await view.addColumn('rate', 'cases / people');
 
-    const fresh = buildDashboard(DEF).createSession();
+    const fresh = buildDashboard(DEF, { analyses: allCalculations }).createSession();
     const replayed = await fresh.replay(JSON.stringify(session.log.records));
     expect(replayed).toMatchObject({ ok: true, landed: 1, reran: 1, filed: 0 });
     const rows = await fresh.viewQuery({ columns: ['id', 'rate'], limit: 10 });
@@ -91,7 +92,7 @@ describe('SessionView.addColumn — over a live session', () => {
     const session = buildDashboard({
       ...DEF,
       data: { ...DEF.data, other: { rows: [{ id: 'a', cases: 1000, people: 10 }, { id: 'b', cases: 2000, people: 10 }, { id: 'c', cases: 3000, people: 10 }] } },
-    }).createSession();
+    }, { analyses: allCalculations }).createSession();
     const view = createSessionView(sessionSource(session), { as: 'user' });
     await view.refresh();
     expect(await view.addColumn('rate', 'cases / people', { table: 'other' })).toEqual({ ok: true });

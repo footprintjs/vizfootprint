@@ -7,6 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildDashboard, type DashboardDef, type RankDecl } from './index.js';
 import { isRejection, memoryProvider, type DataProvider } from '../data/index.js';
+import { allCalculations } from '../calculations/index.js';
 
 const rows = [{ node: 'b', latency: 20 }, { node: 'a', latency: 30 }, { node: 'z', latency: 0 }];
 const schema = { source: { id: 'seed:nodes', version: 'basis1' }, table: 'nodes', grain: 'one node summary', columns: [
@@ -18,7 +19,7 @@ const def: DashboardDef = { data: { nodes: { rows, key: 'node', columns: { node:
 
 describe('the rank builtin at the doors', () => {
   it('a declaration the analysis refuses is refused at build, in its words', () => {
-    expect(() => buildDashboard({ ...def, analyses: { ranking: { ...rank, operationId: '' } } })).toThrow(/operationId/);
+    expect(() => buildDashboard({ ...def, analyses: { ranking: { ...rank, operationId: '' } } }, { analyses: allCalculations })).toThrow(/operationId/);
   });
   it('a provider that answers a count without its rows cannot feed an analysis that requires the complete input', async () => {
     const real = memoryProvider({ nodes: rows });
@@ -26,7 +27,7 @@ describe('the rank builtin at the doors', () => {
       const res = await real.evaluate(table, clause, options);
       return isRejection(res) ? res : { ...res, rows: undefined as never };
     } };
-    const session = buildDashboard(def, { providers: { nodes: countOnly } }).createSession();
+    const session = buildDashboard(def, { analyses: allCalculations, providers: { nodes: countOnly } }).createSession();
     const result = await session.declareAnalysis('ranking', { table: 'nodes' });
     expect(JSON.stringify(result)).toContain('provider returned 0 of 3 rows');
   });

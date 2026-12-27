@@ -12,6 +12,7 @@ import { buildDashboard, buildDashboardAsync, defFeatures } from './index.js';
 import type { DashboardDef, SourceAdapter } from './index.js';
 import { correlationAnalysis } from '../analysis/index.js';
 import { voiceOf } from '../links/index.js';
+import { allCalculations } from '../calculations/index.js';
 
 const CELLS = [
   { disease: 'A', cases: 3, state: 'present' },
@@ -81,20 +82,20 @@ const RICH = (): DashboardDef => ({
 /** The least a def can declare: one table of bare rows, one view, nothing else. */
 const BARE = (): DashboardDef => ({ data: { only: { rows: CELLS } }, actors: { plain: { actor: 'user' } } });
 
-const richCard = () => defFeatures(buildDashboard(RICH()));
-const bareCard = () => defFeatures(buildDashboard(BARE()));
+const richCard = () => defFeatures(buildDashboard(RICH(), { analyses: allCalculations }));
+const bareCard = () => defFeatures(buildDashboard(BARE(), { analyses: allCalculations }));
 
 describe('defFeatures — the three facts only a BUILD holds', () => {
   it('carries the build\'s own revision, and two defs that differ carry different ones', () => {
     const card = richCard();
-    expect(card.revision).toBe(buildDashboard(RICH()).revision);
+    expect(card.revision).toBe(buildDashboard(RICH(), { analyses: allCalculations }).revision);
     expect(card.revision).not.toBe(bareCard().revision);
   });
 
   it('reports the engine a table ROUTED to, never the one it declared', () => {
     // `auto` is a question at declaration; the card answers it
     const def: DashboardDef = { ...BARE(), data: { only: { rows: CELLS, engine: 'auto' } } };
-    expect(defFeatures(buildDashboard(def)).tables).toEqual([{ table: 'only', engine: 'memory' }]);
+    expect(defFeatures(buildDashboard(def, { analyses: allCalculations })).tables).toEqual([{ table: 'only', engine: 'memory' }]);
   });
 
   it('lists ONE vocabulary PER STATE COLUMN — a table may declare one per measured quantity', () => {
@@ -112,7 +113,7 @@ describe('defFeatures — the three facts only a BUILD holds', () => {
         },
       },
     };
-    expect(defFeatures(buildDashboard(def)).tables).toEqual([
+    expect(defFeatures(buildDashboard(def, { analyses: allCalculations })).tables).toEqual([
       { table: 'only', engine: 'memory', absence: [['present', 'upper-bound', 'unknown'], ['present', 'unknown']] },
     ]);
   });
@@ -136,7 +137,7 @@ describe('defFeatures — the three facts only a BUILD holds', () => {
       }),
     };
     const def: DashboardDef = { ...BARE(), data: { only: { source: { format: 'json', via: 'http', at: 'https://example.test/rows' } } } };
-    const card = defFeatures(await buildDashboardAsync(def, { sources: [http] }));
+    const card = defFeatures(await buildDashboardAsync(def, { analyses: allCalculations, sources: [http] }));
     expect(card.tables).toEqual([{ table: 'only', engine: 'memory', source: { format: 'json', via: 'http', at: 'https://example.test/rows' } }]);
   });
 });
@@ -180,7 +181,7 @@ describe('defFeatures — the views, and the VOICE the link graph reads', () => 
     expect(bareCard().selectionKinds).toEqual(['point', 'interval', 'cell', 'match']);
     // a def whose every view is mute emits nothing
     const mute: DashboardDef = { ...BARE(), capabilities: [{ viewId: 'plain', canProbe: false }] };
-    expect(defFeatures(buildDashboard(mute)).selectionKinds).toEqual([]);
+    expect(defFeatures(buildDashboard(mute, { analyses: allCalculations })).selectionKinds).toEqual([]);
   });
 });
 
@@ -224,13 +225,13 @@ describe('defFeatures — links, relations, analyses, rules, FDR', () => {
     expect(bareCard().encodingRules).toEqual({ rules: 0, kinds: [], chartKinds: [], ruleScope: null, onInvalid: null });
     // a rule set that states only its rules leaves the policy halves unstated
     const partial: DashboardDef = { ...BARE(), encodingRules: { rules: [{ rule: 'never-on', column: 'cases', channels: ['color'] }] } };
-    expect(defFeatures(buildDashboard(partial)).encodingRules).toEqual({ rules: 1, kinds: ['never-on'], chartKinds: [], ruleScope: null, onInvalid: null });
+    expect(defFeatures(buildDashboard(partial, { analyses: allCalculations })).encodingRules).toEqual({ rules: 1, kinds: ['never-on'], chartKinds: [], ruleScope: null, onInvalid: null });
   });
 
   it('the FDR settings are the declared ones, and `null` when the def declared none', () => {
     expect(richCard().fdr).toEqual({ procedure: 'alpha-investing', alpha: 0.1, statesGamma: true });
     expect(bareCard().fdr).toBeNull();
     const noGamma: DashboardDef = { ...BARE(), fdr: { procedure: 'LORD++', alpha: 0.05 } };
-    expect(defFeatures(buildDashboard(noGamma)).fdr).toEqual({ procedure: 'LORD++', alpha: 0.05, statesGamma: false });
+    expect(defFeatures(buildDashboard(noGamma, { analyses: allCalculations })).fdr).toEqual({ procedure: 'LORD++', alpha: 0.05, statesGamma: false });
   });
 });

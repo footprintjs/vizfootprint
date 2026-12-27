@@ -43,7 +43,8 @@ import type { FlowChart } from 'footprintjs';
 import { flowChart } from '../analysis/engine/index.js';
 import { defineAnalysis } from '../analysis/defineAnalysis.js';
 import type { DataRow } from '../analysis/builtins.js';
-import type { AnalysisModule, ColumnsOutput, InputBinding } from '../analysis/types.js';
+import type { ColumnsOutput, InputBinding } from '../analysis/types.js';
+import type { DefinedAnalysis } from '../analysis/types/definition.js';
 import { cellReader } from '../data/rowRecord.js';
 import { chartKeys, OUTPUT_TYPE } from './analysis.js';
 import { columnsHave } from './judge.js';
@@ -169,7 +170,7 @@ function joinedKey(name: string): string {
  * table, landing ONE column at the act's own slot, with the join's counts on
  * its output.
  */
-export function keyedColumnAnalysis(opts: KeyedColumnOptions): AnalysisModule<readonly DataRow[], KeyedColumnOutput> {
+export function keyedColumnAnalysis(opts: KeyedColumnOptions): DefinedAnalysis<readonly DataRow[], KeyedColumnOutput> {
   const { name, values, key } = opts;
   const table = opts.table ?? 'data';
   // ONE judge for the pairs, here as well as at the record door: a module built by hand meets it too

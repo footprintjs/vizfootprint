@@ -13,6 +13,7 @@ import { buildDashboard, type DashboardDef } from '../../../def/index.js';
 import type { CommitRecord } from '../../../log/index.js';
 import { openOrderedHistory, restoreOrderedHistory, type DeclareAnalysisOptions, type InteractionSession } from '../../index.js';
 import { CutTables } from './cutTables.js';
+import { allCalculations } from '../../../calculations/index.js';
 
 const DEF: DashboardDef = {
   data: {
@@ -37,7 +38,7 @@ type Run = readonly [string, DeclareAnalysisOptions];
 const cut: Run = ['cut', { def: CUT, cause: by('user') }];
 const twice: Run = ['twice', { def: TWICE, table: 'by_region', cause: by('user') }];
 
-const fresh = (): InteractionSession => buildDashboard(DEF).createSession();
+const fresh = (): InteractionSession => buildDashboard(DEF, { analyses: allCalculations }).createSession();
 async function land(s: InteractionSession, ...runs: readonly Run[]): Promise<string[]> {
   const ids: string[] = [];
   for (const [id, opts] of runs) ids.push((await s.declareAnalysis(id, opts)).commit!.id);

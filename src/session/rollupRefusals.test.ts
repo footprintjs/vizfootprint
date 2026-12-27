@@ -7,6 +7,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { buildDashboard, type DashboardDef } from '../def/index.js';
+import { allCalculations } from '../calculations/index.js';
 
 const LOANS = [
   { loan: 1, book: 'atlas', days: 3, day: new Date('2026-03-02'), late: true, note: null },
@@ -35,7 +36,7 @@ const library = (loans: object, analyses: object): DashboardDef =>
 async function answerOf(loans: object, act: 'aggregate' | 'rollup', record: object): Promise<string> {
   const onto = act === 'aggregate' ? { table: 'loans', name: 'summed', groupBy: [] } : { table: 'books', from: 'loans' };
   try {
-    const session = buildDashboard(library(loans, { asked: { builtin: act, ops: 1, ...onto, ...record } })).createSession();
+    const session = buildDashboard(library(loans, { asked: { builtin: act, ops: 1, ...onto, ...record } }), { analyses: allCalculations }).createSession();
     const out = await session.declareAnalysis('asked', { table: onto.table });
     return out.gap === undefined ? 'lands' : out.gap.detail;
   } catch (error) {
@@ -139,7 +140,7 @@ it('reads no type off a declaration: a column declared a date holds text here, a
 it('knows a column an earlier act landed on a table without rows, beside the declared ones and never instead of them', async () => {
   const landed = async (loans: object, column: string) => {
     const asked = { builtin: 'rollup', table: 'books', from: 'loans', ...measured(op('sum', col(column))) };
-    const session = buildDashboard(library(loans, { later: { builtin: 'derive', name: 'later', table: 'loans', column: { ops: 1, kind: 'row', expr: { lit: 7 } } }, asked })).createSession();
+    const session = buildDashboard(library(loans, { later: { builtin: 'derive', name: 'later', table: 'loans', column: { ops: 1, kind: 'row', expr: { lit: 7 } } }, asked }), { analyses: allCalculations }).createSession();
     expect((await session.declareAnalysis('later', { table: 'loans' })).gap).toBeUndefined();
     return (await session.declareAnalysis('asked')).gap?.detail;
   };

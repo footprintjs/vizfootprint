@@ -4,6 +4,7 @@ import type { ViewEncodingDecl, LayerDecl } from './encoding.js';
 import type { PictureDecl } from '../pictures.js';
 import type { HypothesisRecord, FdrStep } from '../../fdr/index.js';
 import type { DashboardDef, RegisteredAnalysis } from './dashboard.js';
+import type { Brought } from '../builtinAnalyses.js';
 import type {
   DataProvider,
   Engine,
@@ -70,6 +71,8 @@ export interface DashboardRuntime {
   providerFor(table: string): DataProvider | undefined;
   readonly engines: Readonly<Record<string, Engine>>; // resolved engine per table (D24 audit)
   readonly analyses: ReadonlyMap<string, RegisteredAnalysis>;
+  /** The calculations that the page brought, for a record that an act or a saved session brings. */
+  readonly calculations: Brought;
   readonly views: ReadonlyMap<string, ViewDecl>;
   /** Layer 4: the MATERIALIZED link graph — the default rule written out as edges, declared edges overriding in place. */
   readonly links: LinkGraph;

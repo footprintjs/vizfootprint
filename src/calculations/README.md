@@ -1,6 +1,6 @@
 # The calculations of the library, by name
 
-**Experimental.** The twelve and the list they go in may still change in a minor release. The other names here are those of `vizfootprint/analysis` and `vizfootprint/def`, and as stable as there.
+A dashboard has the calculations that its page brings along, and no others.
 
 ```js
 import { correlation, formula } from 'vizfootprint/calculations';
@@ -8,22 +8,28 @@ import { correlation, formula } from 'vizfootprint/calculations';
 const dashboard = buildDashboard(def, { analyses: [correlation, formula] });
 ```
 
-`buildDashboard`, `buildDashboardAsync` and `openSession` (as `{ build: { analyses } }`) take the list.
+`buildDashboard`, `buildDashboardAsync` and `openSession` (as `{ build: { analyses } }`) take the list. A page that wants every one, such as one that opens definitions other people wrote, brings `allCalculations`. [A program that ships with the package](../../examples/bring-calculations.mjs) does it, and shows what a page without them says.
 
-## Do I have to change something?
-
-**In version 11: no.** Every dashboard has all twelve calculations, with this line or without it. The line changes no number, no saved session and no word. [A program that ships with the package](../../examples/bring-calculations.mjs) does it both ways and compares. The library only checks the list, so that a mistake in it shows today.
-
-**In version 12: only a page that calculates.** A dashboard will then have the calculations that its page brings, and no others. So a page that only shows, filters and links charts will not need FootPrintJS any more, not even to install. You can write the line above today, and it will still be right then.
-
-These pages will need it:
+## Which pages need the line
 
 - one with a chart of a computed column,
 - one that opens a definition or a saved session with one of the twelve in it,
 - one that calculates itself, with `declareAnalysis`,
-- one with an assistant that may calculate, or with Studio's data panel.
+- one with an assistant that may calculate. It is offered the ones that the page brought, by name.
 
-A record stays the data that it is, `{ builtin: 'formula', … }`. Saved definitions and saved sessions need no change, in no version.
+A page that only shows, filters and links charts needs none. Studio's desk brings all twelve itself. The host of a [dashboard join](../session/columnHistory/PUBLIC-JOIN.md) brings `groupBy`.
+
+A record stays the data that it is, `{ builtin: 'formula', … }`. Definitions and sessions that were saved by an earlier version need no change.
+
+## What happens without it
+
+| Where the calculation is named | What the page is told |
+| --- | --- |
+| in the definition | It does not open. The sentence names the calculation and the line to write. |
+| in an act, of a person or an assistant | The act is refused under `needs-analysis-kind`. Nothing lands. |
+| in the page's own call of `declareAnalysis` or `registerAnalysis`, as `def` | The call throws the sentence, as for any record it cannot take. Nothing lands. |
+| in a saved session, at `replay` | It opens with every step. The column or table of that step is missing, and `gaps()` says why, under `needs-analysis-kind`. |
+| in an [ordered history](../session/orderedHistory/README.md) | It does not open, because it opens whole or not at all. |
 
 ## What is here
 
@@ -42,11 +48,11 @@ A record stays the data that it is, `{ builtin: 'formula', … }`. Saved definit
 | `correlation` | how two number columns move together, with a p-value |
 | `regression` | a straight line through two number columns |
 
-Beside them are the names that a page uses to make or read a calculation itself: `defineAnalysis`, `buildBuiltinAnalysis`, `correlationAnalysis` and the others like it, `parseFormula`, `BUILTIN_ANALYSES`, and the types of every record. `vizfootprint/analysis` and `vizfootprint/def` hand out the very same ones until version 12. The layouts that a network is drawn with (`layered`, `grid`, `networkMap`) are for charts, and stay in `vizfootprint/analysis`.
+Beside them are the names that a page uses to make or read a calculation itself: `defineAnalysis`, `buildBuiltinAnalysis`, `correlationAnalysis` and the others like it, `parseFormula`, `BUILTIN_ANALYSES`, and the types of every record. The layouts that a network is drawn with (`layered`, `grid`, `networkMap`) are for charts, and stay in `vizfootprint/analysis`.
 
 ## A calculation of your own
 
-It does not go in this list, which takes the library's own and refuses anything else. [Make it with `defineAnalysis`](../analysis/README.md) and put it in the definition, under `analyses`, as always.
+It does not go in this list, which takes the library's own and refuses anything else. [Make it with `defineAnalysis`](../analysis/README.md) and put it in the definition, under `analyses`, as always. A definition of an analysis that was not made into one is refused there.
 
 ## What it costs
 
@@ -57,5 +63,8 @@ Importing one of the twelve into a bundled page does not load FootPrintJS. The f
 | File | What is in it |
 | --- | --- |
 | [index.ts](index.ts) | everything that `vizfootprint/calculations` hands out |
-| [twelve.ts](twelve.ts) | the twelve, by name |
+| [twelve/](twelve/index.ts) | the twelve, one file each: how one is made from its record |
+| [twelve/recorded.ts](twelve/recorded.ts) | what they have in common: FootPrintJS is loaded before the first run |
+| [all.ts](all.ts) | `allCalculations` |
+| [build.ts](build.ts) | `buildBuiltinAnalysis`, which makes any of them at once |
 | [../def/builtin/calculations.ts](../def/builtin/calculations.ts) | what one is, and how a list of them is judged |

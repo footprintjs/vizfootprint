@@ -13,6 +13,7 @@ import type { Row } from '../../../data/index.js';
 import { buildDashboard, type AnalysisSlot, type BuiltinAnalysisDecl, type DashboardDef } from '../../../def/index.js';
 import { aggregateAnalysis } from '../../../derive/index.js';
 import type { DeclareAnalysisOptions, InteractionSession } from '../../index.js';
+import { allCalculations } from '../../../calculations/index.js';
 
 const cause: Cause = { requestedBy: 'user', computedBy: 'user', intent: 'a test' };
 const STOPS: readonly Row[] = [['a', 'n', 2], ['b', 's', 4], ['c', 's', 6]].map(([id, zone, minutes]) => ({ id, zone, minutes }));
@@ -40,7 +41,7 @@ const DEF: DashboardDef = {
   actors: { sheet: { actor: 'user' } },
   analyses: { score: SCORE, plus: code('plus', (row) => Number(row['minutes']) + 1), own: code('own', (row) => Number(row['minutes']) * 3, { name: 'risk' }), near: code('near', () => 1, { table: 'zones', reads: ['stops'] }), tally: code('tally', () => 1, { table: 'by_zone' }), fill: aggregateAnalysis({ name: 'ignored', table: 'stops', ops: 1, groupBy: ['zone'], measures: [{ as: 'total', expr: { op: 'sum', args: [{ col: 'minutes' }] } }] }) },
 };
-const open = (): InteractionSession => buildDashboard(DEF).createSession();
+const open = (): InteractionSession => buildDashboard(DEF, { analyses: allCalculations }).createSession();
 const opened = async (session: InteractionSession): Promise<InteractionSession> => {
   const again = open();
   expect(await again.replay(JSON.stringify(session.log.records))).toMatchObject({ ok: true });
@@ -172,7 +173,7 @@ describe('a step that read what could not be made again where it was made', () =
     ['cut', 'by_zone', async (session) => { await risk(session); await land(session, cut); }],
     ['filled', 'made', (session) => run(session, 'fill', { input: HANDED })],
   ])('stays behind once its table is %s again here, without the column that a later act had landed on it', async (_, table, make) => {
-    const start = (): InteractionSession => buildDashboard({ ...DEF, analyses: { ...DEF.analyses, flag: flag(table) } }).createSession();
+    const start = (): InteractionSession => buildDashboard({ ...DEF, analyses: { ...DEF.analyses, flag: flag(table) } }, { analyses: allCalculations }).createSession();
     const live = start();
     await note(live);
     await make(live);

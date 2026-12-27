@@ -2,8 +2,9 @@ import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { buildDashboard, vizAsTools, vizToolDescriptors, vizToolNames } from './index.js';
 import { makeDashboardDef } from '../session/dashboard.fixture.js';
+import { allCalculations } from '../calculations/index.js';
 
-const create = () => buildDashboard(makeDashboardDef()).createSession();
+const create = () => buildDashboard(makeDashboardDef(), { analyses: allCalculations }).createSession();
 
 describe('static tool discovery', () => {
   it('returns the original nine descriptors without a dashboard or shared mutable schemas', () => {

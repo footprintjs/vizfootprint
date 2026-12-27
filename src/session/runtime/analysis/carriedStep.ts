@@ -1,6 +1,6 @@
 import { ANALYSIS_VIEW_PREFIX } from '../../../branches/index.js';
 import type { Actor, Cause } from '../../../cause/index.js';
-import { registerAnalysisSlot } from '../../../def/register.js';
+import { fromRecord } from '../../../def/register.js';
 import type { RegisteredAnalysis } from '../../../def/types.js';
 import type { CommitRecord } from '../../../log/index.js';
 import { recordById } from '../../../log/log.js';
@@ -54,7 +54,7 @@ export function stepTold(session: LiveSession, { id: commitId, parent: madeOn, v
   const analysisId = viewId.slice(ANALYSIS_VIEW_PREFIX.length);
   const act = analysisActOf(value);
   const code = session.ranCode.get(commitId);
-  const analysis = act?.def === undefined ? code?.analysis : registerAnalysisSlot(analysisId, act.def, builtinContext(session));
+  const analysis = act?.def === undefined ? code?.analysis : fromRecord(analysisId, act.def, builtinContext(session));
   return { commitId, analysisId, act, analysis, table: act?.table ?? session.defaultTable, lands: landedWhereMade(session.runtime, analysisId, analysis?.record, act), madeOn, ranHere: code?.here === true };
 }
 
@@ -97,6 +97,7 @@ export function notToBeMade({ commitId, analysisId, act, analysis }: StepTold): 
   if (act?.rows === 'given') {
     return { code: 'guard-failed', detail: `commit ${commitId} ran analysis ${escapeQuote(analysisId)} over rows that the app handed in, and no log carries them: over this path's rows it would be another answer — run it again here, with the rows it is to have`, target: analysisId, given: true };
   }
+  if (analysis?.notBrought !== undefined) return { code: 'needs-analysis-kind', detail: `commit ${commitId} ran analysis ${escapeQuote(analysisId)}, and ${analysis.notBrought}`, target: analysisId, given: false };
   if (analysis !== undefined) return undefined;
   return { code: 'needs-analysis-kind', detail: `commit ${commitId} does not say what it ran under analysis ${escapeQuote(analysisId)}, as a commit cannot carry code, and this session declared nothing there when it replayed the log — declare it and replay again`, target: analysisId, given: false };
 }

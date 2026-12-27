@@ -7,8 +7,11 @@ import { describe, expect, it } from 'vitest';
 import type { DataRow } from '../../analysis/index.js';
 import type { Row } from '../../data/index.js';
 import type { RelationEdge } from '../types.js';
+import { fromRecord } from '../register.js';
+import { broughtFrom } from './calculations.js';
 import type { BuiltinAnalysisContext } from './context.js';
-import { buildBuiltinAnalysis } from './factory.js';
+import { allCalculations } from '../../calculations/all.js';
+import { buildBuiltinAnalysis } from '../../calculations/build.js';
 import { columnsLandedBy } from './columns.js';
 import { kindOf } from './kinds/index.js';
 import type { BuiltinAnalysisDecl } from './names.js';
@@ -131,5 +134,16 @@ describe('the columns of a record, without a run', () => {
     const [keyed, formula] = [RECORDS.keyedColumn[0]![0], { builtin: 'formula', expression: 'size *', name: 'twice' } as const];
     expect([{}, { keys: { edges: 'id' } }].map((context) => [kindOf(keyed).reads(keyed, context).own, buildBuiltinAnalysis(keyed, context).def.inputs])).toEqual([[[], []], [[], []]]);
     expect(kindOf(formula).reads(formula, {}).own).toEqual([]);
+  });
+});
+
+describe('a record whose calculation the page did not bring', () => {
+  it.each(CASES)('says of itself what it says where the page did, and does not run: %s', async (_, record, context) => {
+    const without = fromRecord('it', record, context);
+    const { id, kind, def, record: kept } = fromRecord('it', record, { ...context, calculations: broughtFrom(allCalculations) });
+    expect({ ...without, run: undefined, notBrought: undefined }).toEqual({
+      id, kind, record: kept, def: { id: def.id, inputs: def.inputs.map(({ column }) => ({ column })), ...(def.reads === undefined ? {} : { reads: def.reads }), produces: def.produces },
+    });
+    await expect(without.run([])).rejects.toMatchObject({ name: 'CalculationNotBrought', message: without.notBrought });
   });
 });

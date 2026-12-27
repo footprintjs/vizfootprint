@@ -204,7 +204,10 @@ export async function buildOverview(session: LiveSession, options?: OverviewOpti
     let ready = true;
     let blockedBy: GapCode | undefined;
     let guardNotJudged: AnalysisReadiness['guardNotJudged'];
-    if (missing.length > 0) {
+    if (a.notBrought !== undefined) {
+      ready = false;
+      blockedBy = 'needs-analysis-kind';
+    } else if (missing.length > 0) {
       ready = false;
       blockedBy = 'needs-column';
     } else if (a.def.produces !== 'columns' && minPoints !== undefined && selCount === null) {

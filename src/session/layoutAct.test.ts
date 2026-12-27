@@ -16,6 +16,7 @@ import { describe, expect, it } from 'vitest';
 import { buildDashboard } from '../def/index.js';
 import type { DashboardDef, RelationDecl } from '../def/index.js';
 import { makeNetworkDef } from '../def/network.fixture.js';
+import { allCalculations } from '../calculations/index.js';
 
 /** `edges.source → nodes.id` and `edges.target → nodes.id` — the permission to read the ties. */
 const RELATIONS: readonly RelationDecl[] = [
@@ -27,7 +28,7 @@ const RELATIONS: readonly RelationDecl[] = [
 const MAP = { builtin: 'layout', algo: 'stress', table: 'nodes', edges: 'edges', seed: 5, iterations: 6 } as const;
 
 const netWith = (extra: Partial<DashboardDef>): DashboardDef => makeNetworkDef(undefined, extra);
-const sessionOn = (def: DashboardDef) => buildDashboard(def).createSession();
+const sessionOn = (def: DashboardDef) => buildDashboard(def, { analyses: allCalculations }).createSession();
 const mapped = (): DashboardDef => netWith({ relations: RELATIONS, analyses: { map: { ...MAP } } });
 
 /** The positions as they now stand, in node order. */

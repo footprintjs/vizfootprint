@@ -12,8 +12,9 @@ import { describe, expect, it } from 'vitest';
 import { buildDashboard, vizAsTools, vizToolDescriptors, vizToolNames } from '../index.js';
 import { channelsOf, chartKindsOf, CHART_REQUIREMENTS } from '../../encoding/requirements.js';
 import { makeDashboardDef } from '../../session/dashboard.fixture.js';
+import { allCalculations } from '../../calculations/index.js';
 
-const session = () => buildDashboard(makeDashboardDef()).createSession();
+const session = () => buildDashboard(makeDashboardDef(), { analyses: allCalculations }).createSession();
 const tool = 'viz.chart_kinds';
 
 describe('agent discovery of built-in charts', () => {

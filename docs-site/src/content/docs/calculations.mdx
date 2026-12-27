@@ -1,6 +1,6 @@
 ---
 title: Calculate
-description: Use the twelve ready-made calculations, and see what version 12 will ask for.
+description: Use the twelve ready-made calculations, and bring them along by name.
 ---
 
 import Snippet from '../../docs/Snippet.astro';
@@ -23,9 +23,9 @@ There are twelve of them:
 
 [What each one does](https://github.com/footprintjs/vizfootprint/blob/main/src/calculations/README.md)
 
-## Do I need the `analyses` list?
+## Why the `analyses` list?
 
-In version 11, no: every dashboard has the twelve, with the list or without it. From version 12 on, a dashboard has the calculations that its page brings and no others. A page that only shows and filters charts then needs no FootPrintJS. The list above works today and will still be right then. It is experimental: its shape may still change.
+A dashboard has the calculations that its page brings, and no others. So a page that only shows and filters charts does not download what runs them. When one is missing, the library says which, and what to write. `allCalculations` brings all twelve.
 
 ## Write your own
 

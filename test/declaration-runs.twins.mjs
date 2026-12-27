@@ -82,8 +82,8 @@ async function seen(s) {
 }
 
 /** One actor's acts, on a fresh session, one after another. */
-async function actsOf({ buildDashboard }, actor) {
-  const s = buildDashboard(definition()).createSession();
+async function actsOf({ buildDashboard, allCalculations }, actor) {
+  const s = buildDashboard(definition(), { analyses: allCalculations }).createSession();
   const as = causeOf(actor);
   const answers = [];
   const act = async (label, id, opts) => answers.push([label, answerOf(await s.declareAnalysis(id, { cause: as, ...opts }))]);
@@ -166,14 +166,14 @@ const quiet = () => new Promise((resolve) => setImmediate(resolve));
  * session a reader sees after — and, so the registered declarations show, a
  * plain run of every analysis then in force, by the system.
  */
-async function interleave({ buildDashboard, memoryProvider }, seed, acts) {
+async function interleave({ buildDashboard, memoryProvider, allCalculations }, seed, acts) {
   const rand = random(seed);
   const sched = scheduler(rand);
   const providers = {
     cells: gated(memoryProvider(ROWS.map((r) => ({ ...r })), { tableName: 'cells' }), sched),
     other: gated(memoryProvider(OTHER.map((r) => ({ ...r })), { tableName: 'other' }), sched),
   };
-  const s = buildDashboard(definition(), { providers }).createSession();
+  const s = buildDashboard(definition(), { analyses: allCalculations, providers }).createSession();
   const answers = acts.map(([label]) => [label, null]);
   let settled = 0;
   for (const [i, [, perform]] of acts.entries()) {

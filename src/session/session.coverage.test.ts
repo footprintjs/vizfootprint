@@ -15,7 +15,9 @@ import type { DashboardDef } from '../def/index.js';
 import { makeDashboardDef, SAMPLE_ROWS } from './dashboard.fixture.js';
 import { TEST_ANALOG_FIELD } from '../fdr/index.js';
 import type { Cause } from '../cause/index.js';
-import type { AnalysisDef, AnalysisModule, ColumnsOutput, ScalarOutput, TableOutput, DataRow } from '../analysis/index.js';
+import type { AnalysisModule, ColumnsOutput, ScalarOutput, TableOutput, DataRow } from '../analysis/index.js';
+import { defineAnalysis } from '../analysis/index.js';
+import type { AnalysisDef } from '../analysis/types/definition.js';
 import type { AgentEventFrame } from '../why/index.js';
 import { GapLedger } from './gapLedger.js';
 import { GAP_CODES } from './types.js';
@@ -384,7 +386,7 @@ describe('declareAnalysis — the { def } inline-registration option + the unkno
       readOutput: ({ snapshot }) => ({ ok: true, output: { as: 'scalar', name: 'v', value: snapshot.sharedState.v as number } }),
     };
     expect(s.hasAnalysis('inline-const')).toBe(false);
-    const res = await s.declareAnalysis('inline-const', { def: inline });
+    const res = await s.declareAnalysis('inline-const', { def: defineAnalysis(inline) });
     expect(s.hasAnalysis('inline-const')).toBe(true);
     expect(res.result.ok).toBe(true);
     if (res.result.ok) expect(res.result.output).toEqual({ as: 'scalar', name: 'v', value: 42 });
@@ -413,7 +415,7 @@ describe('declareAnalysis — the columns-materialize branches (needs-view / gua
       toRunInput: () => [],
       readOutput: () => ({ ok: true, output: { as: 'columns', table: 'no-such-table', columns: { foo: { type: 'int' } } } }),
     };
-    const res = await s.declareAnalysis('ghost-out', { def: ghostOut });
+    const res = await s.declareAnalysis('ghost-out', { def: defineAnalysis(ghostOut) });
     expect([res.result.ok, res.commit, s.log.records.length]).toEqual([false, undefined, 0]);
     expect(res.gap?.code).toBe('needs-backend-data');
     expect(res.gap?.detail).toBe('no provider for table "no-such-table"');
@@ -434,7 +436,7 @@ describe('declareAnalysis — the columns-materialize branches (needs-view / gua
         output: { as: 'columns', table: 'data', columns: { missingCol: { type: 'int' }, shortCol: { type: 'int' } } },
       }),
     };
-    const res = await s.declareAnalysis('bad-cols', { def: badCols });
+    const res = await s.declareAnalysis('bad-cols', { def: defineAnalysis(badCols) });
     expect(res.materialized).toEqual([]); // neither column landed
     expect(res.gap?.code).toBe('guard-failed');
     // the LAST failing column's gap is what rides the return (both filed on the ledger)
@@ -458,7 +460,7 @@ describe('declareAnalysis — the columns-materialize branches (needs-view / gua
       toRunInput: () => [],
       readOutput: () => ({ ok: true, output: { as: 'columns', table: 'sink', columns: { foo: { type: 'int' } } } }),
     };
-    const res = await s.declareAnalysis('to-sink', { def: toSink, table: 'data' });
+    const res = await s.declareAnalysis('to-sink', { def: defineAnalysis(toSink), table: 'data' });
     expect(res.commit).toBeUndefined();
     expect(res.materialized).toBeUndefined();
     expect(res.gap?.code).toBe('needs-backend-data');
@@ -498,7 +500,7 @@ describe('declareAnalysis — an ambiguous scalar value resolves to an honest mi
       toRunInput: () => undefined,
       readOutput: () => ({ ok: true, output: { as: 'scalar', name: 'x', value: 1 } }),
     };
-    const res = await s.declareAnalysis('ambiguous', { def: ambiguous });
+    const res = await s.declareAnalysis('ambiguous', { def: defineAnalysis(ambiguous) });
     expect(res.result.ok).toBe(true);
     const w = s.why({ kind: 'hypothesis', analysisId: 'ambiguous' });
     expect(w.ok).toBe(true);

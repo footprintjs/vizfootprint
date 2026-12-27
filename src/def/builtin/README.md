@@ -15,11 +15,9 @@
 
 A kind leaves out the questions it has nothing to say to. A kind that lands columns has to answer `names`, also when its record names none. Whoever has to know something about a record asks `kindOf(record)`. Two places look for a name on purpose, because they are about that one calculation: `../../agent/compactAnalysis.ts` for `rank`, and `../../session/columnHistory/joinProfile.ts` for `groupBy`. `../../record/` reads a saved session with these answers alone, so no file in [kinds/](kinds/) may load what runs a calculation.
 
-How a calculation is made stands apart, in [factory.ts](factory.ts). [validate.ts](validate.ts) and [options.ts](options.ts) reject a malformed record before the factory builds an analysis.
+How a calculation is made is not known here. A page brings the makers along by name (`{ analyses: [formula] }`, [the library's twelve](../../calculations/README.md)). [calculations.ts](calculations.ts) says what one of them is, refuses anything else in the list without a look into it, and holds the sentence for a record whose calculation is not here. [validate.ts](validate.ts) and [options.ts](options.ts) reject a malformed record first, and [record.ts](record.ts) hands the maker a copy of it.
 
-A page can bring the kinds along by name (`{ analyses: [formula] }`). [calculations.ts](calculations.ts) holds the object for each name, and refuses anything else without a look into it. Nothing else asks for that list before version 12 ([why it is there](../../calculations/README.md)).
-
-The relations that a record follows are the dashboard's, never the record's own: [ties.ts](ties.ts) finds them, for the factory and for the kinds.
+The relations that a record follows are the dashboard's, never the record's own: [ties.ts](ties.ts) finds them, for the makers and for the kinds.
 
 [outputs.ts](outputs.ts) derives table names and columns directly from declarations. This lets the dashboard validate a layer without running an analysis. `outputs.test.ts` exercises that path. [columns.ts](columns.ts) puts the parts together into two lists, the columns that an act lands and the columns of the table it cuts. `columns.test.ts` compares what a kind says with what the analysis declares and with what a run does.
 
@@ -27,15 +25,15 @@ The relations that a record follows are the dashboard's, never the record's own:
 
 1. Write its record type. In [names.ts](names.ts), add it to `BuiltinAnalysisDecl` and its name to `BUILTIN_ANALYSES`.
 2. Write its file in [kinds/](kinds/) and list it in [kinds/index.ts](kinds/index.ts).
-3. Say in [factory.ts](factory.ts) how it is made.
+3. Say how it is made, in a file of its own in [../../calculations/twelve/](../../calculations/twelve/index.ts), and list it there.
 
-Without step 2 or 3 the library does not compile.
+Without step 2 the library does not compile. Without step 3 `../../calculations/calculations.test.ts` fails.
 
-## A factory selected by name
+## A calculation selected by name
 
-A JSON definition can contain `{ builtin: 'groupBy', by: 'disease', measure: 'cases' }`. These keys match the data options of the factory. Keep function-valued options on the developer API and out of this declaration.
+A JSON definition can contain `{ builtin: 'groupBy', by: 'disease', measure: 'cases' }`. These keys match the data options of the calculation. Keep function-valued options on the developer API and out of this declaration.
 
-A record must name an allowed built-in and supply only the options its specification accepts. Reject unknown fields, missing options and type errors with the analysis name and the offending key before constructing a module. A host can also supply a coded `AnalysisDef` or an already constructed `AnalysisModule`.
+A record must name an allowed built-in and supply only the options its specification accepts. Reject unknown fields, missing options and type errors with the analysis name and the offending key before constructing a module. A host can also supply an analysis in code, made with `defineAnalysis`.
 
 Run `../builtinAnalyses.test.ts` for the public declarations.
 
@@ -51,7 +49,7 @@ const dashboard = buildDashboard({
   data: { stops: { rows } },
   actors: { sheet: { actor: 'user', label: 'The stops' } },
   defaultTable: 'stops',
-});
+}, { analyses: [formula] });
 const late = { builtin: 'formula', expression: 'minutes * 60', name: 'seconds' } as const;
 const { commit } = await dashboard.createSession().declareAnalysis('late', { def: late });
 // the column is on stops, and the commit carries the record with table: 'stops'

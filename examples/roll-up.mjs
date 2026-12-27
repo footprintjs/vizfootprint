@@ -1,5 +1,6 @@
 // @example Put on each book how many loans point at it, and how long they were, from another table.
 import assert from 'node:assert/strict';
+import { rollup } from 'vizfootprint/calculations';
 import { buildDashboard } from 'vizfootprint/def';
 
 const books = [{ id: 'atlas' }, { id: 'novel' }, { id: 'poems' }];
@@ -28,7 +29,7 @@ const session = buildDashboard({
       ],
     },
   },
-}).createSession();
+}, { analyses: [rollup] }).createSession();
 
 const { result } = await session.declareAnalysis('lent');
 // One loan is tied to no book here, and the act says so.

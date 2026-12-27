@@ -9,6 +9,7 @@ import type { Cause } from '../cause/index.js';
 import { memoryProvider, type DataProvider } from '../data/index.js';
 import type { InteractionSession } from './index.js';
 import { makeDashboardDef, SAMPLE_ROWS } from './dashboard.fixture.js';
+import { allCalculations } from '../calculations/index.js';
 
 export const cause: Cause = { requestedBy: 'user', computedBy: 'user' };
 
@@ -44,7 +45,7 @@ export function heldDashboard(): HeldDashboard {
     columns: async (table) => { await gate(); return real.columns(table); },
     evaluate: async (table, clause, options) => { await gate(); return real.evaluate(table, clause, options); },
   };
-  const s = buildDashboard(makeDashboardDef(), { providers: { data: provider } }).createSession();
+  const s = buildDashboard(makeDashboardDef(), { analyses: allCalculations, providers: { data: provider } }).createSession();
   return {
     s,
     hold: () => { holding = true; },

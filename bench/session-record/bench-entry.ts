@@ -9,6 +9,7 @@
  * between the two arms is this library's part. The arm must write the same record, byte for byte, or the run stops.
  */
 import { keysReadFromMap, sliceForKey } from 'foottrace';
+import { correlation, formula, groupBy } from '../../src/calculations/index.js';
 import { buildDashboard, type DashboardDef } from '../../src/def/index.js';
 import { parseCommitLog, serializeLog, type CommitRecord } from '../../src/log/index.js';
 import { sessionRecord, type RecordEntry, type SessionRecord, type StartEntry } from '../../src/record/index.js';
@@ -30,7 +31,7 @@ const cause = { requestedBy: 'user', computedBy: 'user', intent: 'a step' } as c
 
 /** Eight steps as people make them: a pick, a new column, a pick on it, a correlation, an axis, a title that cites it, a clear and a table of means. */
 async function turn(): Promise<readonly CommitRecord[]> {
-  const session = buildDashboard(def).createSession();
+  const session = buildDashboard(def, { analyses: [correlation, formula, groupBy] }).createSession();
   await session.dispatch({ verb: 'filter', viewId: 'one', field: 'a', range: [5, 40], cause });
   await session.declareAnalysis('double', { def: { builtin: 'formula', table: 't', name: 'double', expression: 'a * 2' }, cause });
   await session.dispatch({ verb: 'filter', viewId: 'two', field: 'double', range: [10, 60], cause });

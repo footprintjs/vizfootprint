@@ -1287,9 +1287,8 @@ to record the no through, and must not report it as recorded.
   to prepare the call again. A land with no approval runs what stands there
   now, as always. The same record, its keys in the same order, or the very same
   module may be registered again meanwhile. Two pieces of code cannot be
-  compared, so code made anew does not count as the same, and neither does a
-  raw def that is registered again. Make the module once (`defineAnalysis`) and
-  keep it.
+  compared, so code made anew does not count as the same. Make the module once
+  (`defineAnalysis`) and keep it.
 - **`decline({ by, approver?, reason? })`** records the no and lands nothing
   (`VizDeclineOptions`). The session files one `declined` gap and, when a
   host opened the ordered journal, one `refused` act that says who asked, who

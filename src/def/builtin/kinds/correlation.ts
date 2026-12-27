@@ -5,6 +5,7 @@ import type { KindFacts } from '../kind.js';
 export const correlation: KindFacts<CorrelationDecl> = {
   builtin: 'correlation',
   lands: 'scalar',
+  tests: true,
   takes: { required: { x: 'string', y: 'string' }, optional: { id: 'string', branchId: 'string' } },
   reads: ({ x, y }) => ({ own: [x, y] }),
 };

@@ -40,11 +40,10 @@ import { EMISSION_KINDS, voiceOf } from '../links/index.js';
 import type { EmissionKind, LinkDefault, LinkKind, LinkOnClear, LinkResponse } from '../links/index.js';
 import type { SourceFormat, SourceVia } from '../source/index.js';
 import type { BuiltinAnalysisName } from './builtinAnalyses.js';
-import { isBuiltinRecord } from './builtinAnalyses.js';
+import { isBuiltinRecord, kindOf } from './builtinAnalyses.js';
 import { picturedViews } from './pictures.js';
 import type { Dashboard } from './buildDashboard.js';
 import { layerAddress } from './layerAddress.js';
-import { registerAnalysisSlot } from './register.js';
 import { relationEdges } from './relations.js';
 import type { AnalysisSlot, DashboardDef, EdgeEnd, RelationEdge, RelationKind } from './types.js';
 
@@ -192,7 +191,7 @@ export function defFeatures(dashboard: Dashboard): DashboardFeatures {
     selectionKinds: EMISSION_KINDS.filter((kind) => views.some((v) => v.voice.includes(kind))),
     links: linksOf(def),
     relations,
-    analyses: analysesOf(def, relations),
+    analyses: analysesOf(def),
     proseSubjects: (def.prose ?? []).map((p) => p.viewId),
     encodingRules: encodingRulesOf(def),
     fdr: fdrOf(def),
@@ -280,25 +279,10 @@ function relationsOf(def: DashboardDef): readonly RelationEdge[] {
   return relationEdges(def).map(({ label: _, ...edge }) => edge);
 }
 
-/**
- * WHY this calls the registry rather than keeping a name→kind table: `kind` is
- * the ANALYSIS's own answer, and the three slot forms answer it three ways (a
- * module carries it, a raw def declares it, a builtin record gets it from the
- * factory it names). `registerAnalysisSlot` is the one place that knows all
- * three — the same call `buildDashboard` already made over these same slots,
- * which is why it cannot throw here on a dashboard that built.
- */
-function analysesOf(def: DashboardDef, relations: readonly RelationEdge[]): readonly AnalysisFeature[] {
-  return Object.entries(def.analyses ?? {}).map(([id, slot]) => {
-    const registered = registerAnalysisSlot(id, slot, { relations });
-    const builtin = builtinNameOf(slot);
-    return { id, kind: registered.kind, ...(builtin === undefined ? {} : { builtin }) };
-  });
-}
-
-/** The builtin a slot names, when the slot is a record — the two code forms name none. */
-function builtinNameOf(slot: AnalysisSlot): BuiltinAnalysisName | undefined {
-  return isBuiltinRecord(slot) ? slot.builtin : undefined;
+/** An analysis in code says its kind itself, and the kind of a record is a fact about the calculation it names. */
+function analysesOf({ analyses = {} }: DashboardDef): readonly AnalysisFeature[] {
+  return Object.entries(analyses).map(([id, slot]) =>
+    isBuiltinRecord(slot) ? { id, kind: kindOf(slot).tests === true ? 'test' : 'transform', builtin: slot.builtin } : { id, kind: slot.kind });
 }
 
 function encodingRulesOf(def: DashboardDef): EncodingRulesFeature {

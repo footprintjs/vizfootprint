@@ -17,9 +17,10 @@ import { EDGES, NETWORK_RELATIONS, NODES, edgesLayer, makeNetworkDef, nodesLayer
 import { makeDashboardDef } from './dashboard.fixture.js';
 import { RESERVED_ID_MARKER } from './namespaces.js';
 import type { Cause } from '../cause/index.js';
+import { allCalculations } from '../calculations/index.js';
 
 const userCause = (intent?: string): Cause => ({ requestedBy: 'user', computedBy: 'user', ...(intent ? { intent } : {}) });
-const fresh = (extra: Partial<DashboardDef> = {}) => buildDashboard(makeNetworkDef(undefined, extra)).createSession();
+const fresh = (extra: Partial<DashboardDef> = {}) => buildDashboard(makeNetworkDef(undefined, extra), { analyses: allCalculations }).createSession();
 const NODES_ADDRESS = layerAddress('net', 'nodes');
 const EDGES_ADDRESS = layerAddress('net', 'edges');
 /**
@@ -30,7 +31,7 @@ const EDGES_ADDRESS = layerAddress('net', 'edges');
  * table") holds for a layered view that BINDS something of its own, so it is
  * pinned on this def, where `net` carries a view-level `initial`.
  */
-const withOwnBinding = () => buildDashboard(makeNetworkDef(undefined, { encodings: [{ viewId: 'net', chartKind: 'network', channels: ['x', 'y'], initial: { x: 'size' }, layers: [nodesLayer, edgesLayer] }] })).createSession();
+const withOwnBinding = () => buildDashboard(makeNetworkDef(undefined, { encodings: [{ viewId: 'net', chartKind: 'network', channels: ['x', 'y'], initial: { x: 'size' }, layers: [nodesLayer, edgesLayer] }] }), { analyses: allCalculations }).createSession();
 const FRAME_REFUSAL = `view "net" reads only through its layers — a gesture lands under one of them: ${NODES_ADDRESS}, ${EDGES_ADDRESS}`;
 
 describe('layers — an address is a viewId, gated on the layer table', () => {
@@ -170,7 +171,7 @@ describe('layers — an address is a viewId, gated on the layer table', () => {
     const accepted = await s.dispatch({ verb: 'describe', viewId: EDGES_ADDRESS, slot: 'title', record: null, accept: proposed.proposed!.proposal, cause: userCause() });
     expect(accepted.ok && accepted.described).toMatchObject({ status: 'current', changed: [], text: 'The ties' });
     // a layer that declares no bindings says exactly that, in its own voice
-    const bare = buildDashboard(makeNetworkDef([nodesLayer, { layerId: 'edges', table: 'edges', chartKind: 'line', channels: ['x', 'y', 'size'] }])).createSession();
+    const bare = buildDashboard(makeNetworkDef([nodesLayer, { layerId: 'edges', table: 'edges', chartKind: 'line', channels: ['x', 'y', 'size'] }]), { analyses: allCalculations }).createSession();
     const nothing = await bare.dispatch({ verb: 'describe', viewId: EDGES_ADDRESS, slot: 'howToRead', record: { author: { kind: 'derived' } }, cause: userCause() });
     expect(nothing.ok && nothing.described).toMatchObject({ status: 'derived', text: 'a line with nothing bound' });
   });
@@ -232,7 +233,7 @@ describe('layers — an address is a viewId, gated on the layer table', () => {
   });
 
   it('byte identity: the two flattened encoding lookups hold exactly the view ids when a def declares no layers', async () => {
-    const s = buildDashboard(makeDashboardDef()).createSession();
+    const s = buildDashboard(makeDashboardDef(), { analyses: allCalculations }).createSession();
     const o = await s.overview();
     expect(Object.keys(o.encodings)).toEqual(['scatter', 'bar', 'cluster', 'display']);
     expect(Object.keys(o.effectiveEncodings)).toEqual(['scatter', 'bar', 'cluster', 'display']);
@@ -240,7 +241,7 @@ describe('layers — an address is a viewId, gated on the layer table', () => {
   });
 
   it('byte identity: a dashboard with no layers carries no layers anywhere, and its guards speak of the default table as before', async () => {
-    const s = buildDashboard(makeDashboardDef()).createSession();
+    const s = buildDashboard(makeDashboardDef(), { analyses: allCalculations }).createSession();
     const o = await s.overview();
     expect(JSON.stringify(o)).not.toContain('layers');
     expect(o.views.every((v) => !('layers' in v))).toBe(true);
@@ -356,7 +357,7 @@ describe("the encoding plane per layer — every column of the LAYER's table, ju
   });
 
   it('a layer that declares no bindings carries no `initial` key and folds to nothing — its verdicts are judged all the same', async () => {
-    const bare = buildDashboard(makeNetworkDef([nodesLayer, { layerId: 'edges', table: 'edges', chartKind: 'line', channels: ['x', 'y', 'size'] }])).createSession();
+    const bare = buildDashboard(makeNetworkDef([nodesLayer, { layerId: 'edges', table: 'edges', chartKind: 'line', channels: ['x', 'y', 'size'] }]), { analyses: allCalculations }).createSession();
     const layer = (await bare.overview()).views[0]!.layers![1]!;
     expect('initial' in layer).toBe(false);
     expect(bare.viewEncodings(EDGES_ADDRESS)).toEqual({});

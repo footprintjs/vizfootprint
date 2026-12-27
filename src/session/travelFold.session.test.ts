@@ -37,6 +37,7 @@ import type { DashboardDef, SourceAdapter } from '../def/index.js';
 import type { Cause } from '../cause/index.js';
 import { serializeLog } from '../log/index.js';
 import { clearAllAction, type DispatchAction, type InteractionSession } from './index.js';
+import { allCalculations } from '../calculations/index.js';
 
 const cause: Cause = { requestedBy: 'user', computedBy: 'user', intent: 'a test' };
 type Row = Record<string, unknown>;
@@ -96,7 +97,7 @@ describe('E a growing table: a travel is folded over the rows its own commit nam
   it('E1/E2 brush, rows arrive, brush at the head, seek back, brush there: the branch travels the 6 rows it was stamped with, live and replayed, at every commit', async () => {
     const { carrier, land } = carrierOf({ sales: FIRST });
     const d = growingDef();
-    const dash = await buildDashboardAsync(d, { sources: [carrier] });
+    const dash = await buildDashboardAsync(d, { analyses: allCalculations, sources: [carrier] });
     const s = dash.createSession();
     const b1 = await act(s, brush([0, 15]));
     land('sales', [...FIRST, ...MORE]);
@@ -109,7 +110,7 @@ describe('E a growing table: a travel is folded over the rows its own commit nam
     expect(travelledKeys(s)).toEqual([{ kind: 'match', field: 'k', values: ['k2', 'k3', 'k4', 'k5'] }]);
     expect(await layerRows(s)).toEqual(['k2', 'k3', 'k4', 'k5']);
 
-    const f = (await buildDashboardAsync(d, { sources: [carrier] })).createSession();
+    const f = (await buildDashboardAsync(d, { analyses: allCalculations, sources: [carrier] })).createSession();
     expect((await f.replay(serializeLog(s.log.records))).ok).toBe(true);
     for (const rec of s.log.records) {
       s.seek(rec.id);
@@ -126,7 +127,7 @@ describe('E a growing table: a travel is folded over the rows its own commit nam
   it('E3 a brush at the head, then rows arrive with no commit: the travel holds them from the first position whose extent does — the head and a later commit — and the brush\'s own commit keeps its 4 rows, live and replayed', async () => {
     const { carrier, land } = carrierOf({ sales: FIRST });
     const d = growingDef();
-    const dash = await buildDashboardAsync(d, { sources: [carrier] });
+    const dash = await buildDashboardAsync(d, { analyses: allCalculations, sources: [carrier] });
     const s = dash.createSession();
     const b = await act(s, brush([20, 40]));
     expect(travelledKeys(s)).toEqual([{ kind: 'match', field: 'k', values: ['k2', 'k3'] }]);
@@ -140,7 +141,7 @@ describe('E a growing table: a travel is folded over the rows its own commit nam
     await act(s, { verb: 'link', source: 'R~L', kind: 'point', target: 'A', response: 'none', cause });
     expect(s.log.records.find((r) => r.id === b)?.extents).toEqual({ sales: 4 });
     expect(s.log.records.find((r) => r.id === later)?.extents).toEqual({ sales: 6 });
-    const f = (await buildDashboardAsync(d, { sources: [carrier] })).createSession();
+    const f = (await buildDashboardAsync(d, { analyses: allCalculations, sources: [carrier] })).createSession();
     expect((await f.replay(serializeLog(s.log.records))).ok).toBe(true);
     for (const [at, keys] of [[b, ['k2', 'k3']], [later, ['k2', 'k3', 'k4', 'k5']]] as const) {
       s.seek(at);
@@ -165,7 +166,7 @@ describe('E a growing table: how far a fold reaches, and when it is folded again
   it('E4 the CONSUMER table re-lands: the fold is folded again from zero, and still reaches the later commit it reached, live and replayed', async () => {
     const { carrier, land } = carrierOf({ sales: FIRST, regions: REGION_ROWS });
     const d = bothServed();
-    const dash = await buildDashboardAsync(d, { sources: [carrier] });
+    const dash = await buildDashboardAsync(d, { analyses: allCalculations, sources: [carrier] });
     const s = dash.createSession();
     const b = await act(s, brush([20, 40]));
     land('sales', [...FIRST, ...MORE]);
@@ -178,7 +179,7 @@ describe('E a growing table: how far a fold reaches, and when it is folded again
     await s.overview(); // a door at the brush: another table moved, so the fold starts again — and reaches as far as it did
     s.seek(later);
     expect(travelledKeys(s), 'a synchronous read at the later commit, no door there').toEqual([{ kind: 'match', field: 'k', values: ['k2', 'k3', 'k4', 'k5'] }]);
-    const f = (await buildDashboardAsync(d, { sources: [carrier] })).createSession();
+    const f = (await buildDashboardAsync(d, { analyses: allCalculations, sources: [carrier] })).createSession();
     expect((await f.replay(serializeLog(s.log.records))).ok).toBe(true);
     for (const at of [b, later]) {
       s.seek(at);
@@ -190,7 +191,7 @@ describe('E a growing table: how far a fold reaches, and when it is folded again
   it('E6 an act from a commit behind the head, after rows arrived: its door folds for the commit it lands (the new head, every landed row), not for the cursor it stood on', async () => {
     const { carrier, land } = carrierOf({ sales: FIRST });
     const d = growingDef();
-    const dash = await buildDashboardAsync(d, { sources: [carrier] });
+    const dash = await buildDashboardAsync(d, { analyses: allCalculations, sources: [carrier] });
     const s = dash.createSession();
     const b = await act(s, brush([20, 40]));
     await act(s, { verb: 'link', source: 'R~L', kind: 'point', target: 'A', response: 'highlight', cause });
@@ -204,7 +205,7 @@ describe('E a growing table: how far a fold reaches, and when it is folded again
   it('E5 a log whose commits name no extent, replayed onto a growing table: those positions read every landed row, and a door at the head extends the fold over them; a table no relation touches asks nothing', async () => {
     const { carrier, land } = carrierOf({ sales: FIRST });
     const d = growingDef();
-    const dash = await buildDashboardAsync(d, { sources: [carrier] });
+    const dash = await buildDashboardAsync(d, { analyses: allCalculations, sources: [carrier] });
     const s = dash.createSession();
     await act(s, brush([20, 40]));
     land('sales', [...FIRST, ...MORE]);
@@ -214,7 +215,7 @@ describe('E a growing table: how far a fold reaches, and when it is folded again
     const older = JSON.parse(serializeLog(s.log.records)) as { records?: { extents?: unknown }[] } | { extents?: unknown }[];
     const records = Array.isArray(older) ? older : older.records!;
     for (const r of records) r.extents = {};
-    const fd = await buildDashboardAsync(d, { sources: [carrier] });
+    const fd = await buildDashboardAsync(d, { analyses: allCalculations, sources: [carrier] });
     const f = fd.createSession();
     expect((await f.replay(JSON.stringify(older))).ok).toBe(true);
     expect(f.log.records.every((r) => r.extents === undefined)).toBe(true);
@@ -228,7 +229,7 @@ describe('E a growing table: how far a fold reaches, and when it is folded again
     await f.overview();
     expect(travelledKeys(f), 'the head, after the door').toEqual([{ kind: 'match', field: 'k', values: ['k2', 'k3', 'k4', 'k5', 'k1'] }]);
     const plain = { ...(d as unknown as Record<string, unknown>), relations: [] } as unknown as DashboardDef;
-    const g = (await buildDashboardAsync(plain, { sources: [carrier] })).createSession();
+    const g = (await buildDashboardAsync(plain, { analyses: allCalculations, sources: [carrier] })).createSession();
     expect((await g.replay(serializeLog(s.log.records))).ok).toBe(true);
     expect(g.clausesFor('R~L')).toEqual([{ from: 'A', response: 'filter', clause: { kind: 'interval', field: 'units', value: [20, 40] } }]);
   });
@@ -239,7 +240,7 @@ describe('E a growing table: how far a fold reaches, and when it is folded again
   it('E7 ONE SCAN PER REPLY: a door at the head counts at every stamp of its own lineage, so a seek back reads exactly; a commit on another branch, between two kept counts, serves the earlier one\'s values with its count (the window), never a mix', async () => {
     const { carrier, land } = carrierOf({ sales: FIRST });
     const d = growingDef();
-    const dash = await buildDashboardAsync(d, { sources: [carrier] });
+    const dash = await buildDashboardAsync(d, { analyses: allCalculations, sources: [carrier] });
     const s = dash.createSession();
     const link = (response: string): Promise<string> => act(s, { verb: 'link', source: 'R~L', kind: 'point', target: 'A', response, cause } as DispatchAction);
     const g: Row = { id: 'g', units: 35, k: 'k1' };
@@ -255,7 +256,7 @@ describe('E a growing table: how far a fold reaches, and when it is folded again
     await dash.refresh(['sales']);
     await link('none'); // stamped 7, the head: g (k1) arrived — the lineage s1 → s3 → head
     await s.overview(); // a door at the head
-    const f = (await buildDashboardAsync(d, { sources: [carrier] })).createSession();
+    const f = (await buildDashboardAsync(d, { analyses: allCalculations, sources: [carrier] })).createSession();
     expect((await f.replay(serializeLog(s.log.records))).ok).toBe(true);
 
     s.seek(s3);
@@ -281,7 +282,7 @@ describe('E a growing table: how far a fold reaches, and when it is folded again
   it('E9 a landing a later one replaced is folded exactly to its last in-force stamp, in the walk as in the replay (white-box)', async () => {
     const { carrier, land } = carrierOf({ sales: FIRST });
     const d = growingDef();
-    const dash = await buildDashboardAsync(d, { sources: [carrier] });
+    const dash = await buildDashboardAsync(d, { analyses: allCalculations, sources: [carrier] });
     const s = dash.createSession();
     const first = await act(s, brush([20, 40])); // stamped 4
     land('sales', [...FIRST, MORE[0]!]);
@@ -292,7 +293,7 @@ describe('E a growing table: how far a fold reaches, and when it is folded again
     await dash.refresh(['sales']);
     const second = await act(s, brush([21, 40])); // stamped 6: replaces the first
     await s.overview();
-    const f = (await buildDashboardAsync(d, { sources: [carrier] })).createSession();
+    const f = (await buildDashboardAsync(d, { analyses: allCalculations, sources: [carrier] })).createSession();
     expect((await f.replay(serializeLog(s.log.records))).ok).toBe(true);
     type Held = { travelledByCommit: Map<string, { near: Map<string, { grown?: { scanned: number; counts: readonly (readonly [number, number])[] } }> }> };
     const grown = (x: InteractionSession, id: string) => [...(x as unknown as Held).travelledByCommit.get(id)!.near.values()].map((n) => n.grown);
@@ -305,7 +306,7 @@ describe('E a growing table: how far a fold reaches, and when it is folded again
   it('E8 a refresh changes what the clause selects (a formula dropped, defined again): every count is rebuilt with the values, live; the replay\'s answer is pinned, not fixed', async () => {
     const { carrier, land } = carrierOf({ sales: FIRST });
     const d = growingDef();
-    const dash = await buildDashboardAsync(d, { sources: [carrier] });
+    const dash = await buildDashboardAsync(d, { analyses: allCalculations, sources: [carrier] });
     const s = dash.createSession();
     const formula = (expression: string): Promise<string> => act(s, { verb: 'analyze', analysisId: 'p', table: 'sales', def: { builtin: 'formula', expression, name: 'pop', table: 'sales' }, cause } as DispatchAction);
     await formula('units * 1');
@@ -315,7 +316,7 @@ describe('E a growing table: how far a fold reaches, and when it is folded again
     await dash.refresh(['sales']); // the formula's column goes with the old rows
     const again = await formula('units * 0'); // stamped 5: pop is 0 on every row, so the brush selects none
     await s.overview(); // a door at the head scans again
-    const f = (await buildDashboardAsync(d, { sources: [carrier] })).createSession();
+    const f = (await buildDashboardAsync(d, { analyses: allCalculations, sources: [carrier] })).createSession();
     expect((await f.replay(serializeLog(s.log.records))).ok).toBe(true);
     for (const at of [b, again]) {
       s.seek(at);
@@ -336,7 +337,7 @@ describe('E a growing table: how far a fold reaches, and when it is folded again
     const { carrier, land } = carrierOf({ sales: FIRST });
     const d = growingDef();
     const left = { ...d, links: [{ source: 'A', kind: 'interval', target: 'R~L', response: 'filter', onClear: 'leave' }] } as unknown as DashboardDef;
-    const dash = await buildDashboardAsync(left, { sources: [carrier] });
+    const dash = await buildDashboardAsync(left, { analyses: allCalculations, sources: [carrier] });
     const s = dash.createSession();
     const first = await act(s, brush([20, 40])); // stamped 4
     land('sales', [...FIRST, MORE[0]!]);
@@ -349,7 +350,7 @@ describe('E a growing table: how far a fold reaches, and when it is folded again
     await s.overview();
     expect(s.log.records.find((r) => r.id === all)).toMatchObject({ viewId: 'selections:clear', clears: [{ viewId: 'A' }, { viewId: 'R~L' }], extents: { sales: 6 } });
     expect(s.log.records.find((r) => r.id === all)!.cause.replacedBy).toBe(replacedBy);
-    const f = (await buildDashboardAsync(left, { sources: [carrier] })).createSession();
+    const f = (await buildDashboardAsync(left, { analyses: allCalculations, sources: [carrier] })).createSession();
     expect((await f.replay(serializeLog(s.log.records))).ok).toBe(true);
     type Held = { travelledByCommit: Map<string, { near: Map<string, { grown?: unknown }> }> };
     const grown = (x: InteractionSession, id: string) => [...(x as unknown as Held).travelledByCommit.get(id)!.near.values()].map((n) => n.grown);
@@ -386,11 +387,11 @@ const SALES_ZONES = { from: { table: 'sales', column: 'z' }, to: { table: 'zones
 describe('N every near column of the source table is folded', () => {
   it('N1 a source table with two relations, on two near columns: a brush travels to both tables, live and replayed', async () => {
     const d = threeTables([SALES_REGIONS, SALES_ZONES]);
-    const s = buildDashboard(d).createSession();
+    const s = buildDashboard(d, { analyses: allCalculations }).createSession();
     await act(s, brush([20, 40]));
     expect(s.clausesFor('R~L')[0]?.clause).toEqual({ kind: 'match', field: 'k', values: ['k2', 'k3'] });
     expect(s.clausesFor('Z~Y')[0]?.clause).toEqual({ kind: 'match', field: 'zone', values: ['Z2', 'Z3'] });
-    const f = buildDashboard(d).createSession();
+    const f = buildDashboard(d, { analyses: allCalculations }).createSession();
     expect((await f.replay(serializeLog(s.log.records))).ok).toBe(true);
     expect(f.clausesFor('Z~Y')).toEqual(s.clausesFor('Z~Y'));
   });
@@ -399,11 +400,11 @@ describe('N every near column of the source table is folded', () => {
 describe('F a replay folds each landing after it re-performs the acts', () => {
   it('F1 a brush on a column a formula landed on the source travels, and a replay folds it once the formula is back', async () => {
     const d = threeTables([SALES_REGIONS]);
-    const s = buildDashboard(d).createSession();
+    const s = buildDashboard(d, { analyses: allCalculations }).createSession();
     await act(s, { verb: 'analyze', analysisId: 'p', table: 'sales', def: { builtin: 'formula', expression: 'units * 1', name: 'pop', table: 'sales' }, cause } as unknown as DispatchAction);
     await act(s, { verb: 'filter', viewId: 'A', field: 'pop', range: [20, 40], cause });
     expect(s.clausesFor('R~L')[0]?.clause).toEqual({ kind: 'match', field: 'k', values: ['k2', 'k3'] });
-    const f = buildDashboard(d).createSession();
+    const f = buildDashboard(d, { analyses: allCalculations }).createSession();
     expect((await f.replay(serializeLog(s.log.records))).ok).toBe(true);
     expect(f.clausesFor('R~L')).toEqual(s.clausesFor('R~L'));
   });
@@ -412,12 +413,12 @@ describe('F a replay folds each landing after it re-performs the acts', () => {
 describe('P the replay folds every landing in one forward pass, each at its own commit', () => {
   it('P1 the last landing is on a branch the head is not on: a seek there after a replay serves what the walk serves (the pass reaches every landing, the last too)', async () => {
     const d = threeTables([SALES_REGIONS]);
-    const s = buildDashboard(d).createSession();
+    const s = buildDashboard(d, { analyses: allCalculations }).createSession();
     const s1 = await act(s, brush([20, 40]));
     const s2 = await act(s, brush([0, 15])); // the last landing in the log
     s.seek(s1);
     await act(s, { verb: 'link', source: 'A', kind: 'interval', target: 'R~L', response: 'highlight', cause }); // the head moves to s1's other branch
-    const f = buildDashboard(d).createSession();
+    const f = buildDashboard(d, { analyses: allCalculations }).createSession();
     expect((await f.replay(serializeLog(s.log.records))).ok).toBe(true);
     s.seek(s2);
     f.seek(s2);
@@ -428,13 +429,13 @@ describe('P the replay folds every landing in one forward pass, each at its own 
   it('P2 one formula name defined two ways on two branches: each landing is folded over the columns at ITS commit (the pass moves the cursor to it)', async () => {
     const d = threeTables([SALES_REGIONS]);
     const pop = (expression: string): DispatchAction => ({ verb: 'analyze', analysisId: 'p', table: 'sales', def: { builtin: 'formula', expression, name: 'pop', table: 'sales' }, cause } as unknown as DispatchAction);
-    const s = buildDashboard(d).createSession();
+    const s = buildDashboard(d, { analyses: allCalculations }).createSession();
     const s1 = await act(s, brush([0, 5]));
     await act(s, pop('units * 1'));
     const s3 = await act(s, { verb: 'filter', viewId: 'A', field: 'pop', range: [20, 40], cause });
     s.seek(s1);
     await act(s, pop('units * 0')); // the head's branch: the same name, every row 0
-    const f = buildDashboard(d).createSession();
+    const f = buildDashboard(d, { analyses: allCalculations }).createSession();
     expect((await f.replay(serializeLog(s.log.records))).ok).toBe(true);
     s.seek(s3);
     f.seek(s3);
@@ -448,13 +449,13 @@ describe('P5 the replay pass reuses a fold only under the same columns', () => {
     const d = threeTables([SALES_REGIONS]);
     const pop = (expression: string): DispatchAction => ({ verb: 'analyze', analysisId: 'p', table: 'sales', def: { builtin: 'formula', expression, name: 'pop', table: 'sales' }, cause } as unknown as DispatchAction);
     const onPop: DispatchAction = { verb: 'filter', viewId: 'A', field: 'pop', range: [20, 40], cause };
-    const s = buildDashboard(d).createSession();
+    const s = buildDashboard(d, { analyses: allCalculations }).createSession();
     await act(s, pop('units * 1'));
     const first = await act(s, onPop);
     await act(s, pop('units * 2'));
     const second = await act(s, onPop);
     await act(s, brush([0, 15])); // replaces it, so no door at the head folds the second landing again
-    const f = buildDashboard(d).createSession();
+    const f = buildDashboard(d, { analyses: allCalculations }).createSession();
     expect((await f.replay(serializeLog(s.log.records))).ok).toBe(true);
     for (const at of [first, second]) {
       s.seek(at);
@@ -473,7 +474,7 @@ describe('P6 the replay pass reuses a fold only at the same data versions', () =
     const plain = { ...(growingDef() as unknown as Record<string, unknown>) } as { data: Record<string, { source?: Record<string, unknown> }> };
     const d = { ...plain, data: { ...plain.data, sales: { ...plain.data['sales'], source: { format: 'rows', via: 'http', at: 'https://example.test/sales' } } } } as unknown as DashboardDef;
     const walked = carrierOf({ sales: FIRST });
-    const dash = await buildDashboardAsync(d, { sources: [walked.carrier] });
+    const dash = await buildDashboardAsync(d, { analyses: allCalculations, sources: [walked.carrier] });
     const s = dash.createSession();
     await act(s, brush([20, 40])); // b, d: k2, k3
     walked.land('sales', [...FIRST, ...MORE]);
@@ -484,7 +485,7 @@ describe('P6 the replay pass reuses a fold only at the same data versions', () =
 
     // the replay starts on the first rows; the rows move after its first engine ask, before its second
     const replayed = carrierOf({ sales: FIRST });
-    const fd = await buildDashboardAsync(d, { sources: [replayed.carrier] });
+    const fd = await buildDashboardAsync(d, { analyses: allCalculations, sources: [replayed.carrier] });
     const f = fd.createSession();
     const runtime = (f as unknown as { runtime: { providerFor(t: string): { evaluate: (...a: unknown[]) => Promise<unknown> } | undefined } }).runtime;
     const providerFor = runtime.providerFor.bind(runtime);
@@ -511,11 +512,11 @@ describe('P6 the replay pass reuses a fold only at the same data versions', () =
 describe('P3 the replay folds its LAST record too, before it tells any listener', () => {
   it('P3 the log ends on a landing: a host listening on the selection port reads the travel the moment the replay publishes, before the replay\'s own closing read', async () => {
     const d = threeTables([SALES_REGIONS]);
-    const s = buildDashboard(d).createSession();
+    const s = buildDashboard(d, { analyses: allCalculations }).createSession();
     await act(s, brush([20, 40]));
     await act(s, brush([0, 15])); // the last record of the log, and a landing
     expect(travelledKeys(s)).toEqual([{ kind: 'match', field: 'k', values: ['k1'] }]);
-    const f = buildDashboard(d).createSession();
+    const f = buildDashboard(d, { analyses: allCalculations }).createSession();
     const heard: unknown[] = [];
     f.log.port.listen(() => heard.push(travelledKeys(f))); // a host's listener runs as the replay publishes its records
     expect((await f.replay(serializeLog(s.log.records))).ok).toBe(true);
@@ -529,7 +530,7 @@ describe('M the travel is worked out once per position, under a key of everythin
     const { carrier, land } = carrierOf({ regions });
     const base = threeTables([SALES_REGIONS]) as unknown as { data: Record<string, unknown> };
     const d = { ...base, data: { ...base.data, regions: { source: { format: 'rows', via: 'http', at: 'https://example.test/regions' }, key: 'k' } } } as unknown as DashboardDef;
-    const dash = await buildDashboardAsync(d, { sources: [carrier] });
+    const dash = await buildDashboardAsync(d, { analyses: allCalculations, sources: [carrier] });
     const s = dash.createSession();
     await act(s, brush([20, 40]));
     expect(s.clausesFor('R~L')[0]?.via?.from).toEqual({ kind: 'interval', field: 'units', value: [20, 40] }); // travelled, and now kept for this position
@@ -546,7 +547,7 @@ describe('W the window after the rows re-land, exactly as `./README.md` states i
     const { carrier, land } = carrierOf({ sales });
     const base = threeTables([SALES_REGIONS]) as unknown as { data: Record<string, unknown> };
     const d = { ...base, data: { ...base.data, sales: { source: { format: 'rows', via: 'http', at: 'https://example.test/sales' }, key: 'id' } } } as unknown as DashboardDef;
-    const dash = await buildDashboardAsync(d, { sources: [carrier] });
+    const dash = await buildDashboardAsync(d, { analyses: allCalculations, sources: [carrier] });
     const s = dash.createSession();
     const b1 = await act(s, brush([20, 40]));
     await act(s, brush([0, 15]));
@@ -554,7 +555,7 @@ describe('W the window after the rows re-land, exactly as `./README.md` states i
     await dash.refresh(['sales']);
     await s.overview(); // a door at the tip: brush 2 is live there, brush 1 is not
     s.seek(b1);
-    const f = (await buildDashboardAsync(d, { sources: [carrier] })).createSession();
+    const f = (await buildDashboardAsync(d, { analyses: allCalculations, sources: [carrier] })).createSession();
     expect((await f.replay(serializeLog(s.log.records))).ok).toBe(true);
     f.seek(b1);
     const keys = (x: InteractionSession): unknown => x.clausesFor('R~L').map((c) => c.clause);
@@ -569,14 +570,14 @@ describe('P4 the replay pass reuses a fold only for the same question', () => {
   it('P4 one brush landed twice on a growing table, at two stamps, then replaced: each landing is folded to its own extent, and every position reads what the walk read', async () => {
     const { carrier, land } = carrierOf({ sales: FIRST });
     const d = growingDef();
-    const dash = await buildDashboardAsync(d, { sources: [carrier] });
+    const dash = await buildDashboardAsync(d, { analyses: allCalculations, sources: [carrier] });
     const s = dash.createSession();
     const first = await act(s, brush([20, 40])); // stamped 4: b, d
     land('sales', [...FIRST, ...MORE]);
     await dash.refresh(['sales']);
     const second = await act(s, brush([20, 40])); // the same clause, stamped 6: b, d, e, f
     await act(s, brush([0, 15])); // another brush replaces it, so no door at the head folds the second one again
-    const f = (await buildDashboardAsync(d, { sources: [carrier] })).createSession();
+    const f = (await buildDashboardAsync(d, { analyses: allCalculations, sources: [carrier] })).createSession();
     expect((await f.replay(serializeLog(s.log.records))).ok).toBe(true);
     f.seek(second);
     expect(travelledKeys(f), 'the second landing').toEqual([{ kind: 'match', field: 'k', values: ['k2', 'k3', 'k4', 'k5'] }]);

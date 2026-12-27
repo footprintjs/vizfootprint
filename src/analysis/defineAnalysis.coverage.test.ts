@@ -8,7 +8,8 @@
 import { describe, it, expect } from 'vitest';
 import { flowChart } from 'footprintjs';
 import { defineAnalysis, validateAnalysisDef, AnalysisDefError } from './defineAnalysis.js';
-import type { AnalysisDef, ScalarOutput } from './index.js';
+import type { ScalarOutput } from './index.js';
+import type { AnalysisDef } from './types/definition.js';
 
 function minimalDef(over: Partial<AnalysisDef<void, ScalarOutput>> = {}): AnalysisDef<void, ScalarOutput> {
   return {

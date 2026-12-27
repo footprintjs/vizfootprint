@@ -33,13 +33,14 @@ import { WHATS_HERE_MEANINGS_SENTENCE } from '../declaredActs/descriptions.js';
 import { WHATS_HERE_ATTENTION_SENTENCE } from './description.js';
 import { attentionOn } from './answer.js';
 import { readAttention } from './read.js';
+import { allCalculations } from '../../calculations/index.js';
 
 type Answer = Record<string, unknown>;
 const MENU_DIGEST = '1ecc947637501b369f367fab5139188289c530163e0a9fe3a2da25d6d3136781';
 const GESTURES: VizGestureTool[] = ['step', 'clear_all', 'rows', 'open', 'hover'];
 const digest = (value: unknown): string => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const bytes = (value: unknown): number => Buffer.byteLength(JSON.stringify(value));
-const fresh = (): InteractionSession => buildDashboard(makeDashboardDef()).createSession();
+const fresh = (): InteractionSession => buildDashboard(makeDashboardDef(), { analyses: allCalculations }).createSession();
 const TABLE = 'data';
 const ids = (count: number, from = 0): string[] => Array.from({ length: count }, (_, i) => `d${from + i}`);
 const hovering = (list: readonly (string | number | bigint)[], table = TABLE): VizAttentionReader => () => ({ hover: { table, ids: list } });
@@ -736,7 +737,7 @@ describe('on a port with a byte budget a reply never grows past it', () => {
 
 describe('the pages stay lean', () => {
   it('an acts page and a path-event page carry no `attention`, and the host is not asked for them', async () => {
-    const session = buildDashboard(makeDashboardDef()).createSession();
+    const session = buildDashboard(makeDashboardDef(), { analyses: allCalculations }).createSession();
     const journal = openOrderedHistory(session, { stream: 'made-up', generation: 'one', dataRevision: '1' });
     let saved: unknown;
     const store = { transaction: (_key: unknown, task: (door: unknown) => unknown) => task({ read: () => saved, write: (next: unknown) => { saved = next; }, accepted: () => undefined, rememberAcceptance: () => {} }) };

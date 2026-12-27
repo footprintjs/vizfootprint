@@ -13,6 +13,7 @@ import type { DataRow } from '../analysis/index.js';
 import { mcpServer } from '../mcp/index.js';
 import type { InteractionSession } from '../session/index.js';
 import { vizAsTools } from './vizAsTools.js';
+import { allCalculations } from '../calculations/index.js';
 
 const DEF: DashboardDef = {
   data: {
@@ -25,7 +26,7 @@ const DEF: DashboardDef = {
 };
 
 /** A session the host opened for a person: its default actor is `user`. */
-const personSession = (): InteractionSession => buildDashboard(DEF).createSession({ as: 'user' });
+const personSession = (): InteractionSession => buildDashboard(DEF, { analyses: allCalculations }).createSession({ as: 'user' });
 
 const detail = (res: Record<string, unknown>): string => String((res['gap'] as { detail?: unknown } | undefined)?.detail ?? res['detail']);
 
@@ -117,7 +118,7 @@ describe.each(DOORS)('%s — an agent\'s door on a session opened for a person',
   });
 
   it('acts for another principal only when the host states it on the port', async () => {
-    const s = buildDashboard(DEF).createSession();
+    const s = buildDashboard(DEF, { analyses: allCalculations }).createSession();
     const call = await open(s, 'user');
     expect(await call('viz.declare_analysis', { analysisId: 'hosted', def: { builtin: 'keyedColumn', table: 'cells', name: 'mine', values: [['a', 9]] } })).toMatchObject({ ok: true });
     expect((s.log.records.at(-1)!.cause as { requestedBy: string }).requestedBy).toBe('user');

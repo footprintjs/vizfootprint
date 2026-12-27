@@ -9,6 +9,7 @@ import type { Cause } from '../../../cause/index.js';
 import { memoryProvider, reject, type DataProvider, type Row } from '../../../data/index.js';
 import { buildDashboard, layerAddress, type DashboardDef } from '../../../def/index.js';
 import type { DispatchAction, InteractionSession } from '../../index.js';
+import { allCalculations } from '../../../calculations/index.js';
 
 const cause: Cause = { requestedBy: 'user', computedBy: 'user', intent: 'a test' };
 const STOPS: readonly Row[] = [['a', 'n', 2], ['b', 's', 4], ['c', 's', 6]].map(([id, zone, minutes]) => ({ id, zone, minutes }));
@@ -24,7 +25,7 @@ const DEF: DashboardDef = {
   analyses: { by_zone: BY_ZONE },
 };
 const ZONES = layerAddress('zones', 'cut');
-const open = (def: DashboardDef = DEF): InteractionSession => buildDashboard(def).createSession();
+const open = (def: DashboardDef = DEF): InteractionSession => buildDashboard(def, { analyses: allCalculations }).createSession();
 
 type Act = Omit<DispatchAction, 'cause'>;
 const act = (session: InteractionSession, action: object) => session.dispatch({ ...action, cause } as unknown as DispatchAction);
@@ -155,7 +156,7 @@ describe('the pick in force', () => {
       actors: { ...DEF.actors, net: { actor: 'user' } },
       encodings: [...DEF.encodings!, { viewId: 'net', chartKind: 'network', channels: ['x'], layers: [{ layerId: 'ties', table: 'ties', chartKind: 'line', channels: ['x'], initial: {} }] }] as unknown as DashboardDef['encodings'],
       capabilities: [...DEF.capabilities!, { viewId: 'net', canProbe: true, encodings: ['neighbourhood'] }],
-    }, { providers }).createSession();
+    }, { analyses: allCalculations, providers }).createSession();
     const walk = (seed: string | null) => ({ verb: 'select', viewId: layerAddress('net', 'ties'), field: 'from', seed });
     const cell = (values: unknown) => ({ verb: 'select', viewId: 'map', fields: ['minutes', 'zone'], values });
     const picks = [[range('minutes', [0, 3]), range('minutes', null)], [cell([[0, 3], 'n']), cell(null)], [walk('a'), walk(null)]] as const;

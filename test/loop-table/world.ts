@@ -27,6 +27,7 @@ import {
   type ReaderStore,
 } from 'vizfootprint/session';
 import { createSessionView, sessionSource, type SessionView } from '../../ui/src/adapter/index.js';
+import { allCalculations } from 'vizfootprint/calculations';
 
 /** The views of the fixture, with the mark each is drawn as. */
 export const CHARTS = { sizes: 'scatter', regions: 'bar', products: 'table', grid: 'heatmap' } as const;
@@ -95,7 +96,7 @@ export interface ActsPage {
 }
 
 export async function openWorld(definition: unknown = DEFINITION, charts: World['charts'] = CHARTS): Promise<World> {
-  return worldOver(buildDashboard(JSON.parse(JSON.stringify(definition)) as never).createSession(), charts);
+  return worldOver(buildDashboard(JSON.parse(JSON.stringify(definition)) as never, { analyses: allCalculations }).createSession(), charts);
 }
 
 /**
@@ -110,7 +111,7 @@ export async function openReplacingWorld(): Promise<World> {
     open: async () => ({ capabilities: { live: false, pushdown: false as const }, snapshot: async () => ({ rows: current.rows.map((r) => ({ ...r })), version: current.version, retrievedAt: 'now' }), close: async () => {} }),
   };
   const definition = { ...DEFINITION, data: { [TABLE]: { source: { format: 'rows', via: 'http', at: 'https://example.test/sales' }, key: 'id' } } };
-  const dashboard = await buildDashboardAsync(JSON.parse(JSON.stringify(definition)) as never, { sources: [source] });
+  const dashboard = await buildDashboardAsync(JSON.parse(JSON.stringify(definition)) as never, { analyses: allCalculations, sources: [source] });
   const world = await worldOver(dashboard.createSession(), CHARTS);
   const replaceData = async (): Promise<void> => {
     current = { rows: [...ROWS.slice(0, 2), { id: 'g', region: 'South', product: 'Tea', units: 9, price: 4 }], version: 'v2' };

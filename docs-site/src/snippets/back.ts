@@ -1,8 +1,9 @@
 import { buildDashboard, type DashboardDef } from 'vizfootprint';
+import { formula, groupBy } from 'vizfootprint/calculations';
 import { rows } from './rows.ts';
 
 const dashboard: DashboardDef = { data: { flights: { rows, key: 'id' } }, defaultTable: 'flights', actors: { flown: { actor: 'user', label: 'Number of flights' }, share: { actor: 'user', label: 'Share delayed' } } };
-const session = buildDashboard(dashboard).createSession();
+const session = buildDashboard(dashboard, { analyses: [formula, groupBy] }).createSession();
 const asked = (intent: string) => ({ cause: { requestedBy: 'user', computedBy: 'user', intent } }) as const;
 await session.dispatch({ verb: 'select', viewId: 'flown', field: 'airport', value: 'Phoenix', ...asked('start with Phoenix') });
 await session.declareAnalysis('late', { def: { builtin: 'formula', table: 'flights', name: 'late', expression: 'delayed / flights' }, ...asked('how many are late?') });

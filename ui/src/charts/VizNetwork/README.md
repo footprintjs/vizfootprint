@@ -136,7 +136,7 @@ networkRenderer({ node: boxNode(), layout: autoLayout(layered), edgeKeyField: 's
 
 A text that does not fit ends in "…". The title and the spoken name have all of it. The assistant reads the five columns by name and label, never a cell. `boxNode({ width: 220 })` makes all boxes wider. [How a box is drawn](../networkBox/README.md).
 
-Where your table has other words than the three tones, derive a column and bind that one:
+Where your table has other words than the three tones, derive a column and bind that one. The page brings `derive` along: `buildDashboard(def, { analyses: [derive] })`, with `derive` from `vizfootprint/calculations`.
 
 ```ts
 analyses: { health: { builtin: 'derive', table: 'items', name: 'health', column: { ops: 1, kind: 'row',

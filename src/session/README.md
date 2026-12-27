@@ -3017,7 +3017,7 @@ it could fill anything, and a run of it, by anyone, fills it as the
 definition's. `__proto__`, `constructor` and `prototype` are refused as column
 names by the state-name law before this rule is asked.
 
-Present for a record, absent for a module or a raw def — an asymmetry that is
+Present for a record, absent for a module — an asymmetry that is
 not a policy but a fact about functions. `registerAnalysisSlot` keeps the record
 beside the module it built (`RegisteredAnalysis.record`), so there is one place
 that knows, and `declareAnalysis` reads it off there rather than looking at what
@@ -3207,9 +3207,8 @@ step that ran anything else it carries only where an agent declared what is in
 force: over anyone else's declaration the step is refused in words. A record is the
 same where it says the same. Code is the same where it is the very same module,
 however often it is registered: two functions cannot be compared, so code made anew
-counts as something else. So does a raw def that is registered again, as each
-registration makes a new module of it. A page that registers its code each time a
-screen opens makes the module once (`defineAnalysis`) and keeps it.
+counts as something else. A page that registers its code each time a screen opens
+makes the module once (`defineAnalysis`) and keeps it.
 
 Nobody carries a step of code that this session did not declare when it replayed the
 log, not even once the code is registered: its commit does not say what ran.

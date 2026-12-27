@@ -12,6 +12,7 @@ import type { Cause } from '../../../cause/index.js';
 import { buildDashboard, type AnalysisSlot, type DashboardDef } from '../../../def/index.js';
 import { aggregateAnalysis } from '../../../derive/index.js';
 import { openOrderedHistory, restoreOrderedHistory, type InteractionSession } from '../../index.js';
+import { allCalculations } from '../../../calculations/index.js';
 
 const cause: Cause = { requestedBy: 'user', computedBy: 'user' };
 const ROWS = [1, 2, 3, 4].map((m) => ({ id: `r${m}`, line: m % 2 ? 'x' : 'y', m, k: 5 - m * m })) as unknown as DataRow[];
@@ -30,7 +31,7 @@ const z = async (s: InteractionSession, table: string, column = 'z'): Promise<un
 };
 /** The log of a session where `K` ran as code over `table`, and an act declared a record under its id afterwards. */
 async function wroteOver(table: string, later: string): Promise<{ s: InteractionSession; step: string }> {
-  const s = buildDashboard(defOver(table)).createSession();
+  const s = buildDashboard(defOver(table), { analyses: allCalculations }).createSession();
   if (table === 'cut') await s.declareAnalysis('C', { def: CUT, cause });
   const step = (await s.declareAnalysis('K', { table, cause })).commit!.id;
   expect((await s.declareAnalysis('K', { def: record(later, table), table, cause })).materialized).toEqual([later]);
@@ -44,7 +45,7 @@ describe('a step that ran code, in a log that declares a record under its id lat
     ['rides', 'z', [100, 200, 300, 400], [7, 14, 21, 28]],
   ] as const)('comes back as it was: over %s, where the record lands %s', async (table, later, there, atTheEnd) => {
     const { s, step } = await wroteOver(table, later);
-    const again = buildDashboard(defOver(table)).createSession();
+    const again = buildDashboard(defOver(table), { analyses: allCalculations }).createSession();
     expect(await again.replay(JSON.stringify(s.log.records))).toMatchObject({ ok: true, filed: 0 });
     for (const session of [s, again]) {
       expect(await z(session, table)).toEqual(atTheEnd);
@@ -54,13 +55,13 @@ describe('a step that ran code, in a log that declares a record under its id lat
   });
 
   it('is the same step beside one made now, where an earlier version wrote its commit and did not say which columns it landed', async () => {
-    const s = buildDashboard(defOver('rides')).createSession();
+    const s = buildDashboard(defOver('rides'), { analyses: allCalculations }).createSession();
     const first = (await s.declareAnalysis('C', { def: CUT, cause })).commit!.id;
     const step = (await s.declareAnalysis('K', { table: 'rides', cause })).commit!;
     expect(step.value).toEqual({ id: 'K', table: 'rides', lands: ['z'] });
     const old = s.log.records.map((one) => (one.id === step.id ? { ...one, value: { id: 'K', table: 'rides' } } : one));
 
-    const again = buildDashboard(defOver('rides')).createSession();
+    const again = buildDashboard(defOver('rides'), { analyses: allCalculations }).createSession();
     expect(await again.replay(JSON.stringify(old))).toMatchObject({ ok: true, filed: 0 });
     again.seek(first);
     const now = (await again.declareAnalysis('K', { table: 'rides', cause })).commit!.id;
@@ -69,7 +70,7 @@ describe('a step that ran code, in a log that declares a record under its id lat
 
   it('is a gap where this session does not declare that code, and is not carried to another path as something else', async () => {
     const { s, step } = await wroteOver('rides', 'q');
-    const history = openOrderedHistory(buildDashboard(defOver('rides', false)).createSession(), IDENTITY);
+    const history = openOrderedHistory(buildDashboard(defOver('rides', false), { analyses: allCalculations }).createSession(), IDENTITY);
     const bare = history.session;
     expect(await bare.replay(s.log.records)).toMatchObject({ ok: true, reran: 1, filed: 1 });
     expect(bare.gaps().at(-1)).toMatchObject({ code: 'needs-analysis-kind', op: 'replay', detail: `commit ${step} ran analysis "K", which this session does not declare — any column it wrote could not be rebuilt; declare it and replay again` });
@@ -94,7 +95,7 @@ describe('a step that ran code, in a log that declares a record under its id lat
     ['a statistic', correlationAnalysis({ id: 'K', x: 'm', y: 'k' }), 'nothing', 1],
     ['a summary', groupByAnalysis({ id: 'K', by: 'line', measure: 'm' }), 'nothing', 0],
   ])('keeps a saved history closed until the fresh session declares that code, and then it opens as it was: %s', async (_, code, left, tests) => {
-    const fresh = () => buildDashboard(defOver('rides', false)).createSession();
+    const fresh = () => buildDashboard(defOver('rides', false), { analyses: allCalculations }).createSession();
     for (const recordIs of ['later', 'earlier'] as const) {
       const saved = openOrderedHistory(fresh(), IDENTITY);
       const declared = () => saved.session.declareAnalysis('K', { def: record('q', 'rides'), cause });
@@ -122,11 +123,11 @@ describe('a step that ran code, in a log that declares a record under its id lat
   // a known limit: the log does not say that code was declared, so the last record it declares is in force after a replay
   it('leaves the record in force where code came after it, until the host registers that code once more', async () => {
     const code = formulaAnalysis({ expression: 'm * 100', name: 'z', table: 'rides' });
-    const s = buildDashboard(defOver('rides', false)).createSession();
+    const s = buildDashboard(defOver('rides', false), { analyses: allCalculations }).createSession();
     const declared = (await s.declareAnalysis('K', { def: record('z', 'rides'), cause })).commit!.id;
     s.registerAnalysis('K', code);
     await s.declareAnalysis('K', { cause });
-    const again = buildDashboard(defOver('rides', false)).createSession();
+    const again = buildDashboard(defOver('rides', false), { analyses: allCalculations }).createSession();
     again.registerAnalysis('K', code);
     expect(await again.replay(s.log.records)).toMatchObject({ ok: true, filed: 0 });
     expect([await z(again, 'rides'), again.analysisDeclaredBy('K')]).toEqual([[100, 200, 300, 400], { by: 'act', commitId: declared, actor: 'user' }]);
@@ -140,10 +141,10 @@ describe('a step that ran code, in a log that declares a record under its id lat
   // a known limit: no commit says that an agent's act brought code, so the log does not show whose the column was
   it('keeps a log closed in which another analysis took over a column that an agent’s own code had written, with that code registered too', async () => {
     const code = formulaAnalysis({ expression: 'm * 100', name: 'z', table: 'rides' });
-    const s = buildDashboard(defOver('rides', false)).createSession();
+    const s = buildDashboard(defOver('rides', false), { analyses: allCalculations }).createSession();
     await s.declareAnalysis('K', { def: code, cause: { requestedBy: 'agent', computedBy: 'agent' } });
     expect((await s.declareAnalysis('other', { def: record('z', 'rides'), cause })).commit!.value).toMatchObject({ supersedes: [{ kind: 'column', name: 'z', table: 'rides', heldBy: 'K' }] });
-    const again = buildDashboard(defOver('rides', false)).createSession();
+    const again = buildDashboard(defOver('rides', false), { analyses: allCalculations }).createSession();
     again.registerAnalysis('K', code);
     expect(await again.replay(s.log.records)).toMatchObject({ ok: false, gap: { detail: expect.stringContaining('says it displaced column "z" on table "rides" from analysis "K", which the log does not show holding it there') as unknown as string } });
     expect(again.log.records).toHaveLength(0);
@@ -153,10 +154,10 @@ describe('a step that ran code, in a log that declares a record under its id lat
     const made = formulaAnalysis({ expression: 'm * 100', name: 'z', table: 'rides' });
     const test = defineAnalysis({ ...made.def, kind: 'test', test: { statistic: 'made up', pValue: () => 0.01 } });
     const def: DashboardDef = { ...defOver('rides', false), analyses: { K: test } };
-    const s = buildDashboard(def).createSession();
+    const s = buildDashboard(def, { analyses: allCalculations }).createSession();
     const step = (await s.declareAnalysis('K', { cause })).commit!.id;
     await s.declareAnalysis('K', { def: record('q', 'rides'), cause });
-    const again = buildDashboard(def).createSession();
+    const again = buildDashboard(def, { analyses: allCalculations }).createSession();
     expect(await again.replay(s.log.records)).toMatchObject({ ok: true, filed: 0, tests: { carried: 1 } });
     for (const session of [s, again]) {
       session.seek(step);
@@ -170,7 +171,7 @@ describe('a step that ran code, in a log that declares a record under its id lat
     ['a record', { builtin: 'formula', expression: 'm * 9', name: 'z', table: 'rides' }],
   ])('is performed with whatever this session has under the id, and no gap says that it is something else: %s', async (_, other) => {
     const { s, step } = await wroteOver('rides', 'q');
-    const again = buildDashboard(defOver('rides', false)).createSession();
+    const again = buildDashboard(defOver('rides', false), { analyses: allCalculations }).createSession();
     again.registerAnalysis('K', other);
     expect(await again.replay(s.log.records)).toMatchObject({ ok: true, filed: 0 });
     again.seek(step);
@@ -178,11 +179,11 @@ describe('a step that ran code, in a log that declares a record under its id lat
   });
 
   it('is performed with the one code this session has under the id, also where the log holds steps of two', async () => {
-    const s = buildDashboard(defOver('rides')).createSession();
+    const s = buildDashboard(defOver('rides'), { analyses: allCalculations }).createSession();
     const steps = [(await s.declareAnalysis('K', { cause })).commit!.id];
     s.registerAnalysis('K', formulaAnalysis({ expression: 'm * 9', name: 'z', table: 'rides' }));
     steps.push((await s.declareAnalysis('K', { cause })).commit!.id);
-    const again = buildDashboard(defOver('rides')).createSession();
+    const again = buildDashboard(defOver('rides'), { analyses: allCalculations }).createSession();
     expect(await again.replay(s.log.records)).toMatchObject({ ok: true, filed: 0 });
     for (const [n, step] of steps.entries()) {
       s.seek(step);
@@ -199,10 +200,10 @@ describe('a step that ran code, in a log that declares a record under its id lat
     const derived = { def: { builtin: 'derive', name: 'z', table: 'rides', column: { ops: 1, kind: 'row', expr: { op: 'add', args: [{ col: 'm' }, { lit: 1 }] } } } } as const;
     const cut: DashboardDef = { ...defOver('rides', false), data: { rides: { rows: ROWS, key: 'id' }, cut: { rows: ROWS, key: 'id' } } };
     for (const [here, there, ran, target] of [[defOver('rides', false), named, derived, 'z'], [filled('m'), filled('n'), {}, 'made'], [defOver('rides', false), cut, { def: CUT }, 'cut']] as const) {
-      const s = buildDashboard(here).createSession();
+      const s = buildDashboard(here, { analyses: allCalculations }).createSession();
       expect((await s.declareAnalysis('K', { ...ran, cause })).gap).toBeUndefined();
       await s.declareAnalysis('K', { def: record('q', 'rides'), cause });
-      const again = buildDashboard(there).createSession();
+      const again = buildDashboard(there, { analyses: allCalculations }).createSession();
       expect(await again.replay(s.log.records)).toMatchObject({ ok: true, filed: 1 });
       expect(again.gaps()).toMatchObject([{ code: 'derive-invalid', op: 'replay', target }]);
     }
@@ -211,7 +212,7 @@ describe('a step that ran code, in a log that declares a record under its id lat
   it('is carried by an agent over an agent’s declaration, as an older log may hold one, and its commit says no more than the step’s', async () => {
     const { s, step } = await wroteOver('rides', 'q');
     const later = s.log.records.at(-1)!.id;
-    const again = buildDashboard(defOver('rides')).createSession();
+    const again = buildDashboard(defOver('rides'), { analyses: allCalculations }).createSession();
     expect(await again.replay(s.log.records.map((one) => (one.id === later ? { ...one, cause: { ...one.cause, requestedBy: 'agent' as const } } : one)))).toMatchObject({ ok: true, filed: 0 });
     const brought = await again.bringOver(step, { as: 'agent' });
     expect(brought).toMatchObject({ ok: true });

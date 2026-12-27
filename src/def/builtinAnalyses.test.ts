@@ -2,15 +2,15 @@ import { describe, expect, it } from 'vitest';
 import {
   BUILTIN_ANALYSES,
   BuiltinAnalysisError,
-  buildBuiltinAnalysis,
   buildDashboard,
   isBuiltinRecord,
   validateBuiltinAnalysis,
   validateDashboardDef,
 } from './index.js';
-import { kindOf } from './builtinAnalyses.js';
-import { registerAnalysisSlot } from './register.js';
+import { broughtFrom, kindOf } from './builtinAnalyses.js';
+import { NOT_AN_ANALYSIS, registerAnalysisSlot } from './register.js';
 import { groupByAnalysis } from '../analysis/index.js';
+import { allCalculations, buildBuiltinAnalysis } from '../calculations/index.js';
 import type { BuiltinAnalysisDecl, BuiltinAnalysisName, DashboardDef } from './index.js';
 
 const problemsOf = (decl: unknown): string[] => {
@@ -20,6 +20,8 @@ const problemsOf = (decl: unknown): string[] => {
 };
 
 /** An NNDSS-shaped table: a week's counts per disease per jurisdiction. */
+/** What a dashboard hands over, on a page that brought every calculation. */
+const ALL = { calculations: broughtFrom(allCalculations) };
 const ROWS = Array.from({ length: 12 }, (_, i) => ({
   jurisdiction: ['Texas', 'Ohio', 'Maine'][i % 3]!,
   disease: ['Lyme', 'Zika'][i % 2]!,
@@ -293,7 +295,7 @@ describe('a builtin record resolves to its factory', () => {
   });
 
   it('registers and RUNS like any other analysis', async () => {
-    const registered = registerAnalysisSlot('byDisease', { builtin: 'groupBy', by: 'disease', measure: 'cases' });
+    const registered = registerAnalysisSlot('byDisease', { builtin: 'groupBy', by: 'disease', measure: 'cases' }, ALL);
     expect([registered.id, registered.kind]).toEqual(['byDisease', 'transform']);
     const out = await registered.run(ROWS);
     expect(out.result.ok).toBe(true);
@@ -301,10 +303,10 @@ describe('a builtin record resolves to its factory', () => {
   });
 
   it('takes the KEY it was declared under as its id — the name a person will look for', async () => {
-    const named = registerAnalysisSlot('byDisease', { builtin: 'groupBy', by: 'disease', measure: 'cases' });
+    const named = registerAnalysisSlot('byDisease', { builtin: 'groupBy', by: 'disease', measure: 'cases' }, ALL);
     expect([named.id, named.def.id]).toEqual(['byDisease', 'byDisease']);
     // an explicit id on the record still wins
-    const explicit = registerAnalysisSlot('slot', { builtin: 'groupBy', by: 'disease', measure: 'cases', id: 'chosen' });
+    const explicit = registerAnalysisSlot('slot', { builtin: 'groupBy', by: 'disease', measure: 'cases', id: 'chosen' }, ALL);
     expect([explicit.id, explicit.def.id]).toEqual(['slot', 'chosen']);
     // a hand-written module keeps its own identity, exactly as before — a developer wrote it
     const mod = registerAnalysisSlot('slot', groupByAnalysis({ by: 'disease', measure: 'cases' }));
@@ -314,7 +316,7 @@ describe('a builtin record resolves to its factory', () => {
   });
 
   it('so the hypothesis a declared test emits wears the declared name', async () => {
-    const corr = registerAnalysisSlot('casesVsYtd', { builtin: 'correlation', x: 'cases', y: 'ytd' });
+    const corr = registerAnalysisSlot('casesVsYtd', { builtin: 'correlation', x: 'cases', y: 'ytd' }, ALL);
     const out = await corr.run(ROWS);
     expect(out.hypothesis?.hypothesisId).toBe('casesVsYtd');
   });
@@ -347,7 +349,7 @@ describe('the def door', () => {
   });
 
   it('refuses an empty analysis id — one sentence, whichever form the slot is', () => {
-    // the key is judged BEFORE the slot, so all three forms get the same sentence
+    // the key is judged BEFORE the slot, so both forms and one that is neither get the same sentence
     const record = { builtin: 'groupBy', by: 'disease', measure: 'cases' };
     const rawDef = { id: 'x', kind: 'transform', produces: 'table', inputs: [], build: () => ({}), toRunInput: () => ({}), readOutput: () => ({}) };
     const module_ = groupByAnalysis({ by: 'disease', measure: 'cases' });
@@ -355,19 +357,20 @@ describe('the def door', () => {
       expect(validateDashboardDef(defWith({ '': slot } as never))).toEqual(['analyses[""]: an analysis id must be a non-empty string']);
     }
     // and the def door refuses it, so the registry's key-as-id injection never sees it
-    expect(() => buildDashboard(defWith({ '': record } as never) as DashboardDef)).toThrow('an analysis id must be a non-empty string');
+    expect(() => buildDashboard(defWith({ '': record } as never) as DashboardDef, { analyses: allCalculations })).toThrow('an analysis id must be a non-empty string');
   });
 
-  it('still re-firewalls a raw def, and still trusts a built module', () => {
+  it('refuses what is neither a record nor a module, a definition that nobody made into a module among them', () => {
     const broken = { id: 'x', kind: 'test', produces: 'scalar', inputs: [], build: () => ({}), toRunInput: () => ({}), readOutput: () => ({}) };
-    expect(validateDashboardDef(defWith({ broken } as never)).some((p) => p.startsWith('analyses["broken"]'))).toBe(true);
-    // neither shape at all — L3's own refusal names it
-    expect(validateDashboardDef(defWith({ nothing: 7 } as never))).toEqual(['analyses["nothing"]: def must be a plain object']);
+    for (const slot of [broken, 7, null]) {
+      expect(validateDashboardDef(defWith({ broken: slot } as never))).toEqual([`analyses["broken"] ${NOT_AN_ANALYSIS}`]);
+      expect(() => registerAnalysisSlot('broken', slot as never)).toThrow(`analysis "broken" ${NOT_AN_ANALYSIS}`);
+    }
   });
 
   it('builds a dashboard whose analyses were named, not written', async () => {
     const def = defWith({ byDisease: { builtin: 'groupBy', by: 'disease', measure: 'cases' } }) as DashboardDef;
-    const dash = buildDashboard(def);
+    const dash = buildDashboard(def, { analyses: allCalculations });
     const session = dash.createSession();
     expect(session.analysisIds()).toContain('byDisease');
     const commit = await session.declareAnalysis('byDisease');
@@ -489,12 +492,12 @@ describe('which channel each builtin lands — its kind and the factory, pinned 
 
 describe('keysByTable — each table key, by a table of any name', () => {
   it('reads tables named like Object.prototype members as tables, and a keyed column finds its key there', async () => {
-    const { keysByTable: keysOf, buildBuiltinAnalysis: build } = await import('./builtinAnalyses.js');
+    const { keysByTable: keysOf } = await import('./builtinAnalyses.js');
     const { cellOf } = await import('../data/rowRecord.js');
     const data = JSON.parse('{"constructor":{"key":"id"},"__proto__":{"key":"k"},"toString":{},"valueOf":{"key":"v"}}') as Record<string, { key?: string }>;
     const keys = keysOf(data);
     expect([cellOf(keys, 'constructor'), cellOf(keys, '__proto__'), cellOf(keys, 'toString'), cellOf(keys, 'valueOf')]).toEqual(['id', 'k', undefined, 'v']);
-    const judge = (table: string) => build({ builtin: 'keyedColumn', table, name: 'score', values: [['a', 1]] }, { keys }).def.judgeTable!(table, [{ name: 'id', type: 'string' }]);
+    const judge = (table: string) => buildBuiltinAnalysis({ builtin: 'keyedColumn', table, name: 'score', values: [['a', 1]] }, { keys }).def.judgeTable!(table, [{ name: 'id', type: 'string' }]);
     expect(judge('constructor')).toEqual([]);
     expect(judge('toString')).toEqual(['values by key are joined on the table\'s declared key, and table "toString" declares none — declare data.toString.key']);
   });

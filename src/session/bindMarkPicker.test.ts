@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import { buildDashboard } from '../def/index.js';
 import { createPointIndex } from '../interaction/index.js';
 import { bindMarkPicker } from './bindMarkPicker.js';
+import { allCalculations } from '../calculations/index.js';
 
 const data = [{ id: 'a', rowIds: ['a'], x: 10, y: 1 }, { id: 'b', rowIds: ['b'], x: 12, y: 1 }];
 const cause = { requestedBy: 'user', computedBy: 'user' } as const;
@@ -11,7 +12,7 @@ it('uses the normal dispatch, history and authorization for mark IDs, taps and r
   const dashboard = buildDashboard({
     data: { items: { rows: data.map(({ id }) => ({ id })), key: 'id' } },
     actors: { chart: { actor: 'user' } },
-  });
+  }, { analyses: allCalculations });
   const session = dashboard.createSession();
   const pick = bindMarkPicker(session, config);
   expect(await pick('gone', cause)).toEqual({ kind: 'miss' });
@@ -40,7 +41,7 @@ it('uses the normal dispatch, history and authorization for mark IDs, taps and r
 it('refuses a different field even with an identity resolver and declines unkeyed rows', async () => {
   const rows = [{ id: 'a', region: 'b' }, { id: 'b', region: 'a' }];
   const actors = { chart: { actor: 'user' as const } };
-  const session = buildDashboard({ data: { items: { rows, key: 'id' } }, actors }).createSession();
+  const session = buildDashboard({ data: { items: { rows, key: 'id' } }, actors }, { analyses: allCalculations }).createSession();
   const region = { ...config, field: 'region' };
   for (const wrong of [region, { ...region, idField: 'region', cells: (ids: readonly string[]) => ids },
     { ...config, idField: 'region' }, { ...config, viewId: 'missing' }]) {
@@ -48,7 +49,7 @@ it('refuses a different field even with an identity resolver and declines unkeye
   }
   expect(session.log.records).toHaveLength(0);
   expect(session.gaps()).toEqual([]);
-  const noKey = buildDashboard({ data: { items: { rows } }, actors }).createSession();
+  const noKey = buildDashboard({ data: { items: { rows } }, actors }, { analyses: allCalculations }).createSession();
   expect(await bindMarkPicker(noKey, { ...config, idField: 'id' })('a', cause)).toEqual({ kind: 'unavailable' });
   expect(noKey.log.records).toHaveLength(0);
   expect(await bindMarkPicker(session, config)('a', cause)).toMatchObject({ kind: 'dispatched', result: { ok: true } });
@@ -59,7 +60,7 @@ it('requires an explicit row key when a host supplies only dispatch', async () =
   const session = buildDashboard({
     data: { items: { rows: [{ ticket: 'a' }], key: 'ticket' } },
     actors: { chart: { actor: 'user' } },
-  }).createSession();
+  }, { analyses: allCalculations }).createSession();
   const port = { dispatch: session.dispatch.bind(session) };
   const ticket = { ...config, field: 'ticket' };
   expect(await bindMarkPicker(port, ticket)('a', cause)).toEqual({ kind: 'unavailable' });
@@ -85,7 +86,7 @@ it('reads the layer key and refuses the frame and an aggregate before it exists'
         { layerId: 'summary', table: 'totals', chartKind: 'point', channels: ['x', 'y'], initial: { x: 'total', y: 'total' } },
       ] },
     ],
-  }).createSession();
+  }, { analyses: allCalculations }).createSession();
   const layer = { ...config, viewId: 'plot~details' };
   for (const unavailable of [layer, { ...config, viewId: 'plot' }, { ...layer, viewId: 'plot~summary', field: 'ticket' }]) {
     expect(await bindMarkPicker(session, unavailable)('a', cause)).toEqual({ kind: 'unavailable' });
