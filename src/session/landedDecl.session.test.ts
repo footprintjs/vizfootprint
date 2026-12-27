@@ -20,8 +20,8 @@
 import { describe, expect, it } from 'vitest';
 import { flowChart } from 'footprintjs';
 import { buildDashboard } from '../def/index.js';
-import { defineAnalysis } from '../analysis/index.js';
-import type { AnalysisModule, ColumnsOutput, DataRow, OutputColumn } from '../analysis/index.js';
+import { defineAnalysis, type DataRow } from '../calculations/index.js';
+import type { AnalysisModule, ColumnsOutput, OutputColumn } from '../analysis/index.js';
 import type { ColumnDecl } from '../encoding/index.js';
 import type { Cause } from '../cause/index.js';
 import type { DashboardDef } from '../def/index.js';

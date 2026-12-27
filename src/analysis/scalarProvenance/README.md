@@ -1,6 +1,6 @@
 # Scalar provenance
 
-Use `readRecordedScalar(snapshot, key, name)` from `vizfootprint/analysis`
+Use `readRecordedScalar(snapshot, key, name)` from `vizfootprint/calculations`
 inside a scalar analysis's `defineAnalysis` output callback. It returns
 `undefined` for absent or nonscalar state. On success return the output
 object intact.

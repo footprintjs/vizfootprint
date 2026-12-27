@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defineAnalysis } from '../analysis/index.js';
+import { defineAnalysis } from '../calculations/index.js';
 import type { DashboardDef } from '../def/types.js';
 import { calculationOf } from './calculation.js';
 import { Dashboard } from './dashboard.js';

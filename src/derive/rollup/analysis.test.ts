@@ -3,7 +3,7 @@
  * of its two judges refuses. The session's half is `../../session/rollupAct.test.ts`.
  */
 import { describe, expect, it } from 'vitest';
-import type { DataRow } from '../../analysis/index.js';
+import type { DataRow } from '../../calculations/index.js';
 import type { ColumnInfo, NamedColumn, Row } from '../../data/index.js';
 import type { Expr, Measure } from '../types.js';
 import { rollupAnalysis, type RollupOptions } from './analysis.js';

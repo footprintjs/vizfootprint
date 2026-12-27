@@ -1,17 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import {
-  BUILTIN_ANALYSES,
-  BuiltinAnalysisError,
-  buildDashboard,
-  isBuiltinRecord,
-  validateBuiltinAnalysis,
-  validateDashboardDef,
-} from './index.js';
+import { BuiltinAnalysisError, buildDashboard, isBuiltinRecord, validateBuiltinAnalysis, validateDashboardDef } from './index.js';
+import { BUILTIN_ANALYSES } from '../calculations/index.js';
 import { broughtFrom, kindOf } from './builtinAnalyses.js';
 import { NOT_AN_ANALYSIS, registerAnalysisSlot } from './register.js';
-import { groupByAnalysis } from '../analysis/index.js';
-import { allCalculations, buildBuiltinAnalysis } from '../calculations/index.js';
-import type { BuiltinAnalysisDecl, BuiltinAnalysisName, DashboardDef } from './index.js';
+import { allCalculations, buildBuiltinAnalysis, groupByAnalysis } from '../calculations/index.js';
+import type { BuiltinAnalysisDecl, DashboardDef } from './index.js';
+import type { BuiltinAnalysisName } from '../calculations/index.js';
 
 const problemsOf = (decl: unknown): string[] => {
   const out: string[] = [];

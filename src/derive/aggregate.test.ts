@@ -10,7 +10,7 @@
 
 import { describe, expect, it } from 'vitest';
 import type { ColumnInfo } from '../data/index.js';
-import type { DataRow } from '../analysis/index.js';
+import type { DataRow } from '../calculations/index.js';
 import { aggregateAnalysis, aggregateWords, OPS_VERSION, type AggregateOptions, type Expr, type Measure } from './index.js';
 
 /** The demo's own shape: a row the source marked `unavailable` carries no cases. */

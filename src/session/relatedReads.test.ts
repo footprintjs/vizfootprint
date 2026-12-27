@@ -13,13 +13,12 @@ import { describe, expect, it } from 'vitest';
 import { flowChart } from 'footprintjs';
 import { buildDashboard, layerAddress } from '../def/index.js';
 import type { DashboardDef, RelationDecl } from '../def/index.js';
-import { defineAnalysis } from '../analysis/index.js';
+import { allCalculations, defineAnalysis } from '../calculations/index.js';
 import type { ColumnsOutput } from '../analysis/index.js';
 import type { DefinedAnalysis } from '../analysis/types/definition.js';
 import { reject, type DataProvider, type Row } from '../data/index.js';
 import { makeNetworkDef } from '../def/network.fixture.js';
 import type { Cause } from '../cause/index.js';
-import { allCalculations } from '../calculations/index.js';
 
 const cause: Cause = { requestedBy: 'user', computedBy: 'user', intent: 'a test' };
 const EDGES_ADDRESS = layerAddress('net', 'edges');

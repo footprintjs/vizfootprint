@@ -21,10 +21,10 @@ The table lists the core module entries and the manifest. The [package guide](sr
 | `vizfootprint` | the same module as `/agent`. The L5 entry declares itself "the one L5 entry" and re-exports the declare + connect halves, so the root is that barrel rather than a second list that could drift from it |
 | `vizfootprint/dashboard-charts` | Propose adding or removing a chart, then recheck the revision before applying a decision. Includes a dedicated CommonJS require target. |
 | `vizfootprint/agent` | L5 — `buildDashboard` → `createSession` → `vizAsTools` |
-| `vizfootprint/def` | the `DashboardDef` schema, its validator and the typed parse door (`parseDashboardDef`), the builtin-analysis record that lets a def be JSON, and `whatFits` beside `fitsFor` (with `policyRecommender` and `proposeCharts` beside both); re-exports the links and encoding planes and the source layer beside the def that declares them, and the one content name (`contentName` for a value, `contentNameOfText`, `contentNameOfBytes`, `contentNameFold`, `canonicalText`, from the leaf `src/name`) beside `inlineVersion` |
+| `vizfootprint/def` | the `DashboardDef` schema, its validator and the typed parse door (`parseDashboardDef`), and `whatFits` beside `fitsFor` (with `policyRecommender` and `proposeCharts` beside both); re-exports the links and encoding planes and the source layer beside the def that declares them, and the one content name (`contentName` for a value, `contentNameOfText`, `contentNameOfBytes`, `contentNameFold`, `canonicalText`, from the leaf `src/name`) beside `inlineVersion` |
 | `vizfootprint/session` | the interaction session: dispatch, cursor, branches, folds. `bindNetwork` turns a gesture on a drawn network into one act |
-| `vizfootprint/analysis` | the declared analyses, the layouts `layered` and `grid` with the types a layout of your own fills in, and `placesOnMap` for one map of boxes |
-| `vizfootprint/calculations` | the twelve ready-made calculations, each to bring along by name (`{ analyses: [formula] }`), with the names that a calculation is made with. The door for a page that calculates, see Law 3 |
+| `vizfootprint/analysis` | what an analysis answers (types), the layouts `layered` and `grid` with the types a layout of your own fills in, and `placesOnMap` for one map of boxes |
+| `vizfootprint/calculations` | the twelve ready-made calculations, each to bring along by name (`{ analyses: [formula] }`), with the names that a calculation is made with, for one of your own too. **The one door that needs the optional `footprintjs` peer**, see Law 3 |
 | `vizfootprint/source` | the data-source layer: formats, vias, the adapter port, and the inline and http carriers |
 | `vizfootprint/source/file` | **the one non-barrel door** — see Law 3 |
 | `vizfootprint/live` | Apply bounded keyed updates and validate selections against the committed version. No chart or session dependencies. |
@@ -172,7 +172,8 @@ rule at folder scale (the optional MCP SDK), and so is `vizfootprint/mosaic`
 soon as it loads, and a page that only opens a session loads Foottrace
 [with its first calculation](src/analysis/engine/README.md) and not before.
 `vizfootprint/calculations` is there so that a page which calculates nothing asks
-for nothing: only this door knows how one of the twelve is run.
+for nothing: only this door knows how a calculation is made and run, so only this
+door imports the optional `footprintjs` peer. An app without it opens every other one.
 
 ### The third optional peer, and the one that needs no subpath at all
 

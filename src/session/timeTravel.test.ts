@@ -20,8 +20,7 @@ import { buildDashboard } from '../def/index.js';
 import { makeDashboardDef, REACHES_FROM_BAR, REACHES_FROM_SCATTER } from './dashboard.fixture.js';
 import { serializeLog, replayLog } from '../log/index.js';
 import type { Cause } from '../cause/index.js';
-import { defineAnalysis, type DataRow } from '../analysis/index.js';
-import { allCalculations } from '../calculations/index.js';
+import { allCalculations, defineAnalysis, type DataRow } from '../calculations/index.js';
 
 const userCause = (intent?: string): Cause => ({ requestedBy: 'user', computedBy: 'user', ...(intent ? { intent } : {}) });
 

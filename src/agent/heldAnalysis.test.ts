@@ -12,12 +12,11 @@
  */
 import { describe, expect, it } from 'vitest';
 import { flowChart } from 'footprintjs';
-import { defineAnalysis } from '../analysis/index.js';
+import { allCalculations, defineAnalysis } from '../calculations/index.js';
 import { buildDashboard, type AnalysisSlot, type DashboardDef } from '../def/index.js';
 import type { InteractionSession } from '../session/index.js';
 import { showAnalysis } from '../session/shownAnalysis.js';
 import { vizAsTools, type VizPrepared } from './index.js';
-import { allCalculations } from '../calculations/index.js';
 
 type Ready = Extract<VizPrepared, { status: 'ready' }>;
 const KIM = { approval: { by: 'user', approver: 'Kim' } } as const;

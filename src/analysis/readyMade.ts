@@ -14,7 +14,7 @@ import { defineAnalysis as define } from './defineAnalysis.js';
 import { provideEngine } from './engine/index.js';
 import * as parts from './engine/parts.js';
 import { formulaAnalysis as formula } from './formula.js';
-import { layoutAnalysis as layout } from './layout.js';
+import { layoutAnalysis as layout } from './layout/analysis.js';
 import { rankAnalysis as rank } from './rank.js';
 import { traceOf as trace } from './trace/index.js';
 

@@ -64,7 +64,7 @@ if (!probe.layoutHasLanded()) {
 const namesFile = path.join(here, 'layout-names.bundle.mjs');
 await esbuild.build({
   stdin: {
-    contents: "export { missingExportsOf } from './contract.ts';\nexport * as layout from '../../src/analysis/layout.ts';\n",
+    contents: "export { missingExportsOf } from './contract.ts';\nexport * as layout from './seam.ts';\n",
     resolveDir: here,
     loader: 'ts',
     sourcefile: 'names.ts',
@@ -80,7 +80,7 @@ rmSync(namesFile, { force: true });
 const missing = names.missingExportsOf(names.layout);
 if (missing.length > 0) {
   console.error(
-    `"${probe.LAYOUT_SOURCE}" exists but does not export ${missing.join(', ')} — ` +
+    `bench/layout/seam.ts does not hand out ${missing.join(', ')} — ` +
       `the bench measures the contract in bench/layout/contract.ts, so a rename has to change that file too`,
   );
   process.exit(2);

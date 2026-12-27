@@ -5,14 +5,14 @@
  */
 import { flowChart } from 'footprintjs';
 import { describe, expect, it } from 'vitest';
-import { defineAnalysis, type ColumnsOutput, type ScalarOutput } from '../../../analysis/index.js';
+import { type ColumnsOutput, type ScalarOutput } from '../../../analysis/index.js';
+import { allCalculations, defineAnalysis } from '../../../calculations/index.js';
 import type { DefinedAnalysis } from '../../../analysis/types/definition.js';
 import type { Cause } from '../../../cause/index.js';
 import { memoryProvider, reject, type DataProvider, type Row } from '../../../data/index.js';
 import { buildDashboard, type AnalysisSlot, type BuiltinAnalysisDecl, type DashboardDef } from '../../../def/index.js';
 import type { AnalysisAct } from '../../namespaces.js';
 import type { AnalysisCommit } from '../../types.js';
-import { allCalculations } from '../../../calculations/index.js';
 
 const cause: Cause = { requestedBy: 'user', computedBy: 'user', intent: 'a test' };
 const own = (): Row[] => [2, 4, 6].map((cases, at) => ({ id: `r${at}`, cases, region: at === 0 ? 'n' : 's' }));

@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { expect, it, vi } from 'vitest';
 import { buildDashboard, vizAsTools } from 'vizfootprint';
-import { clusteringAnalysis } from 'vizfootprint/analysis';
+import { clusteringAnalysis } from 'vizfootprint/calculations';
 import { createSessionView, sessionSource } from '../sessionView.js';
 
 function fixture(automatic = true) {

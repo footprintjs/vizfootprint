@@ -16,7 +16,7 @@ const temp = mkdtempSync(resolve('.ordered-browser-preflight-'));
 const root = process.cwd();
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 try {
-  const definition = readFileSync('src/session/dashboard.fixture.ts', 'utf8').replace("from '../analysis/index.js'", "from 'vizfootprint/analysis'");
+  const definition = readFileSync('src/session/dashboard.fixture.ts', 'utf8').replace("from '../calculations/index.js'", "from 'vizfootprint/calculations'");
   const copy = join(temp, 'definition.mjs');
   writeFileSync(copy, ts.transpileModule(definition, {compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText);
   const { makeDashboardDef } = await import(pathToFileURL(copy));

@@ -12,13 +12,12 @@ import { describe, expect, it } from 'vitest';
 import { buildDashboard } from '../def/index.js';
 import type { DashboardDef } from '../def/index.js';
 import type { Cause } from '../cause/index.js';
-import type { ColumnsOutput, DataRow } from '../analysis/index.js';
-import { defineAnalysis } from '../analysis/index.js';
+import type { ColumnsOutput } from '../analysis/index.js';
+import { allCalculations, defineAnalysis, type DataRow } from '../calculations/index.js';
 import { flowChart } from 'footprintjs';
 import { makeRng } from '../fdr/rng.js';
 import { analysisActOf } from './namespaces.js';
 import { noSqlConnection } from './dashboard.fixture.js';
-import { allCalculations } from '../calculations/index.js';
 
 const cause: Cause = { requestedBy: 'user', computedBy: 'user', intent: 'a test' };
 

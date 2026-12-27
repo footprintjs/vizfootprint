@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildDashboard, checkVizResult, VIZ_TOOL_OUTPUT_SCHEMAS, vizAsTools } from '../index.js';
-import { groupByAnalysis } from '../../analysis/index.js';
+import { groupByAnalysis } from '../../calculations/index.js';
 import { makeDashboardDef } from '../../session/dashboard.fixture.js';
 
 function fixture(value: unknown) {

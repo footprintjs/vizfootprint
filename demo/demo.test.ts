@@ -21,12 +21,7 @@ import path from 'node:path';
 
 import { CauseSelectionSession, serializeLog, replayLog } from 'vizfootprint/log';
 import { memoryProvider, parseCSVTyped } from 'vizfootprint/data';
-import {
-  correlationAnalysis,
-  clusteringAnalysis,
-  regressionAnalysis,
-  groupByAnalysis,
-} from 'vizfootprint/analysis';
+import { correlationAnalysis, clusteringAnalysis, regressionAnalysis, groupByAnalysis } from 'vizfootprint/calculations';
 // FDR arrives through TWO doors, by role: the builtin stepper you DECLARE is on
 // `/def`, the row it produces as the session walks is on `/session`.
 import { createLordPlusPlus } from 'vizfootprint/def';

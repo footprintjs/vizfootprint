@@ -18,7 +18,7 @@
 import { buildDashboard } from '../../src/agent/index.js';
 import type { InteractionSession } from '../../src/agent/index.js';
 import type { Cause } from '../../src/cause/index.js';
-import { correlationAnalysis, regressionAnalysis } from '../../src/analysis/index.js';
+import { correlationAnalysis, regressionAnalysis } from '../../src/calculations/index.js';
 import { galleryRows, type GalleryRow } from './data.js';
 
 function cause(requestedBy: 'user' | 'agent', intent: string): Cause {

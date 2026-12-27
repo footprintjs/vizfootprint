@@ -23,7 +23,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildDashboard } from 'vizfootprint/def';
 import * as current from 'vizfootprint/session';
-import { groupByAnalysis } from 'vizfootprint/analysis';
+import { groupByAnalysis } from 'vizfootprint/calculations';
 import { makeNetworkDef, NETWORK_RELATIONS } from '../../../def/network.fixture.js';
 
 const previousSession = process.env.VIZ_PREVIOUS_SESSION_ENTRY;

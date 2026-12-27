@@ -16,14 +16,26 @@ export function checkHistory({ run }) {
 }
 
 export function checkRuntime(host) {
+  checkCharts(host);
+  runExample(host, 'reader.mjs');
+}
+
+// Charts, a report and a replayed history. None of them needs the engine.
+export function checkCharts(host) {
   checkHistory(host);
-  for (const name of ['react.mjs', 'reader.mjs']) runExample(host, name);
+  runExample(host, 'react.mjs');
   host.write('imports.cjs', [
     "const assert = require('node:assert/strict');",
     "assert.equal(typeof require('vizfootprint/dashboard-charts').buildChart, 'function');",
     "assert.equal(typeof require('vizfootprint/ui/screen').screenFindingTool, 'function');",
   ].join('\n'));
   host.run(process.execPath, ['imports.cjs']);
+}
+
+// `plain.mjs` lists the doors that need no engine. Their types need none either.
+export function checkPlainTypes(host) {
+  host.verify(host.install(['typescript@5.9.3', '@types/node@22.20.1']), { defaults: true, engine: false });
+  for (const bundler of [true, false]) compile(host.run, ['plain.mts'], bundler);
 }
 
 // Compile the exact installed README examples, including their CSS imports.

@@ -61,8 +61,8 @@ test('changed selected bytes metadata, missing locks and package aliases refuse'
   }
 });
 
-test('the engine is a required host peer, not an optional or hidden second owner', () => {
-  for (const change of [pkg => { pkg.peerDependenciesMeta = { footprintjs: { optional: true } }; },
+test('the engine is an optional host peer, and never a hidden second owner', () => {
+  for (const change of [pkg => { delete pkg.peerDependenciesMeta; },
     pkg => { pkg.dependencies.footprintjs = '^14.0.0'; },
     pkg => { pkg.peerDependencies.footprintjs = '^14.11.0'; },
     pkg => { pkg.peerDependencies.footprintjs = '^14.0.0'; },

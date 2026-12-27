@@ -8,13 +8,7 @@
  * four non-empty bins, and OLS regression fits cleanly.
  */
 
-import {
-  clusteringAnalysis,
-  correlationAnalysis,
-  groupByAnalysis,
-  regressionAnalysis,
-  type DataRow,
-} from '../analysis/index.js';
+import { clusteringAnalysis, correlationAnalysis, groupByAnalysis, regressionAnalysis, type DataRow } from '../calculations/index.js';
 import type { DashboardDef } from '../def/index.js';
 
 /**

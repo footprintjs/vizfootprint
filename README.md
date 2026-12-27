@@ -175,6 +175,8 @@ Use the following registry commands only when the [npm default version](https://
 npm install vizfootprint
 ```
 
+Add `footprintjs` if the page [calculates](src/calculations/README.md): `npm install vizfootprint footprintjs`.
+
 To try the history example in an empty directory, install React and the tested engine versions alongside VizFootprint. No model key is needed.
 
 ```sh
@@ -537,7 +539,8 @@ One package supplies the sessions, charts, Studio and renderer bridge. [Install 
 
 | Goal | Public imports | What the app supplies |
 | --- | --- | --- |
-| Run analysis or expose tools | `vizfootprint/data`, `vizfootprint/agent` | A compatible FootPrintJS engine. No React required. |
+| Read data, record a session or expose tools | `vizfootprint/data`, `vizfootprint/agent` | Nothing else. No React required. |
+| Calculate: a formula, a correlation, a rank | [`vizfootprint/calculations`](src/calculations/README.md) | A compatible FootPrintJS engine: `npm install footprintjs` |
 | Draw charts and track what changed | `vizfootprint/ui/bar`, `vizfootprint/ui/context` | React and React DOM 18 or 19 |
 | Record a pick without React | [`bindMarkPicker`](src/selection/picking/README.md) | Connect D3, Canvas or your own marks to session history |
 | Use colors from plain JavaScript | [`vizfootprint/theme`](src/theme/README.md) | SVG, D3, Canvas or your own renderer |
@@ -560,7 +563,7 @@ The website's source, `docs-site/` in the repository, has checks of its own. The
 
 ### Release notes and upgrades
 
-**11.10.0 · Moving from 11.9** — Most hosts change nothing. An option of a ready-made calculation is refused now where its name is one that every JavaScript object has, such as `toString`. It was let through before, and did nothing. A saved definition or session that carries one opens again once that option is taken out. If your page calculates, you can already write the line that version 12 will ask for: `buildDashboard(def, { analyses: [formula] })`, with `formula` from the new entry `vizfootprint/calculations`. In version 11 that line changes no answer, because every dashboard has all twelve calculations anyway. From version 12 on, a dashboard has the calculations that its page brings, and no others. The entry is experimental, so the list may still change in a minor release. Read [which pages will need it](src/calculations/README.md#do-i-have-to-change-something).
+**11.10.0 · Moving from 11.9** — Most hosts change nothing. An option of a ready-made calculation is refused now where its name is one that every JavaScript object has, such as `toString`. It was let through before, and did nothing. A saved definition or session that carries one opens again once that option is taken out. If your page calculates, you can already write the line that version 12 will ask for: `buildDashboard(def, { analyses: [formula] })`, with `formula` from the new entry `vizfootprint/calculations`. In version 11 that line changes no answer, because every dashboard has all twelve calculations anyway. From version 12 on, a dashboard has the calculations that its page brings, and no others. The entry is experimental, so the list may still change in a minor release. Read [which pages will need it](src/calculations/README.md#which-pages-need-the-line).
 
 **11.9.0 · Moving from 11.8** — Your app needs no change. This version adds one entry and changes no answer of the others. [`vizfootprint/record`](src/record/README.md) reads the definition and the log your app already saves, also a log of an earlier version, and makes a Foottrace record of one path: walk it step by step, or walk back from an answer to the steps it stands on. It is experimental, so its shape may still change in a minor release. An app that calls Foottrace itself names `foottrace` among its own dependencies. The record holds what the log holds, so it is for your app and not for an assistant. Read [what nobody can know](src/record/README.md#what-nobody-can-know) before you show it: where a step ran your own code, or took rows your app handed in, the way back carries a mark. A step that a version before 11.8.0 recorded does not say that rows were handed in, also where the session was saved again since: it is read as one over the rows of its table, and no mark says that it was not.
 
@@ -615,7 +618,7 @@ The cross-sheet article, comparison and saved chart APIs from the 9.5 preview no
 
 Keep one physical copy of VizFootprint, FootPrintJS and Foottrace across the app. Check for duplicates with `npm ls vizfootprint footprintjs foottrace --all`.
 
-Core supports FootPrintJS 14, 15, 16 and 17. Use a Foottrace that your engine accepts; the one tested with FootPrintJS 17.0.0 is 4.6.3. With FootPrintJS 16 or 17, use AgentFootprint 22.1.3 or later: 22.1.2 accepts neither. For an existing project, keep your compatible React and React DOM versions together.
+Only a page that calculates needs FootPrintJS. `vizfootprint/calculations` supports 14, 15, 16 and 17. Use a Foottrace that your engine accepts; the one tested with FootPrintJS 17.0.0 is 4.6.3. With FootPrintJS 16 or 17, use AgentFootprint 22.1.3 or later: 22.1.2 accepts neither. For an existing project, keep your compatible React and React DOM versions together.
 
 To build locally, run these commands in a checkout of your chosen tag.
 
@@ -702,7 +705,9 @@ It exposes scalar point selections and live path names. The host authorizes
 the full projection and rechecks authority at send. See the
 [browser registration contract](src/browser/README.md).
 
-Use Node.js 22 or newer. The host supplies the required `footprintjs` peer.
+Use Node.js 22 or newer. A page that shows, filters and links charts needs no engine. A page that calculates installs
+`footprintjs` beside VizFootprint, because `vizfootprint/calculations` runs each calculation with it. So does a page with
+`vizfootprint/studio/make`.
 Viz accepts stable FootPrintJS `^14.0.0 || ^15.0.0 || ^16.0.0 || ^17.0.0` and reads records with
 `foottrace ^2.1.0 || ^3.1.0 || ^4.0.0`. Match the reader to the engine’s peer range.
 For example, use FootPrintJS 17.0.0 with Foottrace 4.6.3, 16.0.0 with 4.6.2,

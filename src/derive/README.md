@@ -499,7 +499,7 @@ What this is NOT: a rank or window operator in the grammar. Those compute a valu
 | `rollup/` | the `rollup` record's factory: an aggregate's measures over the rows that a declared relation ties to each row here ([README](rollup/README.md)) |
 | `keyed.ts` | the `keyedColumn` record's factory — values a host computed, joined on the table's declared key in one walk (`joinByKey`), and the join's counts (law 14) |
 | `keyedValues.ts` | those values as data: what a pair may hold, and the pairs' judge (`judgeKeyedValues`) |
-| `index.ts` | the folder's door, with TWO edges out: `../def/builtinAnalyses.ts` takes the factory (one act), and `../def/index.ts` republishes `OPS_VERSION` plus the declaration types onto the published `vizfootprint/def` entry — public names, so renaming one is a breaking change |
+| `index.ts` | the folder in one place, for tests. A file that ships takes what it needs from the file that has it: `../def/index.ts` hands out `OPS_VERSION` and the declaration types at `vizfootprint/def`, and `../calculations/` takes the acts, which bring the engine. Those are public names, so renaming one is a breaking change |
 
 ## Not in this step, and why
 
@@ -510,7 +510,7 @@ What this is NOT: a rank or window operator in the grammar. Those compute a valu
 - **A count of what a reducer skipped** — the fold knows how many rows it could not read; nothing carries that number out yet. `bringOver`'s per-join counters are the shape it should take when it does.
 - **A gap CODE for the not-unique refusal** — `derive-lookup-not-unique` is a sentence today, thrown at `bringOver`'s door before the commit. Turning the derive sentences into codes is the codes packet, and this one will join them there.
 - **`absentBy` counting** — the recorder that counts absences per column and per input. The walk that would count them is here; the header that would print them is not.
-- **A published subpath of its own** — the folder RUNS as one act (`../def/builtinAnalyses.ts`), never op by op; what a def author must be able to write down (the declaration types and `OPS_VERSION`) already crosses into `vizfootprint/def`, and that is the whole public surface.
+- **A published subpath of its own** — the folder RUNS as one act (`../calculations/twelve/derive.ts`), never op by op; what a def author must be able to write down (the declaration types and `OPS_VERSION`) already crosses into `vizfootprint/def`, and that is the whole public surface.
 - **The other eleven column slots** — `label`, `unit`, `format`, `aliases`, `parse`, `order`, … See Law 8: none is a computation, and this folder computes.
 - **A shape-only judge** — a tree is judged against a table, so a record whose tree names an op that does not exist is refused at declaration and nowhere else. A hand-built log that was never judged fails at re-performance instead, and the replay files that as an act it could not perform, naming the throw.
 

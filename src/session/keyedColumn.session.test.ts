@@ -12,10 +12,9 @@
 import { describe, expect, it } from 'vitest';
 import { buildDashboard, type DashboardDef } from '../def/index.js';
 import type { Cause } from '../cause/index.js';
-import type { DataRow } from '../analysis/index.js';
+import { allCalculations, type DataRow } from '../calculations/index.js';
 import { vizAsTools } from '../agent/vizAsTools.js';
 import { OLD_DEFINITION_TEXT, OLD_LOG_TEXT, OLD_ROWS } from './keyedColumn.oldLog.fixture.js';
-import { allCalculations } from '../calculations/index.js';
 
 const cause: Cause = { requestedBy: 'user', computedBy: 'user', intent: 'a test' };
 

@@ -35,7 +35,7 @@ import { layoutHasLanded, missingExportsOf, notLandedSentence, REQUIRED_EXPORTS,
 
 // The probe. Resolved once, at load, so `skipIf` can read it.
 const LANDED = layoutHasLanded();
-const layout = LANDED ? ((await import('../../src/analysis/layout.js')) as unknown as LayoutContract) : null;
+const layout = LANDED ? ((await import('./seam.js')) as unknown as LayoutContract) : null;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // PART A — the instruments. Positive controls. These must pass TODAY.
@@ -143,7 +143,7 @@ describe.skipIf(!LANDED)('layout bench · part B · the layout acceptance', () =
 
   it('exposes the seam the bench measures', () => {
     const missing = missingExportsOf(must() as unknown as Record<string, unknown>);
-    expect(missing, `src/analysis/layout.ts must export ${REQUIRED_EXPORTS.join(', ')}`).toEqual([]);
+    expect(missing, `bench/layout/seam.ts must hand out ${REQUIRED_EXPORTS.join(', ')}`).toEqual([]);
     expect(typeof must().LAYOUT_NODE_CAP).toBe('number');
     expect(must().LAYOUT_NODE_CAP).toBeGreaterThanOrEqual(1_000);
   });

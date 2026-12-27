@@ -14,7 +14,7 @@ import type { DashboardDef } from '../def/index.js';
 import { makeDashboardDef, SAMPLE_ROWS } from './dashboard.fixture.js';
 import type { Cause } from '../cause/index.js';
 import type { CauseClause } from '../selection/index.js';
-import type { DataRow } from '../analysis/index.js';
+import type { DataRow } from '../calculations/index.js';
 
 const userCause = (intent?: string): Cause => ({ requestedBy: 'user', computedBy: 'user', ...(intent ? { intent } : {}) });
 

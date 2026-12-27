@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { buildDashboard, type DashboardDef, type RankDecl } from '../../../def/index.js';
+import { buildDashboard, type DashboardDef } from '../../../def/index.js';
+import { allCalculations, rankAnalysis, type RankDecl } from '../../../calculations/index.js';
 import { memoryProvider, type DataProvider } from '../../../data/index.js';
-import { rankAnalysis } from '../../../analysis/index.js';
 import { vizAsTools } from '../../../agent/index.js';
-import { allCalculations } from '../../../calculations/index.js';
 
 const rows = [{ node: 'b', latency: 20 }, { node: 'a', latency: 30 }, { node: 'z', latency: 0 }];
 const schema = { source: { id: 'seed:nodes', version: 'basis1' }, table: 'nodes', grain: 'one node summary', columns: [
