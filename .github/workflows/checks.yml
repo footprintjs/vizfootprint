@@ -63,7 +63,7 @@ jobs:
           owners=(footprintjs foottrace)
           (cd "$scratch" && npm uninstall "${owners[@]}" "${flags[@]}")
           git show HEAD:package.json > "$scratch/package.json"
-          (cd "$scratch" && npm update "${owners[@]}" storydeck contextfootprint "${flags[@]}")
+          (cd "$scratch" && npm update "${owners[@]}" storydeck "${flags[@]}")
           for path in "${manifests[@]}"; do cmp "$path" "$scratch/$path"; done
           git diff --exit-code HEAD -- "${manifests[@]}" package-lock.json
           mkdir "$RUNNER_TEMP/viz-lock"

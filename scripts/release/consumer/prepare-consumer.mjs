@@ -17,7 +17,7 @@ function dependencies(lock, packs, context) {
   // Desk, Make and Story all use this peer, even in a host without an agent.
   deps.storydeck = 'npm:footprint-storydeck@' + version('storydeck');
   if (context.full) {
-    locked.push('@modelcontextprotocol/sdk', '@uwdata/mosaic-core', '@uwdata/mosaic-sql', 'contextfootprint');
+    locked.push('@modelcontextprotocol/sdk', '@uwdata/mosaic-core', '@uwdata/mosaic-sql');
   }
   for (const key of locked) deps[key] = version(key);
   return { ...deps, ...readerDependencies(context) };

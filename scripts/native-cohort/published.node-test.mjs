@@ -28,7 +28,6 @@ test('the host may supply stable engine 14, 15, 16 or 17 while the workspace kee
     assert.deepEqual(paths, ['node_modules/' + name]);
     assert.equal(lock.packages[paths[0]].version, version);
   }
-  assert.equal(root.devDependencies.contextfootprint, '0.1.1');
 });
 
 test('normal lock and every workspace resolve one real engine and reader without executing packages', () => {

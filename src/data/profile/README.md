@@ -63,14 +63,10 @@ imports use the package's public entry point.
 
 `profileStatisticAssertion(result, { field, statistic, scope, epoch, stratum })`
 projects one already computed scalar into the library's own assertion shape,
-`ProfileAssertion` (`assertion.types.ts`; exported from `vizfootprint/data`) —
-one subject, one predicate, one value, an epoch, a stratum, a provenance. It is
-structurally ContextFootprint's `Assertion`, so a host that compares with
-`conflictsOf` from `contextfootprint` hands the record over untouched; the
-library itself imports nothing from that package and the packed archive carries
-no dependency on it. Run `node examples/profile-assertion.mjs` after building,
-with ContextFootprint installed beside the library, for the complete synthetic
-example. There is no npm release claim for these local packages.
+`ProfileAssertion` (`assertion.types.ts`; exported from `vizfootprint/data`):
+one subject, one predicate, one value, an epoch, a stratum, a provenance. What
+contradicts what is the app's rule, and the library ships none. Run
+`node examples/profile-assertion.mjs` after building for a small one.
 
 The host must explicitly supply an investigation scope, nonnegative integer
 epoch and `stratum: 'asserted' | 'quoted'`. An epoch is the host's comparison
@@ -92,8 +88,8 @@ Zero remains a known numeric observation. A null estimate becomes structural
 `{ kind: 'unknown', reason }`, preserving that no estimate exists; it never
 becomes zero. Unknown statistics and unrequested or missing fields/statistics
 are distinct: missing declarations are rejected. Unknown, quoted and
-differently scoped assertions do not contradict one another. Therefore an empty
-`conflictsOf` result **does not mean verified**. The host still decides whether
+differently scoped assertions do not contradict one another. Therefore a claim
+that nothing contradicts **is not verified**. The host still decides whether
 the required current evidence and comparisons exist before presenting an answer.
 
 This is a bounded metadata projection from a trusted `ProfileResult`, not a
@@ -216,9 +212,7 @@ does not prove that an uncooperative provider has released that resource.
 The development check `node scripts/check-profile-package.mjs` builds and packs this checkout, extracts
 the package into a fresh consumer, and runs the shipped profiling, grouping and
 statistic-assertion examples through `vizfootprint/data`. The packed archive
-must bundle no dependency; for the assertion example the check installs
-ContextFootprint beside the library from the reviewed archive under `vendor/`,
-offline, exactly as a host would — no separately installed optional engines are
+must bundle no dependency, and no separately installed optional engines are
 required. The SQLite profiling example uses Node's built-in module.
 The examples are read from the packed archive, so a missing shipped example fails
 the check. The development checker itself requires the source checkout and its
@@ -226,9 +220,7 @@ development dependencies.
 The check uses an isolated offline npm cache and removes its temporary files.
 
 It also bundles only `profileData`, `profileGroups` and `createArrayProfileProvider` from that
-public entry point. This profiling bundle must retain no ContextFootprint runtime
-when its comparator is unused. The separate assertion example is bundled for a
-neutral JavaScript host and deliberately retains the host-installed comparator. The
+public entry point. The assertion example is bundled on its own. The
 checks exclude renderer, session, agent, React, MCP, SQLite and WASM runtime
 dependencies and retained external imports. Finally, the checks remove installed
 packages and run the array-based examples and assertion example using standalone
