@@ -119,6 +119,8 @@ export type {
   AgentEventFrame,
   CommitResponse,
   CorrelationEnvelope,
+  RunSlice,
+  RunTrace,
   CrossTierMiss,
   CrossTierSlice,
   DroppedRef,

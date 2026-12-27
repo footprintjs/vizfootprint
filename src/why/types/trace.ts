@@ -21,8 +21,8 @@ export interface RunTrace {
   readonly runId: string | null;
   /** What stood in the run at its end, by name. The values of a column stand here under the name of the column. */
   readonly state: Readonly<Record<string, unknown>>;
-  /** Where the one value stands that the calculation answers with, as far as the run proves it. */
-  readonly answerKey?: string;
+  /** The name under which the run wrote this very answer, a single value. `undefined` where it does not prove that. A run without `keyOf` proves it of none. */
+  keyOf?(answer: { readonly value: unknown }): string | undefined;
   /** The steps that led to what stands under this name. `undefined` where no step wrote it. */
   leadTo(key: string): RunSlice | undefined;
 }

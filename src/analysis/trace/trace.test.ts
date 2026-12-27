@@ -1,6 +1,10 @@
-/** WHAT A RUN LEAVES FOR THE CORE (`index.ts`): its name, its state at the end, where its one value stands, and the steps that led to a value. */
+/** WHAT A RUN LEAVES FOR THE CORE (`index.ts`): its name, its state at the end, where a value of its answer stands, and the steps that led to a value. */
+import { flowChart } from 'footprintjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { runKernel } from '../../why/kernel.fixture.js';
+import type { ScalarOutput } from '../types.js';
+import { defineAnalysis } from '../defineAnalysis.js';
+import { readRecordedScalar } from '../scalarProvenance/index.js';
 import { traceOf } from './index.js';
 
 const RUN = { correlationId: 'q', field: 'amount', range: [10, 20] } as const;
@@ -10,8 +14,19 @@ describe('what a run leaves', () => {
     const { snapshot, trace, rowCount } = await runKernel(RUN);
     expect(trace.runId).toBe(snapshot.runId);
     expect(trace.state['rowCount']).toBe(rowCount);
-    expect('answerKey' in trace).toBe(false);
-    expect(traceOf(snapshot, 'rowCount').answerKey).toBe('rowCount');
+  });
+
+  it('the name of the very answer that the run wrote, and of no other', async () => {
+    const chart = flowChart<{ total: number }>('sum', (scope) => { scope.total = 10; }, 'sum').build();
+    const total = defineAnalysis({
+      id: 'total', kind: 'transform', produces: 'scalar', inputs: [], build: () => chart, toRunInput: () => undefined,
+      readOutput: ({ snapshot }) => ({ ok: true, output: readRecordedScalar(snapshot, 'total', 'Total')! }),
+    });
+    const { result, trace } = await total.run([]);
+    if (!result.ok) throw new Error('the chart answers');
+    expect(trace!.keyOf!(result.output as ScalarOutput)).toBe('total');
+    expect(trace!.keyOf!({ as: 'scalar', name: 'Total', value: 1000 } as ScalarOutput)).toBeUndefined();
+    expect(trace!.keyOf!({ ...(result.output as ScalarOutput) })).toBeUndefined(); // the same number, and still not the answer of this run
   });
 
   it('the steps that led to a value, each by its name in the run and by its name in every run', async () => {

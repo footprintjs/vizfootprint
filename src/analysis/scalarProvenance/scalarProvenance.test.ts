@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FlowChartExecutor, flowChart } from 'footprintjs';
 import { vizAsTools } from 'vizfootprint/agent';
 import { buildDashboard } from 'vizfootprint/def';
-import { correlationAnalysis, readRecordedScalar, traceOf, type AnalysisDef, type ScalarOutput } from 'vizfootprint/analysis';
+import { correlationAnalysis, defineAnalysis, readRecordedScalar, traceOf, type AnalysisDef, type ScalarOutput } from 'vizfootprint/analysis';
 
 function session() {
   return buildDashboard({
@@ -151,6 +151,25 @@ describe('scalar kernel provenance', () => {
       kernel: null,
       misses: expect.arrayContaining([{ tier: 'kernel', missing: 'kernel-key-unresolved' }]),
     });
+  });
+
+  it('names no writer for a number that a wrapper changed after the run', async () => {
+    const inner = defineAnalysis(analysis(({ snapshot }) => ({ ok: true, output: readRecordedScalar(snapshot, 'recorded', 'Recorded')! })));
+    const wrapped = async (change: (output: ScalarOutput) => ScalarOutput) => {
+      const s = session();
+      s.registerAnalysis('statistic', {
+        ...inner,
+        run: async (input: void) => {
+          const ran = await inner.run(input);
+          return ran.result.ok ? { ...ran, result: { ok: true, output: change(ran.result.output) } } : ran;
+        },
+      });
+      await s.declareAnalysis('statistic');
+      return s.why(target);
+    };
+    expect(await wrapped((output) => output)).toMatchObject({ kernel: { writerId: 'calculate#1' } });
+    const changed = await wrapped((output) => ({ ...output, value: 1000 }));
+    expect(changed).toMatchObject({ kernel: null, misses: expect.arrayContaining([{ tier: 'kernel', missing: 'kernel-key-unresolved' }]) });
   });
 
   it('preserves the built-in correlation result and both public reads', async () => {

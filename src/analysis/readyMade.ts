@@ -70,9 +70,5 @@ export const rankAnalysis: typeof rank = (opts) => rank(opts);
 /** A straight line fitted through two number columns, for a chart to draw. With fewer than `minPoints` rows there is no line, and the result says so. */
 export const regressionAnalysis: typeof regression = (opts) => regression(opts);
 
-/**
- * What a run of footprintjs left, as a session and `why` read it (`RunTrace`). For an analysis with a runner of its own,
- * which returns it as `trace`, and for a flowchart of your own that you ask `why` about. `answerKey` names what the one
- * value of a scalar answer stands under.
- */
-export const traceOf: typeof trace = (snapshot, answerKey) => trace(snapshot, answerKey);
+/** What a run of footprintjs left, as a session and its `why` read it (`RunTrace`). An analysis with a runner of its own returns it as `trace`. */
+export const traceOf: typeof trace = (snapshot) => trace(snapshot);

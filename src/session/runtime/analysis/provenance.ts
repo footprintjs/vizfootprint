@@ -24,7 +24,7 @@ export interface Computed {
 export function noteProvenance(session: LiveSession, { kind, output, slots }: Computed, prov: WhyProvenance): void {
   if (output.as === 'columns') session.noteColumnProvenance(slots, prov);
   if (output.as === 'columns' && kind !== 'test') return;
-  const kernelKey = output.as === 'scalar' ? prov.trace?.answerKey : undefined;
+  const kernelKey = output.as === 'scalar' ? prov.trace?.keyOf?.(output) : undefined; // asked of the output that LANDS: whoever wraps a calculation may have changed the number
   noteAnalysisProvenance(session, prov.analysisId, { ...prov, ...(kernelKey !== undefined ? { kernelKey } : {}) });
 }
 
