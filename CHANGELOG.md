@@ -4,9 +4,10 @@
 
 The next release is 12.0.0. See the [compatibility policy](CONTRIBUTING.md#compatibility).
 
-- **Breaking.** The core reads a calculation's run through a small plain reader, `RunTrace`, and no longer through a snapshot of FootPrintJS. Nothing changes for a calculation of the library or one made with `defineAnalysis`. Two callers change a line:
+- **Breaking.** The core reads a calculation's run through a small plain reader, `RunTrace`, and no longer through a snapshot of FootPrintJS. Nothing changes for a calculation of the library or one made with `defineAnalysis`. Three kinds of code change a line:
   - An analysis with a runner of its own returns `trace` where it returned `snapshot`: `return { result, trace: traceOf(executor.getSnapshot()) }`, with `traceOf` from `vizfootprint/analysis`. It may also write the reader itself, so such an analysis needs no flowchart. The session no longer loads FootPrintJS for it. [Both ways](src/analysis/trace/README.md)
-  - `why()` takes `kernelTrace: traceOf(snapshot)` where it took `kernelSnapshot: snapshot`.
+  - A tool that wraps such an analysis passes `trace` on. A number it changed has no proof of the run it came from, as before.
+  - The type `CorrelationEnvelope` of `vizfootprint/session` holds `kernel.trace` where it held `kernel.snapshot`. `RunTrace` and `RunSlice` are exported from there and from `vizfootprint/analysis`.
 - Fixed: a person's yes could count for an analysis that they were not shown. A page holds a call that runs an analysis by its name, shows it to a person, and puts another analysis under that name (`registerAnalysis`) before it lands the call with their yes. The new one ran, and its commit said that the person approved it. Now `stale()` is true then, and `land({ approval })` lands nothing and says to prepare the call again. A call that lands without a yes runs what stands there, as before. A page may register the same record or the same module again meanwhile. But code that is made anew on each draw, or a raw definition that is registered again, is not known to be the same, so a yes is refused after that: make the module once with `defineAnalysis` and keep it. `onScreen` says "the session changed" where it said "the session moved on", as either can be the reason. [What a yes is good for](src/agent/README.md#a-persons-yes-or-no-on-a-held-call)
 
 ## 11.10.0 — 2026-12-27

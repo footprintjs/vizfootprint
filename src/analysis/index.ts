@@ -116,6 +116,8 @@ export type {
   RunAnalysisOptions,
   HypothesisSink,
 } from './types.js';
+// what an analysis with a runner of its own returns as `trace`; `traceOf` makes one from a run of footprintjs
+export type { RunSlice, RunTrace } from '../why/types.js';
 // `NO_RELATED_ROWS` is the empty `RelatedRows`: the def named no table to read
 // beside its own. It never means "a named table came back empty" — a table that
 // could not be read stops the whole act.

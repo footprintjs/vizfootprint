@@ -1,14 +1,16 @@
 import type { RuntimeSnapshot } from 'footprintjs';
 import type { RunSlice, RunTrace } from '../../why/types.js';
 import { engine } from '../engine/index.js';
+import { recordedScalarKey } from '../scalarProvenance/index.js';
+import type { ScalarOutput } from '../types.js';
 import { sliceLimits } from './limits.js';
 
-/** What a run of footprintjs recorded, in the shape that the core and `why` ask. A run hands this over; a host with a flowchart of its own can make it for `why()`. */
-export function traceOf(snapshot: RuntimeSnapshot, answerKey?: string): RunTrace {
+/** What a run of footprintjs recorded, in the shape that the core and `why` ask. */
+export function traceOf(snapshot: RuntimeSnapshot): RunTrace {
   return {
     runId: (snapshot as Partial<RuntimeSnapshot>).runId ?? null, // a record from before footprintjs 9.11 has none
     state: snapshot.sharedState,
-    ...(answerKey !== undefined ? { answerKey } : {}),
+    keyOf: (answer: ScalarOutput) => recordedScalarKey(snapshot, answer),
     leadTo: (key) => leadTo(snapshot, key),
   };
 }
