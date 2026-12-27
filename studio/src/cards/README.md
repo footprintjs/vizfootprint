@@ -15,13 +15,14 @@ library's own two readers and holds no knowledge of its own:
 | which gesture makes which verb? | **nobody** — a person writes it | as true as its author |
 
 ```tsx
+import { allCalculations } from 'vizfootprint/calculations';
 import { DemoGallery } from 'vizfootprint/studio/cards';
 
 <DemoGallery
   heading="What the demos cover"
   surfaces={[
-    { demo: 'CDC NNDSS', surface: 'desk',       declares: defFeatures(buildDashboard(nndssDef(tables, graph))), byHand: GESTURES },
-    { demo: 'CDC NNDSS', surface: 'story page', declares: defFeatures(buildDashboard(nndssDef(tables))), walked: logFeatures(payload.log, payload) },
+    { demo: 'CDC NNDSS', surface: 'desk',       declares: defFeatures(buildDashboard(nndssDef(tables, graph), { analyses: allCalculations })), byHand: GESTURES },
+    { demo: 'CDC NNDSS', surface: 'story page', declares: defFeatures(buildDashboard(nndssDef(tables), { analyses: allCalculations })), walked: logFeatures(payload.log, payload) },
   ]}
 />
 ```

@@ -1,6 +1,7 @@
 import type { DashboardDef } from '../types.js';
 import type { BuildDashboardOptions, Dashboard } from './contract.js';
 import { validateForBuild, DashboardDefError } from '../validate.js';
+import { broughtFrom } from '../builtin/calculations.js';
 import { judgeHostOptions } from './hostOptions.js';
 import { buildProvider, learnLanded, versionOf } from './providers.js';
 import { sealDefinition } from '../seal.js';
@@ -26,6 +27,7 @@ export function buildDashboard(def: DashboardDef, options: BuildDashboardOptions
   if (problems.length) throw new DashboardDefError(problems);
   const hostProblems = judgeHostOptions(def, options);
   if (hostProblems.length) throw new DashboardDefError(hostProblems);
+  const calculations = broughtFrom(options.analyses);
   // ONCE, over the validated def, frozen first, before a table is built or an engine opened: a def with no canonical text is refused here
   const revision = sealDefinition(def);
   // What this door cannot do for a source table, one sentence per table: its bytes
@@ -139,7 +141,7 @@ export function buildDashboard(def: DashboardDef, options: BuildDashboardOptions
     });
   }
   return assemble({
-    def, revision, options, providers, engines, sources, store, notes, journal, landedColumns, wasm,
+    def, revision, options, calculations, providers, engines, sources, store, notes, journal, landedColumns, wasm,
     derived: new DerivedColumnStore(),
     derivedTables: derivedTableSlots(providers),
     filled: filledTableSlots(providers),

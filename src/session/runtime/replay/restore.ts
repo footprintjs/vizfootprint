@@ -18,7 +18,7 @@ import { seekTo } from '../navigation/move.js';
 import { replayRefusal, actToReperform, type ToPerform } from './intent.js';
 import { CutTables } from './cutTables.js';
 import { carryErrorBudget } from './errorBudget.js';
-import { markNotMade, otherColumnsWords, readsNotMade, readsNotMadeWords, rowsGivenWords, type MissingRead } from './notMade.js';
+import { markNotMade, notBroughtStepWords, otherColumnsWords, readsNotMade, readsNotMadeWords, rowsGivenWords, type MissingRead } from './notMade.js';
 import { placementFor } from '../analysis/placement.js';
 import { foldEveryLanding } from '../relations/fold.js';
 import { withColumns } from '../analysis/handedRows.js';
@@ -223,7 +223,8 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
       // the absence vocabulary of the rows it read, as on the walk.
       const performing = analysisOver(session, act.analysis, act.table);
       if (performing.notBrought !== undefined) {
-        await failed('needs-analysis-kind', `commit ${rec.id} ran analysis "${analysisId}", and ${performing.notBrought}`);
+        const names = await markNotMade(session, ran, lands, false);
+        session.gapLedger.file('needs-analysis-kind', 'replay', notBroughtStepWords(rec.id, analysisId, names, performing.notBrought), analysisId);
         continue;
       }
       const threw = (error: unknown): Promise<void> => failed('effect-failed', `commit ${rec.id} ran analysis "${analysisId}", but re-running it threw: ${messageOf(error)}`);

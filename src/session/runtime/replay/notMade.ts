@@ -200,6 +200,11 @@ export function rowsGivenWords(commitId: string, analysisId: string, names: read
   return `commit ${commitId} ran analysis "${analysisId}" over rows that the app handed in, and no log carries them: ${theseAre(names)} not here until it is run again`;
 }
 
+/** An act whose calculation the page did not bring, in words. */
+export function notBroughtStepWords(commitId: string, analysisId: string, names: readonly LandedName[], notBrought: string): string {
+  return `commit ${commitId} ran analysis "${analysisId}", and ${theseAre(names)} not here: ${notBrought}`;
+}
+
 /** How a pick on what is missing chooses the rows of a step, in words. */
 export function pickMissingWords({ pick, commitId, ...name }: MissingRead & { readonly pick: PickSaid }): string {
   if (pick.apart !== undefined) return `where view ${escapeQuote(pick.viewId)} picked other rows than here, because ${spoken(name)}, which commit ${commitId} landed, is not here`;

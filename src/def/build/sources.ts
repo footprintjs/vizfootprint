@@ -1,6 +1,7 @@
 import type { DashboardDef } from '../types.js';
 import type { BuildDashboardAsyncOptions, Dashboard } from './contract.js';
 import { validateForBuild, DashboardDefError } from '../validate.js';
+import { broughtFrom, type Brought } from '../builtin/calculations.js';
 import { judgeHostOptions } from './hostOptions.js';
 import { buildProvider, learnLanded, versionOf } from './providers.js';
 import { wasmBackend, type WasmBackend, wasmRowBytes } from '../wasmBackend.js';
@@ -37,16 +38,17 @@ export async function buildDashboardAsync(def: DashboardDef, options: BuildDashb
   if (problems.length) throw new DashboardDefError(problems);
   const hostProblems = judgeHostOptions(def, options);
   if (hostProblems.length) throw new DashboardDefError(hostProblems);
+  const calculations = broughtFrom(options.analyses);
   const wasm = wasmBackend(options.openSqlConnection, undefined, options.wasmLimits);
   try {
-    return await assembleAsync(def, options, wasm);
+    return await assembleAsync(def, options, calculations, wasm);
   } catch (error) {
     await wasm.close();
     throw error;
   }
 }
 
-async function assembleAsync(def: DashboardDef, options: BuildDashboardAsyncOptions, wasm: WasmBackend): Promise<Dashboard> {
+async function assembleAsync(def: DashboardDef, options: BuildDashboardAsyncOptions, calculations: Brought, wasm: WasmBackend): Promise<Dashboard> {
   // An async build keeps the named inline bytes for its final comparison across adapter waits.
   const namedBytes = new AsyncResourceBytes();
   const revision = sealDefinition(def, namedBytes.remember);
@@ -167,7 +169,7 @@ async function assembleAsync(def: DashboardDef, options: BuildDashboardAsyncOpti
   const filled = filledTableSlots(providers);
   const landing = { def, store, providers, engines, sources, journal, derived, derivedTables, filled, landedColumns };
   const refresh = createRefresh({ ...landing, adapters, refusedLanding, growingPrefixes });
-  const dashboard = assemble({ ...landing, revision, options, notes, wasm, refresh });
+  const dashboard = assemble({ ...landing, revision, options, calculations, notes, wasm, refresh });
   namedBytes.verify(def);
   return dashboard;
 }

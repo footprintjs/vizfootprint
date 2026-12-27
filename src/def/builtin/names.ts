@@ -6,7 +6,7 @@ export const BUILTIN_ANALYSES = ['groupBy', 'correlation', 'regression', 'cluste
 
 export type BuiltinAnalysisName = (typeof BUILTIN_ANALYSES)[number];
 
-/** An analysis named as data — the third form of {@link import('../types.js').AnalysisSlot}. */
+/** An analysis named as data — one of the two forms of {@link import('../types.js').AnalysisSlot}. */
 export type BuiltinAnalysisDecl =
   | GroupByDecl
   | CorrelationDecl

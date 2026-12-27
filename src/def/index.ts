@@ -22,10 +22,10 @@ export { DASHBOARD_LAYOUT } from './dashboardLayout.js';
 export { defFeatures } from './features.js';
 export type { DashboardFeatures, TableFeature, ViewFeature, LayerFeature, LinkFeature, RelationFeature, AnalysisFeature, EncodingRulesFeature, FdrFeature } from './features.js';
 export type { ParsedDashboardDef } from './validate.js';
-// An analysis named as DATA — the third form of `AnalysisSlot`, and the key
+// An analysis named as DATA — one of the two forms of `AnalysisSlot`, and the key
 // that makes a whole def JSON-serialisable. See ./README.md.
 export { BUILTIN_ANALYSES, BuiltinAnalysisError, isBuiltinRecord, validateBuiltinAnalysis } from './builtinAnalyses.js';
-// One of those as a page brings it along, from ../calculations/. Experimental.
+// One of those as a page brings it along, from ../calculations/.
 export type { Calculation } from './builtinAnalyses.js';
 // Which tables the declared ACTS land, read off the declaration — the one owner
 // every door that judges a table name reads (./README.md, "Layers", law 2).

@@ -3025,10 +3025,11 @@ it was passed.
 
 What it buys is the whole of this law for an analysis nobody wrote in
 TypeScript. A formula somebody typed into the desk's *add a column*, or a
-dashboard a person made in the wizard, **replays from the log alone**:
+dashboard a person made in the wizard, **replays from the log alone**, on a page that
+[brings those calculations](../calculations/README.md):
 
 ```ts
-const fresh = buildDashboard(defWithNoAnalysesAtAll).createSession();
+const fresh = buildDashboard(defWithNoAnalysesAtAll, { analyses: allCalculations }).createSession();
 await fresh.replay(JSON.stringify(source.log.records));
 // { ok: true, landed: 2, reran: 2, filed: 0 }   — and both branches' numbers are there
 ```

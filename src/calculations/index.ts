@@ -1,5 +1,5 @@
 /**
- * `vizfootprint/calculations` — the calculations of the library, to bring along by name. **Experimental.** See `./README.md`.
+ * `vizfootprint/calculations` — the calculations of the library, to bring along by name. See `./README.md`.
  */
 export { aggregate, bringOver, clustering, correlation, derive, formula, groupBy, keyedColumn, layout, rank, regression, rollup } from './twelve/index.js';
 export { allCalculations } from './all.js';
