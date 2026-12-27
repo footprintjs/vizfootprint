@@ -15,11 +15,11 @@
  * whose value is a {@link TestAct}: the act that ran, and the p-value it
  * produced. This mirrors how L3's `defineAnalysis` already treats
  * `kind:'test'` as the sole thing that arms the FDR gate
- * (`src/analysis/defineAnalysis.ts:171-181`): everything else (ordinary
+ * (`src/calculations/making/defineAnalysis.ts:171-181`): everything else (ordinary
  * point/interval brushes) passes through the log untouched and is simply not
  * a hypothesis. That IS invariant R6 (a brush is not a test) enforced at the
  * L1 rail — the ordinary-brush skip is proven in `fromLog.test.ts`, the L1
- * analog of the L3 proof at `src/analysis/builtins.test.ts:158-182`.
+ * analog of the L3 proof at `src/calculations/statistics/builtins.test.ts:158-182`.
  *
  * The value slot used to be the BARE p-value, and that was the last lane on
  * the wire that did not obey the law a commit is written to: *a commit records

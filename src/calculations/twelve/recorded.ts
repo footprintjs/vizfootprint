@@ -1,4 +1,4 @@
-import { engineHere, loadEngine } from '../../analysis/engine/index.js';
+import { engineHere, loadEngine } from '../engine/index.js';
 import { calculation, type Calculation, type Making } from '../../def/builtin/calculations.js';
 import type { BuiltinAnalysisDecl, BuiltinAnalysisName } from '../../def/builtin/names.js';
 

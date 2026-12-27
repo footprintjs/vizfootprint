@@ -1,6 +1,6 @@
 /**
  * THE VALUES A HOST COMPUTED, AS DATA: `(key → value)` pairs, and what a list of them has to be. They are judged here
- * without a table and without the act that joins them (`./keyed.ts`).
+ * without a table and without the act that joins them (`../calculations/derived/keyed.ts`).
  */
 import type { DeriveType } from './types.js';
 

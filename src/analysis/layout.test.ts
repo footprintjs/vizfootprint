@@ -19,8 +19,8 @@ import {
   DEFAULT_GRAPH_COLUMNS,
   type LayoutAdjacency,
 } from './layout.js';
-import { layoutAnalysis } from './layout/analysis.js';
-import type { DataRow } from './builtins.js';
+import { layoutAnalysis } from '../calculations/layout/index.js';
+import type { DataRow } from '../calculations/statistics/index.js';
 
 // ── the graphs the tests are written over ────────────────────────────────────
 

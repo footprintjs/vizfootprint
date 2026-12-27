@@ -132,7 +132,7 @@ export function compile(expr: Expr): Compiled {
  * Keyed by identity, which is safe because a tree is declared data with
  * `readonly` in every position: nothing in this grammar edits a tree after it
  * is declared, and a caller holding a tree the judge accepted holds the very
- * object this remembers. The hot loops (`../groups.ts`) do not come through
+ * object this remembers. The hot loops (`../../calculations/derived/groups.ts`) do not come through
  * here — they compile once before the loop and hold the closure themselves.
  */
 const planned = new WeakMap<Expr, Compiled>();
@@ -157,7 +157,7 @@ export function plannedOf(expr: Expr): Compiled {
  * so every answer this ever gave is now a compiled answer — the tests behind
  * it are the proof the two agree. A REDUCER node does not read this row — it
  * reads the group this row is in, and `group` is where that answer comes from
- * ({@link ../groups.ts}). Without one a reducer is absent: a tree that asks what
+ * ({@link ../../calculations/derived/groups.ts}). Without one a reducer is absent: a tree that asks what
  * a group came to, walked with no group under it, has no answer, and inventing
  * one would be inventing a number. The judge refuses that declaration long
  * before this, so the silence here is the door being total rather than a path

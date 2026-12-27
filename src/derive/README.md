@@ -2,7 +2,7 @@
 
 A derived column is a **declaration**: three node forms, fifty-one ops, and nothing else. This folder is the grammar itself — the tree, the table of ops, the judge that says whether a declaration is a column and what type it is, the walker that takes one row through it, and the fold that takes a GROUP of rows through it.
 
-The column verb's other slots and the lineage record are steps after this one, and each is refused BY NAME below rather than half-built. A second TABLE is not a step after this one at all: reaching one is an act (`../analysis/bringOver.ts`), and law 12 says why.
+The column verb's other slots and the lineage record are steps after this one, and each is refused BY NAME below rather than half-built. A second TABLE is not a step after this one at all: reaching one is an act (`../calculations/bringOver/index.ts`), and law 12 says why.
 
 ## Law 1 — the tree is closed, and it is data
 
@@ -26,7 +26,7 @@ Closed in the TYPE as well as in the judge: each form names the other forms' key
 
 Never an expression string, never a function, never a raw-SQL or JavaScript escape hatch. Every tool that admits one admits that provenance dies there: it can say what a column was called and never what it MEANT. A tree can be read, judged, replayed, put into a sentence, and shown to somebody who was not in the room.
 
-This is the same argument the shipped formula (`../analysis/formula.ts`) makes about `eval`, one level up: that file refuses to run a person's TEXT, and this one refuses to hold anything that is not already a tree. The formula's parser is the right front door for text a person types; its output is a `FormulaNode`, and translating one into this tree is a later step, not a second grammar.
+This is the same argument the shipped formula (`../calculations/formula/index.ts`) makes about `eval`, one level up: that file refuses to run a person's TEXT, and this one refuses to hold anything that is not already a tree. The formula's parser is the right front door for text a person types; its output is a `FormulaNode`, and translating one into this tree is a later step, not a second grammar.
 
 ## Law 2 — the op table is the vocabulary, in numbers AND in words
 
@@ -291,7 +291,7 @@ A declared column's refusals land on the gap ledger under the derive taxonomy ra
 | not minted | who owns it |
 |---|---|
 | `derive-input-missing`, `derive-type-changed`, `derive-name-shadowed`, `derive-stale` | lazy re-derivation after a refresh — all four are answers about a version that MOVED, and no derived column is stamped with one yet |
-| `derive-lookup-not-unique` | the `lookup` question. Today the refusal belongs on `bringOver`, which takes the first row silently (`../analysis/bringOver.ts`) |
+| `derive-lookup-not-unique` | the `lookup` question. Today the refusal belongs on `bringOver`, which takes the first row silently (`../calculations/bringOver/index.ts`) |
 | `derive-unsupported-on-engine` | a second engine that evaluates the tree itself. There is one walker today, so no engine can disagree with it |
 
 ## Law 11 — the group is declared beside the tree, and the word a column says about itself is a fact
@@ -354,7 +354,7 @@ analyses: {
 }
 ```
 
-It works because a derived column is judged against the columns visible AT THE CURSOR, which include what an earlier act derived. Two commits, two sentences, one number. The other direction, a measure over the many rows that point here, is an act too: `rollup` ([rollup/README.md](rollup/README.md)).
+It works because a derived column is judged against the columns visible AT THE CURSOR, which include what an earlier act derived. Two commits, two sentences, one number. The other direction, a measure over the many rows that point here, is an act too: `rollup` ([its guide](../calculations/derived/rollup/README.md)).
 
 The refusal names the door rather than the step, so the sentence is a direction:
 
@@ -449,7 +449,7 @@ A reducer node reached with NO group under it is absent, rather than a number no
 
 ### The walker plans once per tree
 
-Everything that is a property of the TREE — the op behind each name, what each strict position wants, which positions must agree, the thunks a lazy op hands its fold — is decided by `compile` (`walk.ts`) once, before the first row; a row pays the reads and the ops themselves. `evaluate` and `evaluateRow` are thin doors over it (the plan is remembered by the tree, so a one-row caller pays it once), and every hot loop in `groups.ts` — `valuesOf`, `groupRowsOf`, the `where` filter, the reducers' argument walks, the grouping keys — compiles before its row loop and holds the closure. Compiling assumes a JUDGED tree: the judge is untouched and not re-run, and an op the grammar does not know throws where the plan is made, as the walk always threw.
+Everything that is a property of the TREE — the op behind each name, what each strict position wants, which positions must agree, the thunks a lazy op hands its fold — is decided by `compile` (`walk.ts`) once, before the first row; a row pays the reads and the ops themselves. `evaluate` and `evaluateRow` are thin doors over it (the plan is remembered by the tree, so a one-row caller pays it once), and every hot loop in `../calculations/derived/groups.ts` — `valuesOf`, `groupRowsOf`, the `where` filter, the reducers' argument walks, the grouping keys — compiles before its row loop and holds the closure. Compiling assumes a JUDGED tree: the judge is untouched and not re-run, and an op the grammar does not know throws where the plan is made, as the walk always threw.
 
 Measured, not claimed — `bench/derive` (`npm run bench:derive`; every walk arm is `valuesOf` over the Rows shape `deriveAnalysis` builds, best of 5 at 1,000,000 rows, node 22 on arm64, the floor being the same tree hand-written as a closure over the same reader):
 
@@ -463,7 +463,7 @@ The same bench found `rowsOver` building a reader — and deciding every column'
 
 ## Law 14 — values a host computed land BY KEY, in one walk, and say how they met the rows
 
-Some columns cannot be computed from the row: a score, a rank or a cluster a host computed over the whole table, outside this library. Before this law the only way to land one through the grammar was one `case` with a branch per key — `case(eq(id, "a"), 0.9, eq(id, "b"), 0.4, …, null)` — compared once per row and branch, so its cost grew with the square of the rows. A `keyedColumn` record (`../def/README.md`) hands the values in as DATA instead, `(key → value)` pairs, and `keyed.ts` joins them on the table's declared key in one walk: a `Map` of the pairs, one lookup per row. Linear in rows plus pairs, measured by `keyed.test.ts` (eight times the rows must cost well under the sixty-four times a square would).
+Some columns cannot be computed from the row: a score, a rank or a cluster a host computed over the whole table, outside this library. Before this law the only way to land one through the grammar was one `case` with a branch per key — `case(eq(id, "a"), 0.9, eq(id, "b"), 0.4, …, null)` — compared once per row and branch, so its cost grew with the square of the rows. A `keyedColumn` record (`../def/README.md`) hands the values in as DATA instead, `(key → value)` pairs, and `../calculations/derived/keyed.ts` joins them on the table's declared key in one walk: a `Map` of the pairs, one lookup per row. Linear in rows plus pairs, measured by `src/calculations/derived/keyed.test.ts` (eight times the rows must cost well under the sixty-four times a square would).
 
 ```ts
 joinByKey(['a', 'b', 'c', null], [['a', 1], ['c', 3], ['z', 26]]);
@@ -489,17 +489,11 @@ What this is NOT: a rank or window operator in the grammar. Those compute a valu
 | `judge.ts` | is this a column, and what type is it — one sentence, never a throw; and `columnsHave`, the one ending every refusal about a missing column shares |
 | `resultType.ts` | the same question the judge answers, asked by a DOOR that may not refuse: what type does this tree land over a table's DECLARED column types — total, with an honest `'unknown'` |
 | `walk.ts` | one row through one tree, and the absence law — `compile` plans the tree once, `evaluate`/`evaluateRow` are thin doors over it |
-| `groups.ts` | a GROUP of rows through one tree: two passes, the tallies, the broadcast — and `groupRowsOf`, pass one stopping before the broadcast: one row per group |
-| `rows.ts` | the rows a fold walks: one reader over a moving row or over columns, the absence law already in it |
-| `words.ts` | the tree as a sentence, in the table's own words |
 | `reads.ts` | which columns a declaration reads, with no table and no run: of a tree, of a derived column, of an aggregate |
-| `analysis.ts` | THE ACT: the record's factory — one column, judged at the cursor, landed through `analyze` |
-| `aggregate.ts` | THE ACT's twin: the `aggregate` record's factory — one TABLE of one row per group, judged at the cursor, landed through `analyze` (law 13) |
-| `measures.ts` | the measures an act takes, judged once for `aggregate` and `rollup`: at least one, each under a name of its own, each a sound tree |
-| `rollup/` | the `rollup` record's factory: an aggregate's measures over the rows that a declared relation ties to each row here ([README](rollup/README.md)) |
-| `keyed.ts` | the `keyedColumn` record's factory — values a host computed, joined on the table's declared key in one walk (`joinByKey`), and the join's counts (law 14) |
 | `keyedValues.ts` | those values as data: what a pair may hold, and the pairs' judge (`judgeKeyedValues`) |
-| `index.ts` | the folder in one place, for tests. A file that ships takes what it needs from the file that has it: `../def/index.ts` hands out `OPS_VERSION` and the declaration types at `vizfootprint/def`, and `../calculations/` takes the acts, which bring the engine. Those are public names, so renaming one is a breaking change |
+| `index.ts` | the grammar in one place, for tests. A file that ships takes what it needs from the file that has it: `../def/index.ts` hands out `OPS_VERSION` and the declaration types at `vizfootprint/def` |
+
+The acts that land a column or a table with it bring the engine, so they are [with the calculations](../calculations/derived/README.md).
 
 ## Not in this step, and why
 

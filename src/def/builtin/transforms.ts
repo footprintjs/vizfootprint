@@ -67,7 +67,7 @@ export interface DeriveDecl {
 
 /**
  * A KEYED column — values a host computed, one per key, landed as a real
- * column joined on the table's DECLARED key (`../../derive/keyed.ts`).
+ * column joined on the table's DECLARED key (`../../calculations/derived/keyed.ts`).
  *
  * The derive record's twin for a column the grammar cannot compute from the
  * row: a score, a rank or a cluster made outside this library. The pairs are
@@ -98,7 +98,7 @@ export interface KeyedColumnDecl {
 
 /**
  * An AGGREGATE — a derived TABLE of one row per group, cut from the parent's
- * rows visible at the cursor (`../../derive/aggregate.ts`).
+ * rows visible at the cursor (`../../calculations/derived/aggregate.ts`).
  *
  * The derive record's twin: the same op grammar, the same absence context
  * riding beside it, the same judge — but it lands a table beside the parent
@@ -136,7 +136,7 @@ export interface AggregateDecl {
 
 /**
  * A ROLLUP: a number from another table on each row of this one
- * (`../../derive/rollup/README.md`). The mirror of {@link BringOverDecl}: the
+ * (`../../calculations/derived/rollup/README.md`). The mirror of {@link BringOverDecl}: the
  * declared relation pointing from `from` at `table` is the join.
  */
 export interface RollupDecl {

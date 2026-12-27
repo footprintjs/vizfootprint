@@ -8,12 +8,12 @@ import type { ColumnMeaning, DataProviderRejection } from '../../data/types.js';
  * channel and the table channel share.
  *
  * `boolean`, `date` and `unknown` joined the three arithmetic words when the
- * derive grammar landed (`../../derive/analysis.ts`): a declared column's type is
+ * derive grammar landed (`../../calculations/derived/analysis.ts`): a declared column's type is
  * COMPUTED from the op table at declaration, so a column of ISO date strings
  * or of true/false has a type arithmetic could never produce — and one whose
  * act was replayed rather than re-judged says `unknown` rather than a type
  * tallied from its values. An aggregate's measures carry the same words
- * (`../../derive/aggregate.ts`), which is why the table's schema speaks them too.
+ * (`../../calculations/derived/aggregate.ts`), which is why the table's schema speaks them too.
  */
 export type OutputColumnType = 'int' | 'float' | 'string' | 'boolean' | 'date' | 'unknown';
 

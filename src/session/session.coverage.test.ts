@@ -17,7 +17,7 @@ import { TEST_ANALOG_FIELD } from '../fdr/index.js';
 import type { Cause } from '../cause/index.js';
 import type { AnalysisModule, ColumnsOutput, ScalarOutput, TableOutput } from '../analysis/index.js';
 import { defineAnalysis, type DataRow } from '../calculations/index.js';
-import type { AnalysisDef } from '../analysis/types/definition.js';
+import type { AnalysisDef } from '../calculations/making/index.js';
 import type { AgentEventFrame } from '../why/index.js';
 import { GapLedger } from './gapLedger.js';
 import { GAP_CODES } from './types.js';

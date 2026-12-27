@@ -15,10 +15,10 @@
  *
  * The first customers are {@link ./judge.ts} (does this declaration say a legal
  * column, and what type is it), {@link ./walk.ts} (one row through it),
- * {@link ./groups.ts} (a group of rows through it) and {@link ./words.ts} (the
+ * {@link ../calculations/derived/groups.ts} (a group of rows through it) and {@link ../calculations/derived/words.ts} (the
  * why-sentence), and they are four walks over ONE shape. A second TABLE is
  * still not spellable here and never will be: reaching one is an act of its
- * own (`../analysis/bringOver.ts`), because only a declared relation may permit
+ * own (`../calculations/bringOver/index.ts`), because only a declared relation may permit
  * it — the judge says so by name.
  *
  * ```ts
@@ -228,7 +228,7 @@ export type CellReader = (column: string) => unknown;
 
 /**
  * One column of an AGGREGATE table: what it is called, and the tree that
- * computes it — a reducer tree, one answer per group ({@link ./aggregate.ts}).
+ * computes it — a reducer tree, one answer per group ({@link ../calculations/derived/aggregate.ts}).
  *
  * The same node forms and the same op table as a derived column, held to the
  * kind law's aggregate half by the same judge: a measure holds a reducer, and

@@ -1,4 +1,4 @@
-import { rankAnalysis } from '../../analysis/rank.js';
+import { rankAnalysis } from '../rank.js';
 import { optionsOf } from '../../def/builtin/options.js';
 import { recorded } from './recorded.js';
 

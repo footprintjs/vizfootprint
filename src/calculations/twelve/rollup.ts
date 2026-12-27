@@ -1,4 +1,4 @@
-import { rollupAnalysis } from '../../derive/rollup/analysis.js';
+import { rollupAnalysis } from '../derived/rollup/index.js';
 import { absenceOf } from '../../def/builtin/context.js';
 import { tiesFor } from '../../def/builtin/ties.js';
 import { optionsOf } from '../../def/builtin/options.js';

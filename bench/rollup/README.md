@@ -3,7 +3,7 @@
     npm run bench:rollup              # writes results.json + table.md here
     node bench/rollup/run.mjs /tmp    # the same report somewhere else
 
-A `rollup` puts a number from another table on each row of this one ([src/derive/rollup/README.md](../../src/derive/rollup/README.md)). The bench asks one question: can a hundred thousand rows roll up onto a thousand without a pause a person feels? It times the whole act through a session, from `declareAnalysis` to landed columns, because that is what a person waits for.
+A `rollup` puts a number from another table on each row of this one ([src/calculations/derived/rollup/README.md](../../src/calculations/derived/rollup/README.md)). The bench asks one question: can a hundred thousand rows roll up onto a thousand without a pause a person feels? It times the whole act through a session, from `declareAnalysis` to landed columns, because that is what a person waits for.
 
 The recorded run is [table.md](table.md). Its rows are an invented library, from a fixed seed: loans that each name a book, one in ten naming a book the library no longer has. Six measures are the six reducers over one column.
 

@@ -657,7 +657,7 @@ engine that holds the source's rows — and arrives as a `match` on the
 relation's far column, the shape every tier already judges.** Where the
 consumer's table has the column, the direct path (unchanged); where no
 relation end reaches it, the narrowed reading above (unchanged). The relation
-is the permission AND the join — `../analysis/bringOver.ts` says it for a
+is the permission AND the join — `../calculations/bringOver/index.ts` says it for a
 bring-over; the crossfilter says it now. Before this, the map's second ground
 (`../links/README.md`, "A default edge is a promise the engine can keep") was
 kept at the read only by the first: the edge existed because a relation joined

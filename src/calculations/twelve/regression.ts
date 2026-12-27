@@ -1,4 +1,4 @@
-import { regressionAnalysis } from '../../analysis/builtins.js';
+import { regressionAnalysis } from '../statistics/index.js';
 import { optionsOf } from '../../def/builtin/options.js';
 import { recorded } from './recorded.js';
 

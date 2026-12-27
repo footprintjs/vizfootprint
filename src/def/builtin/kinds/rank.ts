@@ -11,7 +11,7 @@ export const rank: KindFacts<RankDecl> = {
     optional: { name: 'string', id: 'string' },
     judge: (decl, where, problems) => {
       try { normalizeRankAnalysisOptions(decl as unknown as RankAnalysisOptions); }
-      catch (error) { problems.push(`${where}: ${(error as Error).message}`); } // every refusal on this path is an Error (`../../../data/profile/validate.ts` · `invalid`, `../../../analysis/rank.ts`)
+      catch (error) { problems.push(`${where}: ${(error as Error).message}`); } // every refusal on this path is an Error (`../../../data/profile/validate.ts` · `invalid`, `../../../calculations/rank.ts`)
     },
   },
   reads: ({ schema }) => ({ own: schema.columns.map(({ name }) => name) }),

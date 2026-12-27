@@ -1,4 +1,4 @@
-import { groupByAnalysis } from '../../analysis/builtins.js';
+import { groupByAnalysis } from '../statistics/index.js';
 import { optionsOf } from '../../def/builtin/options.js';
 import { recorded } from './recorded.js';
 

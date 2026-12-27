@@ -15,7 +15,7 @@ import { buildDashboard, layerAddress } from '../def/index.js';
 import type { DashboardDef, RelationDecl } from '../def/index.js';
 import { allCalculations, defineAnalysis } from '../calculations/index.js';
 import type { ColumnsOutput } from '../analysis/index.js';
-import type { DefinedAnalysis } from '../analysis/types/definition.js';
+import type { DefinedAnalysis } from '../calculations/making/index.js';
 import { reject, type DataProvider, type Row } from '../data/index.js';
 import { makeNetworkDef } from '../def/network.fixture.js';
 import type { Cause } from '../cause/index.js';

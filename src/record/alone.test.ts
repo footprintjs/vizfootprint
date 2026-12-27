@@ -1,6 +1,6 @@
 /**
  * A PAGE CAN ASK FOR A RECORD WITHOUT AN ENGINE. A bundler decides that, so a bundler is asked, as in
- * `../analysis/engine/firstDownload.test.ts`: everything that `vizfootprint/record` reaches, at once or later, is this library's own
+ * `../calculations/engine/firstDownload.test.ts`: everything that `vizfootprint/record` reaches, at once or later, is this library's own
  * code and foottrace.
  */
 import { fileURLToPath } from 'node:url';
