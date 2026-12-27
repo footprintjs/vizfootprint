@@ -15,8 +15,8 @@ import { isObject } from '../record.js';
 import { isFn } from './guards.js';
 import { holdsLayerMarker } from '../layerAddress.js';
 import { markerRefusal } from '../layers.js';
+import { NOT_AN_ANALYSIS } from '../register.js';
 import { isBuiltinRecord, validateBuiltinAnalysis } from '../builtinAnalyses.js';
-import { validateAnalysisDef } from '../../analysis/index.js';
 
 const ACTORS = new Set(['user', 'agent', 'system']);
 
@@ -106,28 +106,22 @@ export function validateActors(def: Record<string, unknown>, problems: string[])
   // ── analyses (optional) ──
   if (def.analyses !== undefined) {
     if (!isObject(def.analyses)) {
-      problems.push('analyses, if present, must be an object mapping id -> AnalysisDef | AnalysisModule | a builtin record { builtin, ...options }');
+      problems.push('analyses, if present, must be an object mapping an id to an analysis: a builtin record { builtin, …options }, or one in code made with defineAnalysis');
     } else {
       for (const [id, slot] of Object.entries(def.analyses)) {
         // The KEY first, before any slot is looked at. An analysis id is the
         // name a person will look for in `why`, in the FDR ledger and in a
-        // citation, and the empty string is not a name — for a module, a raw
-        // def or a builtin record alike, so one sentence covers all three (and
+        // citation, and the empty string is not a name — for a module
+        // and a builtin record alike, so one sentence covers both (and
         // the registry's key-as-id injection never sees an empty key).
         if (id.length === 0) {
           problems.push('analyses[""]: an analysis id must be a non-empty string');
           continue;
         }
-        // Three forms, discriminated on shape: `run` is a module, `builtin` is
-        // a record, `build` is a def — and anything else falls to L3's own
-        // refusal, which names every missing piece.
-        if (isAnalysisModule(slot)) continue; // built by defineAnalysis already — trusted
-        if (isBuiltinRecord(slot)) {
-          validateBuiltinAnalysis(slot, `analyses["${id}"]`, problems);
-          continue;
-        }
-        const sub = validateAnalysisDef(slot);
-        for (const p of sub) problems.push(`analyses["${id}"]: ${p}`);
+        // Two forms, discriminated on shape: `run` is a module, `builtin` is a record.
+        if (isAnalysisModule(slot)) continue; // judged where it was made — trusted
+        if (isBuiltinRecord(slot)) validateBuiltinAnalysis(slot, `analyses["${id}"]`, problems);
+        else problems.push(`analyses["${id}"] ${NOT_AN_ANALYSIS}`);
       }
     }
   }

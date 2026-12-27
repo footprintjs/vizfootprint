@@ -5,12 +5,14 @@
  */
 import { flowChart } from 'footprintjs';
 import { describe, expect, it } from 'vitest';
-import { defineAnalysis, type AnalysisModule, type ColumnsOutput, type ScalarOutput } from '../../../analysis/index.js';
+import { defineAnalysis, type ColumnsOutput, type ScalarOutput } from '../../../analysis/index.js';
+import type { DefinedAnalysis } from '../../../analysis/types/definition.js';
 import type { Cause } from '../../../cause/index.js';
 import { memoryProvider, reject, type DataProvider, type Row } from '../../../data/index.js';
 import { buildDashboard, type AnalysisSlot, type BuiltinAnalysisDecl, type DashboardDef } from '../../../def/index.js';
 import type { AnalysisAct } from '../../namespaces.js';
 import type { AnalysisCommit } from '../../types.js';
+import { allCalculations } from '../../../calculations/index.js';
 
 const cause: Cause = { requestedBy: 'user', computedBy: 'user', intent: 'a test' };
 const own = (): Row[] => [2, 4, 6].map((cases, at) => ({ id: `r${at}`, cases, region: at === 0 ? 'n' : 's' }));
@@ -23,7 +25,7 @@ const defOf = (analyses: Record<string, AnalysisSlot> = {}, rows = own()): Dashb
   analyses,
 });
 /** Code that lands one column, `landed`: what `values` answers for the very rows the app handed in. */
-const code = (values: (rows: readonly Row[]) => unknown, inputs: readonly string[] = [], table = 'data'): AnalysisModule<readonly Row[], ColumnsOutput> =>
+const code = (values: (rows: readonly Row[]) => unknown, inputs: readonly string[] = [], table = 'data'): DefinedAnalysis<readonly Row[], ColumnsOutput> =>
   defineAnalysis<readonly Row[], ColumnsOutput>({
     id: 'code',
     kind: 'transform',
@@ -34,7 +36,7 @@ const code = (values: (rows: readonly Row[]) => unknown, inputs: readonly string
     readOutput: () => ({ ok: true, output: { as: 'columns', table, columns: { landed: { type: 'float' } } } }),
   });
 /** Code that answers one number and lands nothing. */
-const number = (value: (rows: readonly Row[]) => number): AnalysisModule<readonly Row[], ScalarOutput> =>
+const number = (value: (rows: readonly Row[]) => number): DefinedAnalysis<readonly Row[], ScalarOutput> =>
   defineAnalysis<readonly Row[], ScalarOutput>({
     id: 'code',
     kind: 'transform',
@@ -63,15 +65,15 @@ describe('code over rows that the app handed in', () => {
     ['other numbers', tens(), 'given'],
     ['the texts of those numbers', own().map((row) => ({ ...row, cases: String(row['cases']) })), 'given'],
   ])('%s', async (_, input, word) => {
-    const columns = await buildDashboard(defOf({ code: code(tenfold) })).createSession().declareAnalysis('code', { input, cause });
+    const columns = await buildDashboard(defOf({ code: code(tenfold) }), { analyses: allCalculations }).createSession().declareAnalysis('code', { input, cause });
     // the commit of code also says which columns it lands, because no record says it, and that it lands none
     expect(columns.commit!.value).toEqual({ id: 'code', table: 'data', ...(word === undefined ? {} : { rows: word }), lands: ['landed'] });
-    const one = await buildDashboard(defOf({ code: number(total) })).createSession().declareAnalysis('code', { input, cause });
+    const one = await buildDashboard(defOf({ code: number(total) }), { analyses: allCalculations }).createSession().declareAnalysis('code', { input, cause });
     expect(one.commit!.value).toEqual({ id: 'code', table: 'data', ...(word === undefined ? {} : { rows: word }), lands: [] });
   });
 
   it('that reads the table says no word, and which columns it lands', async () => {
-    const act = await buildDashboard(defOf({ code: code(tenfold) })).createSession().declareAnalysis('code', { cause });
+    const act = await buildDashboard(defOf({ code: code(tenfold) }), { analyses: allCalculations }).createSession().declareAnalysis('code', { cause });
     expect(act.commit!.value).toEqual({ id: 'code', table: 'data', lands: ['landed'] });
   });
 
@@ -82,14 +84,14 @@ describe('code over rows that the app handed in', () => {
       handed = rows;
       return rows.map((row) => ((row as { cases: number }).cases *= 10));
     };
-    const act = await buildDashboard(defOf({ code: code(writes) })).createSession().declareAnalysis('code', { input, cause });
+    const act = await buildDashboard(defOf({ code: code(writes) }), { analyses: allCalculations }).createSession().declareAnalysis('code', { input, cause });
     expect(handed).toBe(input);
     expect(input.map((row) => row['cases'])).toEqual([20, 40, 60]);
     expect(wordOf(act)).toBeUndefined();
     // …and rows that only become the table's own while the code runs were not the table's own
     const late = tens();
     const back = (rows: readonly Row[]): unknown => rows.map((row) => ((row as { cases: number }).cases /= 100));
-    expect(wordOf(await buildDashboard(defOf({ code: code(back) })).createSession().declareAnalysis('code', { input: late, cause }))).toBe('given');
+    expect(wordOf(await buildDashboard(defOf({ code: code(back) }), { analyses: allCalculations }).createSession().declareAnalysis('code', { input: late, cause }))).toBe('given');
     expect(late).toEqual(own());
   });
 
@@ -102,7 +104,7 @@ describe('code over rows that the app handed in', () => {
       ['rows that do hold it are compared with it', ['cases'], withExtra(), undefined],
       ['…and it may hold other numbers', ['cases'], withExtra(2), 'given'],
     ])('%s', async (_, inputs, input, word) => {
-      const session = buildDashboard(defOf({ extra, code: code(tenfold, inputs) })).createSession();
+      const session = buildDashboard(defOf({ extra, code: code(tenfold, inputs) }), { analyses: allCalculations }).createSession();
       await session.declareAnalysis('extra', { cause });
       expect(wordOf(await session.declareAnalysis('code', { input, cause }))).toEqual(word);
     });
@@ -111,7 +113,7 @@ describe('code over rows that the app handed in', () => {
       ['a calculation of the library that does not read it gives what the table gives', 'cases * 2', undefined],
       ['…and one that reads it does not', 'extra * 2', ALL],
     ])('%s', async (_, expression, word) => {
-      const session = buildDashboard(defOf({ extra, more: { builtin: 'formula', expression, name: 'more', table: 'data' } })).createSession();
+      const session = buildDashboard(defOf({ extra, more: { builtin: 'formula', expression, name: 'more', table: 'data' } }), { analyses: allCalculations }).createSession();
       await session.declareAnalysis('extra', { cause });
       expect(wordOf(await session.declareAnalysis('more', { input: own(), cause }))).toEqual(word);
     });
@@ -131,7 +133,7 @@ describe('code over rows that the app handed in', () => {
       ['a list with a field of its own', Object.assign(own(), { picked: 'r1' })],
       ['a cell that throws when it is read', last('region', { get: () => { throw new Error('not today'); }, enumerable: true })],
     ])('%s: code may go by it, and a calculation of the library reads its cells and nothing else', async (_, input) => {
-      const open = () => buildDashboard(defOf({ code: code(tenfold), ten: FORMULA })).createSession();
+      const open = () => buildDashboard(defOf({ code: code(tenfold), ten: FORMULA }), { analyses: allCalculations }).createSession();
       expect(wordOf(await open().declareAnalysis('code', { input, cause }))).toBe('given');
       expect(wordOf(await open().declareAnalysis('ten', { input, cause }))).toBeUndefined();
     });
@@ -139,7 +141,7 @@ describe('code over rows that the app handed in', () => {
 
   it('a row without a key has no value where its rows were handed in, and one where the table is read: the commit says which', async () => {
     const keyless = (): Row[] => own().map((row, at) => (at === 1 ? { ...row, id: null } : row));
-    const open = () => buildDashboard(defOf({ code: code(tenfold), ten: { builtin: 'formula', expression: 'cases * 10', name: 'landed', table: 'data' } }, keyless())).createSession();
+    const open = () => buildDashboard(defOf({ code: code(tenfold), ten: { builtin: 'formula', expression: 'cases * 10', name: 'landed', table: 'data' } }, keyless()), { analyses: allCalculations }).createSession();
     for (const id of ['code', 'ten']) {
       for (const [input, word, values] of [[undefined, undefined, [20, 40, 60]], [keyless(), ALL, [20, null, 60]]] as const) {
         const session = open();
@@ -153,7 +155,7 @@ describe('code over rows that the app handed in', () => {
   it('rows that cannot be read here are not known to be the table\'s, and the act stands', async () => {
     const { proxy, revoke } = Proxy.revocable<Row>({ id: 'r0', cases: 2, region: 'n' }, {});
     revoke();
-    const act = await buildDashboard(defOf({ code: number((rows) => rows.length) })).createSession().declareAnalysis('code', { input: [proxy], cause });
+    const act = await buildDashboard(defOf({ code: number((rows) => rows.length) }), { analyses: allCalculations }).createSession().declareAnalysis('code', { input: [proxy], cause });
     expect(act.result).toMatchObject({ ok: true, output: { value: 1 } });
     expect(wordOf(act)).toBe('given');
   });
@@ -162,26 +164,26 @@ describe('code over rows that the app handed in', () => {
     const dated = (on: () => Date): Row[] => own().map((row) => ({ ...row, on: on() }));
     const input = dated(() => new Proxy(new Date(5), {})); // a date behind a proxy says no moment
     const twice: BuiltinAnalysisDecl = { builtin: 'formula', name: 'twice', expression: 'cases * 2', table: 'data' };
-    const session = buildDashboard(defOf({ code: number(total), twice }, dated(() => new Date(5)))).createSession();
+    const session = buildDashboard(defOf({ code: number(total), twice }, dated(() => new Date(5))), { analyses: allCalculations }).createSession();
     expect(wordOf(await session.declareAnalysis('code', { input, cause }))).toBe('given');
     expect(wordOf(await session.declareAnalysis('twice', { input, cause }))).toBeUndefined();
   });
 
   it('handed in for a table that is not here, they are nobody\'s: there is nothing to make the act again over', async () => {
-    const act = await buildDashboard(defOf({ code: number(total) })).createSession().declareAnalysis('code', { input: own(), table: 'elsewhere', cause });
+    const act = await buildDashboard(defOf({ code: number(total) }), { analyses: allCalculations }).createSession().declareAnalysis('code', { input: own(), table: 'elsewhere', cause });
     expect(wordOf(act)).toBe('given');
     const lands = code(tenfold, [], 'elsewhere');
-    const lost = await buildDashboard(defOf({ code: lands })).createSession().declareAnalysis('code', { input: own(), table: 'elsewhere', cause });
+    const lost = await buildDashboard(defOf({ code: lands }), { analyses: allCalculations }).createSession().declareAnalysis('code', { input: own(), table: 'elsewhere', cause });
     expect([lost.commit, lost.gap?.detail]).toEqual([undefined, expect.stringContaining('elsewhere')]);
     // a test has its result all the same, and its commit says whose rows they were, and that no column landed
     const test = defineAnalysis({ ...lands.def, kind: 'test', test: { statistic: 'made up', pValue: () => 0.01 } });
-    const told = await buildDashboard(defOf({ code: test })).createSession().declareAnalysis('code', { input: own(), table: 'elsewhere', cause });
+    const told = await buildDashboard(defOf({ code: test }), { analyses: allCalculations }).createSession().declareAnalysis('code', { input: own(), table: 'elsewhere', cause });
     expect([told.gap?.detail, told.commit?.value]).toEqual([expect.stringContaining('elsewhere'), expect.objectContaining({ pValue: 0.01, rows: 'given', lands: [] })]);
   });
 
   it('on a table with no key, rows that may land are the table\'s own', async () => {
     const def: DashboardDef = { ...defOf({ code: code(tenfold) }), data: { data: { rows: own() } } };
-    expect(wordOf(await buildDashboard(def).createSession().declareAnalysis('code', { input: own(), cause }))).toBeUndefined();
+    expect(wordOf(await buildDashboard(def, { analyses: allCalculations }).createSession().declareAnalysis('code', { input: own(), cause }))).toBeUndefined();
   });
 });
 
@@ -200,7 +202,7 @@ describe('a table behind an engine', () => {
         return answer(mode, asked.filter((one) => one === mode).length) ?? real.evaluate(table, clause, options);
       },
     };
-    return { asked, session: buildDashboard(defOf(analyses), { providers: { data: provider } }).createSession() };
+    return { asked, session: buildDashboard(defOf(analyses), { analyses: allCalculations, providers: { data: provider } }).createSession() };
   }
   const CUT = { builtin: 'aggregate', table: 'data', name: 'per_region', ops: 1, groupBy: ['region'], measures: [{ as: 'total', expr: { op: 'sum', args: [{ col: 'cases' }] } }] } as const;
 
@@ -254,11 +256,11 @@ describe('the second run, over the table\'s rows', () => {
   it('that finds no honest answer there: the table does not give this answer', async () => {
     // the line is declared to need three points, and the table has two
     const def = defOf({ fit: { builtin: 'regression', x: 'cases', y: 'cases', minPoints: 3 } }, own().slice(1));
-    const session = buildDashboard(def).createSession();
+    const session = buildDashboard(def, { analyses: allCalculations }).createSession();
     const act = await session.declareAnalysis('fit', { input: own(), cause });
     expect(act.result.ok).toBe(true);
     expect(wordOf(act)).toBe('given');
-    expect(await buildDashboard(def).createSession().declareAnalysis('fit', { cause })).toMatchObject({ result: { ok: false } });
+    expect(await buildDashboard(def, { analyses: allCalculations }).createSession().declareAnalysis('fit', { cause })).toMatchObject({ result: { ok: false } });
   });
 
   /** A formula of `data` that runs over the rows of `beside`, so its values are placed on `data` by key. */
@@ -268,12 +270,12 @@ describe('the second run, over the table\'s rows', () => {
   };
   it('whose values cannot be placed: the table does not give this answer', async () => {
     const twice = [...own().slice(1), own()[1]!];
-    const act = await buildDashboard(beside(twice)).createSession().declareAnalysis('ten', { table: 'beside', input: own(), cause });
+    const act = await buildDashboard(beside(twice), { analyses: allCalculations }).createSession().declareAnalysis('ten', { table: 'beside', input: own(), cause });
     expect(act.commit!.value).toMatchObject({ table: 'beside', landsOn: 'data', rows: 'given' });
   });
 
   it('whose values lie on the same rows gives the same answer, in whatever order its rows are', async () => {
-    const act = await buildDashboard(beside(own().reverse())).createSession().declareAnalysis('ten', { table: 'beside', input: own(), cause });
+    const act = await buildDashboard(beside(own().reverse()), { analyses: allCalculations }).createSession().declareAnalysis('ten', { table: 'beside', input: own(), cause });
     expect(act.commit!.value).toMatchObject({ table: 'beside', landsOn: 'data', missing: 0, unplaced: 0 });
     expect(wordOf(act)).toBeUndefined();
   });
@@ -288,7 +290,7 @@ describe('the second run, over the table\'s rows', () => {
         return real.evaluate(table, clause, options);
       },
     };
-    const session = buildDashboard(beside(own().reverse()), { providers: { data: provider } }).createSession();
+    const session = buildDashboard(beside(own().reverse()), { analyses: allCalculations, providers: { data: provider } }).createSession();
     const act = await session.declareAnalysis('ten', { table: 'beside', input: own(), cause });
     expect(act.commit!.value).toMatchObject({ table: 'beside', landsOn: 'data', rows: 'given' });
     expect(reads).toBe(2);
@@ -296,7 +298,7 @@ describe('the second run, over the table\'s rows', () => {
 
   it('gets copies: the rows of the table can still be written on by their owner', async () => {
     const rows = own();
-    const session = buildDashboard(defOf({ ten: { builtin: 'formula', expression: 'cases * 10', name: 'ten', table: 'data' } }, rows)).createSession();
+    const session = buildDashboard(defOf({ ten: { builtin: 'formula', expression: 'cases * 10', name: 'ten', table: 'data' } }, rows), { analyses: allCalculations }).createSession();
     await session.declareAnalysis('ten', { input: own().reverse(), cause });
     expect(rows.some((row) => Object.isFrozen(row))).toBe(false);
   });
@@ -323,7 +325,7 @@ describe('the second run, over the table\'s rows', () => {
       ['…and the next moment, which is one day to a summary', CUT, days(0), days(1), undefined],
       ['…and the text of that date', CUT, days(0), days(0).map((row) => ({ ...row, region: (row['region'] as Date).toISOString() })), 'given'],
     ])('%s', async (_, record, table, handed, word) => {
-      const act = await buildDashboard(defOf({ act: record }), { providers: { data: memoryProvider([...table], { tableName: 'data' }) } }).createSession().declareAnalysis('act', { input: [...handed].reverse(), cause });
+      const act = await buildDashboard(defOf({ act: record }), { analyses: allCalculations, providers: { data: memoryProvider([...table], { tableName: 'data' }) } }).createSession().declareAnalysis('act', { input: [...handed].reverse(), cause });
       expect([act.result.ok, act.gap]).toEqual([true, undefined]);
       expect(wordOf(act)).toBe(word);
     });
@@ -339,7 +341,7 @@ describe('the second run, over the table\'s rows', () => {
       };
       // a definition cannot hold every one of these cells, so the rows come from the app's own provider
       const zones = [{ zone: 'n', cell: north }, { zone: 's', cell: south }];
-      const open = () => buildDashboard({ ...def, data: { ...def.data, zones: { rows: [{ zone: 'n', cell: 0 }], key: 'zone' } } }, { providers: { zones: memoryProvider(zones, { tableName: 'zones' }) } }).createSession();
+      const open = () => buildDashboard({ ...def, data: { ...def.data, zones: { rows: [{ zone: 'n', cell: 0 }], key: 'zone' } } }, { analyses: allCalculations, providers: { zones: memoryProvider(zones, { tableName: 'zones' }) } }).createSession();
       const turned = (zone?: string): Row[] => stops.map((row) => ({ ...row, ...(zone === undefined ? {} : { zone }) })).reverse();
       return async (zone?: string): Promise<Word> => wordOf(await open().declareAnalysis('over', { input: turned(zone), cause }));
     }

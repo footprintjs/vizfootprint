@@ -17,6 +17,7 @@ import type { DashboardDef } from 'vizfootprint/def';
 import type { InteractionSession } from 'vizfootprint/session';
 import { hoverAttrs, hoverOn, hoverPortOn, hoverWords, markHover } from '../charts/hover/index.js';
 import { phraseRows } from './phraseRows.js';
+import { allCalculations } from 'vizfootprint/calculations';
 
 const BOOKS = [
   { id: 'b1', shelf: 'poetry', binding: 'paperback', year: 1955 },
@@ -34,7 +35,7 @@ async function lit(name: string, field: string, value: string) {
     analyses: { byShelf: { builtin: 'aggregate', table: 'books', name: 'by_shelf', ops: 1, groupBy: ['shelf'], measures: [{ as: 'n', expr: { op: 'sum', args: [{ col: 'year' }] } }] } },
     encodings: [{ viewId: 'bars', chartKind: 'bar', channels: ['x', 'y'], layers: [{ layerId: 'agg', table: 'by_shelf', chartKind: 'bar', channels: ['x', 'y'], initial: { x: 'shelf', y: 'n' } }] }],
     defaultTable: 'books',
-  } as unknown as DashboardDef).createSession();
+  } as unknown as DashboardDef, { analyses: allCalculations }).createSession();
   await s.declareAnalysis('byShelf', { cause });
   const made = s.saveSelection(name, { conditions: [{ viewId: 'shelves', kind: 'point', field, value }] });
   if (!made.ok) throw new Error(made.rejected);

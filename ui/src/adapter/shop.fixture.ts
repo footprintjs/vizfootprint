@@ -5,6 +5,7 @@ import type { Row } from 'vizfootprint/data';
 import type { InteractionSession } from 'vizfootprint/session';
 import { createSessionView, sessionSource, type SessionView } from './sessionView.js';
 import type { NetworkInside, NetworkInsideState } from './networkInside.js';
+import { allCalculations } from 'vizfootprint/calculations';
 
 export const PLACES: readonly Row[] = [
   { place: 'door', area: 'front', dept: null, size: 1 },
@@ -44,7 +45,7 @@ export function shopDef({ places = { rows: PLACES, key: 'place', levels: ['area'
 }
 
 export function openShop(def: DashboardDef = shopDef()) {
-  const session = buildDashboard(def).createSession({ as: 'user' });
+  const session = buildDashboard(def, { analyses: allCalculations }).createSession({ as: 'user' });
   const view = createSessionView(sessionSource(session), { as: 'user' });
   return { session, view, ...doing(session, view) };
 }

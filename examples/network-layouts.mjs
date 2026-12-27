@@ -1,5 +1,6 @@
 // @example Lay a network out from top to bottom, on shelves and by distance, each in its own columns.
 import assert from 'node:assert/strict';
+import { layout } from 'vizfootprint/calculations';
 import { buildDashboard } from 'vizfootprint/def';
 
 // A small bakery. `shelf` and `slot` say where an item is kept. Toast is made to order and has no shelf.
@@ -17,7 +18,7 @@ const steps = [
   { uses: 'bread', makes: 'toast' },
 ];
 
-const layout = { builtin: 'layout', table: 'items', key: 'item', edges: 'steps' };
+const places = { builtin: 'layout', table: 'items', key: 'item', edges: 'steps' };
 const session = buildDashboard({
   data: { items: { rows: items, key: 'item' }, steps: { rows: steps } },
   actors: {},
@@ -28,12 +29,12 @@ const session = buildDashboard({
     { from: { table: 'steps', column: 'makes' }, to: { table: 'items', column: 'item' }, end: 'target' },
   ],
   analyses: {
-    recipe: { ...layout, algo: 'layered', width: 100, height: 40, xColumn: 'recipe_x', yColumn: 'recipe_y' },
-    pantry: { ...layout, algo: 'grid', row: 'shelf', column: 'slot', width: 100, height: 40, xColumn: 'pantry_x', yColumn: 'pantry_y' },
+    recipe: { ...places, algo: 'layered', width: 100, height: 40, xColumn: 'recipe_x', yColumn: 'recipe_y' },
+    pantry: { ...places, algo: 'grid', row: 'shelf', column: 'slot', width: 100, height: 40, xColumn: 'pantry_x', yColumn: 'pantry_y' },
     // No `from` and `to` anywhere: the relations name the two edge columns.
-    nearness: { ...layout, algo: 'stress', xColumn: 'near_x', yColumn: 'near_y' },
+    nearness: { ...places, algo: 'stress', xColumn: 'near_x', yColumn: 'near_y' },
   },
-}).createSession();
+}, { analyses: [layout] }).createSession();
 
 for (const name of ['recipe', 'pantry', 'nearness']) assert.equal((await session.declareAnalysis(name)).gap, undefined);
 

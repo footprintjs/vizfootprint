@@ -9,7 +9,7 @@ The `profile-assertion.mjs` example also needs `npm install contextfootprint@0.1
 
 | Program | What to look for |
 | --- | --- |
-| [bring-calculations.mjs](bring-calculations.mjs) | Bring the calculations of the library along by name, as version 12 will ask for, and see that nothing changes. |
+| [bring-calculations.mjs](bring-calculations.mjs) | Bring the calculations that a page uses along by name, and see what a page without them says of a saved session. |
 | [conversation.mjs](conversation.mjs) | Build a temporary dashboard, refresh a panel and reopen a saved finding |
 | [dense.mjs](dense.mjs) | Query a dense line in Node and keep a gap between runs. |
 | [directed-network.mjs](directed-network.mjs) | Follow a network upstream and downstream, one step or all the way. |

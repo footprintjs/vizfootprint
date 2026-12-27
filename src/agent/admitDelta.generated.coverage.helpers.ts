@@ -5,6 +5,7 @@ import type { ApplyResult, VizToolsPort } from './index.js';
 import type { InteractionSession } from '../session/index.js';
 import { makeDashboardDef } from '../session/dashboard.fixture.js';
 import { basisOf, here, text, type Answer } from './admitDelta.coverage.helpers.js';
+import { allCalculations } from '../calculations/index.js';
 
 /** A small seeded generator, so a failing walk can be run again from its seed. */
 export function seeded(seed: number): () => number {
@@ -63,7 +64,7 @@ export function readersOf(session: InteractionSession, tight: number, tag = ''):
 
 /** The size of the first complete reply a budgeted port serves on a fresh session of the fixture, plus a few bytes. */
 export async function tightBudget(): Promise<number> {
-  const session = buildDashboard(makeDashboardDef()).createSession({ as: 'agent' });
+  const session = buildDashboard(makeDashboardDef(), { analyses: allCalculations }).createSession({ as: 'agent' });
   const grant = Object.freeze({ session, reader: 'reader', revision: session.revision, overviewPartSizes: true as const });
   return bytesOf(await here(vizAsTools(session, { overviewMaxBytes: 400_000, readPosition: () => grant }))) + 8;
 }

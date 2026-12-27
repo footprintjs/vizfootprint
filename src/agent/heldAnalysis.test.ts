@@ -8,7 +8,7 @@
  * | one where there was none                     | true      | refused, and nothing lands | runs the new one   |
  * | the same record, or the same module, again   | false     | lands                      | lands              |
  * | another one, and then the first one again    | false     | lands                      | lands              |
- * | code made anew, or a raw def again           | true      | refused: nobody can tell   | runs the new one   |
+ * | code made anew                               | true      | refused: nobody can tell   | runs the new one   |
  */
 import { describe, expect, it } from 'vitest';
 import { flowChart } from 'footprintjs';
@@ -17,24 +17,24 @@ import { buildDashboard, type AnalysisSlot, type DashboardDef } from '../def/ind
 import type { InteractionSession } from '../session/index.js';
 import { showAnalysis } from '../session/shownAnalysis.js';
 import { vizAsTools, type VizPrepared } from './index.js';
+import { allCalculations } from '../calculations/index.js';
 
 type Ready = Extract<VizPrepared, { status: 'ready' }>;
 const KIM = { approval: { by: 'user', approver: 'Kim' } } as const;
 const RUN = { verb: 'analyze', analysisId: 'more' };
 
 const times = (by: number): AnalysisSlot => ({ builtin: 'formula', table: 'sales', name: 'more', expression: `cups * ${by}` });
-/** Written in code, so no record says what it does: as a raw def, and as the module that is made of one. */
-const raw = (): Parameters<typeof defineAnalysis>[0] => ({
+/** Written in code, so no record says what it does. */
+const coded = (): AnalysisSlot => defineAnalysis({
   id: 'more', kind: 'transform', produces: 'columns', inputs: [],
   build: () => flowChart('count', (scope) => scope.$setValue('more', scope.$getArgs<{ given: number[] }>().given), 'count').build(),
   toRunInput: (rows: readonly object[]) => ({ given: rows.map((_, at) => at) }),
   readOutput: () => ({ ok: true, output: { as: 'columns', table: 'sales', columns: { more: { type: 'float' } } } }),
 });
-const coded = (): AnalysisSlot => defineAnalysis(raw()) as AnalysisSlot;
 
 const SALES: DashboardDef = { data: { sales: { rows: [{ id: 'a', cups: 3 }, { id: 'b', cups: 5 }], key: 'id' } }, defaultTable: 'sales', actors: {} };
 function session(slot: AnalysisSlot | null = times(2)): InteractionSession {
-  const made = buildDashboard(SALES).createSession();
+  const made = buildDashboard(SALES, { analyses: allCalculations }).createSession();
   if (slot) made.registerAnalysis('more', slot);
   return made;
 }
@@ -121,11 +121,10 @@ describe('the same analysis under the name', () => {
     expect(ran(on)).toEqual([['Kim', 'cups * 2']]);
   });
 
-  const [kept, plain] = [coded(), raw() as AnalysisSlot];
+  const kept = coded();
   it.each([
     ['is the very same module, where it is code', kept, kept, true],
     ['is not known to be code that looks alike', kept, coded(), false],
-    ['is not known to be a raw def, as each time it is registered makes another module of it', plain, plain, false],
   ])('%s', async (_, first, again, lands) => {
     const on = session(first);
     const call = await held(on);
@@ -136,7 +135,7 @@ describe('the same analysis under the name', () => {
   });
 
   it('can be the one of the dashboard itself, registered over', async () => {
-    const on = buildDashboard({ ...SALES, analyses: { more: times(2) as never } }).createSession();
+    const on = buildDashboard({ ...SALES, analyses: { more: times(2) as never } }, { analyses: allCalculations }).createSession();
     const [same, other] = [await held(on), await held(on)];
     on.registerAnalysis('more', times(2));
     expect(await same.land(KIM)).toMatchObject({ ok: true });

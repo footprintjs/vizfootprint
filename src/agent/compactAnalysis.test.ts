@@ -7,6 +7,7 @@ import { memoryProvider } from '../data/index.js';
 import { makeDashboardDef, SAMPLE_ROWS } from '../session/dashboard.fixture.js';
 import type { DispatchResult } from '../session/index.js';
 import type { RankDecl } from '../def/index.js';
+import { allCalculations } from '../calculations/index.js';
 
 const schema = { source: { id: 'synthetic:nodes', version: 'basis:1' }, table: 'nodes', grain: 'one retained node summary', columns: [
   { name: 'node', type: 'string' as const, role: 'identifier' as const, meaning: 'Complete node identifier' },
@@ -20,7 +21,7 @@ const def: DashboardDef = { data: { nodes: { key: 'node', rows: Array.from({ len
   defaultTable: 'nodes', actors: { filter: { actor: 'user' } }, analyses: { rank } };
 const compact = (extra = {}): VizToolsOptions => ({ analysisResults: { mode: 'compact', ...extra } } as VizToolsOptions);
 const sessionFor = (definition: DashboardDef = def, options?: Parameters<typeof buildDashboard>[1]) => {
-  const session = buildDashboard(definition, options).createSession({ as: 'agent' });
+  const session = buildDashboard(definition, { analyses: allCalculations, ...options }).createSession({ as: 'agent' });
   const dispatch = session.dispatch.bind(session);
   const observed: DispatchResult[] = [];
   vi.spyOn(session, 'dispatch').mockImplementation(async (...args) => { const result = await dispatch(...args); observed.push(result); return result; });

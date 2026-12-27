@@ -1,9 +1,8 @@
 /** AN ANALYSIS THAT CAN BE RUN, and what a run of it hands back. */
-import type { RuntimeSnapshot } from 'footprintjs';
 import type { HypothesisRecord } from '../../fdr/index.js';
 import type { RunTrace } from '../../why/types.js';
 import type { AnalysisKind, RelatedRows } from './declared.js';
-import type { AnalysisDef } from './definition.js';
+import type { AnalysisFacts } from './facts.js';
 import type { AnalysisOutput, AnalysisResult } from './output.js';
 
 /** Where a kind:'test' HypothesisRecord is emitted. L4 wiring is P3.4's job. */
@@ -29,8 +28,6 @@ export interface AnalysisRunResult<O extends AnalysisOutput = AnalysisOutput> {
   readonly result: AnalysisResult<O>;
   /** What the run left, for the session and for `why`. ABSENT when a pre-run honesty gate short-circuited (R14). */
   readonly trace?: RunTrace;
-  /** The whole record of the run, for the one who runs the module by hand. No part of the library reads it. */
-  readonly snapshot?: RuntimeSnapshot;
   /** Present only for a kind:'test' run that produced an output (never for degenerate/transform). */
   readonly hypothesis?: HypothesisRecord;
 }
@@ -38,6 +35,6 @@ export interface AnalysisRunResult<O extends AnalysisOutput = AnalysisOutput> {
 export interface AnalysisModule<I = unknown, O extends AnalysisOutput = AnalysisOutput> {
   readonly id: string;
   readonly kind: AnalysisKind;
-  readonly def: AnalysisDef<I, O>;
+  readonly def: AnalysisFacts<O>;
   run(input: I, opts?: RunAnalysisOptions): Promise<AnalysisRunResult<O>>;
 }

@@ -35,6 +35,7 @@ import { selectionHistoryDoor, type SelectionHistoryTool } from './selectionChan
 export type { VizDeclineOptions, VizHeldRefusal, VizLandOptions, VizPortRefusal, VizPrepare, VizPrepared, VizTool, VizToolCallContext, VizToolResult, VizToolsOptions, VizToolsPort } from './port.js';
 import type { InteractionSession } from '../session/index.js';
 import type { DispatchAction } from '../session/index.js';
+import { calculationsBrought, type CalculationsOwner } from '../session/declaredCalculations.js';
 import { directionDeclared, type DirectionOwner } from '../session/declaredDirection.js';
 import { levelsDeclared, type LevelsOwner } from '../session/declaredLevels.js';
 import { approvalFor, type IsReplaced } from '../session/shownAnalysis.js';
@@ -95,11 +96,13 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
   const directedWalks = directionDeclared in session && (session as InteractionSession & DirectionOwner)[directionDeclared]();
   // how to open a box is said only where a table has boxes
   const levels = levelsDeclared in session && (session as InteractionSession & LevelsOwner)[levelsDeclared]();
+  // a record of its own is offered for the calculations that the page brought along, and for no others
+  const calculations = calculationsBrought in session ? (session as InteractionSession & CalculationsOwner)[calculationsBrought]() : undefined;
 
   const { names, served: staticTools } = catalog({
     namespace: ns, names: opts?.names, chartKinds: opts?.chartKinds,
     selectionHistory: Boolean(opts?.selectionHistory), gestures: opts?.gestures, meanings: acts !== undefined,
-    attention: opts?.attention !== undefined, notes: notes !== undefined, directedWalks, levels,
+    attention: opts?.attention !== undefined, notes: notes !== undefined, directedWalks, levels, calculations,
   });
   const historyDoor = opts?.selectionHistory && selectionHistoryDoor(session, source, names.encode(ns + '.selection_changes'), opts.selectionHistory);
   const history = historyDoor && historyDoor.tool;

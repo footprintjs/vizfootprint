@@ -23,6 +23,7 @@ import { buildDashboardAsync } from '../def/index.js';
 import type { DashboardDef, SourceAdapter } from '../def/index.js';
 import { keep, linkedDef, person, regionIs, REGIONS, SALES, unitsIn, type SaleRow } from './rowCount.fixture.js';
 import type { InteractionSession } from './index.js';
+import { allCalculations } from '../calculations/index.js';
 
 /** A small seeded generator (mulberry32), so a failing seed replays. */
 function generator(seed: number) {
@@ -95,7 +96,7 @@ async function runSession(seed: number, tally: ReturnType<typeof Tally>): Promis
     data: { sales: { source: { format: 'rows', via: 'http', at: 'https://example.test/sales', ...(growing ? { arrival: 'growing' } : {}) }, key: 'id' } },
     analyses: { revenue: { builtin: 'formula', expression: 'units * price', name: 'revenue', table: 'sales' } },
   } as unknown as DashboardDef;
-  const dash = await buildDashboardAsync(def, { sources: [carrier] });
+  const dash = await buildDashboardAsync(def, { analyses: allCalculations, sources: [carrier] });
   const s = dash.createSession();
   const made = new Map<string, Made>();
   const row = (id: string): SaleRow => ({ id, region: g.pick(REGIONS), units: 5 * g.int(1, 12), price: g.pick([10, 13, 16, 19]) });
@@ -131,7 +132,7 @@ async function runSession(seed: number, tally: ReturnType<typeof Tally>): Promis
 
   // the exported log, replayed into a fresh dashboard over the same rows, stood on the walk's head (a replay ends on the
   // last lineage it landed; the head is the present, so both must stand on the same one)
-  const fresh = (await buildDashboardAsync(def, { sources: [carrier] })).createSession();
+  const fresh = (await buildDashboardAsync(def, { analyses: allCalculations, sources: [carrier] })).createSession();
   expect((await fresh.replay(JSON.stringify(s.log.records))).ok).toBe(true);
   if (fresh.head !== s.head) expect(fresh.newPathAt(s.head!, 'the-walk-head').ok).toBe(true);
 

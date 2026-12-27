@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { groupBy } from '../../calculations/index.js';
 import { omissionJoinSeed } from '../orderedHistory/valueOmission/joinAdmission.js';
 
 export const trialInbox = 'joined-consumer-inbox';
@@ -73,7 +74,7 @@ export function host(data = {keys:{}, inbox:{}, receipts:{}, versions:{}, pointe
     return JSON.stringify([holder,data.pointer,data.versions[cut.key],grant.revision]);
   }
   return {
-    options: {store,current,hasApplied,cutStamp,withAuthority,mayCreatePage: offer => current() &&
+    options: {analyses:[groupBy],store,current,hasApplied,cutStamp,withAuthority,mayCreatePage: offer => current() &&
       offer.key === currentKey() && !Object.hasOwn(data.inbox,receiptKey(offer.key,offer.id)) &&
       offer.fromAnchor === anchor(offer.from) && offer.anchor === anchor(offer.through)},
     cold() {

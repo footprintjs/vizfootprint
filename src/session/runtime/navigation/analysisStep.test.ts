@@ -17,6 +17,7 @@ import type { Actor, Cause } from '../../../cause/index.js';
 import { buildDashboard, type AnalysisSlot, type DashboardDef } from '../../../def/index.js';
 import type { AnalysisAct } from '../../namespaces.js';
 import type { DeclareAnalysisOptions, InteractionSession } from '../../index.js';
+import { allCalculations } from '../../../calculations/index.js';
 
 const DEF: DashboardDef = {
   data: {
@@ -44,7 +45,7 @@ type Run = readonly [string, DeclareAnalysisOptions];
 /** A session on `main`, beside a path `side` that made these runs and nothing else; and their commits. */
 const withSide = (...runs: readonly Run[]) => withSideOf(DEF, ...runs);
 async function withSideOf(def: DashboardDef, ...runs: readonly Run[]): Promise<{ s: InteractionSession; steps: string[] }> {
-  const s = buildDashboard(def).createSession();
+  const s = buildDashboard(def, { analyses: allCalculations }).createSession();
   const start = (await s.dispatch({ verb: 'annotate', target: '', note: 'start', cause: by('user') })) as { commit: { id: string } };
   await s.dispatch({ verb: 'annotate', target: '', note: 'on main', cause: by('user') });
   expect(s.newPathAt(start.commit.id, 'side').ok).toBe(true);
@@ -96,7 +97,7 @@ describe('an analysis step carried to another path', () => {
 
   it('reads the default table where the step’s commit names none, as an old log may hold it', async () => {
     const { s, steps } = await withSide(['means', { cause: by('user') }]);
-    const old = buildDashboard(DEF).createSession();
+    const old = buildDashboard(DEF, { analyses: allCalculations }).createSession();
     expect(await old.replay(s.log.records.map((record) => (record.id === steps[0] ? { ...record, value: null } : record)))).toMatchObject({ ok: true });
     const brought = await old.bringOver(steps[0]!, { as: 'user' });
     expect(brought).toMatchObject({ ok: true, commit: { value: { id: 'means', table: 'stops' } } });
@@ -108,7 +109,7 @@ describe('an analysis step carried to another path', () => {
     // as 11.4.0 wrote it: the record of the commit, without the table that this version gives it
     const { def, ...act } = s.log.records.find((record) => record.id === steps[0])!.value as AnalysisAct;
     const { table: _, ...unnamed } = def as { table: string };
-    const old = buildDashboard(DEF).createSession();
+    const old = buildDashboard(DEF, { analyses: allCalculations }).createSession();
     expect(await old.replay(s.log.records.map((record) => (record.id === steps[0] ? { ...record, value: { ...act, def: unnamed } } : record)))).toMatchObject({ ok: true });
     expect(await old.bringOver(steps[0]!, { as: 'user' })).toMatchObject({ ok: false, gap: { detail: expect.stringContaining('names no table, so its columns are for "data"; this act read "stops": name that table in the record') as unknown as string } });
   });
@@ -120,7 +121,7 @@ describe('an analysis step carried to another path', () => {
   }
   /** The log of `s`, replayed whole into a fresh session of the same dashboard. */
   async function replayed(s: InteractionSession, def: DashboardDef = DEF): Promise<InteractionSession> {
-    const again = buildDashboard(def).createSession();
+    const again = buildDashboard(def, { analyses: allCalculations }).createSession();
     expect(await again.replay(s.log.records)).toMatchObject({ ok: true, filed: 0 });
     return again;
   }
@@ -211,7 +212,7 @@ describe('an analysis step carried to another path', () => {
     ['code', ['coded', { table: 'legs', input: [{ id: 'a', minutes: 7 }], cause: by('user') }]],
   ])('is not carried where the app handed in its rows, as no log has them: %s', async (_, step) => {
     const { s, steps } = await withSide(step, ['mine', { def: DOUBLE, table: 'legs', cause: by('user') }]);
-    const opened = buildDashboard(DEF).createSession();
+    const opened = buildDashboard(DEF, { analyses: allCalculations }).createSession();
     expect(await opened.replay(s.log.records)).toMatchObject({ ok: true, filed: 0 });
     opened.newPathAt(steps[1]!, 'side');
     opened.newPathAt(s.log.records[1]!.id, 'here');
@@ -247,12 +248,12 @@ describe('an analysis step carried to another path', () => {
      */
     async function apart(analyses: DashboardDef['analyses'], step: Run, { given = true, before, log = (wire) => wire, there = analyses }: { given?: boolean; before?: (s: InteractionSession) => Promise<void>; log?: (wire: string) => string; there?: DashboardDef['analyses'] } = {}) {
       const def: DashboardDef = { ...DEF, analyses };
-      const s = buildDashboard(def).createSession();
+      const s = buildDashboard(def, { analyses: allCalculations }).createSession();
       const risk = (await s.declareAnalysis('risk', { ...(analyses!['risk'] === undefined ? { def: RISK } : {}), ...(given ? { input: TENFOLD } : {}), cause: by('user') })).commit!.id;
       await before?.(s);
       const fork = s.log.records.at(-1)!.id;
       const at = (await s.declareAnalysis(step[0], step[1])).commit!.id;
-      const opened = buildDashboard({ ...def, analyses: there }).createSession();
+      const opened = buildDashboard({ ...def, analyses: there }, { analyses: allCalculations }).createSession();
       expect(await opened.replay(log(JSON.stringify(s.log.records)))).toMatchObject({ ok: true });
       for (const session of [s, opened]) session.newPathAt(fork, 'here');
       return { s, opened, risk, at };
@@ -337,7 +338,7 @@ describe('an analysis step carried to another path', () => {
       const { s, steps } = await withSideOf(def, ['M', { def: times(2, 'stops'), cause: by('user') }], ['cells', { input: list(columns), cause: by('user') }]);
       const said = (at: string): unknown => (s.log.records.find(({ id }) => id === at)!.value as AnalysisAct).rows;
       expect(said(steps[1]!)).toEqual({ columns });
-      const opened = buildDashboard(def).createSession();
+      const opened = buildDashboard(def, { analyses: allCalculations }).createSession();
       expect(await opened.replay(s.log.records)).toMatchObject({ ok: true, filed: 0 });
       opened.newPathAt(steps[1]!, 'side');
       opened.newPathAt(s.log.records[1]!.id, 'here');
@@ -350,7 +351,7 @@ describe('an analysis step carried to another path', () => {
         expect(await rowsOf(session, 'stops', ['id', 'seen'])).toEqual([{ id: 'a', seen }, { id: 'b', seen }]);
       }
       // …and it is made again like that
-      const last = buildDashboard(def).createSession();
+      const last = buildDashboard(def, { analyses: allCalculations }).createSession();
       expect(await last.replay(s.log.records)).toMatchObject({ ok: true, filed: 0 });
       expect(await rowsOf(last, 'stops', ['id', 'seen'])).toEqual([{ id: 'a', seen }, { id: 'b', seen }]);
     });
@@ -396,14 +397,13 @@ describe('an analysis step carried to another path', () => {
 
   const doubled = () => formulaAnalysis({ expression: 'minutes * 2', name: 'm', table: 'stops' });
   const OURS = doubled();
-  const RAW = doubled().def as AnalysisSlot;
   // a page may register its code each time a screen opens: it is the same code while it is the same module
   it.each<[string, DashboardDef, (s: InteractionSession) => unknown, DeclareAnalysisOptions, AnalysisSlot]>([
     ['the definition’s own', { ...DEF, analyses: { M: OURS } }, () => undefined, {}, OURS],
     ['registered before the step, too', DEF, (s) => s.registerAnalysis('M', OURS), {}, OURS],
     ['brought by a person’s act', DEF, () => undefined, { def: OURS }, OURS],
   ])('is carried by an agent where the host registered the very same code again: %s', async (_, def, before, brings, again) => {
-    const s = buildDashboard(def).createSession();
+    const s = buildDashboard(def, { analyses: allCalculations }).createSession();
     before(s);
     const start = (await s.dispatch({ verb: 'annotate', target: '', note: 'start', cause: by('user') })) as { commit: { id: string } };
     await s.dispatch({ verb: 'annotate', target: '', note: 'on main', cause: by('user') });
@@ -417,20 +417,16 @@ describe('an analysis step carried to another path', () => {
     expect(s.analysisDeclaredBy('M')).toEqual({ by: 'host' });
     expect(await s.declareAnalysis('M', { def: again, cause: by('agent') })).toMatchObject({ gap: { detail: expect.stringContaining('analysis "M" is the host\'s own') as unknown as string } });
     // and once more from a log, where the step ran what the session itself declares
-    const later = buildDashboard({ ...DEF, analyses: { M: again } }).createSession();
+    const later = buildDashboard({ ...DEF, analyses: { M: again } }, { analyses: allCalculations }).createSession();
     expect(await later.replay(s.log.records.slice(0, 3))).toMatchObject({ ok: true, filed: 0 });
     later.switchPath('main');
     later.registerAnalysis('M', again);
     expect(await later.bringOver(step, { as: 'agent' })).toMatchObject({ ok: true });
   });
 
-  // each registration makes a module of a raw def, so one that reads a setting of its page is another calculation by now
-  it('runs a raw def as it was built when the step ran, where the host registered it again since; an agent carries it no more', async () => {
-    let factor = 2;
-    const raw = { ...doubled().def, build: () => formulaAnalysis({ expression: `minutes * ${factor}`, name: 'm', table: 'stops' }).def.build() } as AnalysisSlot;
-    const { s, steps } = await withSide(['M', { def: raw, cause: by('user') }]);
-    factor = 3;
-    s.registerAnalysis('M', raw);
+  it('runs code as it was when the step ran, where the host registered other code since; an agent carries it no more', async () => {
+    const { s, steps } = await withSide(['M', { def: doubled(), cause: by('user') }]);
+    s.registerAnalysis('M', formulaAnalysis({ expression: 'minutes * 3', name: 'm', table: 'stops' }));
     expect(await s.bringOver(steps[0]!, { as: 'agent' })).toMatchObject({ ok: false, gap: { detail: notByAnAgent('M', 'which the host registered') } });
     const brought = await s.bringOver(steps[0]!, { as: 'user' });
     expect(brought).toMatchObject({ ok: true, commit: { value: { id: 'M', table: 'stops' } } });
@@ -442,14 +438,13 @@ describe('an analysis step carried to another path', () => {
     expect(await rowsOf(s, 'stops', ['id', 'm'])).toEqual(OF_STOPS);
   });
 
-  it.each<[string, () => AnalysisSlot, AnalysisSlot?]>([
+  it.each<[string, () => AnalysisSlot]>([
     ['other code', () => formulaAnalysis({ expression: 'minutes * 3', name: 'm', table: 'stops' })],
     ['the same calculation, made anew: nobody can tell that it is the same', doubled],
     ['a module of its own around the same def', () => ({ ...OURS, run: formulaAnalysis({ expression: 'minutes * 3', name: 'm', table: 'stops' }).run })],
-    ['the same raw def, as each registration makes a module of it', () => RAW, RAW],
     ['a record', () => times(2, 'stops')],
-  ])('is not carried by an agent where the host registered something else since: %s', async (_, since, declared = OURS) => {
-    const { s, steps } = await withSideOf({ ...DEF, analyses: { M: declared } }, ['M', { cause: by('user') }]);
+  ])('is not carried by an agent where the host registered something else since: %s', async (_, since) => {
+    const { s, steps } = await withSideOf({ ...DEF, analyses: { M: OURS } }, ['M', { cause: by('user') }]);
     expect(await s.bringOver(steps[0]!, { as: 'agent' })).toMatchObject({ ok: true, commit: { value: { id: 'M', table: 'stops' } } });
     s.registerAnalysis('M', since());
     const before = s.log.records.length;
@@ -543,7 +538,7 @@ describe('an analysis step carried to another path', () => {
     const { s, steps } = await withSide(['M', { def: times(2, 'stops'), cause: by('agent') }], ['M', { def: times(3, 'stops'), cause: by('agent') }]);
     const brought = (await s.bringOver(steps[0]!, { as: 'user' })) as { commit: { id: string; value: AnalysisAct } };
     expect(brought.commit.value.declares).toBe(false);
-    const again = buildDashboard(DEF).createSession();
+    const again = buildDashboard(DEF, { analyses: allCalculations }).createSession();
     expect(await again.replay(s.log.records.filter((record) => !steps.includes(record.id)))).toMatchObject({ ok: true, reran: 1, filed: 0 });
     expect(await rowsOf(again, 'stops', ['id', 'm'])).toEqual(OF_STOPS);
     // so the column that a person brought is not an agent's to take, a person may run it, and the step can be carried on
@@ -555,7 +550,7 @@ describe('an analysis step carried to another path', () => {
   it('leaves the dashboard its own analysis in such a log: a person may carry the step on, and an agent may not', async () => {
     const { s, steps } = await withSide(['M', { def: times(2, 'stops'), cause: by('agent') }], ['M', { def: times(3, 'stops'), cause: by('agent') }]);
     const brought = (await s.bringOver(steps[0]!, { as: 'user' })) as { commit: { id: string } };
-    const again = buildDashboard({ ...DEF, analyses: { M: times(9, 'stops') } }).createSession();
+    const again = buildDashboard({ ...DEF, analyses: { M: times(9, 'stops') } }, { analyses: allCalculations }).createSession();
     expect(await again.replay(s.log.records.filter((record) => !steps.includes(record.id)))).toMatchObject({ ok: true, reran: 1, filed: 0 });
     expect(await rowsOf(again, 'stops', ['id', 'm'])).toEqual(OF_STOPS);
     expect(await again.bringOver(brought.commit.id, { as: 'agent' })).toMatchObject({ ok: false, gap: { detail: notByAnAgent('M', "which the dashboard's definition declares") } });
@@ -572,7 +567,7 @@ describe('an analysis step carried to another path', () => {
   it('leaves an assistant its own analysis: what it corrected on a path that a person adopts, it may correct again', async () => {
     const { s, steps } = await withSide(['M', { def: times(2, 'legs'), table: 'legs', cause: by('agent') }], ['M', { def: times(3, 'legs'), table: 'legs', cause: by('agent') }]);
     expect(await s.adoptPath('side', { as: 'user' })).toMatchObject({ ok: true, applied: 2, skipped: 0 });
-    const again = buildDashboard(DEF).createSession();
+    const again = buildDashboard(DEF, { analyses: allCalculations }).createSession();
     expect(await again.replay(s.log.records)).toMatchObject({ ok: true });
     for (const session of [s, again]) {
       expect(await rowsOf(session, 'legs', ['id', 'm'])).toEqual([{ id: 'a', m: 15 }, { id: 'y', m: 21 }]);

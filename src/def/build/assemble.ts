@@ -19,7 +19,7 @@ import type { WasmBackend } from '../wasmBackend.js';
 import { relationEdges } from '../relations.js';
 import { declaredViews, grainsByAddress } from '../views.js';
 import { registerAnalysisSlot } from '../register.js';
-import { absenceByTable, keysByTable } from '../builtinAnalyses.js';
+import { absenceByTable, broughtFrom, keysByTable } from '../builtinAnalyses.js';
 import { voiceOf, materializeLinks } from '../../links/index.js';
 import { ownRowsOf, layerLinkViewOf } from '../layers.js';
 import { layerAddress } from '../layerAddress.js';
@@ -88,12 +88,13 @@ export function assemble(input: Assembly): Dashboard {
   const defaultTable = def.defaultTable ?? tables[0]!;
 
   // ── promote declared analyses (L3) ──
+  const calculations = broughtFrom(options.analyses);
   const analyses = new Map<string, RegisteredAnalysis>();
   for (const [id, slot] of Object.entries(def.analyses ?? {})) {
     // the def's relations ride along: a `bringOver` record reads its joins off
     // them (law 6), and a `derive` record reads its table's absence vocabulary
     // off the same context for the same reason
-    analyses.set(id, registerAnalysisSlot(id, slot, { relations, absence: absenceByTable(def.data), keys: keysByTable(def.data) }));
+    analyses.set(id, registerAnalysisSlot(id, slot, { calculations, relations, absence: absenceByTable(def.data), keys: keysByTable(def.data) }));
   }
 
   // ── declared views + capability envelope + encoding surface ──
@@ -135,6 +136,7 @@ export function assemble(input: Assembly): Dashboard {
     providerFor: (table) => providers.get(table),
     get engines() { return info().engines; },
     analyses,
+    calculations,
     views,
     links,
     encoding: {

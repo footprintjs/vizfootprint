@@ -16,13 +16,14 @@ import type { DashboardDef } from '../def/index.js';
 import { memoryProvider } from '../data/index.js';
 import { makeDashboardDef, noSqlConnection, SAMPLE_ROWS } from '../session/dashboard.fixture.js';
 import type { VizToolResult } from './index.js';
+import { allCalculations } from '../calculations/index.js';
 
 function get(result: VizToolResult, key: string): unknown {
   return (result as Record<string, unknown>)[key];
 }
 
 function freshPort() {
-  return vizAsTools(buildDashboard(makeDashboardDef()).createSession());
+  return vizAsTools(buildDashboard(makeDashboardDef(), { analyses: allCalculations }).createSession());
 }
 
 /**
@@ -39,7 +40,7 @@ function freshPort() {
  */
 function datedPort() {
   const rows = SAMPLE_ROWS.map((r, i) => ({ ...r, shipped: `2026-05-${String((i % 28) + 1).padStart(2, '0')}` }));
-  return vizAsTools(buildDashboard(makeDashboardDef({ rows })).createSession());
+  return vizAsTools(buildDashboard(makeDashboardDef({ rows }), { analyses: allCalculations }).createSession());
 }
 
 describe('viz.why — object-form target coercion (coerceWhyTarget)', () => {
@@ -140,7 +141,7 @@ describe('viz.why — a marked (`narrowed`) commit rides through the tool unchan
   };
 
   it('the tool answer carries `narrowed` verbatim — no output schema strips it, no word changes', async () => {
-    const port = vizAsTools(buildDashboard(exoplanets()).createSession());
+    const port = vizAsTools(buildDashboard(exoplanets(), { analyses: allCalculations }).createSession());
     expect(get(await port.call('viz.declare_analysis', { analysisId: 'radiiPerPlanet' }), 'ok')).toBe(true);
     // a pick on the histogram's own measure reaches the scatter, whose table (`measurements`) has no `radii`
     const silent = await port.call('viz.dispatch', { verb: 'select', viewId: HIST, field: 'radii', value: 4.5, intent: 'pick' });
@@ -159,7 +160,7 @@ describe('viz.why — a marked (`narrowed`) commit rides through the tool unchan
   });
 
   it('a MISS that names what reached it rides through the tool whole — `reached` is spread with the rest, never stripped', async () => {
-    const port = vizAsTools(buildDashboard(exoplanets()).createSession());
+    const port = vizAsTools(buildDashboard(exoplanets(), { analyses: allCalculations }).createSession());
     expect(get(await port.call('viz.declare_analysis', { analysisId: 'radiiPerPlanet' }), 'ok')).toBe(true);
     // the ONLY thing that reached the scatter is a clause its table cannot judge: no anchor, so the
     // picture is the definition's — and the agent is still told what reached it, marked
@@ -186,7 +187,7 @@ describe('viz.why — a marked (`narrowed`) commit rides through the tool unchan
    * its own, so the untrimmed list would be the larger of the two.
    */
   it("whats_here states a layer's declared bindings always, and reduces its verdicts to `accepts` once its table has columns here", async () => {
-    const port = vizAsTools(buildDashboard(exoplanets()).createSession());
+    const port = vizAsTools(buildDashboard(exoplanets(), { analyses: allCalculations }).createSession());
     const layerOf = async (): Promise<Record<string, unknown>> => {
       const views = get(await port.call('viz.whats_here'), 'views') as readonly { viewId: string; layers?: readonly Record<string, unknown>[] }[];
       return views.find((v) => v.viewId === 'hist')!.layers![0]!;
@@ -476,7 +477,7 @@ describe('viz.declare_analysis — the invalid-id guard and the intent pass-thro
 
 describe('viz.declare_analysis — projectAnalysis omits absent commit/gap fields, includes present ones', () => {
   it('a backend rejection (an engine whose connection never opens) is REFUSED, with the gap as the sentence', async () => {
-    const session = buildDashboard(makeDashboardDef({ engine: 'wasm' }), noSqlConnection).createSession();
+    const session = buildDashboard(makeDashboardDef({ engine: 'wasm' }), { analyses: allCalculations, ...noSqlConnection }).createSession();
     const port = vizAsTools(session);
     const res = await port.call('viz.declare_analysis', { analysisId: 'correlation' });
     // Nothing landed — no commit, no fold moved — so the answer says so. An `ok`
@@ -490,7 +491,7 @@ describe('viz.declare_analysis — projectAnalysis omits absent commit/gap field
   it('a DEGENERATE fit lands nothing and files nothing — no commit key, no gap key', async () => {
     // three rows is under the regression's honesty floor: the pre-run gate
     // short-circuits, so there is no commit and nothing to file either
-    const session = buildDashboard(makeDashboardDef({ rows: SAMPLE_ROWS.slice(0, 3) })).createSession();
+    const session = buildDashboard(makeDashboardDef({ rows: SAMPLE_ROWS.slice(0, 3) }), { analyses: allCalculations }).createSession();
     const res = await vizAsTools(session).call('viz.declare_analysis', { analysisId: 'regression' });
     expect(get(res, 'ok')).toBe(true);
     const analysis = get(res, 'analysis') as VizToolResult;
@@ -503,7 +504,7 @@ describe('viz.declare_analysis — projectAnalysis omits absent commit/gap field
     // nobody can know that before it is tried: the act happened, the write did not
     const provider = memoryProvider([...SAMPLE_ROWS], { tableName: 'data' });
     provider.materializeColumn = async () => { throw new Error('the engine went away'); };
-    const session = buildDashboard(makeDashboardDef(), { providers: { data: provider } }).createSession();
+    const session = buildDashboard(makeDashboardDef(), { analyses: allCalculations, providers: { data: provider } }).createSession();
     const res = await vizAsTools(session).call('viz.declare_analysis', { analysisId: 'clustering' });
     expect(get(res, 'ok')).toBe(true);
     const analysis = get(res, 'analysis') as VizToolResult;
@@ -514,7 +515,7 @@ describe('viz.declare_analysis — projectAnalysis omits absent commit/gap field
 
   it('an analysis that can leave nothing behind is answered no, with the reason, and no step stands for it', async () => {
     const base = makeDashboardDef();
-    const session = buildDashboard({ ...base, analyses: { ...base.analyses, overPrice: { builtin: 'formula', expression: 'price * 2', name: 'price' } } }).createSession();
+    const session = buildDashboard({ ...base, analyses: { ...base.analyses, overPrice: { builtin: 'formula', expression: 'price * 2', name: 'price' } } }, { analyses: allCalculations }).createSession();
     const res = await vizAsTools(session).call('viz.declare_analysis', { analysisId: 'overPrice' });
     expect([get(res, 'ok'), 'analysis' in res]).toEqual([false, false]);
     expect(get(res, 'gap')).toMatchObject({ code: 'guard-failed', target: 'price', detail: expect.stringContaining('a computed column may not take a source column\'s name') });

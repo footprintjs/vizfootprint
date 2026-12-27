@@ -28,18 +28,8 @@ import { engine, engineHere, loadEngine } from './engine/index.js';
 import { retainScalarRun } from './scalarProvenance/index.js';
 import { traceOf } from './trace/index.js';
 import { isPValue, type HypothesisRecord } from '../fdr/index.js';
-import {
-  ANALYSIS_KINDS,
-  INPUT_ROLES,
-  NO_RELATED_ROWS,
-  OUTPUT_CHANNELS,
-  type AnalysisDef,
-  type AnalysisModule,
-  type AnalysisRunResult,
-  type AnalysisOutput,
-  type RelatedRows,
-  type RunAnalysisOptions,
-} from './types.js';
+import { ANALYSIS_KINDS, INPUT_ROLES, NO_RELATED_ROWS, OUTPUT_CHANNELS, type AnalysisOutput, type RelatedRows, type RunAnalysisOptions } from './types.js';
+import type { AnalysisDef, DefinedAnalysis, RecordedRun } from './types/definition.js';
 
 /** Thrown when a def is structurally malformed. Carries every problem at once. */
 export class AnalysisDefError extends Error {
@@ -219,7 +209,7 @@ function relatedFor(id: string, reads: readonly string[] | undefined, supplied: 
  */
 export function defineAnalysis<I = unknown, O extends AnalysisOutput = AnalysisOutput>(
   def: AnalysisDef<I, O>,
-): AnalysisModule<I, O> {
+): DefinedAnalysis<I, O> {
   const problems = validateAnalysisDef(def);
   if (problems.length) throw new AnalysisDefError(problems);
 
@@ -230,7 +220,7 @@ export function defineAnalysis<I = unknown, O extends AnalysisOutput = AnalysisO
     id: def.id,
     kind: def.kind,
     def,
-    async run(input: I, opts: RunAnalysisOptions = {}): Promise<AnalysisRunResult<O>> {
+    async run(input: I, opts: RunAnalysisOptions = {}): Promise<RecordedRun<O>> {
       // The related rows are the CALLER's to resolve — only the session has a
       // data space and a cursor — so they arrive per invocation, never on the
       // def, and this is where the promise `reads` made is kept or refused.

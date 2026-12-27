@@ -14,10 +14,12 @@ import { flowChart } from 'footprintjs';
 import { buildDashboard, layerAddress } from '../def/index.js';
 import type { DashboardDef, RelationDecl } from '../def/index.js';
 import { defineAnalysis } from '../analysis/index.js';
-import type { AnalysisModule, ColumnsOutput } from '../analysis/index.js';
+import type { ColumnsOutput } from '../analysis/index.js';
+import type { DefinedAnalysis } from '../analysis/types/definition.js';
 import { reject, type DataProvider, type Row } from '../data/index.js';
 import { makeNetworkDef } from '../def/network.fixture.js';
 import type { Cause } from '../cause/index.js';
+import { allCalculations } from '../calculations/index.js';
 
 const cause: Cause = { requestedBy: 'user', computedBy: 'user', intent: 'a test' };
 const EDGES_ADDRESS = layerAddress('net', 'edges');
@@ -34,7 +36,7 @@ const RELATIONS: readonly RelationDecl[] = [
  * on the OTHER table. `weight` names the edge column to sum, so the same
  * analysis can be pointed at a column an earlier act derived.
  */
-function pullAnalysis(opts: { id: string; weight: string; reads?: readonly string[] }): AnalysisModule<readonly Row[], ColumnsOutput> {
+function pullAnalysis(opts: { id: string; weight: string; reads?: readonly string[] }): DefinedAnalysis<readonly Row[], ColumnsOutput> {
   return defineAnalysis<readonly Row[], ColumnsOutput>({
     id: opts.id,
     kind: 'transform',
@@ -71,7 +73,7 @@ function pullAnalysis(opts: { id: string; weight: string; reads?: readonly strin
 
 const netWith = (extra: Partial<DashboardDef>): DashboardDef => makeNetworkDef(undefined, extra);
 const joined = (analyses: DashboardDef['analyses']): DashboardDef => netWith({ relations: RELATIONS, analyses });
-const sessionOn = (def: DashboardDef) => buildDashboard(def).createSession();
+const sessionOn = (def: DashboardDef) => buildDashboard(def, { analyses: allCalculations }).createSession();
 
 /** The `pull` column as it now stands, in node order. */
 async function pullOn(s: ReturnType<typeof sessionOn>): Promise<unknown[]> {
@@ -226,7 +228,7 @@ describe('why() names the selection that shaped the related table', () => {
 
 describe('an analysis judges the columns of every table it reads', () => {
   /** A library: loans and shelves both joined to the books, and an analysis on the books that reads the two. */
-  const def = (analysis: AnalysisModule<readonly Row[], ColumnsOutput>, shelves: Row[] = [{ book: 'atlas', floor: 2 }]): DashboardDef => ({
+  const def = (analysis: DefinedAnalysis<readonly Row[], ColumnsOutput>, shelves: Row[] = [{ book: 'atlas', floor: 2 }]): DashboardDef => ({
     meta: { title: 'a library' },
     data: { books: { rows: [{ id: 'atlas' }], key: 'id' }, loans: { rows: [{ book: 'atlas', days: 3 }] }, shelves: { rows: shelves, columns: { book: { type: 'string' }, floor: { type: 'number' } } } },
     relations: ['loans', 'shelves'].map((table) => ({ from: { table, column: 'book' }, to: { table: 'books', column: 'id' } })),

@@ -1,8 +1,9 @@
 /** AN ANALYSIS AS A DEVELOPER WRITES IT: a flowchart, what goes into it and how its answer is read out of the run. */
 import type { FlowChart, RuntimeSnapshot } from 'footprintjs';
-import type { ColumnInfo, NamedColumn } from '../../data/types.js';
-import type { AnalysisKind, InputBinding, RelatedRows } from './declared.js';
-import type { AnalysisOutput, AnalysisResult, DegenerateResult, HonestyDecl } from './output.js';
+import type { AnalysisKind, RelatedRows } from './declared.js';
+import type { AnalysisFacts } from './facts.js';
+import type { AnalysisModule, AnalysisRunResult, RunAnalysisOptions } from './module.js';
+import type { AnalysisOutput, AnalysisResult, DegenerateResult } from './output.js';
 
 // ── The test declaration (required iff kind==='test'). ────────────────────────
 
@@ -33,37 +34,13 @@ export interface ReadContext<I> {
 }
 
 /**
- * A declared analysis. The DECLARATIVE fields are schema-validated and inert
- * (R12); the functions are developer-authored (never a model-supplied code
- * string). `build` returns a footprintjs flowchart re-run per invocation.
+ * An analysis of your own, for `defineAnalysis`. What it says of itself is checked and never run as code (R12). Its
+ * functions are the developer's. `build` returns a footprintjs flowchart, and each run gets an executor of its own.
  */
-export interface AnalysisDef<I = unknown, O extends AnalysisOutput = AnalysisOutput> {
+export interface AnalysisDef<I = unknown, O extends AnalysisOutput = AnalysisOutput> extends AnalysisFacts<O> {
   /** Stable id — also the emitted HypothesisRecord.hypothesisId. Inert string. */
   readonly id: string;
   readonly kind: AnalysisKind;
-  /**
-   * Which columns/params the analysis reads ON THE TABLE IT RUNS OVER (docs +
-   * slice read-set hint). The columns of a `reads` table are NOT declared here
-   * — only that table's NAME is, in `reads`, and the session's provenance
-   * carries its selection commits.
-   */
-  readonly inputs: readonly InputBinding[];
-  /**
-   * The tables this analysis reads BESIDE the one it runs over — a layout on
-   * `nodes` that needs `edges`, an analysis on `edges` that needs `nodes`.
-   *
-   * Declarative and inert here; the permission is asked for at the door. A
-   * table named here must be a declared table AND joined to the analysis's own
-   * table by a declared relation, in either direction — the relation IS the
-   * permission (`../../def/README.md`, "Relations"), and `declareAnalysis` refuses
-   * in a sentence when there is none. Absent means what it always meant: the
-   * analysis reads one table.
-   */
-  readonly reads?: readonly string[];
-  /** The output CHANNEL this analysis re-enters through (R11 discriminant). */
-  readonly produces: O['as'];
-  /** Refuse provider-capped input before running an analysis that claims population completeness. */
-  readonly requiresCompleteInput?: boolean;
   /** Build the footprintjs flowchart. Developer function — NOT a model code string. */
   build(): FlowChart;
   /**
@@ -79,48 +56,18 @@ export interface AnalysisDef<I = unknown, O extends AnalysisOutput = AnalysisOut
   readOutput(ctx: ReadContext<I>): AnalysisResult<O>;
   /** Pre-run honesty gate (R14): short-circuits BEFORE the chart runs on degenerate input. */
   precheck?(input: I): DegenerateResult | undefined;
-  /**
-   * Judge this analysis against the TABLE it is about to read, before a row
-   * moves — one sentence per problem, an empty list for "nothing to say", and
-   * never a throw.
-   *
-   * `precheck` is the other pre-run gate and answers a different question: it
-   * sees the ROWS and reports a degenerate FIT (R14 honesty), which lands
-   * nothing and says nothing beyond the flag. This one sees only the table's
-   * COLUMNS — their names and the types the engine settled on — and reports
-   * that the analysis was declared over something this table does not have. A
-   * refusal, in words, before the act exists; the session files it as an
-   * ordinary `guard-failed` gap and lands no commit.
-   *
-   * Optional, and almost every analysis wants nothing here: an analysis a
-   * developer wrote names its columns in TypeScript and is judged when the
-   * dashboard is built. The one that needs it is the one whose read-set was
-   * typed in by a person (`formulaAnalysis`).
-   */
-  judgeTable?(table: string, columns: readonly ColumnInfo[]): readonly string[];
-  /**
-   * {@link judgeTable}'s twin, asked once for each table `reads` names. A table without rows may show no columns: the
-   * names its definition declares stand in without a `type`, and the list is empty when there are none (`../README.md`).
-   */
-  judgeRelated?(table: string, columns: readonly NamedColumn[]): readonly string[];
-  /**
-   * Which gap taxonomy this analysis's own refusals belong to.
-   *
-   * Inert data, and the only thing an analysis may say about the LEDGER: the
-   * session reads it when it files a refusal about this analysis, so a declared
-   * column's refusals land as `derive-invalid` / `derive-source-refused` rather
-   * than the general `guard-failed` / `needs-backend-data`. An agent that gets
-   * one back can tell "edit the tree" from "open the source" without reading
-   * the sentence.
-   *
-   * Absent — every hand-written analysis — means the general codes, which is
-   * what every analysis in this folder still files. A word this session does
-   * not know is the general codes too: the def is a boundary, and a taxonomy
-   * nobody can file is not one.
-   */
-  readonly refusalTaxonomy?: 'derive';
   /** Required iff kind==='test' (validated): statistic + caller-supplied p-value (R6). */
   readonly test?: TestDecl<I>;
-  /** Optional honesty declaration (R14). */
-  readonly honesty?: HonestyDecl;
+}
+
+/** What `defineAnalysis` makes: a module whose definition can be read back, and whose run hands over its whole record too. */
+export interface DefinedAnalysis<I = unknown, O extends AnalysisOutput = AnalysisOutput> extends AnalysisModule<I, O> {
+  readonly def: AnalysisDef<I, O>;
+  run(input: I, opts?: RunAnalysisOptions): Promise<RecordedRun<O>>;
+}
+
+/** One run, with its record. */
+export interface RecordedRun<O extends AnalysisOutput = AnalysisOutput> extends AnalysisRunResult<O> {
+  /** The record of the flowchart, for whoever runs an analysis by hand: a session reads `trace`. ABSENT where `trace` is. */
+  readonly snapshot?: RuntimeSnapshot;
 }

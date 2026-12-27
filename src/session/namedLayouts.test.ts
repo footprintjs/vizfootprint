@@ -6,6 +6,7 @@
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 import { buildDashboard, type DashboardDef } from '../def/index.js';
+import { allCalculations } from '../calculations/index.js';
 
 /** A bakery: what goes into what. `crumbs` stands alone. */
 const GOODS = [
@@ -34,7 +35,7 @@ const bakery = (analyses: DashboardDef['analyses'], goods: readonly object[] = G
   defaultTable: 'goods',
   analyses,
 });
-const sessionOn = (def: DashboardDef) => buildDashboard(def).createSession();
+const sessionOn = (def: DashboardDef) => buildDashboard(def, { analyses: allCalculations }).createSession();
 type Session = ReturnType<typeof sessionOn>;
 
 async function rowsOf(s: Session, columns: string[]): Promise<readonly Record<string, unknown>[]> {

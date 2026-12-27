@@ -17,6 +17,7 @@ import { buildDashboard, type DashboardDef } from '../def/index.js';
 import type { RelationEdge, SavedSelection } from '../def/types.js';
 import { SAVED_ROWS_LIMIT, readSavedRows, type SavedRowsReads } from './savedRows.js';
 import type { InteractionSession, ViewQuery, ViewQueryResult } from './index.js';
+import { allCalculations } from '../calculations/index.js';
 
 /** Main `8e9b792b`'s bytes for this scenario (hashed there, before the factoring). */
 const MAIN_SHA256 = 'f1e65095b86fad9bffae9e1a2ec36e072e358e926506cf911aa41694f598976c';
@@ -51,7 +52,7 @@ const library = (keyed = true): InteractionSession =>
     data: { books: { source: { format: 'rows', via: 'inline', at: BOOKS }, ...(keyed ? { key: 'id' } : {}) } },
     actors: { shelves: { actor: 'user' }, years: { actor: 'user' }, bindings: { actor: 'user' } },
     defaultTable: 'books',
-  }).createSession();
+  }, { analyses: allCalculations }).createSession();
 
 const twoTables = (relations: readonly unknown[]): InteractionSession =>
   buildDashboard({
@@ -61,7 +62,7 @@ const twoTables = (relations: readonly unknown[]): InteractionSession =>
     encodings: [{ viewId: 'ledger', chartKind: 'bar', channels: ['x'], layers: [{ layerId: 'loans', table: 'loans', chartKind: 'bar', channels: ['x'], initial: { x: 'month' }, label: 'loans by month' }] }],
     ...(relations.length > 0 ? { relations } : {}),
     defaultTable: 'books',
-  } as unknown as DashboardDef).createSession();
+  } as unknown as DashboardDef, { analyses: allCalculations }).createSession();
 
 const aggregated = (): InteractionSession =>
   buildDashboard({
@@ -70,7 +71,7 @@ const aggregated = (): InteractionSession =>
     analyses: { byShelf: { builtin: 'aggregate', table: 'books', name: 'by_shelf', ops: 1, groupBy: ['shelf'], measures: [{ as: 'n', expr: { op: 'sum', args: [{ col: 'year' }] } }] } },
     encodings: [{ viewId: 'bars', chartKind: 'bar', channels: ['x', 'y'], layers: [{ layerId: 'agg', table: 'by_shelf', chartKind: 'bar', channels: ['x', 'y'], initial: { x: 'shelf', y: 'n' } }] }],
     defaultTable: 'books',
-  } as unknown as DashboardDef).createSession();
+  } as unknown as DashboardDef, { analyses: allCalculations }).createSession();
 
 function save(s: InteractionSession, name: string, conditions: SavedSelection['conditions']): string {
   const made = s.saveSelection(name, { conditions });
@@ -145,7 +146,7 @@ export async function scenario(): Promise<unknown[]> {
       encodings: [{ viewId: 'shelfview', chartKind: 'bar', channels: ['x'], layers: [{ layerId: 'books', table: 'books', chartKind: 'bar', channels: ['x'], initial: { x: 'shelf' } }] }],
       relations: [LOANS_BOOK],
       defaultTable: 'loans',
-    } as unknown as DashboardDef).createSession();
+    } as unknown as DashboardDef, { analyses: allCalculations }).createSession();
     out.push(await s.savedRows(save(s, 'january', [{ viewId: 'months', kind: 'point', field: 'month', value: 'jan' }])));
   }
   // an aggregate: not here, then minted; a group partly in it

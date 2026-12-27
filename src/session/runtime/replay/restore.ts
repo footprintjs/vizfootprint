@@ -222,6 +222,10 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
       // tip's word, and this act may predate it. Where its record names no table, it keeps
       // the absence vocabulary of the rows it read, as on the walk.
       const performing = analysisOver(session, act.analysis, act.table);
+      if (performing.notBrought !== undefined) {
+        await failed('needs-analysis-kind', `commit ${rec.id} ran analysis "${analysisId}", and ${performing.notBrought}`);
+        continue;
+      }
       const threw = (error: unknown): Promise<void> => failed('effect-failed', `commit ${rec.id} ran analysis "${analysisId}", but re-running it threw: ${messageOf(error)}`);
       // …and with all of it loaded before its rows are read, as on the walk (`../analysis/perform.ts`)
       try {

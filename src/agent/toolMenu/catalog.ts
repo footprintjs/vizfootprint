@@ -1,19 +1,21 @@
+import { BUILTIN_ANALYSES, type BuiltinAnalysisName } from '../../def/index.js';
 import { chartKindsDescriptor } from '../chartKinds/catalog.js';
 import type { VizTool } from '../port.js';
 import { createToolNameMap, type VizToolNameStyle } from '../toolNames.js';
 import { selectionHistoryDescriptor } from '../selectionChanges.js';
-import { WHATS_HERE_DESCRIPTION, dispatchDescription, DISPATCH_LEVELS_SENTENCE, DECLARE_ANALYSIS_DESCRIPTION, WHY_DESCRIPTION, FORK_DESCRIPTION, BOOKMARK_DESCRIPTION, PATHS_DESCRIPTION, COMPARE_DESCRIPTION, PROPOSE_CHART_DESCRIPTION } from './descriptions.js';
-import { DECLARE_ANALYSIS_SCHEMA, WHY_SCHEMA, FORK_SCHEMA, BOOKMARK_SCHEMA, PATHS_SCHEMA, COMPARE_SCHEMA, PROPOSE_CHART_SCHEMA, WHATS_HERE_SCHEMA } from './schemas.js';
+import { WHATS_HERE_DESCRIPTION, dispatchDescription, DISPATCH_LEVELS_SENTENCE, WHY_DESCRIPTION, FORK_DESCRIPTION, BOOKMARK_DESCRIPTION, PATHS_DESCRIPTION, COMPARE_DESCRIPTION, PROPOSE_CHART_DESCRIPTION } from './descriptions.js';
+import { WHY_SCHEMA, FORK_SCHEMA, BOOKMARK_SCHEMA, PATHS_SCHEMA, COMPARE_SCHEMA, PROPOSE_CHART_SCHEMA, WHATS_HERE_SCHEMA } from './schemas.js';
+import { declareAnalysisTool } from './declareAnalysis.js';
 import { dispatchSchema } from './dispatchSchema.js';
 import { gestureDescriptors, type VizGestureTool } from '../gestures/menu.js';
 import { withMeaningsDescriptions } from '../declaredActs/descriptions.js';
 import { withAttentionDescription } from '../attention/description.js';
 import { NOTE_TOOL } from '../note/menu.js';
 
-const baseDescriptors = (directedWalks: boolean, levels: boolean): readonly VizTool[] => [
+const baseDescriptors = (directedWalks: boolean, levels: boolean, calculations: readonly BuiltinAnalysisName[]): readonly VizTool[] => [
   { name: 'whats_here', description: WHATS_HERE_DESCRIPTION, inputSchema: WHATS_HERE_SCHEMA },
   { name: 'dispatch', description: dispatchDescription(directedWalks) + (levels ? DISPATCH_LEVELS_SENTENCE : ''), inputSchema: dispatchSchema(directedWalks) },
-  { name: 'declare_analysis', description: DECLARE_ANALYSIS_DESCRIPTION, inputSchema: DECLARE_ANALYSIS_SCHEMA },
+  declareAnalysisTool(calculations),
   { name: 'why', description: WHY_DESCRIPTION, inputSchema: WHY_SCHEMA },
   { name: 'fork', description: FORK_DESCRIPTION, inputSchema: FORK_SCHEMA },
   { name: 'bookmark', description: BOOKMARK_DESCRIPTION, inputSchema: BOOKMARK_SCHEMA },
@@ -41,10 +43,12 @@ export interface VizDescriptorOptions {
   directedWalks?: boolean;
   /** **Experimental.** Say how to open a box and how to go up, as a port does over a dashboard with a table that declares `levels`. */
   levels?: boolean;
+  /** The calculations that the page brings along, by name: a port offers an agent these to declare, and no others. Left out, all of them. */
+  calculations?: readonly BuiltinAnalysisName[];
 }
 
-function descriptorSet(options: Pick<VizDescriptorOptions, 'selectionHistory' | 'chartKinds' | 'gestures' | 'meanings' | 'attention' | 'notes' | 'directedWalks' | 'levels'>): readonly VizTool[] {
-  const base = baseDescriptors(options.directedWalks === true, options.levels === true);
+function descriptorSet(options: Pick<VizDescriptorOptions, 'selectionHistory' | 'chartKinds' | 'gestures' | 'meanings' | 'attention' | 'notes' | 'directedWalks' | 'levels' | 'calculations'>): readonly VizTool[] {
+  const base = baseDescriptors(options.directedWalks === true, options.levels === true, options.calculations ?? BUILTIN_ANALYSES);
   const tools = options.selectionHistory ? [...base, selectionHistoryDescriptor('selection_changes')] : base;
   const withKinds = options.chartKinds ? [...tools, chartKindsDescriptor] : tools;
   // the meanings add words to the base tools' descriptions only; the gesture tools come after, untouched

@@ -20,6 +20,7 @@ import { noConnectionRefusal, wasmBackend, wasmRowBytes, type WasmBackend } from
 import { notReloadableMessage } from './buildDashboard.js';
 import type { DashboardDef, SourceAdapter } from './index.js';
 import type { SqlConnection } from '../data/index.js';
+import { allCalculations } from '../calculations/index.js';
 
 // ── The data: two tables, one of them on the SQL engine. ─────────────────
 
@@ -72,7 +73,7 @@ describe('…and with NO opener at all, it lands them in a real DuckDB', () => {
     // writes `engine: 'wasm'` and nothing else actually gets. In node that is the
     // bundle DuckDB-WASM ships for node (`../data/duckdbConnection.ts`); in a
     // browser it is the worker; the def never learns which.
-    const dash = await buildDashboardAsync(oneWasmTable());
+    const dash = await buildDashboardAsync(oneWasmTable(), { analyses: allCalculations });
     expect(dash.notes).toEqual([]); // nothing failed to land, so there is nothing to say
     const window = await windowOf(dash, 'cases', [{ field: 'week', dir: 'desc' }]);
     expect(window.count).toBe(CASES.length);
@@ -89,7 +90,7 @@ describe('…and with NO opener at all, it lands them in a real DuckDB', () => {
   });
 
   it('close() releases the database this build opened — and a read after it says so in the engine s own words', async () => {
-    const dash = await buildDashboardAsync(oneWasmTable());
+    const dash = await buildDashboardAsync(oneWasmTable(), { analyses: allCalculations });
     expect((await windowOf(dash, 'cases')).count).toBe(CASES.length);
     await dash.close();
     await dash.close(); // twice is a no-op: an owner that has already let go has nothing left to release
@@ -101,7 +102,7 @@ describe('…and with NO opener at all, it lands them in a real DuckDB', () => {
 describe('the async door lands every wasm table before it returns the dashboard', () => {
   it('the def’s own rows reach the backend, and the memory table beside them never touches it', async () => {
     const backend = fakeSqlBackend();
-    const dash = await buildDashboardAsync(oneWasmTable(), { openSqlConnection: async () => backend });
+    const dash = await buildDashboardAsync(oneWasmTable(), { analyses: allCalculations, openSqlConnection: async () => backend });
     expect(dash.engines).toEqual({ cases: 'wasm', notes: 'memory' });
     expect(backend.landed).toEqual([{ table: 'cases', data: { kind: 'rows', rows: CASES } }]);
     // nothing to say: the engine ran, and the bytes are in it
@@ -110,7 +111,7 @@ describe('the async door lands every wasm table before it returns the dashboard'
 
   it('the landed table answers rows, count and a sorted window — out of the backend, not out of JS', async () => {
     const backend = fakeSqlBackend();
-    const dash = await buildDashboardAsync(oneWasmTable(), { openSqlConnection: async () => backend });
+    const dash = await buildDashboardAsync(oneWasmTable(), { analyses: allCalculations, openSqlConnection: async () => backend });
     const plain = await windowOf(dash, 'cases');
     expect(plain.count).toBe(3);
     expect(plain.rows).toEqual(CASES);
@@ -125,7 +126,7 @@ describe('the async door lands every wasm table before it returns the dashboard'
   it('CSV text is handed over as TEXT — the engine that runs the query is the one that reads the bytes', async () => {
     const backend = fakeSqlBackend();
     const csv = 'week,disease\n1,Lyme\n2,Zika';
-    const dash = await buildDashboardAsync(defWith({ cases: { csv, engine: 'wasm' } }), { openSqlConnection: async () => backend });
+    const dash = await buildDashboardAsync(defWith({ cases: { csv, engine: 'wasm' } }), { analyses: allCalculations, openSqlConnection: async () => backend });
     expect(backend.landed).toEqual([{ table: 'cases', data: { kind: 'csv', text: csv } }]);
     expect((await windowOf(dash, 'cases')).count).toBe(2);
   });
@@ -133,7 +134,7 @@ describe('the async door lands every wasm table before it returns the dashboard'
   it('two wasm tables share ONE connection — two databases could not see each other’s tables', async () => {
     const backend = fakeSqlBackend();
     const asked = opener(backend);
-    const dash = await buildDashboardAsync(defWith({ cases: { rows: CASES, engine: 'wasm' }, notes: { rows: NOTES, engine: 'wasm' } }), { openSqlConnection: asked.open });
+    const dash = await buildDashboardAsync(defWith({ cases: { rows: CASES, engine: 'wasm' }, notes: { rows: NOTES, engine: 'wasm' } }), { analyses: allCalculations, openSqlConnection: asked.open });
     expect(asked.opens()).toBe(1);
     expect(backend.landed.map((l) => l.table)).toEqual(['cases', 'notes']);
     expect((await windowOf(dash, 'notes')).rows).toEqual(NOTES);
@@ -141,7 +142,7 @@ describe('the async door lands every wasm table before it returns the dashboard'
 
   it('a def with no wasm table opens nothing at all — choosing an engine nobody declared is not an act', async () => {
     const asked = opener(fakeSqlBackend());
-    const dash = await buildDashboardAsync(defWith({ notes: { rows: NOTES } }), { openSqlConnection: asked.open });
+    const dash = await buildDashboardAsync(defWith({ notes: { rows: NOTES } }), { analyses: allCalculations, openSqlConnection: asked.open });
     expect(asked.opens()).toBe(0);
     expect(dash.engines).toEqual({ notes: 'memory' });
   });
@@ -151,7 +152,7 @@ describe('the sync door cannot await a load — so it says which read will pay f
   it('the note names the laziness, the build opens nothing, and the first read lands the bytes', async () => {
     const backend = fakeSqlBackend();
     const asked = opener(backend);
-    const dash = buildDashboard(oneWasmTable(), { openSqlConnection: asked.open });
+    const dash = buildDashboard(oneWasmTable(), { analyses: allCalculations, openSqlConnection: asked.open });
     expect(dash.engines).toEqual({ cases: 'wasm', notes: 'memory' });
     expect(dash.notes).toEqual(['data["cases"]: the "wasm" engine holds this table lazily — a sync build cannot await a load, so the SQL connection opens and its bytes land on the first read; build with buildDashboardAsync to have them landed before the dashboard is returned']);
     // NOTHING has happened yet: no connection, no bytes
@@ -164,7 +165,7 @@ describe('the sync door cannot await a load — so it says which read will pay f
   });
 
   it('the async door mints no such note — it has already done the thing the note is about', async () => {
-    const notes = (await buildDashboardAsync(oneWasmTable(), { openSqlConnection: async () => fakeSqlBackend() })).notes;
+    const notes = (await buildDashboardAsync(oneWasmTable(), { analyses: allCalculations, openSqlConnection: async () => fakeSqlBackend() })).notes;
     expect(notes.every((n) => !n.includes('holds this table lazily'))).toBe(true);
   });
 
@@ -172,7 +173,7 @@ describe('the sync door cannot await a load — so it says which read will pay f
     // The sync door's twin of the async live test at the top of this file. No
     // opener is passed, so the connection is DuckDB-WASM itself — and the door
     // still returns without one, carrying the note that says which read will pay.
-    const dash = buildDashboard(oneWasmTable());
+    const dash = buildDashboard(oneWasmTable(), { analyses: allCalculations });
     expect(dash.notes).toEqual(['data["cases"]: the "wasm" engine holds this table lazily — a sync build cannot await a load, so the SQL connection opens and its bytes land on the first read; build with buildDashboardAsync to have them landed before the dashboard is returned']);
     const window = await windowOf(dash, 'cases');
     expect(window.count).toBe(CASES.length);
@@ -184,7 +185,7 @@ describe('a landing that fails is a build note AND a refused read — never a th
   it('the opener throws: one cause, filed against every table that was waiting for it, and heard again on the read', async () => {
     const def = defWith({ cases: { rows: CASES, engine: 'wasm' }, notes: { rows: NOTES, engine: 'wasm' } });
     const dash = await buildDashboardAsync(def, {
-      openSqlConnection: async () => {
+      analyses: allCalculations, openSqlConnection: async () => {
         throw new Error('no worker in this environment');
       },
     });
@@ -199,7 +200,7 @@ describe('a landing that fails is a build note AND a refused read — never a th
 
   it('a thrown non-Error is quoted as it is — the cause is repeated, never parsed', async () => {
     const dash = await buildDashboardAsync(defWith({ cases: { rows: CASES, engine: 'wasm' } }), {
-      openSqlConnection: async () => {
+      analyses: allCalculations, openSqlConnection: async () => {
         // a host's own opener may throw anything at all; what this pins is that the note quotes it either way
         throw 'the tab was closed';
       },
@@ -208,7 +209,7 @@ describe('a landing that fails is a build note AND a refused read — never a th
   });
 
   it('a connection that reads but cannot LAND is said out loud — and a table the host loaded itself still answers', async () => {
-    const dash = await buildDashboardAsync(defWith({ cases: { rows: CASES, engine: 'wasm' } }), { openSqlConnection: async () => fakeSqlConnection() });
+    const dash = await buildDashboardAsync(defWith({ cases: { rows: CASES, engine: 'wasm' } }), { analyses: allCalculations, openSqlConnection: async () => fakeSqlConnection() });
     expect(dash.notes).toEqual(['data["cases"]: the SQL connection this build opened cannot land "cases": it answers queries only (no load) — load that table into your backend yourself before the first read, or pass an opener that can (openSqlConnection: duckdbConnection())']);
     // the note is about the LANDING, not about the reading: this connection answers, so the window does
     expect((await windowOf(dash, 'cases')).count).toBe(2);
@@ -216,7 +217,7 @@ describe('a landing that fails is a build note AND a refused read — never a th
 
   it('the backend refuses the load: the cause is quoted, and the read is refused by the backend that never received it', async () => {
     const backend = fakeSqlBackend({ refuseLoad: (table) => (table === 'cases' ? 'Out of Memory Error' : undefined) });
-    const dash = await buildDashboardAsync(oneWasmTable(), { openSqlConnection: async () => backend });
+    const dash = await buildDashboardAsync(oneWasmTable(), { analyses: allCalculations, openSqlConnection: async () => backend });
     expect(dash.notes).toEqual(['data["cases"]: the "wasm" engine could not land "cases" in its SQL backend: Out of Memory Error — every read of it is refused by a backend that never received it']);
     const refusal = await refusedWindow(dash, 'cases');
     expect(refusal.engineReason).toBe('no-backend-connection');
@@ -241,17 +242,17 @@ describe('a source table and the wasm engine — the ruling', () => {
   });
 
   it('the sync door refuses it in a sentence that names the door to call — landing bytes is an await', () => {
-    expect(() => buildDashboard(sourced('wasm'))).toThrow(DashboardDefError);
-    expect(() => buildDashboard(sourced('wasm'))).toThrow('data["cases"] declares a source with engine "wasm" — a source\'s rows are landed in the SQL backend by an await; build it with buildDashboardAsync');
+    expect(() => buildDashboard(sourced('wasm'), { analyses: allCalculations })).toThrow(DashboardDefError);
+    expect(() => buildDashboard(sourced('wasm'), { analyses: allCalculations })).toThrow('data["cases"] declares a source with engine "wasm" — a source\'s rows are landed in the SQL backend by an await; build it with buildDashboardAsync');
     // …and a source it cannot even FETCH keeps its own sentence, which names the same door
-    expect(() => buildDashboard(defWith({ cases: { source: { format: 'csv', via: 'http', at: 'https://example.test/c.csv' }, engine: 'wasm' } } as DashboardDef['data']))).toThrow('declares a source via http');
+    expect(() => buildDashboard(defWith({ cases: { source: { format: 'csv', via: 'http', at: 'https://example.test/c.csv' }, engine: 'wasm' } } as DashboardDef['data']), { analyses: allCalculations })).toThrow('declares a source via http');
     // an inline source on the memory engine is this door's own business, and it builds
-    expect(buildDashboard(sourced('memory')).engines).toEqual({ cases: 'memory' });
+    expect(buildDashboard(sourced('memory'), { analyses: allCalculations }).engines).toEqual({ cases: 'memory' });
   });
 
   it('the async door lands the carrier’s rows and keeps the provenance the carrier vouched for', async () => {
     const backend = fakeSqlBackend();
-    const dash = await buildDashboardAsync(sourced('wasm'), { openSqlConnection: async () => backend });
+    const dash = await buildDashboardAsync(sourced('wasm'), { analyses: allCalculations, openSqlConnection: async () => backend });
     expect(dash.engines).toEqual({ cases: 'wasm' });
     expect(backend.landed).toEqual([{ table: 'cases', data: { kind: 'rows', rows: CASES } }]);
     expect(dash.sources['cases']?.rows).toBe(3);
@@ -273,7 +274,7 @@ describe('a source table and the wasm engine — the ruling', () => {
       analyses: { by_disease: { builtin: 'aggregate', table: 'cases', name: 'by_disease', ops: 1, groupBy: ['disease'], measures: [{ as: 'n', expr: { op: 'count', args: [{ col: 'week' }] } }] } },
       defaultTable: 'cases',
     };
-    const dash = await buildDashboardAsync(def, { sources: [moving] });
+    const dash = await buildDashboardAsync(def, { analyses: allCalculations, sources: [moving] });
     try {
       const s = dash.createSession();
       await s.declareAnalysis('by_disease', { cause: { requestedBy: 'user', computedBy: 'user' } });
@@ -326,7 +327,7 @@ describe('a source table and the wasm engine — the ruling', () => {
       open: async () => ({ capabilities: { live: false, pushdown: false as const }, snapshot: async () => ({ rows: [...rows], version, retrievedAt: 'now' }), close: async () => {} }),
     };
     const def = defWith({ cases: { source: { format: 'rows', via: 'http', at: 'https://example.test/cases' }, engine: 'wasm', key: 'week' } } as DashboardDef['data']);
-    const dash = await buildDashboardAsync(def, { sources: [moving] });
+    const dash = await buildDashboardAsync(def, { analyses: allCalculations, sources: [moving] });
     try {
       version = 'v2';
       rows = [
@@ -348,7 +349,7 @@ describe('a source table and the wasm engine — the ruling', () => {
     };
     const backend = fakeSqlBackend(); // not a SQL engine: it answers the delta statement with rows, never with the five numbers
     const def = defWith({ cases: { source: { format: 'rows', via: 'http', at: 'https://example.test/cases' }, engine: 'wasm', key: 'week' } } as DashboardDef['data']);
-    const dash = await buildDashboardAsync(def, { sources: [moving], openSqlConnection: async () => backend });
+    const dash = await buildDashboardAsync(def, { analyses: allCalculations, sources: [moving], openSqlConnection: async () => backend });
     version = 'v2';
     const answer = (await dash.refresh(['cases'])).tables['cases'];
     expect(answer).toMatchObject({ refused: true, reason: 'not-reloadable' });
@@ -368,7 +369,7 @@ describe('a source table and the wasm engine — the ruling', () => {
 describe('whoever opened it closes it — the one law an owner can be read from', () => {
   it('a connection the HOST opened stays the host s: close() leaves it open', async () => {
     const backend = fakeSqlBackend();
-    const dash = await buildDashboardAsync(oneWasmTable(), { openSqlConnection: async () => backend });
+    const dash = await buildDashboardAsync(oneWasmTable(), { analyses: allCalculations, openSqlConnection: async () => backend });
     await dash.close();
     expect(backend.closed()).toBe(false);
     // …and it still answers, which is the point: the host may be reading it through five other things
@@ -377,14 +378,14 @@ describe('whoever opened it closes it — the one law an owner can be read from'
 
   it('a def with no wasm table has nothing to close, and closing it opens nothing', async () => {
     const asked = opener(fakeSqlBackend());
-    const dash = buildDashboard(defWith({ notes: { rows: NOTES } }), { openSqlConnection: asked.open });
+    const dash = buildDashboard(defWith({ notes: { rows: NOTES } }), { analyses: allCalculations, openSqlConnection: asked.open });
     await dash.close();
     expect(asked.opens()).toBe(0);
   });
 
   it('…nor does closing a lazy wasm table nobody ever read — a release is not an open', async () => {
     const asked = opener(fakeSqlBackend());
-    const dash = buildDashboard(oneWasmTable(), { openSqlConnection: asked.open });
+    const dash = buildDashboard(oneWasmTable(), { analyses: allCalculations, openSqlConnection: asked.open });
     await dash.close();
     expect(asked.opens()).toBe(0);
   });
@@ -483,7 +484,7 @@ describe('`whenLanded()` — told when a landing happens, WITHOUT forcing one (`
 describe('`auto` follows the measured threshold — and says which side of it this table fell on', () => {
   it('three rows: memory, no connection opened, and the note quotes the count it routed on', async () => {
     const asked = opener(fakeSqlBackend());
-    const dash = await buildDashboardAsync(defWith({ cases: { rows: CASES, engine: 'auto' } }), { availableEngines: ['memory', 'wasm'], openSqlConnection: asked.open });
+    const dash = await buildDashboardAsync(defWith({ cases: { rows: CASES, engine: 'auto' } }), { analyses: allCalculations, availableEngines: ['memory', 'wasm'], openSqlConnection: asked.open });
     expect(dash.engines).toEqual({ cases: 'memory' });
     expect(dash.notes).toEqual(['data["cases"]: engine "auto" resolved to memory (3 rows, against the measured row threshold in chooseEngine — declare an engine to choose otherwise)']);
     expect(asked.opens()).toBe(0);
@@ -498,7 +499,7 @@ describe('`auto` follows the measured threshold — and says which side of it th
     // counts lines and DuckDB reads the text itself — so this test costs a string.
     const csv = `id\n${'1\n'.repeat(300_001)}`;
     const backend = fakeSqlBackend();
-    const dash = await buildDashboardAsync(defWith({ cases: { csv, engine: 'auto' } }), { availableEngines: ['memory', 'wasm'], openSqlConnection: async () => backend });
+    const dash = await buildDashboardAsync(defWith({ cases: { csv, engine: 'auto' } }), { analyses: allCalculations, availableEngines: ['memory', 'wasm'], openSqlConnection: async () => backend });
     expect(dash.engines).toEqual({ cases: 'wasm' });
     expect(dash.notes).toEqual(['data["cases"]: engine "auto" resolved to wasm (300,001 rows, against the measured row threshold in chooseEngine — declare an engine to choose otherwise)']);
     // …and the bytes really landed, in the connection this build opened
@@ -507,7 +508,7 @@ describe('`auto` follows the measured threshold — and says which side of it th
 
   it('…but never past what the environment offers: with only memory available, the same table stays in JS', async () => {
     const csv = `id\n${'1\n'.repeat(300_001)}`;
-    const dash = await buildDashboardAsync(defWith({ cases: { csv, engine: 'auto' } }), { availableEngines: ['memory'] });
+    const dash = await buildDashboardAsync(defWith({ cases: { csv, engine: 'auto' } }), { analyses: allCalculations, availableEngines: ['memory'] });
     expect(dash.engines).toEqual({ cases: 'memory' });
     expect(dash.notes[0]).toContain('resolved to memory (300,001 rows');
     // …and it says so: the note used to read as if the MEASUREMENT had chosen
@@ -518,7 +519,7 @@ describe('`auto` follows the measured threshold — and says which side of it th
   });
 
   it('…and when the pick and the measurement AGREE, the note says nothing extra', async () => {
-    const dash = await buildDashboardAsync(defWith({ cases: { rows: CASES, engine: 'auto' } }), { availableEngines: ['memory'] });
+    const dash = await buildDashboardAsync(defWith({ cases: { rows: CASES, engine: 'auto' } }), { analyses: allCalculations, availableEngines: ['memory'] });
     expect(dash.notes[0]).not.toContain('the measured threshold said');
   });
 });

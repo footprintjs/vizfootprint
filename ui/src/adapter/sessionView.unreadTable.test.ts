@@ -16,6 +16,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildDashboardAsync, layerAddress, type DashboardDef, type SourceAdapter } from 'vizfootprint/def';
 import { createSessionView, sessionSource } from './sessionView.js';
+import { allCalculations } from 'vizfootprint/calculations';
 
 type Cur = Record<string, { rows: readonly Record<string, unknown>[]; version: string }>;
 const carrierOver = (cur: Cur): SourceAdapter => ({
@@ -36,7 +37,7 @@ async function salesAndLookup(relations: DashboardDef['relations'] = []) {
     encodings: [{ viewId: 'bar', chartKind: 'bar', channels: ['category'], initial: { category: 'region' } }],
     ...(relations !== undefined && relations.length > 0 ? { relations } : {}),
   } as unknown as DashboardDef;
-  const dash = await buildDashboardAsync(def, { sources: [carrierOver(cur)] });
+  const dash = await buildDashboardAsync(def, { analyses: allCalculations, sources: [carrierOver(cur)] });
   const s = dash.createSession();
   const view = createSessionView(sessionSource(s));
   await s.dispatch({ verb: 'select', viewId: 'bar', field: 'region', value: 'North', cause });
@@ -88,7 +89,7 @@ describe('a commit is marked "data moved" only for a table the dashboard reads',
       analyses: { byDisease: { builtin: 'aggregate', table: 'cells', name: 'by_disease', ops: 1, groupBy: ['disease'], measures: [{ as: 'total', expr: { op: 'sum', args: [{ col: 'cases' }] } }] } },
       encodings: [{ viewId: 'bars', chartKind: 'bar', channels: ['x', 'y'], layers: [{ layerId: 'agg', table: 'by_disease', chartKind: 'bar', channels: ['x', 'y'], initial: { x: 'disease', y: 'total' } }] }],
     } as unknown as DashboardDef;
-    const dash = await buildDashboardAsync(def, { sources: [carrierOver(cur)] });
+    const dash = await buildDashboardAsync(def, { analyses: allCalculations, sources: [carrierOver(cur)] });
     const s = dash.createSession();
     const view = createSessionView(sessionSource(s));
     await s.declareAnalysis('byDisease', { table: 'cells', cause });

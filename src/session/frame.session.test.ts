@@ -17,6 +17,7 @@ import { buildDashboard, layerAddress } from '../def/index.js';
 import type { DashboardDef } from '../def/index.js';
 import type { Cause } from '../cause/index.js';
 import type { Measure } from '../derive/index.js';
+import { allCalculations } from '../calculations/index.js';
 
 const cause: Cause = { requestedBy: 'user', computedBy: 'user', intent: 'a test' };
 
@@ -62,7 +63,7 @@ const FRAME_REFUSAL = `view "mass_radius" reads only through its layers — a ge
 
 describe('the map decides — a brush on the histogram layer reaches the scatter LAYER and the sheet, never the frame', () => {
   it('clausesFor: [] at the frame, the brush at its layer and at the sheet', async () => {
-    const s = buildDashboard(exoplanets()).createSession();
+    const s = buildDashboard(exoplanets(), { analyses: allCalculations }).createSession();
     await s.declareAnalysis('radiiPerPlanet', { cause });
     const brush = await s.dispatch({ verb: 'filter', viewId: BINS, field: 'radii', range: [1, 5], cause });
     expect(brush.ok).toBe(true);
@@ -75,7 +76,7 @@ describe('the map decides — a brush on the histogram layer reaches the scatter
   });
 
   it('narrowedFor has EXACTLY the keys of the two places that READ — the line AG\'s demo proof found wrong, pinned right', async () => {
-    const s = buildDashboard(exoplanets()).createSession();
+    const s = buildDashboard(exoplanets(), { analyses: allCalculations }).createSession();
     await s.declareAnalysis('radiiPerPlanet', { cause });
     await s.dispatch({ verb: 'filter', viewId: BINS, field: 'radii', range: [1, 5], cause });
     const row = (await s.overview()).activeSelections[0]!;
@@ -87,7 +88,7 @@ describe('the map decides — a brush on the histogram layer reaches the scatter
   });
 
   it('why() over the frame credits no reaching-clause commit — the same answer as before any brush', async () => {
-    const s = buildDashboard(exoplanets()).createSession();
+    const s = buildDashboard(exoplanets(), { analyses: allCalculations }).createSession();
     await s.declareAnalysis('radiiPerPlanet', { cause });
     const before = s.why({ kind: 'chart', viewId: 'mass_radius' });
     await s.dispatch({ verb: 'filter', viewId: BINS, field: 'radii', range: [1, 5], cause });
@@ -100,7 +101,7 @@ describe('the map decides — a brush on the histogram layer reaches the scatter
   });
 
   it('the map the session serves lists the frame with its readers, no `table`, and no edge in or out', async () => {
-    const s = buildDashboard(exoplanets()).createSession();
+    const s = buildDashboard(exoplanets(), { analyses: allCalculations }).createSession();
     const g = (await s.overview()).links;
     expect(g.views.find((v) => v.viewId === 'mass_radius')).toEqual({ viewId: 'mass_radius', voice: ['point', 'interval', 'cell', 'match', 'encoding'], frame: [MR_PLANETS], channels: ['x', 'y'] });
     expect(g.edges.some((e) => e.source === 'mass_radius' || e.target === 'mass_radius' || e.source === 'radius' || e.target === 'radius')).toBe(false);
@@ -115,7 +116,7 @@ describe('the map decides — a brush on the histogram layer reaches the scatter
    * skip, never a narrowing of what an agent or a matrix can act on.
    */
   it('offers name the layer, never the frame — every offer the frame would have made is offered by its layer instead', async () => {
-    const s = buildDashboard(exoplanets()).createSession();
+    const s = buildDashboard(exoplanets(), { analyses: allCalculations }).createSession();
     const offers = (await s.overview()).offers;
     expect(offers.some((o) => o.viewId === 'mass_radius')).toBe(false);
     expect(offers.some((o) => o.viewId === 'radius')).toBe(false);
@@ -125,7 +126,7 @@ describe('the map decides — a brush on the histogram layer reaches the scatter
 
 describe('the emission door — a gesture at a frame is refused by name, under `guard-failed`', () => {
   it('select / filter / match at the frame: the ONE sentence, naming the layer to use; the same gesture lands at the layer', async () => {
-    const s = buildDashboard(exoplanets()).createSession();
+    const s = buildDashboard(exoplanets(), { analyses: allCalculations }).createSession();
     const pick = await s.dispatch({ verb: 'select', viewId: 'mass_radius', field: 'mass', value: 9.1, cause });
     expect(pick).toMatchObject({ ok: false, rejection: { code: 'guard-failed', op: 'select', detail: FRAME_REFUSAL, target: 'mass_radius' } });
     const brush = await s.dispatch({ verb: 'filter', viewId: 'mass_radius', field: 'mass', range: [1, 10], cause });
@@ -142,7 +143,7 @@ describe('the emission door — a gesture at a frame is refused by name, under `
   });
 
   it('a cell select and a neighbourhood walk at the frame meet the same door — three probe paths, one sentence', async () => {
-    const s = buildDashboard(exoplanets()).createSession();
+    const s = buildDashboard(exoplanets(), { analyses: allCalculations }).createSession();
     const cell = await s.dispatch({ verb: 'select', viewId: 'mass_radius', fields: ['planet', 'mass'], values: ['Kepler-22b', 9.1], cause });
     expect(cell).toMatchObject({ ok: false, rejection: { code: 'guard-failed', detail: FRAME_REFUSAL } });
     const walk = await s.dispatch({ verb: 'select', viewId: 'mass_radius', field: 'planet', value: 'Kepler-22b', walk: { hops: 1 }, cause });
@@ -150,7 +151,7 @@ describe('the emission door — a gesture at a frame is refused by name, under `
   });
 
   it('the frame refusal comes BEFORE the capability: a mute frame is still told where a gesture lands', async () => {
-    const s = buildDashboard(exoplanets({ capabilities: [{ viewId: 'mass_radius', canProbe: false }] })).createSession();
+    const s = buildDashboard(exoplanets({ capabilities: [{ viewId: 'mass_radius', canProbe: false }] }), { analyses: allCalculations }).createSession();
     const pick = await s.dispatch({ verb: 'select', viewId: 'mass_radius', field: 'mass', value: 9.1, cause });
     expect(pick).toMatchObject({ ok: false, rejection: { code: 'guard-failed', detail: FRAME_REFUSAL } });
   });
@@ -158,14 +159,14 @@ describe('the emission door — a gesture at a frame is refused by name, under `
   it('a layered view WITH a view-level `initial` reads at its own address — the gesture lands there exactly as before', async () => {
     const def = exoplanets();
     const own: DashboardDef = { ...def, encodings: [{ ...def.encodings![0]!, initial: { x: 'mass' } }, def.encodings![1]!] };
-    const s = buildDashboard(own).createSession();
+    const s = buildDashboard(own, { analyses: allCalculations }).createSession();
     const pick = await s.dispatch({ verb: 'select', viewId: 'mass_radius', field: 'mass', value: 9.1, cause });
     expect(pick.ok).toBe(true);
     expect(s.clausesFor('sheet').map((c) => c.from)).toEqual(['mass_radius']);
   });
 
   it('a runtime `link` edit naming the frame is refused in the def door\'s own words — the same door, rebound to the edge id', async () => {
-    const s = buildDashboard(exoplanets()).createSession();
+    const s = buildDashboard(exoplanets(), { analyses: allCalculations }).createSession();
     const into = await s.dispatch({ verb: 'link', source: 'sheet', kind: 'point', target: 'mass_radius', response: 'highlight', cause });
     expect(into).toMatchObject({ ok: false, rejection: { code: 'guard-failed', detail: `link sheet:point→mass_radius.target "mass_radius" is a frame that reads only through its layers — name one: ${MR_PLANETS}` } });
     const outOf = await s.dispatch({ verb: 'link', source: 'mass_radius', kind: 'point', target: 'sheet', response: 'highlight', cause });
@@ -175,7 +176,7 @@ describe('the emission door — a gesture at a frame is refused by name, under `
   });
 
   it('a saved picture with a condition at the frame is refused with the same sentence (the fourth caller of the one door), and the rest still lands', async () => {
-    const s = buildDashboard(exoplanets()).createSession();
+    const s = buildDashboard(exoplanets(), { analyses: allCalculations }).createSession();
     // a saved condition names the frame directly — the door never let a gesture land there, but a picture is typed by hand
     expect(s.saveSelection('mixed', { conditions: [{ viewId: 'sheet', kind: 'point', field: 'planet', value: 'Kepler-22b' }, { viewId: 'mass_radius', kind: 'point', field: 'mass', value: 9.1 }] }).ok).toBe(true);
     const applied = await s.applySaved('mixed', cause);
@@ -189,22 +190,22 @@ describe('the emission door — a gesture at a frame is refused by name, under `
 describe('the read door — a window at a frame\'s bare address is refused by name, under `frame`', () => {
   const REFUSED = `view "mass_radius" reads only through its layers — a window is read under one of them: ${MR_PLANETS}`;
   it('viewQuery at the frame: the code, the sentence, the layers named — never the default table\'s rows under a name that draws none', async () => {
-    const s = buildDashboard(exoplanets()).createSession();
+    const s = buildDashboard(exoplanets(), { analyses: allCalculations }).createSession();
     expect(await s.viewQuery({ viewId: 'mass_radius', limit: 1 })).toEqual({ ok: false, reason: 'frame', rejected: REFUSED });
   });
   it('findInView shares the one resolver, so it refuses in the same words', async () => {
-    const s = buildDashboard(exoplanets()).createSession();
+    const s = buildDashboard(exoplanets(), { analyses: allCalculations }).createSession();
     const found = await s.findInView({ viewId: 'mass_radius', from: 0, where: { field: 'planet', value: 'b' } } as never);
     expect(found).toMatchObject({ ok: false, reason: 'frame', rejected: REFUSED });
   });
   it('a layered view that BINDS at its own level is not a frame: its window is served over the default table, as before', async () => {
     const def = exoplanets();
     const own: DashboardDef = { ...def, encodings: [{ ...def.encodings![0]!, initial: { x: 'mass' } }, def.encodings![1]!] };
-    const window = await buildDashboard(own).createSession().viewQuery({ viewId: 'mass_radius', limit: 1 });
+    const window = await buildDashboard(own, { analyses: allCalculations }).createSession().viewQuery({ viewId: 'mass_radius', limit: 1 });
     expect(window.ok && window.count).toBe(MEASUREMENTS.length);
   });
   it('the layer that reads for it, and a read that names no view, are served as before', async () => {
-    const s = buildDashboard(exoplanets()).createSession();
+    const s = buildDashboard(exoplanets(), { analyses: allCalculations }).createSession();
     const layer = await s.viewQuery({ viewId: MR_PLANETS, limit: 1 });
     expect(layer.ok && layer.count).toBe(PLANETS.length);
     const bare = await s.viewQuery({ viewId: null, limit: 1 });
@@ -221,7 +222,7 @@ describe('the read door — a window at a frame\'s bare address is refused by na
  */
 describe('the encoding plane — a frame has no verdicts, and a layer is judged against its own table', () => {
   it("the frame carries no `fits`; its layer's name only the `planets` columns, never the default table's", async () => {
-    const s = buildDashboard(exoplanets()).createSession();
+    const s = buildDashboard(exoplanets(), { analyses: allCalculations }).createSession();
     const scatter = (await s.overview()).views.find((v) => v.viewId === 'mass_radius')!;
     expect('fits' in scatter).toBe(false);
     const planets = scatter.layers![0]!;
@@ -232,7 +233,7 @@ describe('the encoding plane — a frame has no verdicts, and a layer is judged 
   });
 
   it('a layer over a MINTED table has no verdicts until the act that mints it lands — nothing is judged against a table with no columns here', async () => {
-    const s = buildDashboard(exoplanets()).createSession();
+    const s = buildDashboard(exoplanets(), { analyses: allCalculations }).createSession();
     const before = (await s.overview()).views.find((v) => v.viewId === 'radius')!.layers![0]!;
     expect(before.initial).toEqual({ x: 'radii' }); // the DECLARATION is there from the start
     expect('fits' in before).toBe(false); // …the judgement is not: `radii_per_planet` has no columns at this cursor
@@ -245,7 +246,7 @@ describe('the encoding plane — a frame has no verdicts, and a layer is judged 
   });
 
   it('the two flattened lookups carry every layer address, so a host draws a layer from the same map it draws a view from', async () => {
-    const s = buildDashboard(exoplanets()).createSession();
+    const s = buildDashboard(exoplanets(), { analyses: allCalculations }).createSession();
     const o = await s.overview();
     expect(o.encodings).toEqual({ mass_radius: {}, [MR_PLANETS]: { x: 'mass', y: 'radius' }, sheet: {}, radius: {}, [BINS]: { x: 'radii' } });
     expect(o.effectiveEncodings).toEqual(o.encodings); // no encoding edge reaches a layer, so nothing lies over its own map
@@ -261,7 +262,7 @@ describe('the encoding plane — a frame has no verdicts, and a layer is judged 
  */
 describe('why() at a layer — the fold carries its bound column, and no act is invented for it', () => {
   it("credits nothing for a minted measure, because no act ever indexed one; a plain view over that table cannot even bind it", async () => {
-    const s = buildDashboard(exoplanets()).createSession();
+    const s = buildDashboard(exoplanets(), { analyses: allCalculations }).createSession();
     await s.declareAnalysis('radiiPerPlanet', { cause });
     expect(s.viewEncodings(BINS)).toEqual({ x: 'radii' }); // what `shapingCommits` now reads at the layer
     // An AGGREGATE lands a derived TABLE: the column channel (`why({kind:'column'})`) is written
@@ -278,7 +279,7 @@ describe('why() at a layer — the fold carries its bound column, and no act is 
       actors: { ...def.actors, bins: { actor: 'user', label: 'Bins' } },
       encodings: [...def.encodings!, { viewId: 'bins', chartKind: 'histogram', channels: ['x'], initial: { x: 'radii' } }],
     };
-    const s = buildDashboard(plain).createSession();
+    const s = buildDashboard(plain, { analyses: allCalculations }).createSession();
     await s.declareAnalysis('radiiPerPlanet', { cause });
     expect([s.viewEncodings('bins'), s.viewEncodings(BINS)]).toEqual([{ x: 'radii' }, { x: 'radii' }]);
     const asView = s.why({ kind: 'chart', viewId: 'bins' });

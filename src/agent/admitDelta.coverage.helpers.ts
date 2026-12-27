@@ -9,6 +9,7 @@ import { answerName } from './answerName.js';
 import type { ApplyResult, DashboardDef, VizPrepare, VizToolsPort } from './index.js';
 import type { InteractionSession } from '../session/index.js';
 import { makeDashboardDef } from '../session/dashboard.fixture.js';
+import { allCalculations } from '../calculations/index.js';
 
 export type Answer = Record<string, unknown>;
 export const text = (value: unknown): string => JSON.stringify(value);
@@ -42,7 +43,7 @@ export const untypedDef = (): DashboardDef => ({
 
 /** The audit's walk: A, a filter, B, a re-encode — all through the real session and port. */
 export async function auditWalk(): Promise<{ port: VizToolsPort & VizPrepare; session: InteractionSession; a: Answer; b: Answer }> {
-  const session = buildDashboard(makeDashboardDef()).createSession({ as: 'agent' });
+  const session = buildDashboard(makeDashboardDef(), { analyses: allCalculations }).createSession({ as: 'agent' });
   const port = vizAsTools(session);
   const a = await here(port);
   await act(port, 'viz.dispatch', BAND);

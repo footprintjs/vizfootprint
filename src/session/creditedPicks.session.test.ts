@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import type { Cause } from '../cause/index.js';
 import { buildDashboard, layerAddress, type BuiltinAnalysisDecl, type DashboardDef } from '../def/index.js';
 import type { DeclareAnalysisOptions } from './types.js';
+import { allCalculations } from '../calculations/index.js';
 
 const cause: Cause = { requestedBy: 'user', computedBy: 'user', intent: 'a test' };
 const nodes = [['a', 1, 3], ['b', 2, 5], ['c', 3, 4], ['d', 4, 9], ['e', 5, 8]].map(([id, size, mass]) => ({ id, size, mass }));
@@ -28,7 +29,7 @@ const definition: DashboardDef = {
     perWeight: { builtin: 'aggregate', table: 'edges', name: 'weights', ops: 1, groupBy: ['weight'], measures: [{ as: 'n', expr: { op: 'count', args: [{ col: 'weight' }] } }] },
   },
 };
-const newSession = () => buildDashboard(definition).createSession();
+const newSession = () => buildDashboard(definition, { analyses: allCalculations }).createSession();
 type Session = ReturnType<typeof newSession>;
 
 const ON = {

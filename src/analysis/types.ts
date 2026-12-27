@@ -16,6 +16,6 @@
  */
 
 export * from './types/declared.js';
-export * from './types/definition.js';
+export * from './types/facts.js';
 export * from './types/module.js';
 export * from './types/output.js';

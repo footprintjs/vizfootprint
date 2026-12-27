@@ -14,6 +14,7 @@ import type { DashboardDef, SourceAdapter } from '../def/index.js';
 import type { InteractionSession } from '../session/index.js';
 import type { VizToolsPort } from './index.js';
 import { linkedDef, SALES } from '../session/rowCount.fixture.js';
+import { allCalculations } from '../calculations/index.js';
 
 type Answer = Record<string, unknown>;
 const text = JSON.stringify;
@@ -29,7 +30,7 @@ async function replacedBehind(): Promise<{ session: InteractionSession; first: s
     open: async () => ({ capabilities: { live: false, pushdown: false as const }, snapshot: async () => ({ rows: current.rows.map((r) => ({ ...r })), version: current.version, retrievedAt: 'now' }), close: async () => {} }),
   };
   const def = { ...linkedDef(), data: { sales: { source: { format: 'rows', via: 'http', at: 'https://example.test/sales' }, key: 'id' } }, analyses: { revenue: { builtin: 'formula', expression: 'units * price', name: 'revenue', table: 'sales' } } } as unknown as DashboardDef;
-  const dash = await buildDashboardAsync(def, { sources: [carrier] });
+  const dash = await buildDashboardAsync(def, { analyses: allCalculations, sources: [carrier] });
   const session = dash.createSession({ as: 'agent' });
   const first = ((await vizAsTools(session).call('viz.dispatch', pick('North'))) as { commit: { id: string } }).commit.id;
   return { session, first, replace: async () => { current = { rows: SALES.slice(0, 6), version: 'v2' }; await dash.refresh(['sales']); } };

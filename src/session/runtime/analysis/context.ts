@@ -11,8 +11,8 @@ import { columnsGoneAt, derivedAt, derivedTablesAt, filledTablesAt, tablesGoneAt
 // ── declareAnalysis (the L3 flags' landing spot) ─────────────────────────────
 
 /**
- * What THIS dashboard knows and a builtin record does not say: its relations,
- * and each table's declared absence vocabulary.
+ * What THIS dashboard knows and a builtin record does not say: the calculations
+ * its page brought, its relations, and each table's declared absence vocabulary.
  *
  * One reader for both registration doors — the walk's and the replay's — so a
  * replayed act is built against the same dashboard the live one was. It rides
@@ -21,7 +21,7 @@ import { columnsGoneAt, derivedAt, derivedTablesAt, filledTablesAt, tablesGoneAt
  * permitted, or read a silence it never declared.
  */
 export function builtinContext(session: LiveSession): BuiltinAnalysisContext {
-  return { relations: session.runtime.relations, absence: absenceByTable(session.runtime.def.data), keys: keysByTable(session.runtime.def.data) };
+  return { calculations: session.runtime.calculations, relations: session.runtime.relations, absence: absenceByTable(session.runtime.def.data), keys: keysByTable(session.runtime.def.data) };
 }
 
 /**
@@ -47,7 +47,7 @@ export function broughtContext(session: LiveSession, table: string = session.def
  */
 export function analysisOver(session: LiveSession, analysis: RegisteredAnalysis, table: string): RegisteredAnalysis {
   const { record } = analysis;
-  if (record === undefined || kindOf(record).keepsAbsence === undefined) return analysis;
+  if (record === undefined || analysis.notBrought !== undefined || kindOf(record).keepsAbsence === undefined) return analysis;
   const context = builtinContext(session);
   const over = { ...context, reads: table };
   const about = record as { readonly table?: string };

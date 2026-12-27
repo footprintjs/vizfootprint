@@ -29,6 +29,7 @@ import { buildDashboard, layerAddress, type DashboardDef } from '../../../def/in
 import type { RelationEdge, SavedSelection } from '../../../def/types.js';
 import { SAVED_ROWS_LIMIT, readSavedRows, type SavedRowsReads } from '../../savedRows.js';
 import type { InteractionSession, ViewQuery, ViewQueryResult } from '../../index.js';
+import { allCalculations } from '../../../calculations/index.js';
 
 const cause: Cause = { requestedBy: 'user', computedBy: 'user' };
 const BOOKS = [
@@ -46,7 +47,7 @@ function library(keyed = true): InteractionSession {
     data: { books: { source: { format: 'rows', via: 'inline', at: BOOKS }, ...(keyed ? { key: 'id' } : {}) } },
     actors: { shelves: { actor: 'user' }, years: { actor: 'user' }, bindings: { actor: 'user' } },
     defaultTable: 'books',
-  }).createSession();
+  }, { analyses: allCalculations }).createSession();
 }
 
 async function saved(s: InteractionSession, name: string, conditions: SavedSelection['conditions']): Promise<string> {
@@ -137,7 +138,7 @@ function twoTables(relations: readonly { from: { table: string; column: string }
     encodings: [{ viewId: 'ledger', chartKind: 'bar', channels: ['x'], layers: [{ layerId: 'loans', table: 'loans', chartKind: 'bar', channels: ['x'], initial: { x: 'month' }, label: 'loans by month' }] }],
     ...(relations.length > 0 ? { relations } : {}),
     defaultTable: 'books',
-  } as unknown as DashboardDef).createSession();
+  } as unknown as DashboardDef, { analyses: allCalculations }).createSession();
 }
 
 describe('savedRows — another table lights only through a relation the session holds', () => {
@@ -185,7 +186,7 @@ describe('savedRows — one-to-many from the MANY side: a book stands for all it
       encodings: [{ viewId: 'shelfview', chartKind: 'bar', channels: ['x'], layers: [{ layerId: 'books', table: 'books', chartKind: 'bar', channels: ['x'], initial: { x: 'shelf' } }] }],
       relations: [{ from: { table: 'loans', column: 'book' }, to: { table: 'books', column: 'id' } }],
       defaultTable: 'loans',
-    } as unknown as DashboardDef).createSession();
+    } as unknown as DashboardDef, { analyses: allCalculations }).createSession();
     const r = await s.savedRows(await saved(s, 'january', [{ viewId: 'months', kind: 'point', field: 'month', value: 'jan' }]));
     expect(r).toMatchObject({ ok: true, table: 'loans', rowIds: ['1', '2'], related: [{ table: 'books', rowIds: ['1', '2'], via: { near: 'book', far: 'id' }, partly: ['2'] }] });
     expect(drawnBy(r)[SHELF]).toBe('2/2 (1 partly)');
@@ -201,7 +202,7 @@ describe("savedRows — an aggregate's table lights through the relation its act
       analyses: { byShelf: { builtin: 'aggregate', table: 'books', name: 'by_shelf', ops: 1, groupBy: ['shelf'], measures: [{ as: 'n', expr: { op: 'sum', args: [{ col: 'year' }] } }] } },
       encodings: [{ viewId: 'bars', chartKind: 'bar', channels: ['x', 'y'], layers: [{ layerId: 'agg', table: 'by_shelf', chartKind: 'bar', channels: ['x', 'y'], initial: { x: 'shelf', y: 'n' } }] }],
       defaultTable: 'books',
-    } as unknown as DashboardDef).createSession();
+    } as unknown as DashboardDef, { analyses: allCalculations }).createSession();
   }
 
   it('before the act the layer’s table is not here; after it the poetry group is carried by the minted shelf → shelf edge', async () => {

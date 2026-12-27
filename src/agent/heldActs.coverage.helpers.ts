@@ -19,6 +19,7 @@ import { buildDashboard, layerAddress, type DashboardDef } from '../def/index.js
 import { NETWORK_RELATIONS, makeNetworkDef } from '../def/network.fixture.js';
 import { openOrderedHistory, type DispatchAction, type InteractionSession, type OrderedHistory } from '../session/index.js';
 import { makeDashboardDef } from '../session/dashboard.fixture.js';
+import { allCalculations } from '../calculations/index.js';
 
 const user: Cause = { requestedBy: 'user', computedBy: 'user' };
 /** A person's own act, sent straight to the session: what a person does before the agent's call, or while it is held. */
@@ -32,11 +33,11 @@ const dresses = (): InteractionSession => {
     actors: { ...base.actors, heatmap: { actor: 'user', label: 'Price × category heatmap' } },
     capabilities: [...(base.capabilities ?? []), { viewId: 'heatmap', canProbe: true, encodings: ['cell'] }],
   };
-  return buildDashboard(def).createSession();
+  return buildDashboard(def, { analyses: allCalculations }).createSession();
 };
 /** A node-link whose edges can be walked from. */
 const network = (): InteractionSession =>
-  buildDashboard(makeNetworkDef(undefined, { relations: NETWORK_RELATIONS, capabilities: [{ viewId: 'net', canProbe: true, encodings: ['point', 'neighbourhood'] }] })).createSession();
+  buildDashboard(makeNetworkDef(undefined, { relations: NETWORK_RELATIONS, capabilities: [{ viewId: 'net', canProbe: true, encodings: ['point', 'neighbourhood'] }] }), { analyses: allCalculations }).createSession();
 
 /** The words an agent states as a record: a statistic, with the basis it was written against. */
 const WORDS = { text: 'Higher prices rate higher.', author: { kind: 'agent', model: 'm' }, levels: ['statistic'], basis: { encodings: { x: 'price', y: 'rating' }, filters: {}, columns: ['price', 'rating'] } };

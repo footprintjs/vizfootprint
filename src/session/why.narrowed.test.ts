@@ -22,6 +22,7 @@ import type { Measure } from '../derive/index.js';
 import type { WhyResult } from '../why/index.js';
 import { makeDashboardDef } from './dashboard.fixture.js';
 import { NETWORK_RELATIONS, makeNetworkDef } from '../def/network.fixture.js';
+import { allCalculations } from '../calculations/index.js';
 
 const cause: Cause = { requestedBy: 'user', computedBy: 'user', intent: 'a test' };
 const id = (r: { ok: boolean; commit?: { id: string } }): string => (r.ok && r.commit ? r.commit.id : '');
@@ -71,7 +72,7 @@ const NO_MASS = 'table "radii_per_planet" has no column "mass" — a sentence ab
 
 describe("why({ kind: 'chart' }) — a clause that filtered nothing is marked, never credited", () => {
   it('a DECLARED target: the clause it cannot judge rides marked with the read door\'s own sentence, and the judgeable one anchors', async () => {
-    const s = buildDashboard(exoplanets()).createSession();
+    const s = buildDashboard(exoplanets(), { analyses: allCalculations }).createSession();
     await s.declareAnalysis('radiiPerPlanet', { cause });
     const silent = await s.dispatch({ verb: 'select', viewId: HIST, field: 'radii', value: 4.5, cause });
     const real = await s.dispatch({ verb: 'select', viewId: 'table', field: 'planet', value: 'Kepler-22b', cause });
@@ -90,7 +91,7 @@ describe("why({ kind: 'chart' }) — a clause that filtered nothing is marked, n
   });
 
   it('NEWEST and unjudgeable is still not the anchor: the older clause that filtered something is', async () => {
-    const s = buildDashboard(exoplanets()).createSession();
+    const s = buildDashboard(exoplanets(), { analyses: allCalculations }).createSession();
     await s.declareAnalysis('radiiPerPlanet', { cause });
     const real = await s.dispatch({ verb: 'select', viewId: 'table', field: 'planet', value: 'Kepler-22b', cause });
     const silent = await s.dispatch({ verb: 'select', viewId: HIST, field: 'radii', value: 4.5, cause });
@@ -103,7 +104,7 @@ describe("why({ kind: 'chart' }) — a clause that filtered nothing is marked, n
   });
 
   it('a MINTED target table judges from the act\'s own column list, the same way', async () => {
-    const s = buildDashboard(exoplanets()).createSession();
+    const s = buildDashboard(exoplanets(), { analyses: allCalculations }).createSession();
     await s.declareAnalysis('radiiPerPlanet', { cause });
     // `radii_per_planet` is ['planet', 'radii'] by construction — `mass` is a column of the PARENT
     const silent = await s.dispatch({ verb: 'select', viewId: 'scatter', field: 'mass', value: 9.1, cause });
@@ -117,7 +118,7 @@ describe("why({ kind: 'chart' }) — a clause that filtered nothing is marked, n
   });
 
   it('nothing else shaped it: the picture really is the definition\'s — and the miss NAMES the clause that reached it, marked', async () => {
-    const s = buildDashboard(exoplanets()).createSession();
+    const s = buildDashboard(exoplanets(), { analyses: allCalculations }).createSession();
     await s.declareAnalysis('radiiPerPlanet', { cause });
     const silent = await s.dispatch({ verb: 'select', viewId: HIST, field: 'radii', value: 4.5, cause });
     // A marked clause is no anchor, and there is no other candidate — so the code is
@@ -133,7 +134,7 @@ describe("why({ kind: 'chart' }) — a clause that filtered nothing is marked, n
   });
 
   it('a chart NOTHING reached: no `reached` key at all — byte-identical to the answer given before the field existed', async () => {
-    const s = buildDashboard(exoplanets()).createSession();
+    const s = buildDashboard(exoplanets(), { analyses: allCalculations }).createSession();
     // an untouched chart, then one under acts that reach it not: an analysis that
     // mints a table nobody draws here, and words on another view
     const untouched = { ok: false, missing: 'declared-in-def', target: { kind: 'chart', viewId: 'scatter' } };
@@ -146,7 +147,7 @@ describe("why({ kind: 'chart' }) — a clause that filtered nothing is marked, n
 
   it('a derived-column act on the lineage AND a silent clause: both in `reached`, in branch order — the act first because it landed first', async () => {
     // the scatter DRAWS `dense`, a column no definition declares — an act makes it
-    const s = buildDashboard(exoplanets({ encodings: [...exoplanets().encodings!, DRAWS_DENSE] })).createSession();
+    const s = buildDashboard(exoplanets({ encodings: [...exoplanets().encodings!, DRAWS_DENSE] }), { analyses: allCalculations }).createSession();
     await s.declareAnalysis('radiiPerPlanet', { cause });
     const made = await s.dispatch({ verb: 'analyze', analysisId: 'dense', def: DENSE, cause });
     expect(made.ok).toBe(true);
@@ -174,7 +175,7 @@ describe("why({ kind: 'chart' }) — a clause that filtered nothing is marked, n
       analyses: { map: { builtin: 'layout', algo: 'stress', table: 'nodes', edges: 'edges', seed: 5, iterations: 6 } },
       actors: { positions: { actor: 'user', label: 'The positions' } },
       encodings: [{ viewId: 'positions', chartKind: 'point', channels: ['x', 'y'], initial: { x: 'x', y: 'y' } }],
-    })).createSession();
+    }), { analyses: allCalculations }).createSession();
     const made = await s.declareAnalysis('map', { cause });
     expect(made.materialized).toEqual(['x', 'y']);
     expect(s.why({ kind: 'chart', viewId: 'positions' })).toEqual({
@@ -186,7 +187,7 @@ describe("why({ kind: 'chart' }) — a clause that filtered nothing is marked, n
   });
 
   it('an act on a branch this cursor LEFT is not in `reached` — the same admission `why()` gives a related commit', async () => {
-    const s = buildDashboard(exoplanets({ encodings: [...exoplanets().encodings!, DRAWS_DENSE] })).createSession();
+    const s = buildDashboard(exoplanets({ encodings: [...exoplanets().encodings!, DRAWS_DENSE] }), { analyses: allCalculations }).createSession();
     await s.declareAnalysis('radiiPerPlanet', { cause });
     // a harmless prose act, so there is a real commit to fork from (a session's own root has no id)
     const rootCommit = await s.dispatch({ verb: 'describe', viewId: 'table', slot: 'title', record: { text: 'Measurements', author: { kind: 'human', by: 'sanjay' } }, cause });
@@ -227,7 +228,7 @@ describe("why({ kind: 'chart' }) — a clause that filtered nothing is marked, n
     // the shared fixture's `data` table declares no `columns` — the judge reads what the engine LANDED instead
     // (`session.ts` · `tableReachAt`, `./landedColumns.session.test.ts`), `category` landed, and every row is
     // byte-identical to the answer given before the marker existed
-    const s = buildDashboard(makeDashboardDef()).createSession();
+    const s = buildDashboard(makeDashboardDef(), { analyses: allCalculations }).createSession();
     const older = await s.dispatch({ verb: 'select', viewId: 'cluster', field: 'category', value: 'Work', cause });
     const newest = await s.dispatch({ verb: 'select', viewId: 'bar', field: 'category', value: 'Formal', cause });
     const res = s.why({ kind: 'chart', viewId: 'scatter' });
@@ -238,7 +239,7 @@ describe("why({ kind: 'chart' }) — a clause that filtered nothing is marked, n
   });
 
   it('a column an ACT computed is not absent: the def-only reading would have marked a clause that filtered plenty', async () => {
-    const s = buildDashboard(exoplanets()).createSession();
+    const s = buildDashboard(exoplanets(), { analyses: allCalculations }).createSession();
     // `dense` is nowhere in the definition — it exists because this act made it, on this branch
     const made = await s.dispatch({ verb: 'analyze', analysisId: 'dense', def: { builtin: 'derive', table: 'measurements', name: 'dense', column: { ops: 1, kind: 'row', expr: { op: 'div', args: [{ col: 'mass' }, { col: 'radius' }] } } }, cause });
     expect(made.ok).toBe(true);
@@ -280,7 +281,7 @@ describe("why({ kind: 'chart' }) — a clause that filtered nothing is marked, n
         { viewId: 'histB', chartKind: 'bar', channels: ['x', 'y'], layers: [{ layerId: 'agg', table: 'radii_per_planet', chartKind: 'bar', channels: ['x', 'y'], initial: { y: 'radii' } }] },
       ],
     };
-    const s = buildDashboard(twoViews).createSession();
+    const s = buildDashboard(twoViews, { analyses: allCalculations }).createSession();
     // the STATIC decl mints ['planet', 'radii'] — this OVERRIDE also lands `massTotal`
     const MASS_TOTAL: Measure = { as: 'massTotal', expr: { op: 'sum', args: [{ col: 'mass' }] } };
     await s.declareAnalysis('radiiPerPlanet', { cause, def: { builtin: 'aggregate', table: 'measurements', name: 'radii_per_planet', ops: 1, groupBy: ['planet'], measures: [RADII, MASS_TOTAL] } });
@@ -292,7 +293,7 @@ describe("why({ kind: 'chart' }) — a clause that filtered nothing is marked, n
   });
 
   it('a SIBLING branch that never ran the override still judges from the static declaration alone — no cross-branch leakage', async () => {
-    const s = buildDashboard(exoplanets()).createSession();
+    const s = buildDashboard(exoplanets(), { analyses: allCalculations }).createSession();
     // a harmless prose act, so there is a real commit to fork from — a session's
     // OWN root has no id to seek back to, and prose carries no clause, so it
     // shapes nothing for either branch's `why({kind:'chart'})` below

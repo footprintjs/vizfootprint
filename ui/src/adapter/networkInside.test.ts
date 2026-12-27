@@ -6,6 +6,7 @@ import { networkInside, type NetworkInsideRequest } from './networkInside.js';
 import { createSessionView, sessionSource, type SessionView } from './sessionView.js';
 import { ASKS, CAUSE, doing, mapIn, openShop, PLACES, REQUEST, settled, shopDef, VIEWS } from './shop.fixture.js';
 import type { SessionViewState } from './types.js';
+import { allCalculations } from 'vizfootprint/calculations';
 
 type Query = (query?: ViewQuery) => Promise<ViewQueryResult>;
 /** A shop whose reads are counted and may be held back or answered otherwise. */
@@ -236,7 +237,7 @@ describe('the moment a read belongs to', () => {
       }),
     };
     const source = { format: 'rows', via: 'http', at: 'https://example.test/places', ...(growing && { arrival: 'growing' }) };
-    const dash = await buildDashboardAsync(shopDef({ places: { source, key: 'place', levels: ['area', 'dept'], boxRows } as never }), { sources: [carrier] });
+    const dash = await buildDashboardAsync(shopDef({ places: { source, key: 'place', levels: ['area', 'dept'], boxRows } as never }), { analyses: allCalculations, sources: [carrier] });
     const session = dash.createSession({ as: 'user' });
     const view = createSessionView(sessionSource(session), { as: 'user' });
     const shop = watched({ session, view, ...doing(session, view) });

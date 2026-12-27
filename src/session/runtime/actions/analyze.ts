@@ -1,7 +1,7 @@
 import type { Actor } from '../../../cause/index.js';
 import type { AgentCallIdentity } from '../../../log/index.js';
 import type { Approved } from '../../approvedAct.js';
-import { registerAnalysisSlot } from '../../../def/register.js';
+import { CalculationNotBrought, registerAnalysisSlot } from '../../../def/register.js';
 import type { RegisteredAnalysis } from '../../../def/types.js';
 import { messageOf } from '../../gapLedger.js';
 import { takeVouch } from '../../names/hostDoor.js';
@@ -40,7 +40,8 @@ export async function doAnalyze(session: LiveSession,
     try {
       built = registerAnalysisSlot(analysisId, def, broughtContext(session, table));
     } catch (error) {
-      return reject(session, 'analyze', intent, session.gapLedger.file('guard-failed', 'analyze', `analysis "${analysisId}" could not be declared: ${messageOf(error)}`, analysisId), as);
+      const code = error instanceof CalculationNotBrought ? 'needs-analysis-kind' : 'guard-failed';
+      return reject(session, 'analyze', intent, session.gapLedger.file(code, 'analyze', `analysis "${analysisId}" could not be declared: ${messageOf(error)}`, analysisId), as);
     }
   }
   if (!session.hasAnalysis(analysisId) && built === undefined) {

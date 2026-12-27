@@ -19,6 +19,7 @@
  * | a successor's receiver under an earlier name, another door's format, another version, or none | reopen-successor | rejects in words that list this door's format |
  */
 import assert from 'node:assert/strict';
+import { rank } from 'vizfootprint/calculations';
 import { openDashboardJoin } from 'vizfootprint/session';
 
 /** The fixture hands in its own definitions and openers, so this file imports nothing from it. */
@@ -152,6 +153,13 @@ async function refuseInWords(h) {
   for (const host of [undefined,{...h.api,store:undefined},{...h.api,store:{}}]) {
     await assert.rejects(openDashboardJoin({...reopen,host}),NO_STORE);
     await assert.rejects(openDashboardJoin({mode:'create-source',definition:def(),identity,host,inboxId:'other'}),NO_STORE);
+  }
+  // The table it adds is grouped by a calculation, and the host brings that one with it.
+  const NO_GROUPS=says('A dashboard join groups the table it adds, and its host did not bring that calculation. Import { groupBy } from "vizfootprint/calculations" and name it on the host: { analyses: [groupBy] }.');
+  for (const [analyses,words] of [[undefined,NO_GROUPS],[[],NO_GROUPS],[[rank],NO_GROUPS],[['groupBy'],/^Error: This dashboard join cannot use what its host brings: options\.analyses\[0\] is not a calculation of the library/]]) {
+    const host={...h.api,analyses};
+    await assert.rejects(openDashboardJoin({...reopen,host}),words);
+    await assert.rejects(openDashboardJoin({mode:'create-source',definition:def(),identity,host,inboxId:'other'}),words);
   }
   // Following the advice opens.
   assert.equal((await restore(h)).status,'source');

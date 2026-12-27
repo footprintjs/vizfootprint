@@ -11,6 +11,7 @@ import type { Row } from '../data/index.js';
 import { buildDashboard, type BuiltinAnalysisDecl, type DashboardDef } from '../def/index.js';
 import type { CommitRecord } from '../log/index.js';
 import type { AnalysisCommit } from './types.js';
+import { allCalculations } from '../calculations/index.js';
 
 const cause: Cause = { requestedBy: 'user', computedBy: 'user', intent: 'a test' };
 const DATA: Record<string, readonly Row[]> = {
@@ -43,7 +44,7 @@ const defOf = (extra: Partial<DashboardDef> = {}): DashboardDef => ({
   analyses: Object.fromEntries(Object.entries(KINDS).map(([kind, [, record]]) => [kind, record])),
   ...extra,
 });
-const open = (extra: Partial<DashboardDef> = {}) => buildDashboard(defOf(extra)).createSession();
+const open = (extra: Partial<DashboardDef> = {}) => buildDashboard(defOf(extra), { analyses: allCalculations }).createSession();
 type Session = ReturnType<typeof open>;
 
 /** A value as text, a number to twelve digits: rows in another order can give a sum another last digit. */

@@ -63,6 +63,14 @@ export async function performAnalysis(session: LiveSession,
   }
 }
 
+/** Nothing happened, and here is the sentence — the shape every refusal of an act answers with. */
+const notDone = ({ id, kind }: RegisteredAnalysis, gap: GapRow): AnalysisCommit => ({
+  analysisId: id,
+  kind,
+  result: { ok: false, reason: 'degenerate-fit', n: 0, fitDegenerate: true },
+  gap,
+});
+
 export async function performGated(session: LiveSession,
   id: string,
   opts: DeclareAnalysisOptions,
@@ -75,23 +83,19 @@ export async function performGated(session: LiveSession,
   columns: readonly string[] | undefined,
 ): Promise<AnalysisCommit> {
   if (!declared) throw unknownAnalysis(id);
+  // a saved session may have left one in force that the page did not bring
+  if (declared.notBrought !== undefined) return notDone(declared, session.gapLedger.file('needs-analysis-kind', 'declareAnalysis', declared.notBrought, id));
   // WHAT THE CALCULATION STILL HAS TO LOAD, BEFORE ANYTHING IS ASKED OF THE TABLE. The first act of a page may wait here.
   // A refresh may take a column away meanwhile, so the columns are judged and the rows are read after that wait, one
   // right after the other as ever. A later act waits for nothing.
   const loading = declared.load?.();
-  const given = heldRows(opts.input, declared, loading !== undefined); // the rows the call brought, as they are now
+  const given = heldRows(opts.input, loading !== undefined); // the rows the call brought, as they are now
   if (loading !== undefined) await loading;
 
   const table = opts.table ?? session.defaultTable;
   // the same record; where it names no table, it keeps the absence vocabulary of the rows it is about to read
   const analysis = analysisOver(session, declared, table);
-  /** Nothing happened, and here is the sentence — the shape every refusal below answers with. */
-  const refused = (gap: GapRow): AnalysisCommit => ({
-    analysisId: id,
-    kind: analysis.kind,
-    result: { ok: false, reason: 'degenerate-fit', n: 0, fitDegenerate: true },
-    gap,
-  });
+  const refused = (gap: GapRow): AnalysisCommit => notDone(analysis, gap);
   /**
    * The rows could not be READ. When an ENGINE refused them the act was never
    * performed and nothing is known about the data — that is UNAVAILABLE, a

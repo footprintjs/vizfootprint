@@ -45,14 +45,13 @@ describe('validateDashboardDef (R12 firewall)', () => {
     expect(validateDashboardDef(bad)).toContain('data["t"] must set only one of rows, csv, source, filledBy');
   });
 
-  it('re-firewalls a raw AnalysisDef through L3 (kind:test without a statistic rejected)', () => {
+  it('refuses a definition of an analysis that nobody made into a module, and says how to make one', () => {
     const bad = {
       data: { data: { rows: SAMPLE_ROWS } },
       actors: { scatter: { actor: 'user' } },
       analyses: { broken: { id: 'x', kind: 'test', produces: 'scalar', inputs: [], build: () => ({}), toRunInput: () => ({}), readOutput: () => ({}) } },
     } as unknown;
-    const problems = validateDashboardDef(bad);
-    expect(problems.some((p) => p.startsWith('analyses["broken"]'))).toBe(true);
+    expect(validateDashboardDef(bad)).toEqual(['analyses["broken"] must be a builtin record { builtin, …options }, or an analysis in code made with defineAnalysis from "vizfootprint/calculations"']);
   });
 
   it('accepts a well-formed encodings decl (the reencode verb\'s def-level surface)', () => {

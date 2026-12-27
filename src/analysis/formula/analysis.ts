@@ -3,7 +3,8 @@ import type { FlowChart } from 'footprintjs';
 import { flowChart } from '../engine/index.js';
 import { type CellReader, evaluateWith, formulaColumnProblems } from './evaluate.js';
 import { cellOf } from '../../data/rowRecord.js';
-import type { AnalysisModule, ColumnsOutput } from '../types.js';
+import type { ColumnsOutput } from '../types.js';
+import type { DefinedAnalysis } from '../types/definition.js';
 import type { DataRow } from '../builtins.js';
 import { parseFormula } from './parser.js';
 import { defineAnalysis } from '../defineAnalysis.js';
@@ -99,7 +100,7 @@ function buildFormulaChart(node: FormulaNode, column: string): FlowChart {
  * door parses it as part of validating the record, so a person reads a sentence
  * and not a stack trace.
  */
-export function formulaAnalysis(opts: FormulaOptions): AnalysisModule<readonly DataRow[], ColumnsOutput> {
+export function formulaAnalysis(opts: FormulaOptions): DefinedAnalysis<readonly DataRow[], ColumnsOutput> {
   const parsed = parseFormula(opts.expression);
   if (!parsed.ok) throw new FormulaError(parsed.problem);
   const column = opts.name;

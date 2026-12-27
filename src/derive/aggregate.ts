@@ -55,7 +55,8 @@ import type { FlowChart } from 'footprintjs';
 import { flowChart } from '../analysis/engine/index.js';
 import { defineAnalysis } from '../analysis/defineAnalysis.js';
 import type { DataRow } from '../analysis/builtins.js';
-import type { AnalysisModule, InputBinding, OutputColumnType, TableOutput } from '../analysis/types.js';
+import type { InputBinding, OutputColumnType, TableOutput } from '../analysis/types.js';
+import type { DefinedAnalysis } from '../analysis/types/definition.js';
 import type { ColumnInfo } from '../data/types.js';
 import { columnar, foldOnce } from '../data/fold.js';
 import { rowFromEntries } from '../data/rowRecord.js';
@@ -220,7 +221,7 @@ function schemaOf(opts: AggregateOptions, types: ReadonlyMap<string, DeriveType>
  * beside it. Its relation back to the parent is minted by the session from
  * the record, never declared here.
  */
-export function aggregateAnalysis(opts: AggregateOptions): AnalysisModule<readonly DataRow[], TableOutput> {
+export function aggregateAnalysis(opts: AggregateOptions): DefinedAnalysis<readonly DataRow[], TableOutput> {
   const table = opts.table ?? 'data';
   const absence = opts.absence;
   // ONE reading of the parent's silences, per column (`../data/silence.ts`) — the derive act's reason,

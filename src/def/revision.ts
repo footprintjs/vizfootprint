@@ -21,7 +21,7 @@
  * the def it holds; a revision taken on someone's word is only that word.
  *
  * **What it cannot cover, stated rather than hidden.** A `DashboardDef` may
- * carry an analysis as a FUNCTION (a module, or a raw def with a `run`). A
+ * carry an analysis as a FUNCTION (a module, with its `run`). A
  * function is not data and cannot be digested — its body could change with
  * nothing in the text moving — so a function contributes only its name, as
  * `[function "<name>"]`, a token no string and no other value can spell. Two

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { isDeepStrictEqual as equal } from 'node:util';
+import { groupBy } from 'vizfootprint/calculations';
 
 const inboxSlot = id => JSON.stringify(id);
 const EARLIER_KEY = /^\["viz\.acts\/(1|value-omission-v1)",/;
@@ -50,6 +51,7 @@ export function openHost(path) {
     ])).digest('hex');
   }
   const api = {
+    analyses: [groupBy],
     readCustody(stream) {
       const state = read().selected;
       const hook = afterNextRead;

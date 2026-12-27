@@ -14,6 +14,7 @@ import { createSessionView, sessionSource, pollingSource, aggregateIntent } from
 import { sessionSheetData } from '../sheet/sessionSheetData.js';
 import { buildDashboard } from 'vizfootprint/def';
 import type { DashboardDef } from 'vizfootprint/def';
+import { allCalculations } from 'vizfootprint/calculations';
 
 const DEF: DashboardDef = {
   data: { data: { rows: [
@@ -26,7 +27,7 @@ const DEF: DashboardDef = {
 };
 
 function open() {
-  const session = buildDashboard(DEF).createSession();
+  const session = buildDashboard(DEF, { analyses: allCalculations }).createSession();
   return { session, view: createSessionView(sessionSource(session), { as: 'user' }) };
 }
 
@@ -120,7 +121,7 @@ describe('SessionView.addAggregate — over a live session', () => {
     const session = buildDashboard({
       ...DEF,
       data: { ...DEF.data, other: { rows: [{ id: 'a', region: 'east', cases: 1000 }, { id: 'b', region: 'east', cases: 2000 }] } },
-    }).createSession();
+    }, { analyses: allCalculations }).createSession();
     const view = createSessionView(sessionSource(session), { as: 'user' });
     await view.refresh();
     expect(await view.addAggregate('by_east', BY_REGION, { table: 'other' })).toEqual({ ok: true });
@@ -134,7 +135,7 @@ describe('SessionView.addAggregate — over a live session', () => {
     await view.refresh();
     await view.addAggregate('by_region', BY_REGION);
 
-    const fresh = buildDashboard(DEF).createSession();
+    const fresh = buildDashboard(DEF, { analyses: allCalculations }).createSession();
     expect(await fresh.replay(JSON.stringify(session.log.records))).toMatchObject({ ok: true, landed: 1, reran: 1, filed: 0 });
     const window = await sessionSheetData(fresh, { table: 'by_region' }).rows({ offset: 0, limit: 10 });
     expect(window.ok && window.rows).toEqual([

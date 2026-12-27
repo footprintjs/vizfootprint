@@ -1,4 +1,5 @@
 // Single-window, single-writer fixture. The private application's storage and policy are host-owned.
+import { allCalculations } from 'vizfootprint/calculations';
 import { buildDashboard } from 'vizfootprint/def';
 import { vizAsTools, applySurfaceDelta } from 'vizfootprint/agent';
 import { openOrderedHistory, restoreOrderedHistory, openHistoryReader } from 'vizfootprint/session';
@@ -14,7 +15,7 @@ const actions = {
 const snapshotKey = 'viz.fixture.checkpoint';
 
 export async function openFixture(makeDashboardDef, storage) {
-  const create = () => buildDashboard(makeDashboardDef()).createSession();
+  const create = () => buildDashboard(makeDashboardDef(), { analyses: allCalculations }).createSession();
   const checkpoint = JSON.parse(storage.getItem(snapshotKey));
   const history = checkpoint
     ? await restoreOrderedHistory(create, identity, checkpoint.body, checkpoint.sha256)

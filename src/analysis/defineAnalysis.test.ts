@@ -12,7 +12,8 @@
 import { describe, it, expect } from 'vitest';
 import { flowChart } from 'footprintjs';
 import { defineAnalysis, validateAnalysisDef, AnalysisDefError } from './defineAnalysis.js';
-import type { AnalysisDef, ScalarOutput } from './index.js';
+import type { ScalarOutput } from './index.js';
+import type { AnalysisDef } from './types/definition.js';
 import type { HypothesisRecord } from '../fdr/index.js';
 
 /** A minimal, real (one-stage) analysis producing a constant scalar. */

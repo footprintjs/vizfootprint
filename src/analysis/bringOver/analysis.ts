@@ -1,7 +1,8 @@
 import type { FlowChart } from 'footprintjs';
 import { flowChart } from '../engine/index.js';
 import { type BringOverWork, bringOverColumns, type BringOverJoin, broughtColumnNames } from './columns.js';
-import type { AnalysisModule, ColumnsOutput, RelatedRows, ReadContext } from '../types.js';
+import type { ColumnsOutput, RelatedRows } from '../types.js';
+import type { DefinedAnalysis, ReadContext } from '../types/definition.js';
 import type { DataRow } from '../builtins.js';
 import { defineAnalysis } from '../defineAnalysis.js';
 import { bringOverProblems, refuseMissingColumns, refuseNotUnique } from './validate.js';
@@ -97,7 +98,7 @@ export interface BringOverOptions {
  * lands `source_x`, `source_y`, `target_x` and `target_y` — so an edge mark
  * finds both of its endpoints in its own row, with no lookup at read time.
  */
-export function bringOverAnalysis(opts: BringOverOptions = {}): AnalysisModule<readonly DataRow[], ColumnsOutput> {
+export function bringOverAnalysis(opts: BringOverOptions = {}): DefinedAnalysis<readonly DataRow[], ColumnsOutput> {
   const table = opts.table ?? 'edges';
   const from = opts.from ?? 'nodes';
   const columns = opts.columns ?? ['x', 'y'];

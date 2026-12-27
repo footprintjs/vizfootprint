@@ -14,11 +14,12 @@ import { vizAsTools } from '../../agent/vizAsTools.js';
 import { takeVouch, vouchRowsFixed } from '../names/hostDoor.js';
 import { joinAnalyze } from './joinAnalyze.fixture.mjs';
 import { extension } from './joinCase.fixture.mjs';
+import { allCalculations } from '../../calculations/index.js';
 
 const agent = Object.freeze({ requestedBy: 'agent', computedBy: 'agent' });
 /** The act the join door dispatches: the profile's analysis over the table the join adds. */
 const act = () => ({ verb: 'analyze', analysisId: 'byCase', table: 'answers', cause: agent });
-const joined = () => buildDashboard(extension().definition).createSession();
+const joined = () => buildDashboard(extension().definition, { analyses: allCalculations }).createSession();
 const RULE = 'an agent runs that analysis as declared, or not at all';
 
 it('answers and records what the build before the name rule did, byte for byte (main a97e185)', async () => {

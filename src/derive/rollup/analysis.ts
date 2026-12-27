@@ -9,7 +9,8 @@ import type { BringOverCounts, BringOverJoin } from '../../analysis/bringOver/co
 import { noJoinColumnProblem, wrongTableProblem } from '../../analysis/bringOver/validate.js';
 import type { DataRow } from '../../analysis/builtins.js';
 import { defineAnalysis } from '../../analysis/defineAnalysis.js';
-import type { AnalysisModule, ColumnsOutput } from '../../analysis/types.js';
+import type { ColumnsOutput } from '../../analysis/types.js';
+import type { DefinedAnalysis } from '../../analysis/types/definition.js';
 import { columnar, foldOnce } from '../../data/fold.js';
 import { cellOf } from '../../data/rowRecord.js';
 import { silenceOfDecl, silenceOfNothing, type TableSilence } from '../../data/silence.js';
@@ -103,7 +104,7 @@ const tiedKey = (stem: string): string => `${stem} tied`;
  * // every book now holds `loans`; a book nobody took holds 0
  * ```
  */
-export function rollupAnalysis(opts: RollupOptions): AnalysisModule<readonly DataRow[], RollupOutput> {
+export function rollupAnalysis(opts: RollupOptions): DefinedAnalysis<readonly DataRow[], RollupOutput> {
   const { table, from, by, measures, where } = opts;
   const joins = opts.joins ?? [];
   const join = relationFollowed(by, joins);

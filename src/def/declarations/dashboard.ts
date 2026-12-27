@@ -1,5 +1,5 @@
 import type {
-  AnalysisDef,
+  AnalysisFacts,
   AnalysisOutput,
   AnalysisModule,
   AnalysisKind,
@@ -20,29 +20,25 @@ import type { PictureDecl } from '../pictures.js';
 import type { Row } from '../../data/index.js';
 
 /**
- * A declared analysis in a def is one of THREE forms, discriminated on shape,
+ * A declared analysis in a def is one of TWO forms, discriminated on shape,
  * never guessed at:
  *
- *   - a `run` function  ⇒ an already-built {@link AnalysisModule} (e.g. the L3
- *     built-ins `clusteringAnalysis(...)`), validated at its own construction;
- *   - a `build` function ⇒ a raw {@link AnalysisDef}, promoted via
- *     `defineAnalysis` at build time and re-firewalled by `validateAnalysisDef`;
+ *   - a `run` function  ⇒ an {@link AnalysisModule}, an analysis in code. Make
+ *     one with `defineAnalysis` from `vizfootprint/calculations`, which judges it;
  *   - a `builtin` name  ⇒ a {@link BuiltinAnalysisDecl} — the factory's own
  *     options AS DATA (`{ builtin: 'groupBy', by: 'disease', measure: 'cases' }`),
- *     resolved to the factory at registration.
+ *     made by the calculation that the page brought under that name.
  *
- * Anything else is refused in a sentence. SPEC §7's
- * `analyses?: Record<id, AnalysisDef>` is widened to accept all three (flagged
- * §7 refinement).
+ * Anything else is refused in a sentence. The core runs
+ * neither by itself, so it knows of no engine.
  *
- * The third form is what makes a def SERIALISABLE: every other key of a
+ * The second form is what makes a def SERIALISABLE: every other key of a
  * `DashboardDef` is already data, so a definition whose analyses are all
  * builtin records — and which declares no `fdr.gamma` — survives
  * `JSON.parse(JSON.stringify(def))` intact, and can be authored by something
  * that cannot write TypeScript. See src/def/README.md.
  */
 export type AnalysisSlot =
-  | AnalysisDef<unknown, AnalysisOutput>
   | AnalysisModule<any, AnalysisOutput> // eslint-disable-line @typescript-eslint/no-explicit-any -- heterogeneous registry; input variance erased at the boundary
   | BuiltinAnalysisDecl;
 
@@ -126,18 +122,20 @@ export interface DashboardDef {
 export interface RegisteredAnalysis {
   readonly id: string;
   readonly kind: AnalysisKind;
-  readonly def: AnalysisDef<unknown, AnalysisOutput>;
-  /** Start loading what it cannot run without. An act waits for that before its rows are read. Nothing comes back once it is here, and a module that was handed over has no `load`: it brought all it needs. */
+  readonly def: AnalysisFacts;
+  /** Start loading what it cannot run without. An act waits for that before its rows are read. Nothing comes back once it is here, and an analysis in code has no `load`: it brought all it needs. */
   readonly load?: () => Promise<unknown> | undefined;
   run(input: readonly Row[], opts?: RunAnalysisOptions): Promise<AnalysisRunResult<AnalysisOutput>>;
   /**
    * The builtin RECORD this analysis was built from, when it was built from one
-   * — and absent for the other two forms, which are code.
+   * — and absent for an analysis in code.
    *
    * It is here so an act can carry its own declaration onto the trace: a record
    * is data, so a commit can hold it and a replay can rebuild the analysis from
-   * bytes alone (`../../session/README.md`, law 6). A module or a raw def cannot
+   * bytes alone (`../../session/README.md`, law 6). An analysis in code cannot
    * ride, which is not a policy but a fact about functions.
    */
   readonly record?: BuiltinAnalysisDecl;
+  /** Why it cannot run: a saved session names a calculation that the page did not bring. */
+  readonly notBrought?: string;
 }

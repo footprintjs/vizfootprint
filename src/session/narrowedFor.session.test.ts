@@ -21,6 +21,7 @@ import type { Cause } from '../cause/index.js';
 import type { Measure } from '../derive/index.js';
 import { makeDashboardDef, REACHES_FROM_BAR } from './dashboard.fixture.js';
 import { unjudgeableWords } from './clausesReaching.js';
+import { allCalculations } from '../calculations/index.js';
 
 const cause: Cause = { requestedBy: 'user', computedBy: 'user', intent: 'a test' };
 const id = (r: { ok: boolean; commit?: { id: string } }): string => (r.ok && r.commit ? r.commit.id : '');
@@ -63,7 +64,7 @@ const NO_RADII_ON_PLANETS = unjudgeableWords('planets', 'radii');
 
 describe("(a) the demo's shape — a brush reaching a sheet whose table lacks the column", () => {
   it('the overview row for the brush names the sheet, the column, the one sentence, and the sheet\'s declared label', async () => {
-    const s = buildDashboard(twoTables()).createSession();
+    const s = buildDashboard(twoTables(), { analyses: allCalculations }).createSession();
     const brush = await s.dispatch({ verb: 'filter', viewId: BINS, field: 'radii', range: [1, 5], cause });
     expect(brush.ok).toBe(true);
     const o = await s.overview();
@@ -91,7 +92,7 @@ describe("(a) the demo's shape — a brush reaching a sheet whose table lacks th
   });
 
   it('a consumer with NO declared label has no `label` key — the address is its name (omit, never invent)', async () => {
-    const s = buildDashboard(twoTables({ actors: { radius: { actor: 'user' }, planets_sheet: { actor: 'user' } } })).createSession();
+    const s = buildDashboard(twoTables({ actors: { radius: { actor: 'user' }, planets_sheet: { actor: 'user' } } }), { analyses: allCalculations }).createSession();
     await s.dispatch({ verb: 'filter', viewId: BINS, field: 'radii', range: [1, 5], cause });
     const row = (await s.overview()).activeSelections[0]!;
     expect(row.narrowedFor).toEqual({ planets_sheet: { column: 'radii', reason: NO_RADII_ON_PLANETS } });
@@ -99,7 +100,7 @@ describe("(a) the demo's shape — a brush reaching a sheet whose table lacks th
   });
 
   it('`filters` (the basis shape) is untouched by the key — it is the same fact as a list, for reading', async () => {
-    const s = buildDashboard(twoTables()).createSession();
+    const s = buildDashboard(twoTables(), { analyses: allCalculations }).createSession();
     await s.dispatch({ verb: 'filter', viewId: BINS, field: 'radii', range: [1, 5], cause });
     const o = await s.overview();
     expect(JSON.stringify(o.filters)).not.toContain('narrowedFor');
@@ -144,7 +145,7 @@ const NO_RADII = unjudgeableWords('measurements', 'radii');
 
 describe('(b) a LAYER consumer is keyed by its address, named by the layer', () => {
   it('the layer\'s own declared label, under `view~layer`', async () => {
-    const s = buildDashboard(exoplanets({}, 'Radii per planet')).createSession();
+    const s = buildDashboard(exoplanets({}, 'Radii per planet'), { analyses: allCalculations }).createSession();
     await s.declareAnalysis('radiiPerPlanet', { cause });
     const pick = await s.dispatch({ verb: 'select', viewId: 'scatter', field: 'mass', value: 9.1, cause });
     const row = (await s.overview()).activeSelections[0]!;
@@ -159,14 +160,14 @@ describe('(b) a LAYER consumer is keyed by its address, named by the layer', () 
   });
 
   it('a layer that declares no label answers with its VIEW\'s label — `fromLabel`\'s order, by the one resolver', async () => {
-    const s = buildDashboard(exoplanets()).createSession();
+    const s = buildDashboard(exoplanets(), { analyses: allCalculations }).createSession();
     await s.declareAnalysis('radiiPerPlanet', { cause });
     await s.dispatch({ verb: 'select', viewId: 'scatter', field: 'mass', value: 9.1, cause });
     expect((await s.overview()).activeSelections[0]!.narrowedFor).toEqual({ [HIST]: { column: 'mass', reason: NO_MASS, label: 'The histogram' } });
   });
 
   it('…and neither label declared: no `label` key, never a view label glued onto a layerId', async () => {
-    const s = buildDashboard(exoplanets({ actors: { scatter: { actor: 'user' }, table: { actor: 'user' }, hist: { actor: 'user' } } })).createSession();
+    const s = buildDashboard(exoplanets({ actors: { scatter: { actor: 'user' }, table: { actor: 'user' }, hist: { actor: 'user' } } }), { analyses: allCalculations }).createSession();
     await s.declareAnalysis('radiiPerPlanet', { cause });
     await s.dispatch({ verb: 'select', viewId: 'scatter', field: 'mass', value: 9.1, cause });
     expect((await s.overview()).activeSelections[0]!.narrowedFor).toEqual({ [HIST]: { column: 'mass', reason: NO_MASS } });
@@ -175,7 +176,7 @@ describe('(b) a LAYER consumer is keyed by its address, named by the layer', () 
 
 describe('(c) the SOURCE is a layer address — its row carries every consumer it filtered nothing on', () => {
   it('a brush on the minted-table layer reaches both views over the declared table, and both are keys with their labels', async () => {
-    const s = buildDashboard(exoplanets()).createSession();
+    const s = buildDashboard(exoplanets(), { analyses: allCalculations }).createSession();
     await s.declareAnalysis('radiiPerPlanet', { cause });
     const silent = await s.dispatch({ verb: 'select', viewId: HIST, field: 'radii', value: 4.5, cause });
     const o = await s.overview();
@@ -204,7 +205,7 @@ describe('(c) the SOURCE is a layer address — its row carries every consumer i
   });
 
   it('a second, judgeable clause beside it carries NO key — the key is per row, and a row that filtered somewhere everywhere has none', async () => {
-    const s = buildDashboard(exoplanets()).createSession();
+    const s = buildDashboard(exoplanets(), { analyses: allCalculations }).createSession();
     await s.declareAnalysis('radiiPerPlanet', { cause });
     await s.dispatch({ verb: 'select', viewId: HIST, field: 'radii', value: 4.5, cause });
     await s.dispatch({ verb: 'select', viewId: 'table', field: 'planet', value: 'Kepler-22b', cause });
@@ -219,7 +220,7 @@ describe('(c) the SOURCE is a layer address — its row carries every consumer i
 describe('(d) a cleared source an edge still keeps in force (`onClear: leave`) carries the key on `clearedSelections`', () => {
   it('the remembered clause reaches the `leave` consumer and filters nothing there; the `showAll` consumer forgot it and is no key', async () => {
     // the declared edge keeps the brush in force on the scatter after a clear; the default edge to `table` forgets it
-    const s = buildDashboard(exoplanets({ links: [{ source: HIST, kind: 'point', target: 'scatter', response: 'filter', onClear: 'leave' }] })).createSession();
+    const s = buildDashboard(exoplanets({ links: [{ source: HIST, kind: 'point', target: 'scatter', response: 'filter', onClear: 'leave' }] }), { analyses: allCalculations }).createSession();
     await s.declareAnalysis('radiiPerPlanet', { cause });
     await s.dispatch({ verb: 'select', viewId: HIST, field: 'radii', value: 4.5, cause });
     const cleared = await s.dispatch({ verb: 'select', viewId: HIST, field: 'radii', value: null, cause });
@@ -239,7 +240,7 @@ describe('(d) a cleared source an edge still keeps in force (`onClear: leave`) c
   });
 
   it('a cleared source whose edges all say `showAll` (the default) reaches nobody — no key on its cleared row', async () => {
-    const s = buildDashboard(exoplanets()).createSession();
+    const s = buildDashboard(exoplanets(), { analyses: allCalculations }).createSession();
     await s.declareAnalysis('radiiPerPlanet', { cause });
     await s.dispatch({ verb: 'select', viewId: HIST, field: 'radii', value: 4.5, cause });
     const cleared = await s.dispatch({ verb: 'select', viewId: HIST, field: 'radii', value: null, cause });
@@ -261,7 +262,7 @@ describe('(e) an aimed mapping — the read door refuses; the overview reports w
     // `dashboard.fixture.ts`'s `data` table states no `columns`, which is the one shape an aim can miss at read time
     // at all — a declared column list is refused at the def door / the `link` door before any clause is sent
     // (`./why.narrowed.test.ts`, "an AIM that misses is still refused upstream"; `./reach.session.test.ts`, "review fix")
-    const s = buildDashboard(makeDashboardDef()).createSession();
+    const s = buildDashboard(makeDashboardDef(), { analyses: allCalculations }).createSession();
     expect((await s.dispatch({ verb: 'link', source: 'bar', kind: 'point', target: 'scatter', response: 'filter', mapping: [{ from: 'category', to: 'kind' }], cause })).ok).toBe(true);
     await s.dispatch({ verb: 'select', viewId: 'bar', field: 'category', value: 'Formal', cause });
     // the read door: refused, naming the link — a refusal only a READ can give
@@ -280,7 +281,7 @@ describe('(e) an aimed mapping — the read door refuses; the overview reports w
       analyses: { radiiPerPlanet: { builtin: 'aggregate', table: 'measurements', name: 'radii_per_planet', ops: 1, groupBy: ['planet'], measures: [RADII, MASS_TOTAL] } },
       links: [{ source: 'scatter', kind: 'point', target: HIST, response: 'filter', mapping: [{ from: 'mass', to: 'massTotal' }] }],
     });
-    const s = buildDashboard(statically).createSession();
+    const s = buildDashboard(statically, { analyses: allCalculations }).createSession();
     // …but the analysis that actually RUNS mints only `radii`: the live record wins (`tableReachAt`), so `massTotal` is absent
     await s.declareAnalysis('radiiPerPlanet', { cause, def: { builtin: 'aggregate', table: 'measurements', name: 'radii_per_planet', ops: 1, groupBy: ['planet'], measures: [RADII] } });
     await s.dispatch({ verb: 'select', viewId: 'scatter', field: 'mass', value: 9.1, cause });
@@ -295,7 +296,7 @@ describe('(e) an aimed mapping — the read door refuses; the overview reports w
 
 describe('(f) judged everywhere → the key is ABSENT', () => {
   it('a clause every consumer can judge puts no key on its row — not even `narrowedFor: undefined`', async () => {
-    const s = buildDashboard(makeDashboardDef()).createSession();
+    const s = buildDashboard(makeDashboardDef(), { analyses: allCalculations }).createSession();
     const pick = await s.dispatch({ verb: 'select', viewId: 'bar', field: 'category', value: 'Formal', cause });
     const o = await s.overview();
     expect(o.activeSelections).toEqual([{ viewId: 'bar', field: 'category', kind: 'point', value: 'Formal', commitId: id(pick), reaches: REACHES_FROM_BAR }]);
@@ -305,7 +306,7 @@ describe('(f) judged everywhere → the key is ABSENT', () => {
   });
 
   it('a declared-columns dashboard whose clauses all land: the same — the walk ran and found nothing to say', async () => {
-    const s = buildDashboard(exoplanets()).createSession();
+    const s = buildDashboard(exoplanets(), { analyses: allCalculations }).createSession();
     await s.declareAnalysis('radiiPerPlanet', { cause });
     // `planet` is a column of `measurements` AND the minted table's group column — judgeable at every consumer
     await s.dispatch({ verb: 'select', viewId: 'table', field: 'planet', value: 'Kepler-22b', cause });
@@ -350,7 +351,7 @@ const NO_RADIUS_ON_SHEET = unjudgeableWords('sheet', 'radius');
 
 describe('(g) a bare `rows` table with NO declared `columns`: an ordinary miss agrees with the read door', () => {
   it('the overview marks it from the SAME build the read door already narrowed on — no engine call the overview did not already pay for', async () => {
-    const s = buildDashboard(bareRowsBeside()).createSession();
+    const s = buildDashboard(bareRowsBeside(), { analyses: allCalculations }).createSession();
     const brush = await s.dispatch({ verb: 'filter', viewId: 'main', field: 'radius', range: [1, 5], cause });
     const o = await s.overview();
     expect(o.activeSelections).toEqual([
@@ -366,7 +367,7 @@ describe('(g) a bare `rows` table with NO declared `columns`: an ordinary miss a
 
   it('an AIMED miss on the same kind of table stays unmarked here too (the read door refuses it by name instead — untouched by this fallback)', async () => {
     // `bar` (bare `data` table, `dashboard.fixture.ts`) mapped onto a column named by hand that nothing declares or carries
-    const s = buildDashboard(makeDashboardDef()).createSession();
+    const s = buildDashboard(makeDashboardDef(), { analyses: allCalculations }).createSession();
     await s.dispatch({ verb: 'link', source: 'bar', kind: 'point', target: 'scatter', response: 'filter', mapping: [{ from: 'category', to: 'nonexistent' }], cause });
     await s.dispatch({ verb: 'select', viewId: 'bar', field: 'category', value: 'Formal', cause });
     const row = (await s.overview()).activeSelections[0]!;

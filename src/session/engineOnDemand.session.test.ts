@@ -30,6 +30,7 @@ async function newPage(arrival: () => Promise<void>) {
   // A bundler leaves the file out that hands the engine over at the start (`../analysis/readyMade.ts`). Here it loads, and hands it to nobody.
   vi.doMock(ENGINE, () => ({ ...real, loadEngine, provideEngine: () => {} }));
   const { buildDashboardAsync } = await import('../def/index.js');
+  const { allCalculations, defineAnalysis } = await import('../calculations/index.js');
 
   let rows: readonly Row[] = [{ id: 'a', n: 1 }, { id: 'b', n: 2 }];
   let version = 1;
@@ -41,9 +42,9 @@ async function newPage(arrival: () => Promise<void>) {
     data: { legs: { source: { format: 'rows', via: 'http', at: 'https://example.test/legs' }, key: 'id' } },
     defaultTable: 'legs', actors: { sheet: { actor: 'user' } },
   } as unknown as DashboardDef;
-  const dashboard: Dashboard = await buildDashboardAsync(def, { sources: [carrier] });
+  const dashboard: Dashboard = await buildDashboardAsync(def, { sources: [carrier], analyses: allCalculations });
   return {
-    dashboard, loadEngine, session: dashboard.createSession(),
+    dashboard, defineAnalysis, loadEngine, session: dashboard.createSession(),
     /** The table gets other rows, as a poll or a button would give it. */
     refresh: (next: readonly Row[]) => { rows = next; version += 1; return dashboard.refresh(['legs']); },
   };
@@ -66,7 +67,7 @@ function ownRunner(): AnalysisModule<never, ColumnsOutput> {
   const result = { ok: true, output: { as: 'columns', table: 'legs', columns: { own: { type: 'int' } } } } as const;
   return {
     id: 'O', kind: 'transform',
-    def: { id: 'O', kind: 'transform', produces: 'columns', inputs: [], build: () => { throw new Error('there is no flowchart'); }, toRunInput: () => undefined, readOutput: () => result },
+    def: { id: 'O', produces: 'columns', inputs: [] },
     run: async () => ({ result, trace: { runId: null, state: { own: [4, 8] }, leadTo: (key) => (key === 'own' ? OWN_STEPS : undefined) } }),
   };
 }
@@ -132,15 +133,15 @@ describe('the first calculation of a page', () => {
 
   it('hands an analysis written in code the very rows of its call: it may know them as objects', async () => {
     const gate = held();
-    const { session } = await newPage(gate.until);
+    const { session, defineAnalysis } = await newPage(gate.until);
     const rows = [{ id: 'x', n: 3 }, { id: 'y', n: 4 }, { id: 'z', n: 5 }];
     const picked = new Set<unknown>([rows[0], rows[2]]);
     const act = session.declareAnalysis('P', {
-      def: {
+      def: defineAnalysis({
         id: 'P', kind: 'transform', produces: 'scalar', inputs: [{ column: 'n' }],
         build: () => flowChart('look', () => {}, 'look').build(), toRunInput: () => ({}),
         readOutput: ({ input }) => ({ ok: true, output: { as: 'scalar', name: 'n', value: (input as typeof rows).filter((row) => picked.has(row)).reduce((sum, row) => sum + row.n, 0) } }),
-      },
+      }),
       input: rows, cause,
     });
     gate.open();

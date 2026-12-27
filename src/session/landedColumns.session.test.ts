@@ -26,6 +26,7 @@ import { reject, type DataProvider } from '../data/index.js';
 import { makeDashboardDef } from './dashboard.fixture.js';
 import { unjudgeableWords } from './clausesReaching.js';
 import { fakeSqlBackend } from '../data/sqlConnection.coverage.helpers.js';
+import { allCalculations } from '../calculations/index.js';
 
 const cause: Cause = { requestedBy: 'user', computedBy: 'user', intent: 'a test' };
 const id = (r: { ok: boolean; commit?: { id: string } }): string => (r.ok && r.commit ? r.commit.id : '');
@@ -64,7 +65,7 @@ function bareRowsBeside(sheet: DashboardDef['data'][string] = { rows: [{ planet:
 
 describe('why() on a consumer over a bare `rows` table — the clause it could never mark before', () => {
   it('lists the reaching clause WITH `narrowed`, in the read door’s own words, and the overview names the same column for the same consumer', async () => {
-    const s = buildDashboard(bareRowsBeside()).createSession();
+    const s = buildDashboard(bareRowsBeside(), { analyses: allCalculations }).createSession();
     const brush = await s.dispatch({ verb: 'filter', viewId: 'main', field: 'radius', range: [1, 5], cause });
     // BEFORE: `{ ok: true, … commits: [[brush, 'declaring', 'filter']] }` — the brush ANCHORED the answer, credited as the
     // reason for a picture it never shaped, because the definition declared no columns for `sheet` and `why()` had nothing
@@ -85,7 +86,7 @@ describe('why() on a consumer over a bare `rows` table — the clause it could n
     // a third view over `main` (a view holds ONE live clause, so the two clauses must come from two sources)
     const base = bareRowsBeside();
     const def = { ...base, actors: { ...base.actors, other: { actor: 'user', label: 'Other' } }, encodings: [...base.encodings!, { viewId: 'other', chartKind: 'point', channels: ['x'], initial: { x: 'planet' } }] } as DashboardDef;
-    const s = buildDashboard(def).createSession();
+    const s = buildDashboard(def, { analyses: allCalculations }).createSession();
     const brush = await s.dispatch({ verb: 'filter', viewId: 'main', field: 'radius', range: [1, 5], cause });
     const pick = await s.dispatch({ verb: 'select', viewId: 'other', field: 'planet', value: 'X', cause });
     const res = s.why({ kind: 'chart', viewId: SHEET_LAYER });
@@ -97,7 +98,7 @@ describe('why() on a consumer over a bare `rows` table — the clause it could n
   });
 
   it('a column the bare table DOES carry is judged plainly — no mark, byte-identical to before', async () => {
-    const s = buildDashboard(bareRowsBeside()).createSession();
+    const s = buildDashboard(bareRowsBeside(), { analyses: allCalculations }).createSession();
     const pick = await s.dispatch({ verb: 'select', viewId: 'main', field: 'planet', value: 'X', cause });
     expect(rows(s.why({ kind: 'chart', viewId: SHEET_LAYER }))).toEqual([[id(pick), 'declaring', 'filter']]);
     expect('narrowedFor' in (await s.overview()).activeSelections[0]!).toBe(false);
@@ -105,7 +106,7 @@ describe('why() on a consumer over a bare `rows` table — the clause it could n
 
   it('the shared fixture (`data`, bare `rows`): a clause on a real column is credited exactly as it always was', async () => {
     // `./why.narrowed.test.ts` pins this answer as the def-only one; it is unchanged because `category` LANDED
-    const s = buildDashboard(makeDashboardDef()).createSession();
+    const s = buildDashboard(makeDashboardDef(), { analyses: allCalculations }).createSession();
     const older = await s.dispatch({ verb: 'select', viewId: 'cluster', field: 'category', value: 'Work', cause });
     const newest = await s.dispatch({ verb: 'select', viewId: 'bar', field: 'category', value: 'Formal', cause });
     expect(rows(s.why({ kind: 'chart', viewId: 'scatter' }))).toEqual([
@@ -118,7 +119,7 @@ describe('why() on a consumer over a bare `rows` table — the clause it could n
 describe('a LAZY wasm table (AK review target 1): the overview must not regress from what it marked at 5bed521', () => {
   it('overview().narrowedFor and why() both mark it — the first read pays for the lazy landing, and `WasmBackend.whenLanded` learns it the moment that read does (`../def/wasmBackend.ts`, `../def/wasmEngine.def.test.ts`)', async () => {
     const backend = fakeSqlBackend();
-    const dash = buildDashboard(bareRowsBeside({ rows: [{ planet: 'X', name: 'row' }], key: 'planet', engine: 'wasm' } as DashboardDef['data'][string]), { openSqlConnection: async () => backend });
+    const dash = buildDashboard(bareRowsBeside({ rows: [{ planet: 'X', name: 'row' }], key: 'planet', engine: 'wasm' } as DashboardDef['data'][string]), { analyses: allCalculations, openSqlConnection: async () => backend });
     const s = dash.createSession();
     const brush = await s.dispatch({ verb: 'filter', viewId: 'main', field: 'radius', range: [1, 5], cause });
     // BEFORE AK (5bed521): `overview()` awaited `effectiveColumnsOf('sheet')` for the Sources projection, paying for
@@ -136,7 +137,7 @@ describe('a LAZY wasm table (AK review target 1): the overview must not regress 
 
 describe('the sync door scheduling window: nothing commits a clause before `learnLanded`s microtask', () => {
   it('an un-awaited dispatch has not committed by the exact same tick — `doProbe` itself awaits `effectiveColumnsOf` before it writes the log, so there is no clause to mis-judge before the window closes, and the commit judges correctly once it lands', async () => {
-    const s = buildDashboard(bareRowsBeside()).createSession();
+    const s = buildDashboard(bareRowsBeside(), { analyses: allCalculations }).createSession();
     // fired but NOT awaited: if the library could commit a clause synchronously, `why()` asked in this
     // exact same tick would already see it and would have to judge it against a still-empty registry
     const pending = s.dispatch({ verb: 'filter', viewId: 'main', field: 'radius', range: [1, 5], cause });
@@ -162,7 +163,7 @@ describe('a re-land moves the knowledge: the column arrives, the mark goes', () 
       via: 'http',
       open: async () => ({ capabilities: { live: false, pushdown: false as const }, snapshot: async () => ({ rows: [...current.rows], version: current.version, retrievedAt: 'now' }), close: async () => {} }),
     };
-    const dash = await buildDashboardAsync(bareRowsBeside({ source: { format: 'rows', via: 'http', at: 'https://example.test/sheet' }, key: 'planet' } as DashboardDef['data'][string]), { sources: [carrier] });
+    const dash = await buildDashboardAsync(bareRowsBeside({ source: { format: 'rows', via: 'http', at: 'https://example.test/sheet' }, key: 'planet' } as DashboardDef['data'][string]), { analyses: allCalculations, sources: [carrier] });
     const s = dash.createSession();
     const landed = (s as unknown as { runtime: DashboardRuntime }).runtime.landedColumns;
     const brush = await s.dispatch({ verb: 'filter', viewId: 'main', field: 'radius', range: [1, 5], cause });
@@ -196,7 +197,7 @@ describe('a table nothing described: the judge answers from the definition alone
       evaluate: async () => reject('memory', 'evaluate', 'unknown-table'),
       materializeColumn: async () => reject('memory', 'materializeColumn', 'unknown-table'),
     };
-    const s = buildDashboard(bareRowsBeside(), { providers: { sheet: refuser } }).createSession();
+    const s = buildDashboard(bareRowsBeside(), { analyses: allCalculations, providers: { sheet: refuser } }).createSession();
     const brush = await s.dispatch({ verb: 'filter', viewId: 'main', field: 'radius', range: [1, 5], cause });
     // ignorance narrows nothing: `undeclared`, no mark — the exact answer given before the registry existed
     expect(rows(s.why({ kind: 'chart', viewId: SHEET_LAYER }))).toEqual([[id(brush), 'declaring', 'filter']]);
@@ -206,7 +207,7 @@ describe('a table nothing described: the judge answers from the definition alone
 
 describe('what stays where it was', () => {
   it('a column an ACT computed on a bare `rows` table is known to why() — the derived overlay rides over a landed list as over a declared one', async () => {
-    const s = buildDashboard(makeDashboardDef()).createSession();
+    const s = buildDashboard(makeDashboardDef(), { analyses: allCalculations }).createSession();
     // `ratio` is nowhere in the definition and nowhere in the landing — it exists because this act made it, on this branch
     const made = await s.dispatch({ verb: 'analyze', analysisId: 'ratio', def: { builtin: 'derive', table: 'data', name: 'ratio', column: { ops: 1, kind: 'row', expr: { op: 'div', args: [{ col: 'price' }, { col: 'rating' }] } } }, cause });
     expect(made.ok).toBe(true);
@@ -219,7 +220,7 @@ describe('what stays where it was', () => {
 
   it('an AIM that missed on a bare table stays unmarked in why() too — the read door refuses it by name; the two judges agree (`narrowedAt`)', async () => {
     // `./narrowedFor.session.test.ts` (g) pins the overview's half of this; `why()` now judges from the same list and keeps the same exemption
-    const s = buildDashboard(makeDashboardDef()).createSession();
+    const s = buildDashboard(makeDashboardDef(), { analyses: allCalculations }).createSession();
     const linked = await s.dispatch({ verb: 'link', source: 'bar', kind: 'point', target: 'scatter', response: 'filter', mapping: [{ from: 'category', to: 'nonexistent' }], cause });
     const aimed = await s.dispatch({ verb: 'select', viewId: 'bar', field: 'category', value: 'Formal', cause });
     // unmarked, and so it anchors — a mark here would soften an authoring error into an ordinary miss; the link edit rides beside it as it always has
@@ -252,7 +253,7 @@ describe('what stays where it was', () => {
       encodings: [{ viewId: 'hist', chartKind: 'bar', channels: ['x', 'y'], layers: [{ layerId: 'agg', table: 'radii_per_planet', chartKind: 'bar', channels: ['x', 'y'], initial: { y: 'radii' } }] }],
       defaultTable: 'measurements',
     } as DashboardDef;
-    const s = buildDashboard(statically).createSession();
+    const s = buildDashboard(statically, { analyses: allCalculations }).createSession();
     // …but the analysis that actually RUNS mints only `radii`: the live record wins, so `massTotal` is absent, not undeclared
     await s.declareAnalysis('radiiPerPlanet', { cause, def: { builtin: 'aggregate', table: 'measurements', name: 'radii_per_planet', ops: 1, groupBy: ['planet'], measures: [RADII] } });
     const picked = await s.dispatch({ verb: 'select', viewId: 'scatter', field: 'mass', value: 9.1, cause });

@@ -186,16 +186,15 @@ analyses["totals"].measures must be a non-empty array of measures — { as, expr
 
 **With this, a definition holding only builtin records is fully JSON-serialisable.** Every other key already was, so `JSON.parse(JSON.stringify(def))` round-trips such a def intact (`fdr.gamma`, if you declare one, is the remaining exception — and it is optional).
 
-### Three forms, told apart by shape
+### Two forms, told apart by shape
 
 | the slot has | it is | validated by |
 |---|---|---|
-| `run` | an `AnalysisModule` — already built | its own construction |
-| `build` | a raw `AnalysisDef` | L3's `validateAnalysisDef`, re-run here |
+| `run` | an `AnalysisModule` — code, made with `defineAnalysis` | its own construction |
 | `builtin` | a builtin record | `validateBuiltinAnalysis` |
-| none of those | refused | L3's refusal, which names every missing piece |
+| neither | refused | one sentence that says which two there are |
 
-Shape, never a guess — and the def door and the registry route on the **same predicate** (`isBuiltinRecord`), so the shape that validates is the shape that gets constructed. A record is resolved to its factory in `register.ts`, at registration; nothing is constructed until it has been judged.
+Shape, never a guess — and the def door and the registry route on the **same predicate** (`isBuiltinRecord`), so the shape that validates is the shape that gets constructed. A record is resolved in `register.ts`, at registration, by one of the calculations that the page brought (`buildDashboard(def, { analyses: [groupBy, formula] })`, [which and why](../calculations/README.md)); nothing is constructed until it has been judged, and a record whose calculation is not there is refused with the line to write.
 
 The **key is judged before the slot is**, and for every form alike: `analyses[""]: an analysis id must be a non-empty string`. The empty string is not a name, whoever wrote the slot — and refusing it at the door is what keeps the key-as-id rule below from ever injecting one.
 
@@ -206,7 +205,7 @@ analyses: { byDisease: { builtin: 'groupBy', by: 'disease', measure: 'cases' } }
 // def.id === 'byDisease'  — not 'groupby:disease:cases'
 ```
 
-The two forms differ in **who wrote them**, and that is what decides identity. A module carries its own id because a developer wrote it and may register it under any key. A record has no identity except the name a person declared it under — and that name is the one they will look for in `why`, in the FDR ledger and in a citation. A factory spelling like `groupby:disease:cases` leaking into provenance would be an implementation detail wearing a person's name badge, so a record with no `id` takes its key, and the hypothesis a declared `correlation` emits wears the declared name too.
+The two forms differ in **who wrote them**, and that is what decides identity. A module carries its own id because a developer wrote it and may register it under any key. A record has no identity except the name a person declared it under — and that name is the one they will look for in `why`, in the FDR ledger and in a citation. A spelling like `groupby:disease:cases` leaking into provenance would be an implementation detail wearing a person's name badge, so a record with no `id` takes its key, and the hypothesis a declared `correlation` emits wears the declared name too.
 
 An explicit `id` on a record still wins, and hand-written modules are untouched: `registerAnalysisSlot('slot', groupByAnalysis({…}))` still keeps `groupby:disease:cases`, exactly as before.
 
@@ -646,7 +645,7 @@ data["edges"] is filled by the act "buildEdges", and the aggregate "agg" mints a
 data["edges"] sets engine "wasm" with filledBy; an act's rows are computed in this process, so an act-filled table declares "memory" — or no engine at all
 ```
 
-The channel is read before anything is built, off its kind for a builtin record (`./builtin/kind.ts` · `lands`, pinned to the factories by `builtinAnalyses.test.ts`) and off the def for a module or a raw `AnalysisDef` (`./actFilled.ts` · `channelOf`). A slot this door cannot read says nothing here — it is already refused on its own line, and a second sentence about the same slot would be noise.
+The channel is read before anything is built, off its kind for a builtin record (`./builtin/kind.ts` · `lands`, pinned to what runs by `builtinAnalyses.test.ts`) and off the facts for a module (`./actFilled.ts` · `channelOf`). A slot this door cannot read says nothing here — it is already refused on its own line, and a second sentence about the same slot would be noise.
 
 And the rest of the law, in the three places it shows up:
 

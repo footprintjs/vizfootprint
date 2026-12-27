@@ -15,6 +15,7 @@ import type { Cause } from '../cause/index.js';
 import type { DataRow } from '../analysis/index.js';
 import { vizAsTools } from '../agent/vizAsTools.js';
 import { OLD_DEFINITION_TEXT, OLD_LOG_TEXT, OLD_ROWS } from './keyedColumn.oldLog.fixture.js';
+import { allCalculations } from '../calculations/index.js';
 
 const cause: Cause = { requestedBy: 'user', computedBy: 'user', intent: 'a test' };
 
@@ -47,7 +48,7 @@ const SCORE = { builtin: 'keyedColumn', table: 'cells', name: 'score', values: [
 
 describe('a keyed column lands, as an act', () => {
   it('a real column, filterable, with the join counted on the answer', async () => {
-    const s = buildDashboard(defWith({ score: SCORE })).createSession();
+    const s = buildDashboard(defWith({ score: SCORE }), { analyses: allCalculations }).createSession();
     const made = await s.declareAnalysis('score', { cause });
     expect(made.materialized).toEqual(['score']);
     expect(await read(s, 'score')).toEqual([1.5, null, -0.5, null]);
@@ -61,7 +62,7 @@ describe('a keyed column lands, as an act', () => {
   });
 
   it('the commit carries the pairs and the receipt, and serves the receipt back unchanged', async () => {
-    const s = buildDashboard(defWith({ score: SCORE })).createSession();
+    const s = buildDashboard(defWith({ score: SCORE }), { analyses: allCalculations }).createSession();
     await s.declareAnalysis('score', { cause });
     const value = s.log.records.at(-1)!.value as { readonly def: { readonly receipt: unknown; readonly values: unknown } };
     expect(value.def.receipt).toEqual(RECEIPT);
@@ -70,7 +71,7 @@ describe('a keyed column lands, as an act', () => {
 
   it('a receipt keyed by names Object.prototype carries is served back as written', async () => {
     const receipt = JSON.parse('{"__proto__":{"seed":7},"constructor":"rank","toString":"x"}') as Record<string, unknown>;
-    const s = buildDashboard(defWith({ score: { ...SCORE, receipt: receipt as never } })).createSession();
+    const s = buildDashboard(defWith({ score: { ...SCORE, receipt: receipt as never } }), { analyses: allCalculations }).createSession();
     await s.declareAnalysis('score', { cause });
     const served = (s.log.records.at(-1)!.value as { readonly def: { readonly receipt: Record<string, unknown> } }).def.receipt;
     expect(Object.keys(served)).toEqual(['__proto__', 'constructor', 'toString']);
@@ -79,15 +80,15 @@ describe('a keyed column lands, as an act', () => {
   });
 
   it('a replay into a session that declares nothing lands the same column and the same counts', async () => {
-    const source = buildDashboard(defWith({ score: SCORE })).createSession();
+    const source = buildDashboard(defWith({ score: SCORE }), { analyses: allCalculations }).createSession();
     await source.declareAnalysis('score', { cause });
-    const fresh = buildDashboard(defWith(undefined)).createSession();
+    const fresh = buildDashboard(defWith(undefined), { analyses: allCalculations }).createSession();
     expect(await fresh.replay(JSON.stringify(source.log.records))).toMatchObject({ ok: true, landed: 1, reran: 1, filed: 0 });
     expect(await read(fresh, 'score')).toEqual([1.5, null, -0.5, null]);
   });
 
   it('declared through dispatch, as data, with no TypeScript', async () => {
-    const s = buildDashboard(defWith(undefined)).createSession();
+    const s = buildDashboard(defWith(undefined), { analyses: allCalculations }).createSession();
     const res = await s.dispatch({ verb: 'analyze', analysisId: 'tier', def: { builtin: 'keyedColumn', table: 'cells', name: 'tier', values: [['a', 'top'], ['b', 'low']] }, cause });
     expect(res.ok).toBe(true);
     expect(await read(s, 'tier')).toEqual(['top', 'low', null, null]);
@@ -99,7 +100,7 @@ describe('a keyed column lands, as an act', () => {
       Object.defineProperty(own, 'constructor', { value: row.constructor, enumerable: true, writable: true, configurable: true });
       return own;
     }) as unknown as DataRow[];
-    const s = buildDashboard(defWith({ v: { builtin: 'keyedColumn', table: 'cells', name: 'valueOf', values: [['y', 2]] } }, { key: 'constructor', rows })).createSession();
+    const s = buildDashboard(defWith({ v: { builtin: 'keyedColumn', table: 'cells', name: 'valueOf', values: [['y', 2]] } }, { key: 'constructor', rows }), { analyses: allCalculations }).createSession();
     const made = await s.declareAnalysis('v', { cause });
     expect(made.result).toMatchObject({ ok: true, output: { join: { matched: 1, missing: 1, unmatched: 0 } } });
     const res = await s.viewQuery({ columns: ['valueOf'], limit: 10 });
@@ -109,18 +110,18 @@ describe('a keyed column lands, as an act', () => {
 
 describe('what it refuses, in a sentence, before anything lands', () => {
   it('a table that declares no key', async () => {
-    const s = buildDashboard(defWith({ score: SCORE }, { key: null })).createSession();
+    const s = buildDashboard(defWith({ score: SCORE }, { key: null }), { analyses: allCalculations }).createSession();
     const made = await s.declareAnalysis('score', { cause });
     expect(made.gap).toMatchObject({ code: 'derive-invalid', detail: 'values by key are joined on the table\'s declared key, and table "cells" declares none — declare data.cells.key' });
     expect(s.log.records).toHaveLength(0);
   });
 
   it('a record whose pairs are not data this act can join — at the def door', () => {
-    expect(() => buildDashboard(defWith({ score: { ...SCORE, values: [['a', 1], ['a', 2]] } }))).toThrow('analyses["score"].values[1] repeats the key "a" — one key has one value');
+    expect(() => buildDashboard(defWith({ score: { ...SCORE, values: [['a', 1], ['a', 2]] } }), { analyses: allCalculations })).toThrow('analyses["score"].values[1] repeats the key "a" — one key has one value');
   });
 
   it('a receipt past its bound — at the dispatch door, landing nothing', async () => {
-    const s = buildDashboard(defWith(undefined)).createSession();
+    const s = buildDashboard(defWith(undefined), { analyses: allCalculations }).createSession();
     const res = await s.dispatch({ verb: 'analyze', analysisId: 'score', def: { ...SCORE, receipt: { blob: 'x'.repeat(5000) } }, cause });
     expect(res).toMatchObject({ ok: false, rejection: { code: 'guard-failed' } });
     expect(res.ok === false && res.rejection.detail).toContain('bytes as JSON, past the 4096 bytes a receipt may take');
@@ -130,7 +131,7 @@ describe('what it refuses, in a sentence, before anything lands', () => {
 
 describe('the agent door — a column an agent lands carries its call identity', () => {
   it('declare_analysis takes the record as data, lands it under the call, and answers with the counts', async () => {
-    const s = buildDashboard(defWith(undefined)).createSession();
+    const s = buildDashboard(defWith(undefined), { analyses: allCalculations }).createSession();
     const port = vizAsTools(s);
     const res = await port.call('viz.declare_analysis', { analysisId: 'score', def: SCORE, table: 'cells' }, { toolCallId: 'call-7', runId: 'run-1', correlationId: 'turn-1' });
     expect(res).toMatchObject({ ok: true, verb: 'analyze' });
@@ -140,7 +141,7 @@ describe('the agent door — a column an agent lands carries its call identity',
   });
 
   it('refuses a declaration that is not a record as data, and a table that is not a name', async () => {
-    const port = vizAsTools(buildDashboard(defWith(undefined)).createSession());
+    const port = vizAsTools(buildDashboard(defWith(undefined), { analyses: allCalculations }).createSession());
     expect(await port.call('viz.declare_analysis', { analysisId: 'x', def: { kind: 'transform' } })).toEqual({
       ok: false, reason: 'PAYLOAD_INVALID', detail: 'declare_analysis.def, if given, must be a builtin record { builtin, … } — a declaration as data',
     });
@@ -150,7 +151,7 @@ describe('the agent door — a column an agent lands carries its call identity',
   });
 
   it('the dispatch tool\'s own analyze verb still reads only the id', async () => {
-    const port = vizAsTools(buildDashboard(defWith(undefined)).createSession());
+    const port = vizAsTools(buildDashboard(defWith(undefined), { analyses: allCalculations }).createSession());
     expect(await port.call('viz.dispatch', { verb: 'analyze', analysisId: 'score', def: SCORE })).toMatchObject({ ok: false, reason: 'PAYLOAD_INVALID' });
   });
 });
@@ -207,15 +208,15 @@ describe('the agent door — an agent\'s declaration takes only a name nobody el
 
   for (const id of ids) {
     it(`on the session that made the acts — ${id.label}`, async () => {
-      const s = buildDashboard(withDefinition(id.definition)).createSession();
+      const s = buildDashboard(withDefinition(id.definition), { analyses: allCalculations }).createSession();
       await declaredByBoth(s, id);
       await rulings(s, id);
     });
 
     it(`after a replay from the log — ${id.label}`, async () => {
-      const source = buildDashboard(withDefinition(id.definition)).createSession();
+      const source = buildDashboard(withDefinition(id.definition), { analyses: allCalculations }).createSession();
       await declaredByBoth(source, id);
-      const fresh = buildDashboard(withDefinition(id.definition)).createSession();
+      const fresh = buildDashboard(withDefinition(id.definition), { analyses: allCalculations }).createSession();
       expect(await fresh.replay(JSON.stringify(source.log.records))).toMatchObject({ ok: true });
       await rulings(fresh, id);
     });
@@ -223,7 +224,7 @@ describe('the agent door — an agent\'s declaration takes only a name nobody el
 
   it('on another branch the declaration in force keeps its maker', async () => {
     const id = ids[0]!;
-    const s = buildDashboard(withDefinition(id.definition)).createSession();
+    const s = buildDashboard(withDefinition(id.definition), { analyses: allCalculations }).createSession();
     await declaredByBoth(s, id);
     // back to before either act: the analyses are still declared on this session, and still theirs
     expect(s.seek(s.log.records[0]!.parent ?? s.log.records[0]!.id)).toMatchObject({ ok: true });
@@ -233,7 +234,7 @@ describe('the agent door — an agent\'s declaration takes only a name nobody el
   });
 
   it('a name the host registered on the session is the host\'s', async () => {
-    const s = buildDashboard(defWith(undefined)).createSession();
+    const s = buildDashboard(defWith(undefined), { analyses: allCalculations }).createSession();
     s.registerAnalysis('hosted', pairs('by_host', 1));
     expect(s.analysisDeclaredBy('hosted')).toEqual({ by: 'host' });
     expect(await vizAsTools(s).call('viz.declare_analysis', { analysisId: 'hosted', def: pairs('by_host', 9) })).toMatchObject({
@@ -244,8 +245,8 @@ describe('the agent door — an agent\'s declaration takes only a name nobody el
   });
 
   it('a call without a def runs the declared analysis as it always did', async () => {
-    const a = buildDashboard(defWith({ score: SCORE })).createSession();
-    const b = buildDashboard(defWith({ score: SCORE })).createSession();
+    const a = buildDashboard(defWith({ score: SCORE }), { analyses: allCalculations }).createSession();
+    const b = buildDashboard(defWith({ score: SCORE }), { analyses: allCalculations }).createSession();
     const viaPort = await vizAsTools(a).call('viz.declare_analysis', { analysisId: 'score' });
     const viaDispatch = await vizAsTools(b).call('viz.dispatch', { verb: 'analyze', analysisId: 'score' });
     expect(viaPort).toMatchObject({ ok: true, verb: 'analyze' });
@@ -274,7 +275,7 @@ describe('a declaration takes force only when its act commits', () => {
   for (const already of [false, true]) {
     for (const refusal of REFUSED) {
       it(`${refusal.label} leaves ${already ? 'an id the agent declared' : 'a new id'} exactly as it was, and a valid call after it acts as if it never happened`, async () => {
-        const s = buildDashboard(twoTables()).createSession();
+        const s = buildDashboard(twoTables(), { analyses: allCalculations }).createSession();
         const port = vizAsTools(s);
         if (already) expect(await port.call('viz.declare_analysis', { analysisId: 'mine', def: keyed('first', 1) })).toMatchObject({ ok: true });
         const before = stateOf(s, 'mine');
@@ -299,7 +300,7 @@ describe('a declaration takes force only when its act commits', () => {
     }
 
     it(`an agent's act that throws leaves ${already ? 'an id already declared' : 'a new id'} exactly as it was`, async () => {
-      const s = buildDashboard(twoTables()).createSession();
+      const s = buildDashboard(twoTables(), { analyses: allCalculations }).createSession();
       if (already) await s.declareAnalysis('mine', { def: keyed('first', 1), cause });
       const before = stateOf(s, 'mine');
       // an agent's cause the session cannot read throws before anything is done
@@ -311,7 +312,7 @@ describe('a declaration takes force only when its act commits', () => {
     });
 
     it(`an act no agent made that throws leaves ${already ? 'an id already declared' : 'a new id'} as the build before the name rule did: its declaration registered`, async () => {
-      const s = buildDashboard(twoTables()).createSession();
+      const s = buildDashboard(twoTables(), { analyses: allCalculations }).createSession();
       if (already) await s.declareAnalysis('mine', { def: keyed('first', 1), cause });
       // a cause the session cannot read throws inside the act, after the declaration was registered
       await expect(s.declareAnalysis('mine', { def: keyed('late', 7), cause: { requestedBy: 'nobody' } as unknown as Cause })).rejects.toThrow('invalid Cause');
@@ -323,10 +324,10 @@ describe('a declaration takes force only when its act commits', () => {
   }
 
   it('a declaration that came through an act is the act\'s actor\'s, never the host\'s — through the session\'s own door too', async () => {
-    const s = buildDashboard(twoTables()).createSession();
+    const s = buildDashboard(twoTables(), { analyses: allCalculations }).createSession();
     const made = await s.declareAnalysis('typed', { def: keyed('typed', 1), cause, as: 'user' });
     expect(s.analysisDeclaredBy('typed')).toEqual({ by: 'act', actor: 'user', commitId: made.commit!.id });
-    const fresh = buildDashboard(twoTables()).createSession();
+    const fresh = buildDashboard(twoTables(), { analyses: allCalculations }).createSession();
     expect(await fresh.replay(JSON.stringify(s.log.records))).toMatchObject({ ok: true });
     expect(fresh.analysisDeclaredBy('typed')).toEqual({ by: 'act', actor: 'user', commitId: made.commit!.id });
   });
@@ -336,11 +337,11 @@ describe('old definitions and old logs read exactly as before', () => {
   it('a definition and a log written by the build before keyed columns build, replay and read back the same', async () => {
     const def = JSON.parse(OLD_DEFINITION_TEXT) as DashboardDef;
     // the definition as it was builds and its derive lands the same values
-    const live = buildDashboard(def).createSession();
+    const live = buildDashboard(def, { analyses: allCalculations }).createSession();
     await live.declareAnalysis('rate', { cause });
     expect((await live.viewQuery({ columns: ['id', 'rate'], limit: 10 }))).toMatchObject({ ok: true, rows: OLD_ROWS });
     // the log as it was replays, with nothing declared, to the same rows
-    const fresh = buildDashboard({ ...def, analyses: {} }).createSession();
+    const fresh = buildDashboard({ ...def, analyses: {} }, { analyses: allCalculations }).createSession();
     expect(await fresh.replay(OLD_LOG_TEXT)).toMatchObject({ ok: true, landed: 1, reran: 1, filed: 0 });
     expect(await fresh.viewQuery({ columns: ['id', 'rate'], limit: 10 })).toMatchObject({ ok: true, rows: OLD_ROWS });
     // and the same record, written today, is the record the old log holds

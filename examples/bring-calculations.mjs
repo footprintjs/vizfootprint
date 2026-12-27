@@ -1,38 +1,38 @@
-// @example Bring the calculations of the library along by name, as version 12 will ask for, and see that nothing changes.
+// @example Bring the calculations that a page uses along by name, and see what a page without them says of a saved session.
 import assert from 'node:assert/strict';
 import { correlation, formula } from 'vizfootprint/calculations';
-import { buildDashboard } from 'vizfootprint/def';
+import { buildDashboard, openSession } from 'vizfootprint/def';
 import { serializeLog } from 'vizfootprint/log';
 
-const def = {
+const sales = {
   data: { sales: { key: 'id', rows: [{ id: 'a', price: 2, units: 9 }, { id: 'b', price: 4, units: 5 }, { id: 'c', price: 5, units: 4 }, { id: 'd', price: 8, units: 1 }] } },
   defaultTable: 'sales',
   actors: { bars: { actor: 'user', label: 'Sales' } },
+};
+const def = {
+  ...sales,
   analyses: {
     earned: { builtin: 'formula', table: 'sales', name: 'earned', expression: 'price * units' },
     together: { builtin: 'correlation', x: 'price', y: 'units' },
   },
 };
 const cause = { requestedBy: 'user', computedBy: 'user', intent: 'does a higher price sell less?' };
-
-/** The two calculations on one page: what they answer, the column that landed, and the session as it is saved. */
-async function asked(dashboard) {
-  const session = dashboard.createSession();
-  await session.declareAnalysis('earned', { cause });
-  const { result } = await session.declareAnalysis('together', { cause });
-  return { together: result, earned: await earnedOf(session), saved: serializeLog(session.log.records) };
-}
 const earnedOf = async (session) => (await session.viewQuery({ columns: ['earned'] })).rows.map((row) => row.earned);
 
-// Version 11 has them all. Version 12 will have the ones that the page brings, so this line is all that a page adds.
-const today = buildDashboard(def);
-const withLine = buildDashboard(def, { analyses: [correlation, formula] });
+// The page names the two that it uses, and a bundler leaves the other ten out.
+const session = buildDashboard(def, { analyses: [correlation, formula] }).createSession();
+await session.declareAnalysis('earned', { cause });
+await session.declareAnalysis('together', { cause });
+assert.deepEqual(await earnedOf(session), [18, 20, 20, 8]);
 
-const [before, after] = [await asked(today), await asked(withLine)];
-assert.deepEqual(after.earned, [18, 20, 20, 8]);
-assert.deepEqual(after, before);
+// A page that does not bring them does not open that definition, and says what to write.
+const refused = openSession(def);
+assert.equal(refused.ok, false);
+assert.match(refused.refusals[0], /the page did not bring the "formula" calculation — import \{ formula \} from "vizfootprint\/calculations"/);
 
-// A session that was saved before the line was there opens with it.
-const opened = withLine.createSession();
-assert.equal((await opened.replay(before.saved)).ok, true);
-assert.deepEqual([await earnedOf(opened), opened.gaps()], [before.earned, []]);
+// A session that was saved with them opens on a page that has only one: every step is there, and one column is missing, with the reason.
+const saved = serializeLog(session.log.records);
+const opened = buildDashboard(sales, { analyses: [correlation] }).createSession();
+await opened.replay(saved);
+assert.equal(opened.log.records.length, session.log.records.length);
+assert.match(opened.gaps()[0].detail, /the page did not bring the "formula" calculation, only correlation/);

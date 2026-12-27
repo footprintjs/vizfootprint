@@ -11,6 +11,7 @@ import { vizAsTools } from '../agent/index.js';
 import { buildDashboard, buildDashboardAsync, layerAddress, type DashboardDef, type SourceAdapter } from '../def/index.js';
 import { duckdbConnection } from '../data/duckdbConnection.js';
 import type { InteractionSession } from './index.js';
+import { allCalculations } from '../calculations/index.js';
 
 const BOOKS = [{ id: 'atlas', shelf: 'maps' }, { id: 'novel', shelf: 'stories' }, { id: 'poems', shelf: 'stories' }];
 const LOANS = [
@@ -39,7 +40,7 @@ const library = (over: Partial<DashboardDef> = {}): DashboardDef => ({
   analyses: { lent: LENT },
   ...over,
 });
-const sessionOn = (def: DashboardDef = library()) => buildDashboard(def).createSession();
+const sessionOn = (def: DashboardDef = library()) => buildDashboard(def, { analyses: allCalculations }).createSession();
 
 async function column(s: InteractionSession, name: string, table = 'books'): Promise<unknown> {
   const res = await s.viewQuery({ table, columns: [name], limit: 50 });
@@ -113,7 +114,7 @@ it.each([
   const loans = LOANS.map(({ book, ...loan }) => ({ ...loan, book: of(book) }));
   const lands = async (engine: 'memory' | 'wasm') => {
     const def = library({ data: { books: { rows: books, key: 'id' }, loans: { rows: loans, engine } }, analyses: { lent: { ...LENT, measures: [...LENT.measures, DAYS] } } });
-    const s = buildDashboard(def, { openSqlConnection: async () => connection }).createSession();
+    const s = buildDashboard(def, { analyses: allCalculations, openSqlConnection: async () => connection }).createSession();
     expect((await s.declareAnalysis('lent')).gap).toBeUndefined();
     return [await column(s, 'lent'), await column(s, 'days')];
   };
@@ -200,7 +201,7 @@ describe('the other table loaded again', () => {
       open: async () => ({ capabilities: { live: false, pushdown: false as const }, snapshot: async () => ({ ...now, retrievedAt: 'now' }), close: async () => {} }),
     };
     const def = library({ data: { books: { rows: BOOKS, key: 'id' }, loans: { source: { format: 'rows', via: 'http', at: 'https://example.test/loans' }, key: 'loan' } } } as Partial<DashboardDef>);
-    const dash = await buildDashboardAsync(def, { sources: [carrier] });
+    const dash = await buildDashboardAsync(def, { analyses: allCalculations, sources: [carrier] });
     const s = dash.createSession();
     const before = await s.declareAnalysis('lent');
     now = { rows: [...LOANS, { loan: 5, book: 'poems', next: null, day: 'wed', days: 2 }], version: 'v2' };
@@ -247,7 +248,7 @@ describe('what is refused, and the way out each sentence names', () => {
 
   it('a table that cannot say what its columns are, as a source refusal that names it', async () => {
     const def = library({ data: { books: { rows: BOOKS, key: 'id' }, loans: { rows: LOANS, engine: 'wasm' } } });
-    const s = buildDashboard(def, { openSqlConnection: () => Promise.reject(new Error('no database here')) }).createSession();
+    const s = buildDashboard(def, { analyses: allCalculations, openSqlConnection: () => Promise.reject(new Error('no database here')) }).createSession();
     const out = await s.declareAnalysis('lent');
     expect(out.commit).toBeUndefined();
     expect(out.gap).toMatchObject({ code: 'derive-source-refused' });
@@ -271,7 +272,7 @@ describe('what is refused, and the way out each sentence names', () => {
 });
 
 it('the definition door refuses a record that is not a rollup, before anything is built', () => {
-  const door = (record: object) => () => buildDashboard(library({ analyses: { lent: record as never } }));
+  const door = (record: object) => () => buildDashboard(library({ analyses: { lent: record as never } }), { analyses: allCalculations });
   expect(door({ builtin: 'rollup', table: 'books' })).toThrow('analyses["lent"].from');
   expect(door({ ...LENT, joins: [] })).toThrow('joins');
   expect(door({ ...LENT, by: ['book'] })).toThrow('by');

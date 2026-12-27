@@ -7,6 +7,7 @@ import type { Cause } from '../../../cause/index.js';
 import type { Row } from '../../../data/index.js';
 import { buildDashboard, layerAddress, type DashboardDef } from '../../../def/index.js';
 import type { InteractionSession } from '../../index.js';
+import { allCalculations } from '../../../calculations/index.js';
 
 const cause: Cause = { requestedBy: 'user', computedBy: 'user', intent: 'a test' };
 /** p — q — r, and p — s: the tie from p to q is the light one. */
@@ -24,7 +25,7 @@ const DEF: DashboardDef = {
   capabilities: [{ viewId: 'net', canProbe: true, encodings: ['interval', 'neighbourhood'] }],
 };
 const [NET, LIST] = [layerAddress('net', 'ties'), layerAddress('list', 'ties')];
-const open = (): InteractionSession => buildDashboard(DEF).createSession();
+const open = (): InteractionSession => buildDashboard(DEF, { analyses: allCalculations }).createSession();
 
 const landed = (act: { readonly ok: boolean; readonly commit?: { readonly id: string }; readonly rejection?: { readonly detail: string } }): string => { expect([act.ok, act.rejection?.detail]).toEqual([true, undefined]); return act.commit!.id; };
 const pick = async (session: InteractionSession, field: string, range: readonly [number, number] | null, viewId = LIST): Promise<string> => landed(await session.dispatch({ verb: 'filter', viewId, field, range, cause } as never));

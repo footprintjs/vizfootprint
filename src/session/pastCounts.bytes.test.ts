@@ -27,6 +27,7 @@ import { linkedDef, person, SALES } from './rowCount.fixture.js';
 import { withNames3x } from '../def/revision.coverage.helpers.js';
 import { withoutOverviewAdditions } from './overviewAdditions.coverage.helpers.js';
 import type { DispatchAction, InteractionSession } from './index.js';
+import { allCalculations } from '../calculations/index.js';
 
 /** Main `89eb629`'s bytes for this scenario. */
 const MAIN_SHA256 = '7f152162a9e1373bf25412f85d8940b88bd7f4c84db0a1942452c674313d1e30';
@@ -55,7 +56,7 @@ async function scenario(): Promise<{ served: Record<string, unknown>; def: Dashb
     open: async () => ({ capabilities: { live: false, pushdown: false as const }, snapshot: async () => ({ rows: current.rows.map((r) => ({ ...r })), version: current.version, retrievedAt: 'now' }), close: async () => {} }),
   };
   const def = { ...linkedDef(), data: { sales: { source: { format: 'rows', via: 'http', at: 'https://example.test/sales' }, key: 'id' } }, analyses: { revenue: { builtin: 'formula', expression: 'units * price', name: 'revenue', table: 'sales' } } } as unknown as DashboardDef;
-  const dash = await buildDashboardAsync(def, { sources: [carrier] });
+  const dash = await buildDashboardAsync(def, { analyses: allCalculations, sources: [carrier] });
   const s = dash.createSession();
   const out: Record<string, unknown> = {};
   const pick = await act(s, { verb: 'select', viewId: 'B', field: 'region', value: 'North', cause: person('the north') });

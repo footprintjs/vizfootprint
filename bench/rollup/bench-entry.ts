@@ -3,6 +3,7 @@
  * relation, one act. Bundled by `run.mjs`, prints one JSON object.
  */
 import { cpus } from 'node:os';
+import { rollup } from '../../src/calculations/index.js';
 import { buildDashboard } from '../../src/def/index.js';
 import { mulberry32 } from '../layout/gen.js';
 import { spin, stats, timeOnce } from '../layout/measure.js';
@@ -31,7 +32,7 @@ function library({ loans, books, measures }: (typeof SHAPES)[number]) {
     actors: {},
     defaultTable: 'books',
     analyses: { lent: { builtin: 'rollup', table: 'books', from: 'loans', measures: MEASURES.slice(0, measures) } },
-  });
+  }, { analyses: [rollup] });
 }
 
 async function measure(shape: (typeof SHAPES)[number]) {

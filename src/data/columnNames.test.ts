@@ -22,6 +22,7 @@ import { duckdbConnection, rowOf } from './index.js';
 import { parseCSV, parseCSVTyped } from './csv.js';
 import { memoryProvider } from './memoryProvider.js';
 import { isRejection, type Row } from './types.js';
+import { allCalculations } from '../calculations/index.js';
 
 /** The names an object can confuse with a member of its own, and the plain one beside them. */
 const HOSTILE_NAMES = ['__proto__', 'constructor', 'prototype', 'toString', 'valueOf', 'hasOwnProperty', 'isPrototypeOf', '__defineGetter__'] as const;
@@ -164,7 +165,7 @@ describe('every row source, a condition on each hostile column, the count — me
     for (const layout of ['row', 'column'] as const) {
       it.each(SEEDS.slice(0, 5))(`${kind}, ${layout} layout, seed %i`, async (seed) => {
         const table = generate(seed);
-        await judgeEveryColumn(buildDashboard(defOf({ ...dataOf(kind, table), layout })), table, seed);
+        await judgeEveryColumn(buildDashboard(defOf({ ...dataOf(kind, table), layout }), { analyses: allCalculations }), table, seed);
       });
     }
   }
@@ -187,7 +188,7 @@ describe('a file source, in both formats', () => {
     const table = generate(seed);
     const at = join(dir, `t${String(seed)}.${format}`);
     await writeFile(at, format === 'csv' ? csvOf(table) : jsonOf(table));
-    const dashboard = await buildDashboardAsync(defOf({ source: { format, via: 'file', at } }), { sources: [fileSource] });
+    const dashboard = await buildDashboardAsync(defOf({ source: { format, via: 'file', at } }), { analyses: allCalculations, sources: [fileSource] });
     await judgeEveryColumn(dashboard, table, seed);
   });
 });
@@ -198,7 +199,7 @@ describe('the wasm engine keeps every hostile column too', () => {
     ['json rows', 2],
   ] as const)('%s, seed %i', async (kind, seed) => {
     const table = generate(seed);
-    const dashboard = await buildDashboardAsync(defOf({ ...dataOf(kind, table), engine: 'wasm' }), { openSqlConnection: duckdbConnection({ host: 'node' }) });
+    const dashboard = await buildDashboardAsync(defOf({ ...dataOf(kind, table), engine: 'wasm' }), { analyses: allCalculations, openSqlConnection: duckdbConnection({ host: 'node' }) });
     try {
       await judgeEveryColumn(dashboard, table, seed);
     } finally {
@@ -213,7 +214,7 @@ describe('a derive that reads a hostile column, and one that adds a column', () 
     const table = generate(seed);
     for (const layout of ['row', 'column'] as const) {
       const analyses = Object.fromEntries(HOSTILE_NAMES.map((name, at) => [`d${String(at)}`, { builtin: 'derive', table: 't', name: `twice${String(at)}`, column: twice(name) }]));
-      const session = buildDashboard({ ...defOf({ csv: csvOf(table), layout }), analyses } as DashboardDef).createSession();
+      const session = buildDashboard({ ...defOf({ csv: csvOf(table), layout }), analyses } as DashboardDef, { analyses: allCalculations }).createSession();
       for (const [at, name] of HOSTILE_NAMES.entries()) {
         const made = await session.declareAnalysis(`d${String(at)}`, { cause });
         expect(made.gap, name).toBeUndefined();
@@ -231,7 +232,7 @@ describe('a derive that reads a hostile column, and one that adds a column', () 
     for (const row of rows) delete row[name]; // the derive brings the column; the source does not have it
     const source = name === 'valueOf' ? 'toString' : 'valueOf';
     const analyses = { d: { builtin: 'derive', table: 't', name, column: twice(source) } };
-    const session = buildDashboard({ ...defOf({ rows }), analyses } as DashboardDef).createSession();
+    const session = buildDashboard({ ...defOf({ rows }), analyses } as DashboardDef, { analyses: allCalculations }).createSession();
     const made = await session.declareAnalysis('d', { cause });
     expect(made.gap, name).toBeUndefined();
     expect(made.materialized).toEqual([name]);
@@ -243,7 +244,7 @@ describe('a derive that reads a hostile column, and one that adds a column', () 
 
   it.each(['__proto__', 'constructor', 'prototype'])('a derive cannot name a column "%s", and is refused by that name — never "produced no values"', async (name) => {
     const table = generate(9);
-    const session = buildDashboard({ ...defOf({ csv: csvOf(table).replaceAll(name, `${name}_source`) }), analyses: { d: { builtin: 'derive', table: 't', name, column: twice('toString') } } } as DashboardDef).createSession();
+    const session = buildDashboard({ ...defOf({ csv: csvOf(table).replaceAll(name, `${name}_source`) }), analyses: { d: { builtin: 'derive', table: 't', name, column: twice('toString') } } } as DashboardDef, { analyses: allCalculations }).createSession();
     const made = await session.declareAnalysis('d', { cause });
     expect([made.result.ok, made.commit]).toEqual([false, undefined]);
     expect(made.gap?.detail).toBe(
@@ -259,7 +260,7 @@ describe('rows a host hands in as plain objects', () => {
       row['__proto__'] = i; // a plain object ignores this: the cell is gone before the library sees the row
       return row;
     });
-    const session = buildDashboard(defOf({ rows })).createSession();
+    const session = buildDashboard(defOf({ rows }), { analyses: allCalculations }).createSession();
     const done = await session.dispatch({ verb: 'filter', viewId: 'view', field: '__proto__', range: [0, 9], cause });
     expect(done.ok).toBe(false);
     expect(!done.ok && done.rejection?.detail).toBe('no column "__proto__" in table "t"');
@@ -300,7 +301,7 @@ describe('parsing a hostile file never changes Object.prototype', () => {
         await provider.replaceRows!(table, JSON.parse(POLLUTING_JSON) as Row[], { key: 'id' });
       }
     }
-    const session = buildDashboard({ ...defOf({ rows: JSON.parse(POLLUTING_JSON) as Row[] }), analyses: { d: { builtin: 'derive', table: 't', name: 'twice', column: { ops: 1, kind: 'row', expr: { op: 'upper', args: [{ op: 'cast', args: [{ col: 'id' }, { lit: 'string' }] }] } } } } } as DashboardDef).createSession();
+    const session = buildDashboard({ ...defOf({ rows: JSON.parse(POLLUTING_JSON) as Row[] }), analyses: { d: { builtin: 'derive', table: 't', name: 'twice', column: { ops: 1, kind: 'row', expr: { op: 'upper', args: [{ op: 'cast', args: [{ col: 'id' }, { lit: 'string' }] }] } } } } } as DashboardDef, { analyses: allCalculations }).createSession();
     await session.declareAnalysis('d', { cause });
     await session.selectedRows();
     rowOf({ toJSON: () => JSON.parse(POLLUTING_JSON)[0] as Row });

@@ -22,6 +22,7 @@ import type { Cause } from '../cause/index.js';
 import type { Measure } from '../derive/index.js';
 import { exportFromSession } from './export.js';
 import { reject, type DataProvider } from '../data/index.js';
+import { allCalculations } from '../calculations/index.js';
 
 const cause: Cause = { requestedBy: 'user', computedBy: 'user', intent: 'a test' };
 
@@ -62,7 +63,7 @@ function exoplanets(groupBy: readonly string[]): DashboardDef {
 
 describe('the ten hand-declared silences — a minted-table view with a voice, under the crossfilter default', () => {
   it('the read SURVIVES the clause the target cannot judge, the clause is listed with its reason, and the export walks', async () => {
-    const s = buildDashboard(exoplanets(['planet'])).createSession();
+    const s = buildDashboard(exoplanets(['planet']), { analyses: allCalculations }).createSession();
     await s.declareAnalysis('radiiPerPlanet', { cause });
     // the gesture the demo could not afford: a pick on the minted table's own measure
     const picked = await s.dispatch({ verb: 'select', viewId: HIST, field: 'radii', value: 4.5, cause });
@@ -90,7 +91,7 @@ describe('the ten hand-declared silences — a minted-table view with a voice, u
   });
 
   it('narrowing drops a clause a table cannot judge and NEVER one it can — the same view, on the shared group column', async () => {
-    const s = buildDashboard(exoplanets(['planet'])).createSession();
+    const s = buildDashboard(exoplanets(['planet']), { analyses: allCalculations }).createSession();
     await s.declareAnalysis('radiiPerPlanet', { cause });
     // `planet` IS a column of both tables, so this clause is a claim about the parent's rows and must still bite
     await s.dispatch({ verb: 'select', viewId: HIST, field: 'planet', value: 'Kepler-22b', cause });
@@ -100,7 +101,7 @@ describe('the ten hand-declared silences — a minted-table view with a voice, u
   });
 
   it('an engine that cannot DESCRIBE its table narrows nothing — refuse on evidence, never on ignorance', async () => {
-    const s = buildDashboard(exoplanets(['planet'])).createSession();
+    const s = buildDashboard(exoplanets(['planet']), { analyses: allCalculations }).createSession();
     await s.dispatch({ verb: 'select', viewId: 'scatter', field: 'planet', value: 'Kepler-22b', cause });
     expect(await s.selectedRows()).toHaveLength(2); // the clause is judged, and it bites
     // the schema goes dark: the clause is left exactly as it was, and the read files its own refusal
@@ -110,7 +111,7 @@ describe('the ten hand-declared silences — a minted-table view with a voice, u
   });
 
   it('law 1: when the minted table shares NO column, the default mints no edge at all and the map says why', async () => {
-    const s = buildDashboard(exoplanets([])).createSession();
+    const s = buildDashboard(exoplanets([]), { analyses: allCalculations }).createSession();
     const graph = (await s.overview()).links;
     // nothing from the histogram's own address reaches the two views over `measurements`, and nothing reaches it
     expect(graph.edges.some((e) => e.source === HIST || e.target === HIST)).toBe(false);
@@ -125,7 +126,7 @@ describe('the ten hand-declared silences — a minted-table view with a voice, u
   // refusals a declared edge gets, in the same sentences." Reproduced before
   // the fix: the dispatch below returned `ok: true`.
   it('review fix: a runtime link dispatch gets the SAME reach-law door a declared edge gets', async () => {
-    const s = buildDashboard(exoplanets([])).createSession();
+    const s = buildDashboard(exoplanets([]), { analyses: allCalculations }).createSession();
     await s.declareAnalysis('radiiPerPlanet', { cause });
     const refused = await s.dispatch({ verb: 'link', source: HIST, kind: 'point', target: 'scatter', response: 'filter', cause });
     expect(refused.ok).toBe(false);

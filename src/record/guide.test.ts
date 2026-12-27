@@ -6,6 +6,7 @@ import { expect, it, vi } from 'vitest';
 import type { Cause } from '../cause/index.js';
 import { buildDashboard, type DashboardDef } from '../def/index.js';
 import { sessionRecord } from './index.js';
+import { allCalculations } from '../calculations/index.js';
 
 const [ofTheProgram, ofRowsHandedIn] = [...readFileSync(new URL('./README.md', import.meta.url), 'utf8').matchAll(/```text\n([\s\S]*?)\n```/g)].map(([, text]) => text);
 
@@ -13,7 +14,7 @@ const ROWS = [12, 15, 21, 27, 30].map((heat, at) => ({ id: `d${at}`, heat, cups:
 const DEF: DashboardDef = { data: { days: { key: 'id', rows: ROWS } }, defaultTable: 'days', actors: { bars: { actor: 'user', label: 'Bars' }, dots: { actor: 'user', label: 'Dots' } } };
 const because = (intent: string): { readonly cause: Cause } => ({ cause: { requestedBy: 'user', computedBy: 'user', intent } });
 const narrowed = async () => {
-  const session = buildDashboard(DEF).createSession();
+  const session = buildDashboard(DEF, { analyses: allCalculations }).createSession();
   await session.dispatch({ verb: 'filter', viewId: 'dots', field: 'cups', range: [11, 60], ...because('busy days') });
   return session;
 };

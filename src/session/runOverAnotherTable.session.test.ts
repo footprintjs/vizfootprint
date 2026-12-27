@@ -18,6 +18,7 @@ import { flowChart } from 'footprintjs';
 import { makeRng } from '../fdr/rng.js';
 import { analysisActOf } from './namespaces.js';
 import { noSqlConnection } from './dashboard.fixture.js';
+import { allCalculations } from '../calculations/index.js';
 
 const cause: Cause = { requestedBy: 'user', computedBy: 'user', intent: 'a test' };
 
@@ -67,7 +68,7 @@ async function column(s: Session, table: string, name: string): Promise<readonly
 
 describe('a formula declared on one table and run over another', () => {
   it('writes each value on the row it was computed from, never on the row at the same position', async () => {
-    const s = buildDashboard(defOf()).createSession();
+    const s = buildDashboard(defOf(), { analyses: allCalculations }).createSession();
     const made = await s.declareAnalysis('ratio', { table: 'fields', cause });
     // computed over fields: p3 → 9/1, p1 → 8/2, p2 → 7/3 — and plots holds p1, p2, p3 in that order
     expect(await column(s, 'plots', 'ratio')).toEqual([['p1', 4], ['p2', 7 / 3], ['p3', 9]]);
@@ -77,7 +78,7 @@ describe('a formula declared on one table and run over another', () => {
   });
 
   it('the record says which table the values were computed over, and which they landed on', async () => {
-    const s = buildDashboard(defOf()).createSession();
+    const s = buildDashboard(defOf(), { analyses: allCalculations }).createSession();
     const made = await s.declareAnalysis('ratio', { table: 'fields', cause });
     expect(made.commit?.value).toEqual({ id: 'ratio', table: 'fields', landsOn: 'plots', missing: 0, unplaced: 0, def: { builtin: 'formula', expression: 'yield / area', name: 'ratio', table: 'plots', id: 'ratio' } });
     expect(analysisActOf(made.commit?.value)).toMatchObject({ table: 'fields', landsOn: 'plots', missing: 0, unplaced: 0 });
@@ -101,7 +102,7 @@ describe('a formula declared on one table and run over another', () => {
       { id: 'p2', area: 2, yield: 8 },
       { id: 'p1', area: 4, yield: 4 },
     ];
-    const s = buildDashboard(defOf({ fields })).createSession();
+    const s = buildDashboard(defOf({ fields }), { analyses: allCalculations }).createSession();
     const made = await s.declareAnalysis('ratio', { table: 'fields', cause });
     expect(await column(s, 'plots', 'ratio')).toEqual([['p1', 1], ['p2', 4], ['p3', null]]);
     expect(made.placement).toMatchObject({ rows: 3, placed: 2, missing: 1, unplaced: 1 });
@@ -110,7 +111,7 @@ describe('a formula declared on one table and run over another', () => {
   });
 
   it('a subset: the run read fewer rows than the target holds', async () => {
-    const s = buildDashboard(defOf({ fields: [{ id: 'p2', area: 2, yield: 6 }] })).createSession();
+    const s = buildDashboard(defOf({ fields: [{ id: 'p2', area: 2, yield: 6 }] }), { analyses: allCalculations }).createSession();
     const made = await s.declareAnalysis('ratio', { table: 'fields', cause });
     expect(await column(s, 'plots', 'ratio')).toEqual([['p1', null], ['p2', 3], ['p3', null]]);
     expect(made.placement).toMatchObject({ rows: 3, placed: 1, missing: 2, unplaced: 0 });
@@ -118,27 +119,27 @@ describe('a formula declared on one table and run over another', () => {
 
   it('a superset: the run read more rows than the target holds', async () => {
     const fields: DataRow[] = [...FIELDS, { id: 'p4', area: 1, yield: 100 }, { id: 'p5', area: 1, yield: 200 }];
-    const s = buildDashboard(defOf({ fields })).createSession();
+    const s = buildDashboard(defOf({ fields }), { analyses: allCalculations }).createSession();
     const made = await s.declareAnalysis('ratio', { table: 'fields', cause });
     expect(await column(s, 'plots', 'ratio')).toEqual([['p1', 4], ['p2', 7 / 3], ['p3', 9]]);
     expect(made.placement).toMatchObject({ rows: 3, placed: 3, missing: 0, unplaced: 2 });
   });
 
   it('a replay places the values the way the act did', async () => {
-    const s = buildDashboard(defOf()).createSession();
+    const s = buildDashboard(defOf(), { analyses: allCalculations }).createSession();
     await s.declareAnalysis('ratio', { table: 'fields', cause });
-    const fresh = buildDashboard(defOf()).createSession();
+    const fresh = buildDashboard(defOf(), { analyses: allCalculations }).createSession();
     expect(await fresh.replay(JSON.stringify(s.log.records))).toMatchObject({ ok: true, reran: 1, filed: 0 });
     expect(await column(fresh, 'plots', 'ratio')).toEqual([['p1', 4], ['p2', 7 / 3], ['p3', 9]]);
   });
 
   it('an agent\'s act over the default table lands under the same law (the agent rule still decides which tables it may read)', async () => {
-    const s = buildDashboard(defOf({ defaultTable: 'fields' })).createSession();
+    const s = buildDashboard(defOf({ defaultTable: 'fields' }), { analyses: allCalculations }).createSession();
     const made = await s.declareAnalysis('ratio', { as: 'agent' });
     expect(made.commit).toBeDefined();
     expect(await column(s, 'plots', 'ratio')).toEqual([['p1', 4], ['p2', 7 / 3], ['p3', 9]]);
     // a table the record does not fix, and that is not the default, is still refused by the agent rule — before any of this
-    const other = buildDashboard(defOf({ defaultTable: 'plots' })).createSession();
+    const other = buildDashboard(defOf({ defaultTable: 'plots' }), { analyses: allCalculations }).createSession();
     const refused = await other.declareAnalysis('ratio', { as: 'agent', table: 'fields' });
     expect(refused.commit).toBeUndefined();
     expect(refused.placement).toBeUndefined();
@@ -151,7 +152,7 @@ describe('no key to join by — refused in words, before anything lands', () => 
     ['the table it lands on', { plotsKey: null }, 'table "plots" declares no key', 'Declare data.plots.key'],
     ['both', { fieldsKey: null, plotsKey: null }, 'neither "fields" nor "plots" declares a key', 'Declare data.fields.key and data.plots.key'],
   ] as const)('%s', async (_, tables, why, fix) => {
-    const s = buildDashboard(defOf(tables)).createSession();
+    const s = buildDashboard(defOf(tables), { analyses: allCalculations }).createSession();
     const made = await s.declareAnalysis('ratio', { table: 'fields', cause });
     expect(made.commit).toBeUndefined();
     expect(s.log.records).toHaveLength(0);
@@ -170,7 +171,7 @@ describe('no key to join by — refused in words, before anything lands', () => 
   it('a key that names two rows names neither, on either side', async () => {
     const twice: DataRow[] = [{ id: 'p1', area: 1, yield: 1 }, { id: 'p1', area: 2, yield: 2 }, { id: 'p3', area: 3, yield: 3 }];
     for (const [tables, side] of [[{ fields: twice }, 'fields'], [{ plots: twice }, 'plots']] as const) {
-      const s = buildDashboard(defOf(tables)).createSession();
+      const s = buildDashboard(defOf(tables), { analyses: allCalculations }).createSession();
       const made = await s.declareAnalysis('ratio', { table: 'fields', cause });
       expect(made.commit).toBeUndefined();
       expect(made.gap?.detail).toContain(`table "${side}" holds the key "p1" (column "id") on 2 rows; a key that names two rows names neither`);
@@ -179,7 +180,7 @@ describe('no key to join by — refused in words, before anything lands', () => 
   });
 
   it('rows of the table it lands on that cannot be read are an unavailable act, and nothing lands', async () => {
-    const s = buildDashboard(defOf({ plotsEngine: 'wasm' }), noSqlConnection).createSession();
+    const s = buildDashboard(defOf({ plotsEngine: 'wasm' }), { analyses: allCalculations, ...noSqlConnection }).createSession();
     const made = await s.declareAnalysis('ratio', { table: 'fields', cause });
     expect(made.commit).toBeUndefined();
     expect(made.result).toMatchObject({ ok: false, reason: 'unavailable' });
@@ -196,7 +197,7 @@ describe('no key to join by — refused in words, before anything lands', () => 
       toRunInput: () => ({}),
       readOutput: () => ({ ok: true, output: { as: 'columns', table: 'plots', columns: { tag: { type: 'int' } } } }),
     });
-    const s = buildDashboard(defOf()).createSession();
+    const s = buildDashboard(defOf(), { analyses: allCalculations }).createSession();
     const made = await s.declareAnalysis('tag', { def: module, table: 'elsewhere', input: FIELDS, cause });
     expect(made.commit).toBeUndefined();
     expect(made.gap?.detail).toContain('table "elsewhere" declares no key');
@@ -208,9 +209,9 @@ describe('a replay that cannot place the values again files a gap and writes not
     ['the replaying dashboard declares no key', { fieldsKey: null }, 'table "fields" declares no key'],
     ['its target rows cannot be read', { plotsEngine: 'wasm' }, 'whose rows could not be read to place them'],
   ] as const)('%s', async (_, tables, words) => {
-    const s = buildDashboard(defOf()).createSession();
+    const s = buildDashboard(defOf(), { analyses: allCalculations }).createSession();
     const made = await s.declareAnalysis('ratio', { table: 'fields', cause });
-    const fresh = buildDashboard(defOf(tables), noSqlConnection).createSession();
+    const fresh = buildDashboard(defOf(tables), { analyses: allCalculations, ...noSqlConnection }).createSession();
     await fresh.replay(JSON.stringify(s.log.records));
     const gap = fresh.gaps().find((g) => g.op === 'replay');
     expect(gap).toMatchObject({ code: 'guard-failed', target: 'ratio' });
@@ -221,7 +222,7 @@ describe('a replay that cannot place the values again files a gap and writes not
 
 describe('run over the table it was declared on — nothing changes', () => {
   it('lands in row order, with no placement and the act\'s bytes as they always were', async () => {
-    const s = buildDashboard(defOf()).createSession();
+    const s = buildDashboard(defOf(), { analyses: allCalculations }).createSession();
     const made = await s.declareAnalysis('ratio', { table: 'plots', cause });
     expect(made.placement).toBeUndefined();
     expect(made.commit?.value).toEqual({ id: 'ratio', table: 'plots', def: { builtin: 'formula', expression: 'yield / area', name: 'ratio', table: 'plots', id: 'ratio' } });
@@ -229,7 +230,7 @@ describe('run over the table it was declared on — nothing changes', () => {
   });
 
   it('a table with no key needs none when the run reads the table it lands on', async () => {
-    const s = buildDashboard(defOf({ plotsKey: null })).createSession();
+    const s = buildDashboard(defOf({ plotsKey: null }), { analyses: allCalculations }).createSession();
     const made = await s.declareAnalysis('ratio', { cause });
     expect(made.materialized).toEqual(['ratio']);
     expect(made.placement).toBeUndefined();
@@ -262,7 +263,7 @@ describe('property: every written value sits on the row it was computed from', (
       const plots: DataRow[] = plotIds.map((id) => ({ id, area: 1, yield: 1 }));
       // the oracle: the formula over each field row, by its own id
       const expected = new Map<unknown, number>(fields.map((r) => [r['id'], (r['yield'] as number) / (r['area'] as number)]));
-      const s = buildDashboard(defOf({ plots, fields })).createSession();
+      const s = buildDashboard(defOf({ plots, fields }), { analyses: allCalculations }).createSession();
       const made = await s.declareAnalysis('ratio', { table: 'fields', cause });
       const landed = await column(s, 'plots', 'ratio');
       expect(landed.map(([id]) => id), `seed ${String(seed)}`).toEqual(plotIds);
@@ -278,7 +279,7 @@ describe('rows a caller HANDS the act are placed by identity too', () => {
   const copies = (rows: readonly DataRow[]): DataRow[] => rows.map((r) => ({ ...r }));
 
   it('on a keyed table, another table\'s rows are joined by key — never written by position', async () => {
-    const s = buildDashboard(defOf()).createSession();
+    const s = buildDashboard(defOf(), { analyses: allCalculations }).createSession();
     const made = await s.declareAnalysis('ratio', { input: copies(FIELDS), table: 'plots', cause });
     // computed on the handed rows: p3 → 9, p1 → 4, p2 → 7/3; p1 used to get p3's value
     expect(await column(s, 'plots', 'ratio')).toEqual([['p1', 4], ['p2', 7 / 3], ['p3', 9]]);
@@ -289,7 +290,7 @@ describe('rows a caller HANDS the act are placed by identity too', () => {
   });
 
   it('rows handed in for another table are said as handed too', async () => {
-    const s = buildDashboard(defOf()).createSession();
+    const s = buildDashboard(defOf(), { analyses: allCalculations }).createSession();
     const made = await s.declareAnalysis('ratio', { input: copies(FIELDS), table: 'fields', cause });
     expect(made.placement).toMatchObject({ handed: true, landsOn: 'plots' });
     expect(made.placement).not.toHaveProperty('computedOver');
@@ -297,7 +298,7 @@ describe('rows a caller HANDS the act are placed by identity too', () => {
   });
 
   it('a key that names two of the handed rows is said of the handed rows, never of a table', async () => {
-    const s = buildDashboard(defOf()).createSession();
+    const s = buildDashboard(defOf(), { analyses: allCalculations }).createSession();
     const made = await s.declareAnalysis('ratio', { input: [...copies(FIELDS), { id: 'p1', area: 1, yield: 1 }], cause });
     expect(made.commit).toBeUndefined();
     expect(made.gap?.detail).toBe(
@@ -306,7 +307,7 @@ describe('rows a caller HANDS the act are placed by identity too', () => {
   });
 
   it('rows handed in for a table with no key, landing on another, are refused as handed', async () => {
-    const s = buildDashboard(defOf({ fieldsKey: null })).createSession();
+    const s = buildDashboard(defOf({ fieldsKey: null }), { analyses: allCalculations }).createSession();
     const made = await s.declareAnalysis('ratio', { input: copies(FIELDS.slice(0, 1)), table: 'fields', cause });
     expect(made.commit).toBeUndefined();
     expect(made.gap?.detail).toContain('analysis "ratio" was handed 1 row for table "fields" and lands its columns on table "plots"');
@@ -314,14 +315,14 @@ describe('rows a caller HANDS the act are placed by identity too', () => {
   });
 
   it('on a keyed table, its own rows shuffled land each value on its own row', async () => {
-    const s = buildDashboard(defOf()).createSession();
+    const s = buildDashboard(defOf(), { analyses: allCalculations }).createSession();
     await s.declareAnalysis('ratio', { input: copies([PLOTS[2]!, PLOTS[0]!, PLOTS[1]!]), cause });
     expect(await column(s, 'plots', 'ratio')).toEqual([['p1', 2], ['p2', 10], ['p3', 1]]);
   });
 
   it('on a keyed table, its own rows in its order land byte-identically to a run that was handed nothing', async () => {
-    const handed = buildDashboard(defOf()).createSession();
-    const plain = buildDashboard(defOf()).createSession();
+    const handed = buildDashboard(defOf(), { analyses: allCalculations }).createSession();
+    const plain = buildDashboard(defOf(), { analyses: allCalculations }).createSession();
     const a = await handed.declareAnalysis('ratio', { input: copies(PLOTS), cause });
     const b = await plain.declareAnalysis('ratio', { cause });
     expect(JSON.stringify(a.commit)).toBe(JSON.stringify(b.commit));
@@ -330,7 +331,7 @@ describe('rows a caller HANDS the act are placed by identity too', () => {
   });
 
   it('on a keyless table, its own rows in its order land as they always did', async () => {
-    const s = buildDashboard(defOf({ plotsKey: null })).createSession();
+    const s = buildDashboard(defOf({ plotsKey: null }), { analyses: allCalculations }).createSession();
     const made = await s.declareAnalysis('ratio', { input: copies(PLOTS), cause });
     expect(made.materialized).toEqual(['ratio']);
     expect(made.placement).toBeUndefined();
@@ -344,7 +345,7 @@ describe('rows a caller HANDS the act are placed by identity too', () => {
     ['its own rows with a cell changed', () => [...copies(PLOTS.slice(0, 2)), { ...PLOTS[2]!, area: 6 }], 3],
     ['its own rows with a cell added', () => [...copies(PLOTS.slice(0, 2)), { ...PLOTS[2]!, note: 'x' }], 3],
   ] as const)('on a keyless table, %s are refused in words before anything lands', async (_, rows, count) => {
-    const s = buildDashboard(defOf({ plotsKey: null })).createSession();
+    const s = buildDashboard(defOf({ plotsKey: null }), { analyses: allCalculations }).createSession();
     const made = await s.declareAnalysis('ratio', { input: rows(), cause });
     expect(made.commit).toBeUndefined();
     expect(s.log.records).toHaveLength(0);
@@ -365,7 +366,7 @@ describe('rows a caller HANDS the act are placed by identity too', () => {
       toRunInput: () => ({}),
       readOutput: () => ({ ok: true, output: { as: 'columns', table: 'plots', columns: { tag: { type: 'int' } } } }),
     });
-    const s = buildDashboard(defOf({ plotsEngine: 'wasm' }), noSqlConnection).createSession();
+    const s = buildDashboard(defOf({ plotsEngine: 'wasm' }), { analyses: allCalculations, ...noSqlConnection }).createSession();
     const made = await s.declareAnalysis('tag', { def: tag, input: copies(PLOTS), cause });
     expect(made.commit).toBeUndefined();
     expect(made.result).toMatchObject({ ok: false, reason: 'unavailable' });
@@ -377,7 +378,7 @@ describe('a replay checks the record\'s placement, and says what it cannot match
   type LogRecord = Session['log']['records'][number];
   /** The log of a session that ran `ratio` once, with its analysis commit's value replaced. */
   async function logWith(table: 'plots' | 'fields', value: (v: Record<string, unknown>) => Record<string, unknown>): Promise<LogRecord[]> {
-    const s = buildDashboard(defOf()).createSession();
+    const s = buildDashboard(defOf(), { analyses: allCalculations }).createSession();
     await s.declareAnalysis('ratio', { table, cause });
     return s.log.records.map((r) => (r.viewId === 'analysis:ratio' ? { ...r, value: value(r.value as Record<string, unknown>) } : r));
   }
@@ -385,16 +386,16 @@ describe('a replay checks the record\'s placement, and says what it cannot match
 
   it('a record that agrees replays with nothing filed, and with the same counts', async () => {
     const fields: DataRow[] = [{ id: 'p9', area: 1, yield: 1 }, { id: 'p2', area: 2, yield: 8 }, { id: 'p1', area: 4, yield: 4 }];
-    const s = buildDashboard(defOf({ fields })).createSession();
+    const s = buildDashboard(defOf({ fields }), { analyses: allCalculations }).createSession();
     await s.declareAnalysis('ratio', { table: 'fields', cause });
-    const fresh = buildDashboard(defOf({ fields })).createSession();
+    const fresh = buildDashboard(defOf({ fields }), { analyses: allCalculations }).createSession();
     expect(await fresh.replay(JSON.stringify(s.log.records))).toMatchObject({ ok: true, reran: 1, filed: 0, placements: { rewritten: [] } });
     expect(await column(fresh, 'plots', 'ratio')).toEqual([['p1', 1], ['p2', 4], ['p3', null]]);
   });
 
   it('a `landsOn` naming the very table the act read is a record no act writes: a gap that says so, and nothing written', async () => {
     const log = await logWith('plots', (v) => ({ ...v, landsOn: 'plots', missing: 0, unplaced: 0 }));
-    const fresh = buildDashboard(defOf()).createSession();
+    const fresh = buildDashboard(defOf(), { analyses: allCalculations }).createSession();
     expect(await fresh.replay(JSON.stringify(log))).toMatchObject({ ok: true, filed: 1, placements: { rewritten: [] } });
     expect(fresh.gaps().find((g) => g.op === 'replay')?.detail).toBe(
       `commit ${log.at(-1)!.id} ran analysis "ratio" over table "plots", and its record says its values landed on "plots", the table it read — no act records \`landsOn\` for the table it read, so this record was not written by this library as it stands, and nothing was written for this act`,
@@ -404,7 +405,7 @@ describe('a replay checks the record\'s placement, and says what it cannot match
 
   it('a `landsOn` on an act that landed on the table it read: a gap, and nothing written', async () => {
     const log = await logWith('plots', (v) => ({ ...v, landsOn: 'fields', missing: 0, unplaced: 0 }));
-    const fresh = buildDashboard(defOf()).createSession();
+    const fresh = buildDashboard(defOf(), { analyses: allCalculations }).createSession();
     expect(await fresh.replay(JSON.stringify(log))).toMatchObject({ ok: true, filed: 1 });
     const gap = fresh.gaps().find((g) => g.op === 'replay');
     expect(gap).toMatchObject({ code: 'guard-failed', target: 'ratio' });
@@ -414,7 +415,7 @@ describe('a replay checks the record\'s placement, and says what it cannot match
 
   it('a `landsOn` naming another table than the one the replay lands on: a gap, and nothing written', async () => {
     const log = await logWith('fields', (v) => ({ ...v, landsOn: 'elsewhere' }));
-    const fresh = buildDashboard(defOf()).createSession();
+    const fresh = buildDashboard(defOf(), { analyses: allCalculations }).createSession();
     expect(await fresh.replay(JSON.stringify(log))).toMatchObject({ ok: true, filed: 1 });
     expect(fresh.gaps().find((g) => g.op === 'replay')?.detail).toContain('its record says its values landed on table "elsewhere"; re-running it lands them on table "plots" — the record and the replay disagree');
     await expect(column(fresh, 'plots', 'ratio')).rejects.toThrow('no column "ratio"');
@@ -424,7 +425,7 @@ describe('a replay checks the record\'s placement, and says what it cannot match
     // the shape the act's commit had on the build before this one: `{ id, table, def }`, nothing else
     const log = await logWith('fields', (v) => without(v, 'landsOn', 'missing', 'unplaced'));
     expect(log.at(-1)!.value).toEqual({ id: 'ratio', table: 'fields', def: { builtin: 'formula', expression: 'yield / area', name: 'ratio', table: 'plots', id: 'ratio' } });
-    const fresh = buildDashboard(defOf()).createSession();
+    const fresh = buildDashboard(defOf(), { analyses: allCalculations }).createSession();
     // the values LANDED, so this is no gap (a gap is a refusal): it is reported beside the answer
     const res = await fresh.replay(JSON.stringify(log));
     expect(res).toMatchObject({ ok: true, reran: 1, filed: 0 });
@@ -443,7 +444,7 @@ describe('a replay checks the record\'s placement, and says what it cannot match
 
   it('counts that moved since the act are said, and the values still land', async () => {
     const log = await logWith('fields', (v) => ({ ...v, missing: 1, unplaced: 2 }));
-    const fresh = buildDashboard(defOf()).createSession();
+    const fresh = buildDashboard(defOf(), { analyses: allCalculations }).createSession();
     const res = await fresh.replay(JSON.stringify(log));
     expect(res).toMatchObject({ ok: true, reran: 1, filed: 0 });
     expect(fresh.gaps()).toEqual([]);
@@ -466,7 +467,7 @@ describe('a replay checks the record\'s placement, and says what it cannot match
   ] as const)('%s, whose write is refused, is a gap only — never on `rewritten`, since nothing landed', async (_, value) => {
     const log = await logWith('fields', value);
     // the replaying dashboard declares a source column called `ratio`: the write is refused by the landing door
-    const fresh = buildDashboard(defOf({ plots: PLOTS.map((r) => ({ ...r, ratio: 0 })) })).createSession();
+    const fresh = buildDashboard(defOf({ plots: PLOTS.map((r) => ({ ...r, ratio: 0 })) }), { analyses: allCalculations }).createSession();
     const res = await fresh.replay(JSON.stringify(log));
     expect(res).toMatchObject({ ok: true, filed: 1, placements: { rewritten: [] } });
     expect(fresh.gaps()).toEqual([expect.objectContaining({ code: 'guard-failed', op: 'replay', target: 'ratio' })]);
@@ -475,7 +476,7 @@ describe('a replay checks the record\'s placement, and says what it cannot match
 
   it('a `landsOn` with no counts beside it has nothing to compare, and replays quietly', async () => {
     const log = await logWith('fields', (v) => without(v, 'missing', 'unplaced'));
-    const fresh = buildDashboard(defOf()).createSession();
+    const fresh = buildDashboard(defOf(), { analyses: allCalculations }).createSession();
     expect(await fresh.replay(JSON.stringify(log))).toMatchObject({ ok: true, reran: 1, filed: 0, placements: { rewritten: [] } });
   });
 });
@@ -484,7 +485,7 @@ describe('an act over the table it lands on is not moved by a single tick', () =
   it('commits and settles at the microtask it did before per-row values were placed by identity', async () => {
     // measured on the base build (2b773a1) with this exact fixture: committed at tick 21, settled at tick 31
     for (const plotsKey of [undefined, null] as const) {
-      const s = buildDashboard(defOf({ plotsKey })).createSession();
+      const s = buildDashboard(defOf({ plotsKey }), { analyses: allCalculations }).createSession();
       let settled = false;
       let committedAt = -1;
       let tick = 0;

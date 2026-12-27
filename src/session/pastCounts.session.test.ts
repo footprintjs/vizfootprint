@@ -47,6 +47,7 @@ import type { DashboardDef, SourceAdapter } from '../def/index.js';
 import { memoryProvider, type Row } from '../data/index.js';
 import { keep, linkedDef, person, regionIs, SALES, unitsIn, type SaleRow } from './rowCount.fixture.js';
 import type { DispatchAction, InteractionSession, Overview } from './index.js';
+import { allCalculations } from '../calculations/index.js';
 
 async function act(s: InteractionSession, action: DispatchAction): Promise<string> {
   const r = await s.dispatch(action);
@@ -79,7 +80,7 @@ const sourcedDef = (growing = false, extra: Record<string, unknown> = {}): Dashb
 
 async function sourced(first: readonly Row[] = SALES, growing = false) {
   const { carrier, land } = carrierOf(first);
-  const dash = await buildDashboardAsync(sourcedDef(growing), { sources: [carrier] });
+  const dash = await buildDashboardAsync(sourcedDef(growing), { analyses: allCalculations, sources: [carrier] });
   return { dash, s: dash.createSession(), land: async (rows: readonly Row[], version?: string) => { land(rows, version); return (await dash.refresh(['sales'])).tables['sales']; } };
 }
 
@@ -123,7 +124,7 @@ const REPLACED = SALES.slice(0, 6);
 describe('A: inline rows never move', () => {
   it('A3, A4: the caller editing its own rows array after build, and a refresh, move nothing a past position reads', async () => {
     const rows = SALES.map((r) => ({ ...r }));
-    const dash = buildDashboard({ ...linkedDef(rows), analyses: sourcedDef().analyses } as unknown as DashboardDef);
+    const dash = buildDashboard({ ...linkedDef(rows), analyses: sourcedDef().analyses } as unknown as DashboardDef, { analyses: allCalculations });
     const s = dash.createSession();
     const pick = await act(s, pickB('North'));
     await act(s, brushA(10, 40));
@@ -239,7 +240,7 @@ describe('D: a table a host answers has no version to compare', () => {
   it('D1: behind the head it is served over the host\'s rows now, as before: the library cannot know they moved', async () => {
     let inner = memoryProvider(SALES, { tableName: 'sales' });
     const host = new Proxy(inner, { get: (_t, key) => { const v = (inner as unknown as Record<PropertyKey, unknown>)[key]; return typeof v === 'function' ? (v as (...a: unknown[]) => unknown).bind(inner) : v; } });
-    const s = buildDashboard({ ...linkedDef(), analyses: sourcedDef().analyses } as unknown as DashboardDef, { providers: { sales: host } }).createSession();
+    const s = buildDashboard({ ...linkedDef(), analyses: sourcedDef().analyses } as unknown as DashboardDef, { analyses: allCalculations, providers: { sales: host } }).createSession();
     const pick = await act(s, pickB('North'));
     await act(s, brushA(10, 40));
     inner = memoryProvider(REPLACED, { tableName: 'sales' });
@@ -272,7 +273,7 @@ describe('F: a replayed log is judged by its own stamps', () => {
     const pick = await act(walk.s, pickB('North'));
     await act(walk.s, brushA(10, 40));
     const { carrier } = carrierOf(REPLACED);
-    const later = (await buildDashboardAsync(sourcedDef(), { sources: [{ ...carrier, open: async (...a: Parameters<SourceAdapter['open']>) => { const h = await carrier.open(...a); return { ...h, snapshot: async () => ({ ...(await h.snapshot()), version: 'v9' }) }; } }] })).createSession();
+    const later = (await buildDashboardAsync(sourcedDef(), { analyses: allCalculations, sources: [{ ...carrier, open: async (...a: Parameters<SourceAdapter['open']>) => { const h = await carrier.open(...a); return { ...h, snapshot: async () => ({ ...(await h.snapshot()), version: 'v9' }) }; } }] })).createSession();
     expect((await later.replay(serialized(walk.s))).ok).toBe(true);
     later.seek(pick);
     expect(await read(later)).toEqual(notJudgedPick(REPLACED, 'North'));
@@ -340,7 +341,7 @@ describe('I: a second sourced table', () => {
   const twoTables = async () => {
     const { carrier } = carrierOf(SALES);
     const def = { ...sourcedDef(), data: { ...(sourcedDef().data as object), regions: { source: { format: 'rows', via: 'http', at: 'https://example.test/regions' }, key: 'id' } } } as unknown as DashboardDef;
-    const build = async () => (await buildDashboardAsync(def, { sources: [carrier] })).createSession();
+    const build = async () => (await buildDashboardAsync(def, { analyses: allCalculations, sources: [carrier] })).createSession();
     const s = await build();
     const pick = await act(s, pickB('North'));
     await act(s, brushA(10, 40));

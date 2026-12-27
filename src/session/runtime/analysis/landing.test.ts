@@ -20,6 +20,7 @@ import { defineAnalysis, type AnalysisModule, type ColumnsOutput, type DataRow, 
 import { memoryProvider, reject, type DataProvider } from '../../../data/index.js';
 import { fakeSqlBackend } from '../../../data/sqlConnection.coverage.helpers.js';
 import type { Cause } from '../../../cause/index.js';
+import { allCalculations } from '../../../calculations/index.js';
 
 const cause: Cause = { requestedBy: 'user', computedBy: 'user', intent: 'a test' };
 const asAgent: Cause = { requestedBy: 'agent', computedBy: 'agent', intent: 'a test' };
@@ -56,7 +57,7 @@ function defOf(main: string, analyses: DashboardDef['analyses'] = {}, extra: Par
 }
 type Session = ReturnType<ReturnType<typeof buildDashboard>['createSession']>;
 type Made = Awaited<ReturnType<Session['declareAnalysis']>>;
-const sessionOf = (...args: Parameters<typeof buildDashboard>): Session => buildDashboard(...args).createSession();
+const sessionOf = (def: DashboardDef, options: Parameters<typeof buildDashboard>[1] = {}): Session => buildDashboard(def, { analyses: allCalculations, ...options }).createSession();
 
 /** What the act left behind: a column's values in the table's order, or the table it cut. */
 async function left(s: Session, kind: Kind, of: string): Promise<unknown> {
@@ -83,7 +84,7 @@ const reads = Object.keys(READS) as Reads[];
 async function run(kind: Kind, way: Way, over: Reads, main = 'stops', named: { readonly table?: string } = {}): Promise<{ s: Session; made: Made }> {
   const record = { ...UNNAMED[kind].record, ...named } as never;
   const { options, names } = READS[over];
-  const s = buildDashboard(defOf(main, way === 'the definition declares it' ? { mine: record } : {})).createSession(options);
+  const s = buildDashboard(defOf(main, way === 'the definition declares it' ? { mine: record } : {}), { analyses: allCalculations }).createSession(options);
   if (way === 'the host registers it') s.registerAnalysis('mine', record);
   return { s, made: await s.declareAnalysis('mine', { ...(brings(way) ? { def: record } : {}), ...names, cause: way === 'an agent’s act brings it' ? asAgent : cause }) };
 }

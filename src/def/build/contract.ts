@@ -146,10 +146,9 @@ export interface BuildDashboardAsyncOptions extends BuildDashboardOptions {
 /** What a host brings to a build that the def cannot carry: the engines it has, the encoding plane's ports, and its own providers. */
 export interface BuildDashboardOptions {
   /**
-   * The calculations that this page brings along, from `vizfootprint/calculations`: `{ analyses: [formula] }`. **Experimental.**
-   *
-   * Version 11 has all twelve on every dashboard, with this list or without it, so it changes no answer. From version 12 on a
-   * dashboard has the ones that are brought, and no others. Something else in the list is refused in a sentence.
+   * The calculations that this page brings along, from `vizfootprint/calculations`: `{ analyses: [formula] }`. The dashboard has
+   * these and no others: a definition that names another one is refused, with the line to write. Something else in the list is
+   * refused too. One of your own goes into the definition, under `analyses`.
    */
   readonly analyses?: readonly Calculation[];
   /**

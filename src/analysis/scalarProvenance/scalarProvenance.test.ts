@@ -2,14 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { FlowChartExecutor, flowChart } from 'footprintjs';
 import { vizAsTools } from 'vizfootprint/agent';
 import { buildDashboard } from 'vizfootprint/def';
-import { correlationAnalysis, defineAnalysis, readRecordedScalar, traceOf, type AnalysisDef, type ScalarOutput } from 'vizfootprint/analysis';
+import { traceOf, type ScalarOutput } from 'vizfootprint/analysis';
+import { correlationAnalysis, defineAnalysis, readRecordedScalar, type AnalysisDef } from 'vizfootprint/calculations';
+import { allCalculations } from 'vizfootprint/calculations';
 
 function session() {
   return buildDashboard({
     data: { data: { rows: [{ x: 1, y: 4 }, { x: 2, y: 6 }, { x: 3, y: 5 }] } },
     actors: { chart: { actor: 'user' } },
     defaultTable: 'data',
-  }).createSession();
+  }, { analyses: allCalculations }).createSession();
 }
 
 function analysis(readOutput: AnalysisDef<void, ScalarOutput>['readOutput'], recordResult = true): AnalysisDef<void, ScalarOutput> {
@@ -40,7 +42,7 @@ describe('scalar kernel provenance', () => {
       ok: true,
       output: { as: 'scalar', name: 'Rounded', value: Math.round(snapshot.sharedState.unrounded as number) },
     }), false);
-    const act = await s.declareAnalysis('statistic', { def });
+    const act = await s.declareAnalysis('statistic', { def: defineAnalysis(def) });
     expect(act.result).toEqual({ ok: true, output: { as: 'scalar', name: 'Rounded', value: 7 } });
     const why = s.why(target);
     expect(await vizAsTools(s).call('viz.why', { target })).toEqual(why);
@@ -60,7 +62,7 @@ describe('scalar kernel provenance', () => {
       snapshot.sharedState.unrounded = Math.round(before);
       return { ok: true, output: readRecordedScalar(snapshot, 'unrounded', 'Rounded')! };
     }, false);
-    const act = await s.declareAnalysis('statistic', { def });
+    const act = await s.declareAnalysis('statistic', { def: defineAnalysis(def) });
     expect(act.result).toEqual({ ok: true, output: { as: 'scalar', name: 'Rounded', value: 7 } });
     const why = s.why(target);
     expect(await vizAsTools(s).call('viz.why', { target })).toEqual(why);
@@ -80,7 +82,7 @@ describe('scalar kernel provenance', () => {
       else Object.defineProperty(snapshot, 'runId', { value: 'another-run' });
       return { ok: true, output };
     });
-    const act = await s.declareAnalysis('statistic', { def });
+    const act = await s.declareAnalysis('statistic', { def: defineAnalysis(def) });
     expect(act.result).toEqual({ ok: true, output: { as: 'scalar', name: 'Recorded', value: 7 } });
     const why = s.why(target);
     expect(await vizAsTools(s).call('viz.why', { target })).toEqual(why);
@@ -96,7 +98,7 @@ describe('scalar kernel provenance', () => {
       ok: true,
       output: readRecordedScalar(snapshot, 'recorded', 'Recorded')!,
     }));
-    const act = await s.declareAnalysis('statistic', { def });
+    const act = await s.declareAnalysis('statistic', { def: defineAnalysis(def) });
     expect(act.result).toEqual({ ok: true, output: { as: 'scalar', name: 'Recorded', value: 7 } });
     const why = s.why(target);
     expect(await vizAsTools(s).call('viz.why', { target })).toEqual(why);
@@ -115,7 +117,7 @@ describe('scalar kernel provenance', () => {
       ok: true,
       output: priorOutput ??= readRecordedScalar(snapshot, 'recorded', 'Recorded')!,
     }));
-    await s.declareAnalysis('statistic', { def });
+    await s.declareAnalysis('statistic', { def: defineAnalysis(def) });
     expect(s.why(target)).toMatchObject({ kernel: { writerId: 'calculate#1' } });
     const next = await s.declareAnalysis('statistic');
     expect(next.result).toEqual({ ok: true, output: { as: 'scalar', name: 'Recorded', value: 7 } });
@@ -170,6 +172,18 @@ describe('scalar kernel provenance', () => {
     expect(await wrapped((output) => output)).toMatchObject({ kernel: { writerId: 'calculate#1' } });
     const changed = await wrapped((output) => ({ ...output, value: 1000 }));
     expect(changed).toMatchObject({ kernel: null, misses: expect.arrayContaining([{ tier: 'kernel', missing: 'kernel-key-unresolved' }]) });
+  });
+
+  it('lands the answer, and names no writer, where the proof that an app wrote itself throws', async () => {
+    const inner = defineAnalysis(analysis(({ snapshot }) => ({ ok: true, output: readRecordedScalar(snapshot, 'recorded', 'Recorded')! })));
+    const s = session();
+    const run = async (input: void) => {
+      const { trace, ...ran } = await inner.run(input);
+      return { ...ran, trace: { ...trace!, keyOf: () => { throw new Error('no proof today'); } } };
+    };
+    s.registerAnalysis('statistic', { ...inner, run });
+    expect((await s.declareAnalysis('statistic')).commit).toBeDefined();
+    expect(s.why(target)).toMatchObject({ kernel: null, misses: expect.arrayContaining([{ tier: 'kernel', missing: 'kernel-key-unresolved' }]) });
   });
 
   it('preserves the built-in correlation result and both public reads', async () => {

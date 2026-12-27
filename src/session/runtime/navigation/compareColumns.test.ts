@@ -11,6 +11,7 @@ import { describe, expect, it } from 'vitest';
 import { vizAsTools } from '../../../agent/index.js';
 import { buildDashboard, type DashboardDef } from '../../../def/index.js';
 import type { DispatchAction } from '../../types.js';
+import { allCalculations } from '../../../calculations/index.js';
 
 const cause = { requestedBy: 'user', computedBy: 'user' } as const;
 const rows = [
@@ -33,7 +34,7 @@ function dashboard(withAmount: boolean, declared: boolean, analyses?: DashboardD
     ...(analyses && { analyses }),
     defaultTable: 'data',
   };
-  return buildDashboard(def).createSession();
+  return buildDashboard(def, { analyses: allCalculations }).createSession();
 }
 
 const cases: { name: string; action: DispatchAction; kept: number }[] = [

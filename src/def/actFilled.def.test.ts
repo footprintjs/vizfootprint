@@ -32,6 +32,7 @@ import { defineAnalysis } from '../analysis/index.js';
 import type { AnalysisModule, ColumnsOutput, DataRow } from '../analysis/index.js';
 import { flowChart } from 'footprintjs';
 import type { LandedColumns, Row } from '../data/index.js';
+import { allCalculations } from '../calculations/index.js';
 
 /** Three nodes in two groups — the parent an act reads. */
 const NODES: readonly Row[] = [
@@ -161,16 +162,14 @@ describe('the def door: a table declared with no carrier', () => {
     expect(validateDashboardDef(withTable({ filledBy: 'ghost' }, { analyses: undefined }))).toContain('data["by_group"].filledBy "ghost" is not a declared analysis — this def declares none');
   });
 
-  it('an act on another CHANNEL lands no rows, and is refused by the channel it does land — all three forms of a slot', () => {
+  it('an act on another CHANNEL lands no rows, and is refused by the channel it does land — both forms of a slot', () => {
     const wrong = (analyses: unknown): string[] => validateDashboardDef({ ...(withTable({ filledBy: 'act' }) as Record<string, unknown>), analyses }) as string[];
     // a builtin RECORD: the channel is read off its kind, before any factory runs
     expect(wrong({ act: { builtin: 'formula', expression: 'size / 2', name: 'half' } })).toContain('data["by_group"].filledBy "act" produces the columns channel, not a table — only a table-channel act can fill a table');
     expect(wrong({ act: { builtin: 'correlation', x: 'size', y: 'size' } })).toContain('data["by_group"].filledBy "act" produces the scalar channel, not a table — only a table-channel act can fill a table');
     expect(wrong({ act: { builtin: 'regression', x: 'size', y: 'size' } })).toContain('data["by_group"].filledBy "act" produces the geometry channel, not a table — only a table-channel act can fill a table');
-    // a built MODULE carries its own def…
+    // a MODULE says it of itself
     expect(wrong({ act: columnAnalysis('act') })).toContain('data["by_group"].filledBy "act" produces the columns channel, not a table — only a table-channel act can fill a table');
-    // …and a raw AnalysisDef IS one (refused on its own lines too, which is not this rule's business)
-    expect(wrong({ act: { id: 'act', kind: 'transform', produces: 'scalar' } })).toContain('data["by_group"].filledBy "act" produces the scalar channel, not a table — only a table-channel act can fill a table');
     // the table-channel forms pass: the record above, and a module
     expect(validateDashboardDef(filledDef())).toEqual([]);
     expect(wrong({ act: groupByAnalysis({ by: 'group', measure: 'size', id: 'act' }) })).toEqual([]);
@@ -183,11 +182,10 @@ describe('the def door: a table declared with no carrier', () => {
 
     // …and the same for a slot that names a channel this library does not have. There are FOUR
     // (`../analysis/types.ts` · `OUTPUT_CHANNELS`) and "fit" is not one of them — a fit lands on
-    // the `geometry` channel. So this is not a table-filling refusal at all: the analyses pass
-    // refuses the word itself, in its own sentence, and this rule adds nothing to it.
-    const fit = validateDashboardDef({ ...(withTable({ filledBy: 'act' }) as Record<string, unknown>), analyses: { act: { id: 'act', kind: 'transform', produces: 'fit' } } }) as string[];
+    // the `geometry` channel. So this is not a table-filling refusal at all: the function
+    // that makes a module refuses the word itself (`defineAnalysis`), and this rule adds nothing to it.
+    const fit = validateDashboardDef({ ...(withTable({ filledBy: 'act' }) as Record<string, unknown>), analyses: { act: { id: 'act', kind: 'transform', run: () => undefined, def: { produces: 'fit' } } } }) as string[];
     expect(fit.filter((p) => p.includes('filledBy'))).toEqual([]);
-    expect(fit).toContain('analyses["act"]: produces must be one of columns|geometry|scalar|table');
   });
 
   it('an AGGREGATE mints its own table, so it never fills a declared one', () => {
@@ -220,7 +218,7 @@ describe('the def door: a table declared with no carrier', () => {
 
   it('a HOST provider brings rows too, so it is the same refusal one door along', () => {
     const provider = { engine: 'memory' as const, capabilities: { canEvaluateSQL: false, canMaterialize: false }, tables: async () => [], columns: async () => [], evaluate: async () => ({ count: 0 }), materializeColumn: async () => ({ ok: true as const }) };
-    expect(() => buildDashboard(filledDef(), { providers: { by_group: provider as never } })).toThrow(
+    expect(() => buildDashboard(filledDef(), { analyses: allCalculations, providers: { by_group: provider as never } })).toThrow(
       /providers\["by_group"\] brings its own rows, and data\["by_group"\] is filled by the act "summary" — a table's rows come from one place; drop one of them/,
     );
   });
@@ -245,8 +243,8 @@ describe('the def door: a table declared with no carrier', () => {
 
 describe('the build door: a table with no carrier has a provider, and every read of it is refused in the words that name the act', () => {
   for (const [door, build] of [
-    ['buildDashboard', (def: DashboardDef) => Promise.resolve(buildDashboard(def))],
-    ['buildDashboardAsync', (def: DashboardDef) => buildDashboardAsync(def)],
+    ['buildDashboard', (def: DashboardDef) => Promise.resolve(buildDashboard(def, { analyses: allCalculations }))],
+    ['buildDashboardAsync', (def: DashboardDef) => buildDashboardAsync(def, { analyses: allCalculations })],
   ] as const) {
     it(`${door}: the sentence, no provenance, the engine it will land in, and the tables that did land untouched`, async () => {
       const dash = await build(filledDef());
@@ -282,7 +280,7 @@ describe('the build door: a table with no carrier has a provider, and every read
         },
       ],
     });
-    const dash = buildDashboard(withLayer);
+    const dash = buildDashboard(withLayer, { analyses: allCalculations });
     // the KEY and the relation column were judged against the DECLARATION at the def door, which is
     // what makes this skip correct: there is nothing left for a door with no rows to answer
     expect(await dash.lintData()).toEqual([]);
@@ -303,14 +301,14 @@ describe('the build door: a table with no carrier has a provider, and every read
           ],
         },
       ],
-    } as DashboardDef);
+    } as DashboardDef, { analyses: allCalculations });
     // the SAME row a carrier table's layer gets for the same mistake — which is the whole point of
     // requiring the columns: a binding on a table whose rows have not arrived is still judged
     expect((await ghost.lint()).map((p) => [p.rule, p.viewId, p.channel, p.field, p.severity])).toEqual([['column', 'grid~groups', 'x', 'ghost', 'refused']]);
   });
 
   it('`refresh()` moves carriers, and there is none here: an act is PERFORMED, never refreshed', async () => {
-    const dash = await buildDashboardAsync(filledDef());
+    const dash = await buildDashboardAsync(filledDef(), { analyses: allCalculations });
     const out = await dash.refresh(['by_group', 'nodes']);
     expect(out.tables['by_group']).toEqual({
       refused: true,
@@ -376,7 +374,7 @@ describe('a def that declares no act-filled table is byte-identical to one writt
       defaultTable: 'nodes',
     } as DashboardDef;
     expect(validateDashboardDef(plain)).toEqual([]);
-    const dash = buildDashboard(plain);
+    const dash = buildDashboard(plain, { analyses: allCalculations });
     expect(dash.notes).toEqual([]);
     expect(dash.engines).toEqual({ nodes: 'memory' });
     const o = await dash.createSession().overview();

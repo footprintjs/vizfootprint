@@ -11,7 +11,7 @@ import { makeDashboardDef, SAMPLE_ROWS, CATEGORIES } from './dashboard.fixture.j
 import { causeHistogram, serializeLog, replayLog } from '../log/index.js';
 import { hypothesisRecordsFromLog } from '../fdr/index.js';
 import type { Cause } from '../cause/index.js';
-import type { DataRow } from '../analysis/index.js';
+import { defineAnalysis, type DataRow } from '../analysis/index.js';
 
 const userCause = (intent?: string): Cause => ({ requestedBy: 'user', computedBy: 'user', ...(intent ? { intent } : {}) });
 
@@ -331,8 +331,8 @@ describe('L6 seam — why(target) is promoted (real cross-tier slice)', () => {
 describe('D12 readiness disclosure (H6 seam)', () => {
   it('an analysis whose input column is absent is not-ready with needs-column', async () => {
     const s = freshSession();
-    s.registerAnalysis('needs-missing', {
-      // a raw def reading a column that does not exist yet
+    s.registerAnalysis('needs-missing', defineAnalysis({
+      // reads a column that does not exist yet
       id: 'needs-missing',
       kind: 'transform',
       produces: 'scalar',
@@ -340,7 +340,7 @@ describe('D12 readiness disclosure (H6 seam)', () => {
       build: () => (({}) as never),
       toRunInput: () => ({}),
       readOutput: () => ({ ok: true, output: { as: 'scalar', name: 'x', value: 1 } }),
-    });
+    }));
     const ov = await s.overview();
     const r = ov.analyses.find((a) => a.id === 'needs-missing')!;
     expect(r.ready).toBe(false);

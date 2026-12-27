@@ -51,7 +51,7 @@ describe('a chart that is asked for before the engine is here', () => {
 
   it.each([
     ['the functions of vizfootprint/analysis', () => import('../readyMade.js')],
-    ['buildBuiltinAnalysis', () => import('../../def/builtin/readyMade.js')],
+    ['buildBuiltinAnalysis', () => import('../../calculations/build.js')],
   ])('is there where the file of %s is loaded: it hands the engine over', async (_whose, load) => {
     const { engineHere } = await import('./index.js');
     expect(engineHere()).toBe(false);

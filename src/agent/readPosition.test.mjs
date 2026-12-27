@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import { applySurfaceDelta, vizAsTools } from 'vizfootprint/agent';
+import { allCalculations } from 'vizfootprint/calculations';
 import { buildDashboard } from 'vizfootprint/def';
 import { makeDashboardDef } from '../session/dashboard.fixture.js';
 
@@ -18,7 +19,7 @@ function expectCurrent(previous, response, current) {
   }
 }
 async function fixture() {
-  const session = buildDashboard(makeDashboardDef()).createSession();
+  const session = buildDashboard(makeDashboardDef(), { analyses: allCalculations }).createSession();
   const select = { verb: 'select', viewId: 'bar', field: 'category', value: 'Formal' };
   expect((await session.dispatch({ ...select, cause: { requestedBy:'user', computedBy:'user' } })).ok).toBe(true);
   let grant = { session, reader:'server-reader', revision:'fields-v1', selectionActors:true };
@@ -146,7 +147,7 @@ describe('opt-in live overview positions at the public agent entry', () => {
     });
     expect(await read(port,{since:marker(narrowed)})).toEqual({ok:false,reason:'READ_POSITION_UNAVAILABLE'});
     expect(await read(port)).toEqual({ok:false,reason:'READ_POSITION_UNAVAILABLE'});
-    change({...grant,session:buildDashboard(makeDashboardDef()).createSession()});
+    change({...grant,session:buildDashboard(makeDashboardDef(), { analyses: allCalculations }).createSession()});
     expect(await read(port)).toEqual({ok:false,reason:'READ_POSITION_UNAVAILABLE'});
     change(grant);
     missed(await read(port,{since:token}));

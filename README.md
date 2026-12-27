@@ -260,6 +260,7 @@ A dashboard is one plain object, so it can be stored, sent and checked before an
 
 ```js
 import { buildDashboard } from 'vizfootprint';
+import { formula, groupBy } from 'vizfootprint/calculations';
 
 const definition = {
   data: { sales: { rows: [
@@ -288,8 +289,8 @@ const definition = {
   analyses: { revenue: { builtin: 'formula', expression: 'units * price', name: 'revenue', table: 'sales' } },
 };
 
-// The definition is plain data: it survives a trip through JSON.
-const session = buildDashboard(JSON.parse(JSON.stringify(definition))).createSession();
+// The definition is plain data: it survives a trip through JSON. The page brings along the two calculations that it uses.
+const session = buildDashboard(JSON.parse(JSON.stringify(definition)), { analyses: [formula, groupBy] }).createSession();
 (await session.overview()).views.map((view) => view.label); // → ['Order sizes', 'Units by region', 'Units by product']
 ```
 
@@ -429,7 +430,7 @@ await session.dispatch({ verb: 'analyze', analysisId: 'revenue', cause: person('
 
 Twelve kinds of analysis can be declared by name. [`src/def/README.md`](src/def/README.md) lists them, from `groupBy` and `regression` to `formula` and `rank`. A `formula` is arithmetic a person types, such as `units * price`. A `derive` column is the same idea written as a tree of named operations. A tree can also hold comparisons, conditions, text and dates. A `keyedColumn` lands values a host computed (a score, a rank, a cluster) as a real column, joined on the table's declared key, and says how many rows got a value and which keys no row holds. A `rollup` puts a number from another table on each row, such as how many loans each book had. A `derive` or `keyedColumn` record may carry a small receipt of how its values were made, which rides the commit and is served back unchanged.
 
-Every dashboard has the twelve. From version 12 on it will have the ones that its page brings along by name, and no others: `import { formula } from 'vizfootprint/calculations'`. You can write that line today. It is experimental. [`src/calculations/README.md`](src/calculations/README.md) says which pages will need it.
+A dashboard has the ones that its page brings along by name, and no others: `buildDashboard(definition, { analyses: [formula] })`, with `formula` from `vizfootprint/calculations`. A page that only shows, filters and links charts brings none. [`src/calculations/README.md`](src/calculations/README.md) says which pages need the line, and what is said without it.
 
 Details: [`src/analysis/README.md`](src/analysis/README.md) (analyses and the formula), [`src/derive/README.md`](src/derive/README.md) (the operations) and [`src/encoding/README.md`](src/encoding/README.md) (which column fits which axis).
 

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { buildDashboard } from 'vizfootprint/def';
 import { memoryProvider } from 'vizfootprint/data';
+import { allCalculations } from 'vizfootprint/calculations';
 import { NAMED, runDeclarationRuns } from './declaration-runs.twins.mjs';
 
 // What the build before the name rule answered, recorded from that build with the same twins — re-recorded once
@@ -29,7 +30,7 @@ import { NAMED, runDeclarationRuns } from './declaration-runs.twins.mjs';
 const before = JSON.parse(readFileSync(new URL('./declaration-runs.before.json', import.meta.url), 'utf8'));
 
 describe('for every sequence of acts, overlapping ones included, in which no act has an agent actor, this build answers as the build before the name rule did', async () => {
-  const now = JSON.parse(JSON.stringify(await runDeclarationRuns({ buildDashboard, memoryProvider })));
+  const now = JSON.parse(JSON.stringify(await runDeclarationRuns({ buildDashboard, memoryProvider, allCalculations })));
 
   it('one actor\'s acts, one after another: answers, commits, tables, rows and registered analyses', () => {
     expect(now.sequential).toEqual(before.sequential);

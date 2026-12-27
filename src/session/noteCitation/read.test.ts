@@ -12,6 +12,7 @@ import {
 import type { ProseRef } from '../../prose/index.js';
 import type { Row } from '../../data/index.js';
 import { SAVED_ROWS_LIMIT } from '../savedRows.js';
+import { allCalculations } from '../../calculations/index.js';
 
 const identity = { stream: 'latency', generation: '1', dataRevision: 'sample-1' };
 const nodeRows = [{ id: 'n11', node: 'Node 11', p95: 1150 }, { id: 'n9', node: 'Node 9', p95: 800 }];
@@ -25,7 +26,7 @@ const def = (rows: readonly Row[] = nodeRows): DashboardDef => ({
     layers: [{ layerId: 'classes', table: 'ops', chartKind: 'bar', channels: ['x'], initial: { x: 'op' } }]
   }],
 });
-const create = (definition = def()) => buildDashboard(definition).createSession({ recordNoteCitations: true });
+const create = (definition = def()) => buildDashboard(definition, { analyses: allCalculations }).createSession({ recordNoteCitations: true });
 const cause = { requestedBy: 'user', computedBy: 'user' } as const;
 async function pick(s: InteractionSession, value: string | number | null = 'Node 11', viewId = 'nodeChart', field = 'node') {
   const r = await s.dispatch({ verb: 'select', viewId, field, value, cause });
@@ -92,7 +93,7 @@ describe('focus a saved finding at the cited selection', () => {
   ] as const)('refuses a %s that changes the effective point table from %s to %s', async (mode, from, to, id) => {
     const original = def();
     const data = { ...original.data, archive: { key: 'id', rows: [{ id: 'old11', node: 'Node 11', p95: 1150 }] } };
-    const fresh = (defaultTable: string) => buildDashboard({ ...original, data }).createSession({ defaultTable, recordNoteCitations: true });
+    const fresh = (defaultTable: string) => buildDashboard({ ...original, data }, { analyses: allCalculations }).createSession({ defaultTable, recordNoteCitations: true });
     const source = fresh(from);
     const history = openOrderedHistory(source, identity);
     const note = await cite(source);
@@ -115,7 +116,7 @@ describe('focus a saved finding at the cited selection', () => {
   });
 
   it('tracks changed targets across the dashboard even when another session makes the edit', async () => {
-    const dashboard = buildDashboard(def());
+    const dashboard = buildDashboard(def(), { analyses: allCalculations });
     const s = dashboard.createSession(), other = dashboard.createSession();
     const id = await pick(s);
     const seen: string[] = [];
@@ -164,7 +165,7 @@ describe('focus a saved finding at the cited selection', () => {
   });
 
   it('never backfills an unbound legacy point on replay, and still checks access first', async () => {
-    const legacy = buildDashboard(def()).createSession();
+    const legacy = buildDashboard(def(), { analyses: allCalculations }).createSession();
     const note = await cite(legacy);
     expect(legacy.log.records[0]).not.toHaveProperty('pointSource');
     const s = create();
@@ -176,7 +177,7 @@ describe('focus a saved finding at the cited selection', () => {
   it('refuses a legacy bookmark even when its point is bound and a direct reference still resolves', async () => {
     const source = create();
     const first = await pick(source);
-    const legacy = buildDashboard(def()).createSession();
+    const legacy = buildDashboard(def(), { analyses: allCalculations }).createSession();
     expect((await legacy.replay(source.log.records)).ok).toBe(true);
     expect(legacy.bookmark('Node', first).ok).toBe(true);
     const note = await write(legacy, [{ span: [0, 7], bookmark: 'b1' }]);
@@ -346,7 +347,7 @@ describe('focus a saved finding at the cited selection', () => {
           }
         }
       }
-    }, { sources: [source] });
+    }, { analyses: allCalculations, sources: [source] });
     const s = dash.createSession({ recordNoteCitations: true }), note = await cite(s);
     const read = () => readNoteCitation(s, note, 0, access(s));
     expect(await read()).toMatchObject({ ok: true, rowIds: ['n11'], version: 'v1' });

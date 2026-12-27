@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { vizAsTools, vizToolDescriptors } from '../agent/index.js';
 import { buildDashboard, validateDashboardDef, type DashboardDef, type DataSourceDef } from './index.js';
+import { allCalculations } from '../calculations/index.js';
 
 const ROWS = [
   { place: 'oven', area: 'back', dept: 'bakery', size: 3 },
@@ -52,17 +53,17 @@ describe('levels at the door', () => {
   });
 
   it('judges a table with no declared columns against its rows, where its key is judged', async () => {
-    const dashboard = buildDashboard(shop({ key: 'place', levels: ['area', 'team', 'dept', 'floor'] }));
+    const dashboard = buildDashboard(shop({ key: 'place', levels: ['area', 'team', 'dept', 'floor'] }), { analyses: allCalculations });
     expect(await dashboard.lintData()).toEqual([
       'data["places"].levels "team" names no column of the table — the columns are place, area, dept, size',
       'data["places"].levels "floor" names no column of the table — the columns are place, area, dept, size',
     ]);
-    expect(await buildDashboard(shop({ key: 'place', levels: ['area', 'dept'] })).lintData()).toEqual([]);
+    expect(await buildDashboard(shop({ key: 'place', levels: ['area', 'dept'] }), { analyses: allCalculations }).lintData()).toEqual([]);
   });
 });
 
 describe('levels where they are read', () => {
-  const session = (table: object) => buildDashboard(shop(table)).createSession();
+  const session = (table: object) => buildDashboard(shop(table), { analyses: allCalculations }).createSession();
   const placesOf = async (table: object) => (await session(table).overview()).tables[0]!;
 
   it('are listed beside the key, and only where they are declared', async () => {

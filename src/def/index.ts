@@ -25,7 +25,6 @@ export type { ParsedDashboardDef } from './validate.js';
 // An analysis named as DATA — the third form of `AnalysisSlot`, and the key
 // that makes a whole def JSON-serialisable. See ./README.md.
 export { BUILTIN_ANALYSES, BuiltinAnalysisError, isBuiltinRecord, validateBuiltinAnalysis } from './builtinAnalyses.js';
-export { buildBuiltinAnalysis } from './builtin/readyMade.js';
 // One of those as a page brings it along, from ../calculations/. Experimental.
 export type { Calculation } from './builtinAnalyses.js';
 // Which tables the declared ACTS land, read off the declaration — the one owner
