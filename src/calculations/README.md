@@ -17,7 +17,7 @@ const dashboard = buildDashboard(def, { analyses: [correlation, formula] });
 - one that calculates itself, with `declareAnalysis`,
 - one with an assistant that may calculate. It is offered the ones that the page brought, by name.
 
-A page that only shows, filters and links charts needs none. Studio's desk brings all twelve itself. The host of a [dashboard join](../session/columnHistory/PUBLIC-JOIN.md) brings `groupBy`.
+A page that only shows, filters and links charts needs none. Studio's `Make` brings all twelve itself. Its `Desk` works over a session that your page opens: bring `formula` and `aggregate` there if it shows the Data workbook, for the two forms that add a column and cut a table. The host of a [dashboard join](../session/columnHistory/PUBLIC-JOIN.md) brings `groupBy`.
 
 A record stays the data that it is, `{ builtin: 'formula', … }`. Definitions and sessions that were saved by an earlier version need no change.
 

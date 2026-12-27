@@ -169,7 +169,7 @@ Studio imports have their own declarations. If you import StoryDeck directly, it
 | the fork toast and the paths modal | — |
 | the silences panel | `silences` — the groups, and what your vocabulary means |
 | the agent-proposals panel | `proposals` — the rows and the door that asks for them |
-| the Data workbook, and the Sheet's columns off the session | `data.sheet` — where your rows come from |
+| the Data workbook, and the Sheet's columns off the session | `data.sheet` — where your rows come from. Its two forms add a column and cut a table: open the session's dashboard with `{ analyses: [formula, aggregate] }` from `vizfootprint/calculations`, or a form says that they are missing |
 | the Story tab: the post (its bookmarks and its notes), the stage, the pinned figure | `story.figure` — which cells the figure shows |
 | the notice line | `notice` — anything your own doors said went wrong |
 | Dashboard menu IDs in order — `edit`, `paths`, `text`, optionally `reset` | `menu(desk, own)` — your items and their order. Supplying `onReset` adds Start fresh. |
