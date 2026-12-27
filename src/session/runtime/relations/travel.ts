@@ -32,7 +32,7 @@ export interface Crossing {
  * reaches whose table LACKS a column the clause names but is JOINED to the
  * source's by a declared relation ({@link TravelledClause}; `../../README.md`,
  * "A clause travels a relation"). The relation is the permission AND the
- * join — the same law `../../../analysis/bringOver.ts` applies to a bring-over.
+ * join — the same law `../../../calculations/bringOver/index.ts` applies to a bring-over.
  *
  * THE STRATEGY IS PER CLAUSE KIND. A point, interval, match or cell clause
  * travels by SEMI-JOIN ({@link travelBySemiJoin}): the engine that holds the

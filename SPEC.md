@@ -393,41 +393,41 @@ groupByAnalysis({ by, measure })         // :261 → 'table'   (transform): grou
 - **R6** hypotheses **declared never inferred** — `kind:'test'` requires a `test` declaration
   (statistic + caller p-value) or `defineAnalysis` throws (`defineAnalysis.ts:120-134`); only a
   declared run emits a `HypothesisRecord`. **Brush 100× → 0 test emissions; one declared run → one**
-  (`src/analysis/builtins.test.ts:158`).
+  (`src/calculations/statistics/builtins.test.ts:158`).
 - **R9** analysis outputs are **sliceable** — stages write named outputs and read tracked keys, so
-  `sliceForKey('cluster_id', …)` returns EXACTLY `{cluster, load}` (`src/analysis/builtins.test.ts:64`;
+  `sliceForKey('cluster_id', …)` returns EXACTLY `{cluster, load}` (`src/calculations/statistics/builtins.test.ts:64`;
   same rail L6 `why(x)` joins over).
 - **R11** analysis **extends the data space with zero new verbs** — a materialized `cluster_id`
   filters through an *ordinary* L2 point clause via `causeClauseFromEmission`, **indistinguishable in
   KIND** from a human bar-click (same top-level + `meta` keys, `meta.type='point'`); the new groupby
   table is likewise predicate-filterable; geometry **selects no rows** (no clause)
-  (`src/analysis/builtins.test.ts:70,113,146`; **resolves SPEC §10 Q13** — renumbered from Q11
+  (`src/calculations/statistics/builtins.test.ts:70,113,146`; **resolves SPEC §10 Q13** — renumbered from Q11
   this packet; Q11 is now the canonical test-flake question, see §10).
 - **R14** honest by construction — the pre-run `precheck` gate returns a **typed** degenerate flag and
   **never runs the chart** on too few points (`defineAnalysis.ts:163-164`;
-  `src/analysis/builtins.test.ts:127` — `regressionAnalysis` on n=8 → `{n:8, fitDegenerate:true}`, no snapshot).
+  `src/calculations/statistics/builtins.test.ts:127` — `regressionAnalysis` on n=8 → `{n:8, fitDegenerate:true}`, no snapshot).
 - **R12** no model-authored code — `validateAnalysisDef` is a strict allowlist (rejects unknown keys
   incl. `__proto__`); every declarative string (`id`, `test.statistic`, input column, `honesty.notes`)
-  is inert data, proven against an injection corpus (`src/analysis/defineAnalysis.test.ts:83`).
+  is inert data, proven against an injection corpus (`src/calculations/making/defineAnalysis.test.ts:83`).
 
 ### Acceptance tests (shipped)
 - **Def validation + injection corpus** (R12) — happy path, structural rejection fuzz (17 cases:
   bad kind/produces, non-fn build, test-without-statistic, transform-with-test, unknown key), and an
-  injection corpus proving strings are inert (`src/analysis/defineAnalysis.test.ts`).
+  injection corpus proving strings are inert (`src/calculations/making/defineAnalysis.test.ts`).
 - **Four channels through the API** — each built-in produces its typed output; column slices to
   `{cluster,load}` and re-enters as a predicate; scalar emits a `HypothesisRecord` that steps the real
   `createLordPlusPlus` stepper to a discovery; geometry selects no rows + degenerate flag; table is a
-  new queryable relation (`src/analysis/builtins.test.ts`).
+  new queryable relation (`src/calculations/statistics/builtins.test.ts`).
 - **Run seam** — a transform run returns `{ok:true, output, snapshot}` and emits no hypothesis; a test
   run emits into the sink stamped with `timestamp`; a `precheck` short-circuits with no snapshot and an
-  empty sink (`src/analysis/defineAnalysis.test.ts:124`).
+  empty sink (`src/calculations/making/defineAnalysis.test.ts:124`).
 
 ### Consumes
 - L0 `validateCause` (spike commit path) + `Actor`/`Cause`; L4 `HypothesisRecord` (imported, never
   redefined — `types.ts:17`); L2 `causeClauseFromEmission` for predicate re-entry (test-side);
   `footprintjs` (`flowChart`, `FlowChartExecutor`, `getSnapshot`/`RuntimeSnapshot` — `defineAnalysis.ts:26-27`,
   `builtins.ts:25-26`) and `footprintjs/trace` (`sliceForKey`, `keysReadFromExecutionTree`, `sliceToJSON`
-  — test-side). **`footprintjs` is an optional peer**: only `vizfootprint/calculations` loads it (`src/analysis/engine/doors.test.ts`).
+  — test-side). **`footprintjs` is an optional peer**: only `vizfootprint/calculations` loads it (`src/calculations/engine/doors.test.ts`).
 
 ### Non-goals / §5-vs-reality flags
 - **Never emits a row-id list** as an output (R11 forbids it — outputs are schema/value shapes that
@@ -508,7 +508,7 @@ const TEST_ANALOG_FIELD = 'pValue';  // fromLog.ts:43 — the L1-native "this IS
   brushes (`types.ts:19-33`). Now proven at the **L1 rail too**: `hypothesisRecordsFromLog` reads a
   commit as a test emission iff it is a `kind:'point'` commit on the reserved field `'pValue'`
   (`fromLog.ts:43-55`); ordinary point/interval brushes are silently skipped
-  (`fromLog.test.ts:12-35`), the L1 analog of the L3 proof at `src/analysis/builtins.test.ts:158-182`.
+  (`fromLog.test.ts:12-35`), the L1 analog of the L3 proof at `src/calculations/statistics/builtins.test.ts:158-182`.
 - **R7** **online** correction (batch is wrong) — LORD++/alpha-investing make an immediate valid
   decision per arrival; x2/A2 shows adaptive/peeking BH grossly exceeds α while LORD++ holds
   (measured this packet: BH-peek realized FDR = **0.1947** vs α = 0.05, a **66 SE** violation;
@@ -553,7 +553,7 @@ const TEST_ANALOG_FIELD = 'pValue';  // fromLog.ts:43 — the L1-native "this IS
 - L1 `CommitRecord` (`src/log/index.ts`, type-only import) via the `fromLog.ts` adapter — the x2 stub
   `DeclaredAnalysisLog` is **retired** (`spikes/x2-fdr/commit-log-stub.ts` deleted this packet; A1–A3
   now author into a real `CauseSelectionSession` via `spikes/x2-fdr/scenario.ts`'s `buildBrushStream`).
-  Otherwise pure: L3 (`defineAnalysis`'s `sink` seam, `src/analysis/defineAnalysis.ts:180`) and L1
+  Otherwise pure: L3 (`defineAnalysis`'s `sink` seam, `src/calculations/making/defineAnalysis.ts:180`) and L1
   both drive the stepper; L4 itself computes nothing about *how* a hypothesis arrived.
 
 ### Non-goals / decided
@@ -957,7 +957,7 @@ the gap distribution is the completeness signal — a task that cannot be expres
   is: §5's R11 bullet proves all four output shapes re-enter through the ordinary L2 predicate path —
   columns/table as filterable relations, scalar as a value, geometry deliberately selecting no rows —
   with the materialized-column case shown **indistinguishable in KIND** from a human bar-click
-  (`src/analysis/builtins.test.ts:70,113,146`). Renumbered to Q13 (was misnumbered Q11, colliding
+  (`src/calculations/statistics/builtins.test.ts:70,113,146`). Renumbered to Q13 (was misnumbered Q11, colliding
   with the canonical test-flake Q11 above) so it stops shadowing the canonical index; kept here,
   not moved to "Resolved", only because it was never independently re-verified against the canonical
   `docs/RESEARCH_STATE.md` Q-index the way Q1/Q2/Q9/Q10 have been.

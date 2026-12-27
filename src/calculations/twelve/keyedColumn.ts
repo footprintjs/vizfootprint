@@ -1,4 +1,4 @@
-import { keyedColumnAnalysis } from '../../derive/keyed.js';
+import { keyedColumnAnalysis } from '../derived/index.js';
 import { keyOf } from '../../def/builtin/context.js';
 import { optionsOf } from '../../def/builtin/options.js';
 import { recorded } from './recorded.js';

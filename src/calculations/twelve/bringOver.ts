@@ -1,4 +1,4 @@
-import { bringOverAnalysis } from '../../analysis/bringOver.js';
+import { bringOverAnalysis } from '../bringOver/index.js';
 import { joinsFor } from '../../def/builtin/ties.js';
 import { optionsOf } from '../../def/builtin/options.js';
 import { recorded } from './recorded.js';

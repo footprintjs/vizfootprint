@@ -1,4 +1,4 @@
-import { formulaAnalysis } from '../../analysis/formula.js';
+import { formulaAnalysis } from '../formula/index.js';
 import { optionsOf } from '../../def/builtin/options.js';
 import { recorded } from './recorded.js';
 

@@ -49,13 +49,14 @@ code looks like; the median and the max beside it are what the machine added.
 `n` and warm-up.
 
 **5. The real door, not a toy.** Every walk arm calls `valuesOf` — the door
-`deriveAnalysis` lands a column through (`src/derive/groups.ts`) — over the
+`deriveAnalysis` lands a column through (`src/calculations/derived/groups.ts`) — over the
 Rows shape `deriveAnalysis` builds (one reader over a moving index) and over
 `rowsOver(rows)`, the row-object door. A loop calling `evaluate` per row would
 have measured a path no act takes.
 
 **6. A number belongs to a commit.** `run.mjs` stamps `head` on the report
-from a read-only `git rev-parse` (with `+dirty` when `src/derive` differs), so
+from a read-only `git rev-parse` (with `+dirty` when `src/derive` or
+`src/calculations/derived` differs), so
 a before and an after are never confused for two runs of one code.
 
 ## The files

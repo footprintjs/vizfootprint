@@ -111,7 +111,7 @@ function judgeFilter(raw: unknown, ground: Ground, spelledAs: string): void {
 /**
  * Judge a group's FILTER on its own, against the table it picks rows from.
  *
- * The aggregate act's door ({@link ../aggregate.ts}): its `where` is the whole
+ * The aggregate act's door ({@link ../../calculations/derived/aggregate.ts}): its `where` is the whole
  * act's, not any one measure's, so it is judged ONCE and refused in one sentence
  * — never once per measure, each blaming a measure for a filter it does not own.
  * The rule is {@link judgeFilter}'s, which is `judgeOver`'s, so the two acts

@@ -11,7 +11,7 @@ import { allCalculations, correlationAnalysis, defineAnalysis, formulaAnalysis }
 import type { Cause } from '../../../cause/index.js';
 import { memoryProvider, reject, type DataProvider, type Row } from '../../../data/index.js';
 import { buildDashboard, layerAddress, type AnalysisSlot, type BuildDashboardOptions, type BuiltinAnalysisDecl, type DashboardDef } from '../../../def/index.js';
-import { aggregateAnalysis } from '../../../derive/index.js';
+import { aggregateAnalysis } from '../../../calculations/derived/index.js';
 import { openOrderedHistory, restoreOrderedHistory, type DeclareAnalysisOptions, type InteractionSession } from '../../index.js';
 
 const cause: Cause = { requestedBy: 'user', computedBy: 'user', intent: 'a test' };

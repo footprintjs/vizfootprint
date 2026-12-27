@@ -3,18 +3,16 @@
  *
  * A declaration ({@link ./types.ts}), an op table ({@link ./ops.ts}) over a
  * calendar ({@link ./dates.ts}), a judge ({@link ./judge.ts}), a walker over
- * one row ({@link ./walk.ts}), a fold over a group of them
- * ({@link ./groups.ts}), a sentence ({@link ./words.ts}) and the act that lands
- * one ({@link ./analysis.ts}). Read {@link ./README.md} first: it carries the
- * laws with an example each.
+ * one row ({@link ./walk.ts}). Read {@link ./README.md} first: it carries the
+ * laws with an example each. The acts that land a column or a table with it
+ * bring the engine, so they are with the calculations
+ * ({@link ../calculations/derived/README.md}).
  *
  * This barrel gathers the folder for its tests. A file that ships takes what it
- * needs from the file that has it, because the acts here bring the engine: the
- * core takes the grammar alone (`../def/index.ts` hands out `OPS_VERSION` and
- * the declaration types at `vizfootprint/def`), and `../calculations/` takes the
- * acts. Those names are PUBLIC, and renaming one is a breaking change. The
- * grammar RUNS as one act, never op by op; what leaves as names is only what a
- * def author must be able to write down.
+ * needs from the file that has it: `../def/index.ts` hands out `OPS_VERSION` and
+ * the declaration types at `vizfootprint/def`. Those names are PUBLIC, and
+ * renaming one is a breaking change. The grammar RUNS as one act, never op by
+ * op; what leaves as names is only what a def author must be able to write down.
  */
 
 export type { Calendar, Cell, CellReader, ColExpr, DeriveJudgement, DeriveKind, DeriveType, DerivedColumnDecl, Expr, ExprJudgement, LitExpr, Literal, Measure, OpExpr, Over } from './types.js';
@@ -36,28 +34,6 @@ export type { Compiled, GroupAnswer } from './walk.js';
 // plan both doors are thin over: one closure tree per tree, made before the first row.
 export { compile, evaluate, evaluateRow, PRESENT, readerFor } from './walk.js';
 
-export { wordsFor } from './words.js';
-
-export type { DeriveOptions } from './analysis.js';
-// `deriveWords` is the whole declaration's sentence under the landing door's name; `wordsFor` is a fragment for one tree.
-export { deriveAnalysis, deriveWords } from './analysis.js';
-
-// The GROUP fold's second door: one row per group — what an aggregate table is made of.
-export type { GroupRow } from './groups.js';
-export { groupRowsOf, valuesOf } from './groups.js';
-export type { Rows } from './rows.js';
-export { rowsOver } from './rows.js';
-
-// THE AGGREGATE — the derive act's twin: a derived TABLE of one row per group, landed through `analyze`.
-export type { AggregateOptions } from './aggregate.js';
-export { aggregateAnalysis, aggregateWords } from './aggregate.js';
-
-// THE ROLLUP: a number from another table on each row of mine: the measures of an aggregate, across a declared relation.
-export type { RollupOptions, RollupOutput } from './rollup.js';
-export { rollupAnalysis } from './rollup.js';
-
-// THE KEYED COLUMN — values a host computed, one per key, joined on the table's declared key in one walk.
-export type { KeyedColumnOptions, KeyedColumnOutput, KeyedJoin } from './keyed.js';
-export { joinByKey, keyedColumnAnalysis, noKeyRefusal, UNMATCHED_NAMED } from './keyed.js';
+// Values a host computed, one for each key: what a pair may hold, and the pairs' judge.
 export type { KeyedKey, KeyedPair, KeyedValue } from './keyedValues.js';
 export { judgeKeyedValues } from './keyedValues.js';

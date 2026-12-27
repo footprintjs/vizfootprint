@@ -16,4 +16,4 @@ Compile a validated tree once. Resolve the operations, required argument kinds a
 
 `isAbsent`, `coalesce`, `if` and `case` inspect inputs lazily. An absent condition cannot choose a branch. Value branches are evaluated only when chosen. For instance, `coalesce(cases, 0)` can return an unexpected text cell if it is present. Check the agreed output type at the column write boundary.
 
-A reducer needs the whole group. [Group evaluation](../groups.ts) supplies its answer to the row plan, so `cases / sum(cases)` remains one expression. The group owns the rule for skipping unreadable observations.
+A reducer needs the whole group. [Group evaluation](../../calculations/derived/groups.ts) supplies its answer to the row plan, so `cases / sum(cases)` remains one expression. The group owns the rule for skipping unreadable observations.

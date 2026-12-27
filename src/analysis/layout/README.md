@@ -1,12 +1,12 @@
 # Graph layout
 
-Three layouts, one act. [analysis.ts](analysis.ts) reads the two tables, runs one layout and writes two columns. The guide for a person who declares one is [`../README.md`](../README.md#the-layout-a-position-is-data).
+Three layouts, one act. [The act](../../calculations/layout/analysis.ts) reads the two tables, runs one layout and writes two columns. The guide for a person who declares one is [`../README.md`](../README.md#the-layout-a-position-is-data).
 
 | file | one job |
 |---|---|
 | [contract.ts](contract.ts) | the names of the layouts, the limits and defaults of `stress` |
 | [slot.ts](slot.ts) | what a layout is handed and answers, and the one caller that judges the answer |
-| [reading.ts](reading.ts) | rows to plain data: one reader for `stress`, one for every other layout |
+| [reading.ts](../../calculations/layout/reading.ts) | rows to plain data: one reader for `stress`, one for every other layout |
 | [options.ts](options.ts), [sizes.ts](sizes.ts) | which options belong to which layout, and the box of a node |
 | [stress.ts](stress.ts), [graph.ts](graph.ts), [place.ts](place.ts) | `stress`: the ties, the hop distances, the placement |
 | [layered.ts](layered.ts), [layered/](layered/README.md) | `layered`: its ceiling, and its steps |
@@ -33,7 +33,7 @@ A definition kept as JSON can only name a built-in, so a layout of your own is p
 - **What a layout is handed is its own.** It may sort or change it. The rows it came from do not move. Its `options` are plain data. They are copied when you declare them and again for each run, so a replay lays out by the options the act had. An option that cannot be copied, such as a function, is refused. An object of a class arrives without its methods.
 - **Two readers.** `stress` matches keys as text (`tiesByText` in `graph.ts`). Every other layout reads through `networkOf` ([`../../network`](../../network/README.md)).
 
-Run `npx vitest run src/analysis/layout src/analysis/layout.test.ts` when you change this folder.
+Run `npx vitest run src/analysis/layout src/calculations/layout` when you change this folder. That runs `src/analysis/layout.test.ts` too.
 
 ## Why coordinates belong to the record
 

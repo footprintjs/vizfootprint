@@ -108,7 +108,7 @@ interface OpCommon {
  * folds many ROWS into one answer (`reduces: true`).
  *
  * `strict` is the absence law made into data ({@link ../walk.ts}); `reduces` is
- * the group law ({@link ../groups.ts}). Both are read, never guessed — a walker
+ * the group law ({@link ../../calculations/derived/groups.ts}). Both are read, never guessed — a walker
  * that inferred which kind an op was would be a second opinion about the table.
  */
 export type Op =

@@ -1,4 +1,4 @@
-import { correlationAnalysis } from '../../analysis/builtins.js';
+import { correlationAnalysis } from '../statistics/index.js';
 import { optionsOf } from '../../def/builtin/options.js';
 import { recorded } from './recorded.js';
 

@@ -1,10 +1,10 @@
 # analysis — declared analyses, and the one a person writes
 
-An analysis is DECLARED and executed as a footprintjs flowchart, and its output re-enters the data space through one of four existing rails (`columns`, `geometry`, `scalar`, `table`) — never a row-id list, never a new dispatch verb. `defineAnalysis` is the door; `builtins.ts` holds the four a developer gets for free, `formula.ts` the one a person writes, and `layout.ts` and `bringOver.ts` the two that read a second table; `stats.ts` holds the arithmetic they share, and `tdist.ts` the exact p of a correlation.
+An analysis is DECLARED and executed as a footprintjs flowchart, and its output re-enters the data space through one of four existing rails (`columns`, `geometry`, `scalar`, `table`) — never a row-id list, never a new dispatch verb. `defineAnalysis` is the door. What makes a calculation is in [`../calculations/`](../calculations/README.md): four that a developer gets for free (`statistics/`), the one a person writes (`formula/`), and the two that read a second table (`layout/`, `bringOver/`). This folder holds what they share with the core: what an analysis answers (`types/`), the arithmetic (`stats.ts`), the formula's parser, the judge of `bringOver` and the layouts of a network.
 
 Six of the seven are code a DEVELOPER wrote. The seventh is a sentence a PERSON typed, and that difference is what the next section is about.
 
-A page that calculates nothing does not download footprintjs: the first calculation loads it. [`engine/README.md`](engine/README.md) says what an app notices of that, and how a file of the core keeps it so.
+A page that calculates nothing does not download footprintjs: the first calculation loads it. [The engine's guide](../calculations/engine/README.md) says what an app notices of that, and how a file of the core keeps it so.
 
 ## Three outcomes, distinct
 
@@ -26,7 +26,7 @@ const result: AnalysisResult = {
 
 ## A correlation's p: the exact t test, and "no p" when there is none
 
-`correlationAnalysis` judges its r by default with `correlationPValue(r, n)` (`tdist.ts`): the exact two-sided p from Student's t on n − 2 degrees of freedom — ln Γ, the regularised incomplete beta by continued fraction, the tail. It is deterministic and has no dependency. It is valid from 3 rows; r = 0.9796 over 3 rows is p ≈ 0.129.
+`correlationAnalysis` judges its r by default with `correlationPValue(r, n)` (`../calculations/statistics/tdist.ts`): the exact two-sided p from Student's t on n − 2 degrees of freedom — ln Γ, the regularised incomplete beta by continued fraction, the tail. It is deterministic and has no dependency. It is valid from 3 rows; r = 0.9796 over 3 rows is p ≈ 0.129.
 
 Where no p exists it answers `undefined`, never a number standing in for one: fewer than three rows (two points always lie on a line), an r that is not finite, |r| above 1. The correlation is then **not tested**: the run returns `degenerate-fit` with its n and `missing: 'p-value'` (a sentence for a person says "not tested: no p-value exists for this pair", never "no r computed"), no `HypothesisRecord` is emitted, and the false-discovery procedure neither counts it nor rejects it. A caller's own judge may answer `undefined` the same way, which is how a host writes a minimum-rows policy:
 
@@ -126,7 +126,7 @@ It is not the aggregate's capability generalised, and the difference is worth na
 analyses: { rate: { builtin: 'formula', expression: 'cases / population * 1000', name: 'rate' } }
 ```
 
-`formulaAnalysis` (`formula.ts`) is `produces: 'columns'`, run row-wise over the table it reads, landing one column at the act's own slot through the same path `clusteringAnalysis` uses. There is no second column-writing path and no new node type: a formula column IS a derived column, and everything [`../data/README.md`](../data/README.md) says about one — the per-act slot, the branch resolution, the retention policy, the refusal to take a source column's name — is true of it unchanged.
+`formulaAnalysis` (`../calculations/formula/`) is `produces: 'columns'`, run row-wise over the table it reads, landing one column at the act's own slot through the same path `clusteringAnalysis` uses. There is no second column-writing path and no new node type: a formula column IS a derived column, and everything [`../data/README.md`](../data/README.md) says about one — the per-act slot, the branch resolution, the retention policy, the refusal to take a source column's name — is true of it unchanged.
 
 What is new is the evaluator, and it had to be new: **nothing in this library could evaluate an expression, and nothing in it may be allowed to.**
 
@@ -289,7 +289,7 @@ await session.declareAnalysis('map');   // relations: edges.source → nodes.id,
 // x = [ -1.87, 0.42, … ]  y = [ 0.11, -2.03, … ]  — two derived columns on `nodes`, at this act's slot
 ```
 
-`layoutAnalysis` (`layout/analysis.ts`) is `produces: 'columns'` and `reads: ['edges']`. It writes `x` and `y` back through the same derived-column path a formula uses, which means every word of [`../data/README.md`](../data/README.md) about a derived column is true of a position: the per-act slot, the branch resolution, the refusal to take a source column's name.
+`layoutAnalysis` (`../calculations/layout/analysis.ts`) is `produces: 'columns'` and `reads: ['edges']`. It writes `x` and `y` back through the same derived-column path a formula uses, which means every word of [`../data/README.md`](../data/README.md) about a derived column is true of a position: the per-act slot, the branch resolution, the refusal to take a source column's name.
 
 **The law: a position not on the trace is a position a replay cannot promise.** That is the whole reason the layout is an analysis instead of a step inside a renderer. A renderer that computed positions would draw a picture no log could reproduce, and every later act — a brush over a region of the picture, a second layout that starts from this one — would rest on numbers nobody wrote down.
 
@@ -389,7 +389,7 @@ await session.declareAnalysis('ends', { table: 'edges' });   // this carries the
 // edges now hold source_x, source_y, target_x, target_y — an edge mark reads its own row and looks nothing up
 ```
 
-`bringOverAnalysis` (`bringOver.ts`) is `produces: 'columns'` and `reads: [from]`. It writes one derived column per **join × fetched name**, spelled `<relationColumn>_<column>`, onto the table that holds the pointing columns.
+`bringOverAnalysis` (`../calculations/bringOver/`) is `produces: 'columns'` and `reads: [from]`. It writes one derived column per **join × fetched name**, spelled `<relationColumn>_<column>`, onto the table that holds the pointing columns.
 
 **The law: the relation is the permission AND the join.** Which columns this produces is never typed in — the record names the two tables and WHAT to fetch, and the ties are read off the DECLARED relations pointing from `table` at `from` (`../def/README.md`, law 6). `edges.source → nodes.id` is what makes `source_x` exist. A record that could name its own join could name one nobody declared, and the relation would stop being the permission.
 
@@ -488,7 +488,7 @@ All but two are judged before a row is read. The two about keys need the rows. T
 
 A name that a declared column of `table` already has is refused where that law lives, in the session's `writeColumns`.
 
-How it is built: [`../derive/rollup/README.md`](../derive/rollup/README.md).
+How it is built: [`../calculations/derived/rollup/README.md`](../calculations/derived/rollup/README.md).
 
 ## A column name is any text
 

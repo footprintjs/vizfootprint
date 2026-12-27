@@ -170,7 +170,7 @@ or a dependency the barrel promises not to need. `vizfootprint/mcp` is the same
 rule at folder scale (the optional MCP SDK), and so is `vizfootprint/mosaic`
 (the optional Mosaic peers). `vizfootprint/record` is too: it needs Foottrace as
 soon as it loads, and a page that only opens a session loads Foottrace
-[with its first calculation](src/analysis/engine/README.md) and not before.
+[with its first calculation](src/calculations/engine/README.md) and not before.
 `vizfootprint/calculations` is there so that a page which calculates nothing asks
 for nothing: only this door knows how a calculation is made and run, so only this
 door of the core imports the optional `footprintjs` peer. An app without it opens every

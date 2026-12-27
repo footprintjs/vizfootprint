@@ -5,7 +5,7 @@
  * that was measured, a mass that is a published upper bound and a period that
  * was never taken; three columns, three silences, one row. Every reader in this
  * library — the arithmetic ({@link ../derive/walk.ts}), the group fold
- * ({@link ../derive/groups.ts}), the contradiction check
+ * ({@link ../calculations/derived/groups.ts}), the contradiction check
  * ({@link ./absenceContradiction.ts}), the encoding plane's facets — is really
  * asking ONE question of ONE column:
  *

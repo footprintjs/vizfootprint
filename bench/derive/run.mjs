@@ -10,7 +10,7 @@
  * the root `.gitignore`'s bundle rule): a generated executable, never a report.
  *
  * `head` is stamped on the report from a READ-ONLY `git rev-parse`, with a
- * `+dirty` mark when `src/derive` differs from it: a number is quotable only
+ * `+dirty` mark when `src/derive` or `src/calculations/derived` differs from it: a number is quotable only
  * against the code that produced it, and this bench is meant to be run before
  * AND after a change to the walker.
  *
@@ -45,7 +45,7 @@ function headOf() {
   const git = (args) => spawnSync('git', args, { cwd: root, encoding: 'utf8' });
   const rev = git(['rev-parse', '--short', 'HEAD']);
   if (rev.status !== 0) return '';
-  const dirty = git(['status', '--porcelain', 'src/derive']);
+  const dirty = git(['status', '--porcelain', 'src/derive', 'src/calculations/derived']);
   return `${rev.stdout.trim()}${dirty.stdout.trim() === '' ? '' : '+dirty'}`;
 }
 

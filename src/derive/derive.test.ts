@@ -35,10 +35,10 @@ import {
   weekOf,
   weekdayOf,
   weekStartOf,
-  wordsFor,
   type Cell,
   type Expr,
 } from './index.js';
+import { wordsFor } from '../calculations/derived/words.js';
 import type { Row } from '../data/types.js';
 
 /** One table's row, holding one of everything the ops read. */

@@ -59,7 +59,7 @@ It does not go in this list, which takes the library's own and refuses anything 
 
 A page with the line installs the engine beside VizFootprint: `npm install footprintjs`. Without it, this import fails and names what is missing. No other entry of the library asks for it, except `vizfootprint/studio/make`, which brings all twelve.
 
-Importing one of the twelve into a bundled page does not load FootPrintJS. The first calculation does, [as always](../analysis/engine/README.md). `defineAnalysis` and the functions that make a calculation bring it along at once, also as always.
+Importing one of the twelve into a bundled page does not load FootPrintJS. The first calculation does, [as always](./engine/README.md). `defineAnalysis` and the functions that make a calculation bring it along at once, also as always.
 
 ## Files
 
@@ -69,5 +69,12 @@ Importing one of the twelve into a bundled page does not load FootPrintJS. The f
 | [twelve/](twelve/index.ts) | the twelve, one file each: how one is made from its record |
 | [twelve/recorded.ts](twelve/recorded.ts) | what they have in common: FootPrintJS is loaded before the first run |
 | [all.ts](all.ts) | `allCalculations` |
+| [making/](making/index.ts) | `defineAnalysis`, what it judges, and the functions that an app makes a calculation with |
+| [engine/](engine/README.md) | how FootPrintJS is loaded, and when |
+| [trace/](trace/README.md) | what is kept of a run |
+| [scalarProvenance/](scalarProvenance/README.md) | which steps of a run made a single number |
+| [statistics/](statistics/index.ts), [rank.ts](rank.ts) | correlation, regression, clustering and groups; the first rows by one measure |
+| [derived/](derived/README.md) | the acts of the derive grammar: `derive`, `aggregate`, `rollup`, `keyedColumn` |
+| [formula/](formula/README.md), [bringOver/](bringOver/README.md), [layout/](layout/index.ts) | the act of each. What judges a record of theirs is in the core, in [`../analysis/`](../analysis/README.md) |
 | [build.ts](build.ts) | `buildBuiltinAnalysis`, which makes any of them at once |
 | [../def/builtin/calculations.ts](../def/builtin/calculations.ts) | what one is, and how a list of them is judged |
