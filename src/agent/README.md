@@ -1280,6 +1280,13 @@ to record the no through, and must not report it as recorded.
   The position names the cursor only, the commit the session stands at. Data
   that changes under an unchanged cursor (a table the host replaced) is not
   a moved position: `stale()` stays false and an approved land still lands.
+- **An analysis that is run by its name** (`analyze` without a `def`) is the
+  one that stood under that name at `prepare`. A page can put another one there
+  with no commit (`registerAnalysis`). Then `stale()` is true, and an approved
+  land lands nothing: the session refuses it (`guard-failed`) and says to
+  prepare the call again. The same record or the same code registered again is
+  no other analysis, so a page may register its own on every draw. A land with
+  no approval runs what stands there now, as always.
 - **`decline({ by, approver?, reason? })`** records the no and lands nothing
   (`VizDeclineOptions`). The session files one `declined` gap and, when a
   host opened the ordered journal, one `refused` act that says who asked, who
@@ -1504,7 +1511,7 @@ each read by name (`toolCall/ownVerb.ts`).
 | Result projection | `toolCall/project.ts` | `dispatchProjector`, holding `projectDispatch` and `projectAnalysis` |
 | The `propose_chart` route | `toolCall/proposeChart.ts` | `proposeChartCall`, holding `callProposeChart` |
 | Public result types | `toolCall/results.ts` | `VizDispatchOk`, `VizDispatchRefusal`, `VizDispatchResult`, `VizAnalysisResult`, `VizServedAnalysisResult`, `VizServedDispatchResult`, `VizProposeChartResult` |
-| Prepare, then land; a person's yes or no on a held call | `prepared.ts` | `refusedCall`, `readyCall`, `landPrepared`, `Held`, `heldAt` |
+| Prepare, then land; a person's yes or no on a held call | `prepared.ts` | `refusedCall`, `readyCall`, `landPrepared`, `Held`, `heldAt`, `analysisAt` |
 | What prepare read, held | `heldCopy.ts` | `heldCopy`: a copy of a call's containers, every one new, read once from their own data, a getter kept and run at most once, frozen on request; never throws |
 | The app's meaning table: the checks at registration and the held table | `declaredActs/table.ts` | `ViewMeaning`, `DeclaredMeaningOfAct`, `DeclaredActs`, `declaredActs` |
 | `declared` on a landed selection | `declaredActs/answer.ts` | `withDeclared` |

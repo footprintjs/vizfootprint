@@ -18,7 +18,8 @@ run how a replay can make the act again, and the act's commit says what it has t
 they its own, and which of its columns do they have?
 
 A step brought over from another path runs [what it ran there](carriedStep.ts), and
-declares nothing.
+declares nothing. A call that a person says yes to runs [what they were shown](shown.ts),
+or nothing.
 
 Check [provenance](provenance.ts) when a derived field cannot be explained.
 A rank result can refer to rows without registering another data table.

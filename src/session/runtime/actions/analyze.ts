@@ -11,6 +11,7 @@ import { reject } from '../changes/refusal.js';
 import { takeCarried } from '../analysis/carriedStep.js';
 import { broughtContext } from '../analysis/context.js';
 import { declareWith } from '../analysis/declare.js';
+import { isReplacedSinceShown } from '../analysis/shown.js';
 
 export async function doAnalyze(session: LiveSession,
   action: Extract<DispatchAction, { verb: 'analyze' }>,
@@ -24,6 +25,10 @@ export async function doAnalyze(session: LiveSession,
   const rowsFixedByHostDoor = takeVouch(action);
   // a step carried from another path runs what it ran there, never a caller's word (`../analysis/carriedStep.ts`)
   const carried = takeCarried(cause);
+  // an approval is for the analysis its approver was shown (`../../shownAnalysis.ts`): no commit says that another one stands there
+  if (approved !== undefined && isReplacedSinceShown(action)) {
+    return reject(session, 'analyze', intent, session.gapLedger.file('guard-failed', 'analyze', `another analysis stands under "${analysisId}" than when this call was prepared, so the approval is not for what would run — nothing landed; prepare the call again and ask again`, analysisId), as);
+  }
   // An act may bring its own declaration — `declareAnalysis(id, def)` as a
   // dispatch, which is what lets a person add a formula column from a screen.
   // Building it is the FIRST thing, and it is built ONCE: a record that cannot
