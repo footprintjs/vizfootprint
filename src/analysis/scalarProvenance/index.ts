@@ -34,8 +34,7 @@ export function readRecordedScalar(snapshot: RuntimeSnapshot, key: string, name:
 }
 
 /** A scalar can name a writer only if the producer's recorded value agrees. */
-export function recordedScalarKey(snapshot: RuntimeSnapshot | undefined, output: ScalarOutput): string | undefined {
-  if (snapshot === undefined) return undefined;
+export function recordedScalarKey(snapshot: RuntimeSnapshot, output: ScalarOutput): string | undefined {
   const run = scalarRuns.get(snapshot);
   if (run === undefined || snapshot.commitLog !== run.commitLog || snapshot.runId !== run.runId) return undefined;
   const key = run.keys.get(output);
