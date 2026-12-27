@@ -123,14 +123,16 @@ describe('a saved session with a step whose calculation is not here', () => {
     expect(session.gaps()).toMatchObject([{ target: 'cut', detail: expect.stringContaining(`ran analysis "cut", and table "per_price" is not here: ${words('aggregate')}`) as unknown }]);
   });
 
-  it('misses nothing where the step left no column and no table: its answer is on its commit', async () => {
+  it('files no gap where the step left no column and no table: opening a session never makes such an answer again. A test keeps its p-value', async () => {
     const before = open(allCalculations);
     const history = openOrderedHistory(before, identity);
     await before.declareAnalysis('together', { def: TOGETHER, cause });
     const { body, sha256 } = await history.checkpoint();
     const { session } = await restoreOrderedHistory(() => open(), identity, body, sha256);
     expect(session.gaps()).toEqual([]);
-    expect(session.log.records.map(({ id }) => id)).toEqual(before.log.records.map(({ id }) => id));
+    expect(session.log.records.map(({ id, value }) => [id, value])).toEqual(before.log.records.map(({ id, value }) => [id, value]));
+    expect(before.ledger()).toHaveLength(1);
+    expect(session.ledger()).toEqual(before.ledger());
     expect((await session.overview()).analyses).toMatchObject([{ id: 'together', ready: false, blockedBy: 'needs-analysis-kind' }]);
   });
 
