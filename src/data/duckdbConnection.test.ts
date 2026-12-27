@@ -382,7 +382,7 @@ describe('the heavy step is a promise to open, not an opening', () => {
 });
 
 describe('the optional peer is named ONCE, and named late', () => {
-  // The law PACKAGING.md rests on (Law 3, "the third optional peer"): the
+  // The law PACKAGING.md rests on (Law 3, "The optional peer that needs no subpath at all"): the
   // package is on the ordinary `vizfootprint/data` barrel with no door of its
   // own, and what makes that safe is that no shipped module STATICALLY imports
   // it. Pinned the way the `@uwdata` peers are pinned in src/mosaic.
