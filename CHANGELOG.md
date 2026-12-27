@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Keep 11.x as the stable launch line. Existing import paths and prepared chart inputs remain supported. Only additions explicitly marked experimental may change outside the stable contract. See the [compatibility policy](CONTRIBUTING.md#compatibility).
+- Fixed: a person's yes could count for an analysis that they were not shown. A page holds a call that runs an analysis by its name, shows it to a person, and puts another analysis under that name (`registerAnalysis`) before it lands the call with their yes. The new one ran, and its commit said that the person approved it. Now `stale()` is true then, and `land({ approval })` lands nothing and says to prepare the call again. The same analysis registered again changes nothing, and neither does a call that lands without a yes. [What a yes is good for](src/agent/README.md#a-persons-yes-or-no-on-a-held-call)
 
 ## 11.10.0 — 2026-12-27
 

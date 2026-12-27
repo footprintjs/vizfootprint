@@ -8,6 +8,7 @@ import { pathEventOverview } from './pathEventOverview.js';
 import { viewActsNow, type ViewActsNow } from './viewActs.js';
 import { directionDeclared } from './declaredDirection.js';
 import { levelsDeclared } from './declaredLevels.js';
+import { showAnalysis, type ShownAnalysisOwner } from './shownAnalysis.js';
 import { declaresDirection } from '../def/relations.js';
 import { declineAct, type Approved, type DeclinedAct } from './approvedAct.js';
 import type { ResolvedColumn, DataProvider, EvaluateOptions, EvaluateResult, DataProviderRejection, PredicateClause, SortSpec } from '../data/index.js';
@@ -57,6 +58,7 @@ import { landEncoding } from './runtime/actions/encoding.js';
 import { proposalsOf } from './runtime/text/fold.js';
 import { proseOf } from './runtime/text/describe.js';
 import { registerAnalysis, analysisDeclaredBy, hasAnalysis, analysisIds, analysis } from './runtime/analysis/registry.js';
+import { showAnalysisOf } from './runtime/analysis/shown.js';
 import { noteColumnProvenance } from './runtime/analysis/provenance.js';
 import { declareAnalysis } from './runtime/analysis/declare.js';
 import { charts, proposeChart } from './runtime/analysis/proposeChart.js';
@@ -216,6 +218,7 @@ class InteractionSessionImpl extends SessionState implements LiveSession {
   mountView(...args: Parameters<InteractionSession['mountView']>) { return mountView(this, ...args); }
   dispatch(...args: Parameters<InteractionSession['dispatch']>) { return dispatch(this, ...args); }
   [declineAct](declined: DeclinedAct): GapRow { return handleDeclineAct(this, declined); }
+  [showAnalysis](...args: Parameters<ShownAnalysisOwner[typeof showAnalysis]>) { return showAnalysisOf(this, ...args); }
   registerAnalysis(...args: Parameters<InteractionSession['registerAnalysis']>) { return registerAnalysis(this, ...args); }
   analysisDeclaredBy(...args: Parameters<InteractionSession['analysisDeclaredBy']>) { return analysisDeclaredBy(this, ...args); }
   hasAnalysis(...args: Parameters<InteractionSession['hasAnalysis']>) { return hasAnalysis(this, ...args); }

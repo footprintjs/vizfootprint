@@ -29,7 +29,7 @@ import { parseAgentCall } from '../log/agentCall.js';
 import { orderedActsPart } from './orderedActs.js';
 import type { VizPortRefusal, VizPrepare, VizPrepared, VizToolCallContext, VizToolResult, VizToolsOptions, VizToolsPort } from './port.js';
 import { heldCopy } from './heldCopy.js';
-import { askedActs, heldAt, landPrepared, readyCall, refusedCall, type Held } from './prepared.js';
+import { analysisAt, askedActs, heldAt, landPrepared, readyCall, refusedCall, type Held } from './prepared.js';
 import { positionMoved, positionOf } from './gestures/position.js';
 import { selectionHistoryDoor, type SelectionHistoryTool } from './selectionChanges.js';
 export type { VizDeclineOptions, VizHeldRefusal, VizLandOptions, VizPortRefusal, VizPrepare, VizPrepared, VizTool, VizToolCallContext, VizToolResult, VizToolsOptions, VizToolsPort } from './port.js';
@@ -184,7 +184,7 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
     const act = dispatchAct(args, correlationId, declared);
     if ('ok' in act) return refusedCall(act);
     // the one act a host may land with an approval, or decline: who asked it, and in which call
-    const held = heldAt(session, askedActs(source, agentCall, [act]));
+    const held = { ...heldAt(session, askedActs(source, agentCall, [act])), ...analysisAt(session, act) };
     return readyCall(tool, (approval) => landDispatch(act, agentCall, approval, held.at), held, act);
   }
 

@@ -23,6 +23,7 @@ import type { AgentCallIdentity } from '../log/index.js';
 import { parseApproval, type Approval } from '../log/approval.js';
 import { actTarget, commitFree, declineAct, declinedCall, declinedDetail, readDecline, type DeclineOwner } from '../session/approvedAct.js';
 import type { DispatchAction, GapOp, InteractionSession } from '../session/index.js';
+import { showAnalysis, type ShownAnalysisOwner } from '../session/shownAnalysis.js';
 import { positionOf } from './gestures/position.js';
 import { heldCopy } from './heldCopy.js';
 import type { VizHeldRefusal, VizLooksAt, VizPrepared, VizShowing, VizToolResult } from './port.js';
@@ -35,7 +36,7 @@ export interface Held {
   readonly session: InteractionSession;
   /** Where the session stood when the call was read (`./gestures/position.ts`). */
   readonly at: string;
-  /** For a relative call: whether it would now do something else at the same position. */
+  /** For a relative call, or one that runs an analysis by its name: whether it would now do something else at the same position. */
   readonly changed?: () => boolean;
   /** Present only for a call that lands a commit: who asked, in which call, and what a decline of it is filed under. */
   readonly asked?: Asked;
@@ -56,6 +57,13 @@ export interface Asked {
 
 /** Hold the moment a call is read: where the session stands now. */
 export const heldAt = (session: InteractionSession, place: Pick<Held, 'asked' | 'nothing'> = {}): Held => ({ session, at: positionOf(session), ...place });
+
+/** For a call of one act: whether another analysis stands under the name it runs than now, when the call is read (`../session/shownAnalysis.ts`). */
+export function analysisAt(session: InteractionSession, act: DispatchAction): Pick<Held, 'changed'> {
+  // a session the library did not build has no such door, and its calls are not held for a yes
+  const changed = showAnalysis in session ? (session as InteractionSession & ShownAnalysisOwner)[showAnalysis](act) : undefined;
+  return changed === undefined ? {} : { changed };
+}
 
 /**
  * The place a call of dispatch acts has for a yes or a no. None when it sends no act, or an act that can land no
