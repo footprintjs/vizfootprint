@@ -9,6 +9,7 @@
  * answers a select.
  */
 import { describe, it, expect } from 'vitest';
+import { groupBy } from 'vizfootprint/calculations';
 import { buildDashboard, parseDashboardDef, whatFits } from 'vizfootprint/def';
 import {
   MAKE_CEILING_SENTENCE,
@@ -321,7 +322,7 @@ describe('the assembler — what comes out is a DEFINITION, and it is data', () 
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
 
-    const session = buildDashboard(parsed.def).createSession();
+    const session = buildDashboard(parsed.def, { analyses: [groupBy] }).createSession();
     const landed = await session.dispatch({ verb: 'select', viewId: 'regions', field: 'region', value: 'North', cause: { ...cause, intent: 'pick the north' } });
     expect(landed.ok).toBe(true);
     expect(session.commits('anywhere')).toHaveLength(1);

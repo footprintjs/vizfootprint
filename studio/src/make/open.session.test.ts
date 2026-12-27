@@ -6,13 +6,14 @@
  * the three of them equal:
  *
  *  - `openDeskBefore` below is `openDesk` as it was written before the door
- *    existed, kept word for word as the oracle;
+ *    existed, kept as the oracle. It brings the calculations, as every page does;
  *  - every example definition in this workspace opens through all three to
  *    the same session state (its overview, its commits, its id, its default
  *    table, and the commits a first act leaves) and the same plan;
  *  - every broken definition in the table is refused in the same sentences.
  */
 import { describe, expect, it } from 'vitest';
+import { allCalculations } from 'vizfootprint/calculations';
 import { buildDashboard, DashboardDefError, openSession, parseDashboardDef, type Dashboard, type DashboardDef } from 'vizfootprint/def';
 import type { InteractionSession } from 'vizfootprint/session';
 import { createSessionView, sessionSource } from 'vizfootprint/ui';
@@ -22,13 +23,13 @@ import { assembleDef } from './steps.js';
 import { BARS, LINE, salesDraft } from './make.fixture.js';
 import { libraryDef, WRITERS } from '../cards/cards.fixture.js';
 
-/** `openDesk` before it called the library's door — the oracle, unchanged. */
+/** `openDesk` before it called the library's door — the oracle. */
 function openDeskBefore(def: unknown): OpenedDesk {
   const parsed = parseDashboardDef(def);
   if (!parsed.ok) return { ok: false, refusals: parsed.problems };
   let dash: Dashboard;
   try {
-    dash = buildDashboard(parsed.def);
+    dash = buildDashboard(parsed.def, { analyses: allCalculations });
   } catch (error) {
     return { ok: false, refusals: error instanceof DashboardDefError ? error.problems : [error instanceof Error ? error.message : String(error)] };
   }
@@ -72,7 +73,7 @@ describe('every example definition opens to the same state through the old desk,
   it.each(EXAMPLES)('%s', async (_name, make, act) => {
     const before = openDeskBefore(make());
     const now = openDesk(make());
-    const door = openSession(make());
+    const door = openSession(make(), { build: { analyses: allCalculations } });
     expect(before.ok && now.ok && door.ok).toBe(true);
     if (!before.ok || !now.ok || !door.ok) return;
 

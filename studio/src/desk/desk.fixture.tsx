@@ -8,6 +8,7 @@
  * gate is the library's, and a fixture is not exempt from it).
  */
 import type { ReactNode } from 'react';
+import { aggregate, formula, type Calculation } from 'vizfootprint/calculations';
 import { buildDashboard } from 'vizfootprint/def';
 import { createSessionView, sessionSource, type SessionView } from 'vizfootprint/ui';
 import type { DeskCharts } from './types.js';
@@ -23,8 +24,11 @@ export const BOOKS = [
 
 export type LibrarySession = ReturnType<ReturnType<typeof buildDashboard>['createSession']>;
 
+/** What the two forms of the Data workbook make. */
+const WORKBOOK: readonly Calculation[] = [formula, aggregate];
+
 /** A live session over the books, and the cockpit's view of it. */
-export function openLibrary(key?: 'id'): { readonly view: SessionView; readonly session: LibrarySession } {
+export function openLibrary(key?: 'id', analyses = WORKBOOK): { readonly view: SessionView; readonly session: LibrarySession } {
   const dash = buildDashboard({
     meta: { title: 'the library' },
     data: { books: { ...(key && { key }), source: { format: 'rows', via: 'inline', at: BOOKS } } },
@@ -37,7 +41,7 @@ export function openLibrary(key?: 'id'): { readonly view: SessionView; readonly 
       { viewId: 'years', chartKind: 'line', channels: ['x', 'y'], initial: { x: 'year', y: 'pages' } },
     ],
     defaultTable: 'books',
-  });
+  }, { analyses });
   const session = dash.createSession();
   return { session, view: createSessionView(sessionSource(session), { as: 'user' }) };
 }

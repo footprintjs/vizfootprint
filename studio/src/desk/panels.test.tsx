@@ -378,6 +378,25 @@ describe('the data workbook', () => {
     );
     expect(session.log.records).toHaveLength(0);
   });
+
+  it('over a session whose page brought no calculation, each form names the one that is missing', async () => {
+    const { view, session } = openLibrary(undefined, []);
+    await view.refresh();
+    const { container } = render(<DataPanel data={{ table: 'books', sheet: sheet as never }} state={view.getState()} view={view} readOnly={false} />);
+    const said = (form: string) => (container.querySelector(form) as HTMLElement).textContent;
+
+    fireEvent.change(container.querySelector('.vzf-addcol-name') as HTMLInputElement, { target: { value: 'per_year' } });
+    fireEvent.change(container.querySelector('.vzf-addcol-formula') as HTMLInputElement, { target: { value: 'pages / 10' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add this column' }));
+    await waitFor(() => expect(said('.vzf-addcol-said')).toContain('import { formula } from "vizfootprint/calculations"'));
+
+    fireEvent.change(container.querySelector('.vzf-addagg-name') as HTMLInputElement, { target: { value: 'by_shelf' } });
+    fireEvent.click(container.querySelector('input[aria-label="group by shelf"]') as HTMLInputElement);
+    fireEvent.change(container.querySelector('.vzf-addagg-as') as HTMLInputElement, { target: { value: 'rows_here' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Cut this table' }));
+    await waitFor(() => expect(said('.vzf-addagg-said')).toContain('import { aggregate } from "vizfootprint/calculations"'));
+    expect(session.log.records).toHaveLength(0);
+  });
 });
 
 describe('the story tab', () => {
