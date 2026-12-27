@@ -1,4 +1,4 @@
-import { BUILTIN_ANALYSES, type BuiltinAnalysisName } from '../../def/index.js';
+import { BUILTIN_ANALYSES, type BuiltinAnalysisName } from '../../def/builtin/names.js';
 import type { VizTool } from '../port.js';
 import { OPTIONAL_INTENT } from './schemas.js';
 

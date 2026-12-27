@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { inHost, pins } from './current-host.mjs';
-import { checkHistory, checkReact, checkRuntime, checkVega, history, runExample } from './current-chart.mjs';
+import { checkCharts, checkHistory, checkPlainTypes, checkReact, checkRuntime, checkVega, history, runExample } from './current-chart.mjs';
 import { noExtras } from './isolated.mjs';
 import { checkOptional } from './current-optional.mjs';
 
@@ -14,22 +14,28 @@ assert.deepEqual(process.argv.slice(2), online ? ['--online'] : []);
 const options = { archives, online };
 
 inHost(options, host => {
-  // Let npm choose the peers first. A hidden toolchain dependency would surface here.
+  // The archive alone. A hidden dependency on the engine or on a toolchain would surface here.
   const lock = host.install([host.archive]);
   noExtras(lock);
-  host.verify(lock, { defaults: true });
-  runExample(host, 'reader.mjs');
+  host.verify(lock, { defaults: true, engine: false });
+  runExample(host, 'plain.mjs');
   host.run(process.execPath, ['-e',
     "require('node:assert/strict').equal(typeof require('vizfootprint/dashboard-charts').buildChart, 'function')",
   ]);
   const react = host.install(['react', 'react-dom']);
   noExtras(react, { react: true });
-  host.verify(react, { defaults: true });
-  checkRuntime(host);
+  host.verify(react, { defaults: true, engine: false });
+  checkCharts(host);
+  checkPlainTypes(host);
+  // The first calculation of a page asks for the engine. Let npm choose which.
+  const engine = host.install(['footprintjs']);
+  noExtras(engine, { react: true });
+  host.verify(engine, { defaults: true });
+  runExample(host, 'reader.mjs');
   runExample(host, 'missing-addons.mjs');
   host.verify(host.install(host.vegaPeers), { defaults: true });
   runExample(host, 'vega.mjs');
-  console.log('Headless install, then React and optional Vega peers, both module formats passed.');
+  console.log('The archive alone, then React, the engine and the optional Vega peers, both module formats passed.');
 });
 
 // Reproduce an application with the current Vega pair *before* it adds Viz.
@@ -37,7 +43,7 @@ inHost(options, host => {
 inHost(options, host => {
   const before = host.install(['vega', 'vega-lite', 'react', 'react-dom'], { fresh: true });
   const after = host.install([host.archive]);
-  host.verify(after, { defaults: true });
+  host.verify(after, { defaults: true, engine: false });
   for (const name of ['vega', 'vega-lite']) {
     const path = 'node_modules/' + name;
     assert.equal(after.packages[path].integrity, before.packages[path].integrity);

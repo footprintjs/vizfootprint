@@ -64,7 +64,8 @@ import {
 import { causeClauseFromEmission, isRejection, type ActorMeta, type ClauseEmission, type RegisteredSource } from 'vizfootprint/selection';
 import type { Cause } from 'vizfootprint/cause';
 import { matchesClause, type PredicateClause } from 'vizfootprint/data';
-import { correlationAnalysis, clusteringAnalysis, regressionAnalysis, groupByAnalysis, pearson, REGRESSION_MIN_POINTS } from 'vizfootprint/analysis';
+import { pearson } from 'vizfootprint/analysis';
+import { correlationAnalysis, clusteringAnalysis, regressionAnalysis, groupByAnalysis, REGRESSION_MIN_POINTS } from 'vizfootprint/calculations';
 import { analysisOutcomeText as saidOf } from './analysisOutcome.js';
 import { formatPValue, type FdrStep } from 'vizfootprint/session';
 import type { CommitRecord } from 'vizfootprint/log';

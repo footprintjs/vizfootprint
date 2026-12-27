@@ -83,7 +83,7 @@
  */
 import type { ColumnType } from '../data/types.js';
 import { momentOf } from '../data/rangeEnd.js';
-import { epochDayOf, isoOf } from '../derive/index.js';
+import { epochDayOf, isoOf } from '../derive/dates.js';
 import { columnTitle, frameScaleOf, unaddressableClause, unaddressableValueRefusal } from '../encoding/index.js';
 import { quote } from '../name/quote.js';
 import type { ChartEmission } from '../selection/index.js';

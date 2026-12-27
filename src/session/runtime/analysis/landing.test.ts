@@ -16,11 +16,11 @@
 import { describe, expect, it } from 'vitest';
 import { flowChart } from 'footprintjs';
 import { buildDashboard, type DashboardDef } from '../../../def/index.js';
-import { defineAnalysis, type AnalysisModule, type ColumnsOutput, type DataRow, type TableOutput } from '../../../analysis/index.js';
+import { type AnalysisModule, type ColumnsOutput, type TableOutput } from '../../../analysis/index.js';
+import { allCalculations, defineAnalysis, type DataRow } from '../../../calculations/index.js';
 import { memoryProvider, reject, type DataProvider } from '../../../data/index.js';
 import { fakeSqlBackend } from '../../../data/sqlConnection.coverage.helpers.js';
 import type { Cause } from '../../../cause/index.js';
-import { allCalculations } from '../../../calculations/index.js';
 
 const cause: Cause = { requestedBy: 'user', computedBy: 'user', intent: 'a test' };
 const asAgent: Cause = { requestedBy: 'agent', computedBy: 'agent', intent: 'a test' };

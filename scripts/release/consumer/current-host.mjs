@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { registryEntry } from '../../native-cohort/registry-lock.mjs';
-import { assertUnified } from './isolated.mjs';
+import { assertUnified, withoutEngine } from './isolated.mjs';
 import { archivesFor } from './archives.mjs';
 
 const root = fileURLToPath(new URL('../../..', import.meta.url));
@@ -38,16 +38,19 @@ export function inHost({ archives, online }, check) {
       return JSON.parse(readFileSync(join(scratch, 'package-lock.json'), 'utf8'));
     }
 
-    function verify(lock, { defaults = false, agent = false } = {}) {
+    // A page that calculates nothing installs no engine. Its host has the reader alone.
+    function verify(lock, { defaults = false, agent = false, engine = true } = {}) {
       assertUnified(lock);
-      for (const name of ['footprintjs', 'foottrace']) registryEntry(lock, name, defaults ? undefined : pins[name]);
+      const shared = engine ? ['footprintjs', 'foottrace'] : ['foottrace'];
+      if (!engine) withoutEngine(lock);
+      for (const name of shared) registryEntry(lock, name, defaults ? undefined : pins[name]);
       if (agent) registryEntry(lock, 'agentfootprint', pins.agentfootprint);
       for (const { name, integrity } of packs) {
         assert.equal(lock.packages['node_modules/' + name]?.integrity, integrity, name + ' archive changed');
       }
-      for (const name of ['vizfootprint', 'footprintjs', ...(agent ? ['agentfootprint'] : [])]) {
+      for (const name of ['vizfootprint', ...(engine ? ['footprintjs'] : []), ...(agent ? ['agentfootprint'] : [])]) {
         const owner = createRequire(join(scratch, 'node_modules', name, 'package.json'));
-        for (const key of ['footprintjs', 'foottrace']) assert.equal(owner.resolve(key), host.resolve(key));
+        for (const key of shared) assert.equal(owner.resolve(key), host.resolve(key));
       }
     }
 

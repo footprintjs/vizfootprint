@@ -15,6 +15,8 @@ export function assertUnified(lock) {
   assert.deepEqual(copies, ['node_modules/vizfootprint'], 'Expected one installed copy of VizFootprint');
 }
 
+export const withoutEngine = lock => exclude(lock, ['footprintjs']);
+
 // Chart and report consumers must not be forced to install a second renderer.
 export function noExtras(lock, { react = false } = {}) {
   assertUnified(lock);

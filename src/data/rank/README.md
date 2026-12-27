@@ -51,8 +51,8 @@ bounded by these analytical retention limits.
 
 ## Native session integration
 
-`rankAnalysis` is exported through `vizfootprint/analysis`. The same factory can
-be declared as data using `RankDecl` from `vizfootprint/def`:
+`rankAnalysis` is exported through `vizfootprint/calculations`. The same factory can
+be declared as data using `RankDecl` from there, on a page that brings `rank`:
 
 ```js
 const result = await session.dispatch({

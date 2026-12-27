@@ -1,4 +1,4 @@
-import { layoutAnalysis } from '../../analysis/layout.js';
+import { layoutAnalysis } from '../../analysis/layout/analysis.js';
 import { endsFor } from '../../def/builtin/ties.js';
 import { optionsOf } from '../../def/builtin/options.js';
 import { recorded } from './recorded.js';

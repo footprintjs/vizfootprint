@@ -206,8 +206,8 @@ formula printed beside them.
 
 ## The contract the bench requires
 
-`contract.ts` is the one file that names the seam. `src/analysis/layout.ts` must
-export:
+`contract.ts` is the one file that names the seam, and `seam.ts` hands it out from
+the source files that hold it:
 
 | export | what it is |
 |---|---|
@@ -248,7 +248,8 @@ At 50,000 steps the worst shapes take 0.6 to 0.8 seconds in the recorded run, wh
 |---|---|
 | `gen.ts` | the seeded synthetic graph, and the grid whose good layout is known |
 | `measure.ts` | the instruments: clock, BFS, adjacency, cap-free all-pairs, stress, the scramble baseline |
-| `contract.ts` | what `src/analysis/layout.ts` must export; the landed-yet probe; the one PENDING sentence |
+| `contract.ts` | what `seam.ts` must hand out; the landed-yet probe; the one PENDING sentence |
+| `seam.ts` | what is measured, from the source files that hold it |
 | `layout-entry.ts` | the measurements; prints one JSON object |
 | `table.mjs` | results object in, markdown report out |
 | `run.mjs` | refuse-if-not-landed, check the contract's exports, bundle, spawn, write `layout-results.json` + `layout-table.md` |

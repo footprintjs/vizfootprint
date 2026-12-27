@@ -12,12 +12,12 @@
  */
 import { flowChart } from 'footprintjs';
 import { describe, expect, it, vi } from 'vitest';
-import { defineAnalysis, formulaAnalysis, type ColumnsOutput, type DataRow } from '../../../analysis/index.js';
+import { type ColumnsOutput } from '../../../analysis/index.js';
+import { allCalculations, defineAnalysis, formulaAnalysis, type DataRow } from '../../../calculations/index.js';
 import type { Actor, Cause } from '../../../cause/index.js';
 import { buildDashboard, type AnalysisSlot, type DashboardDef } from '../../../def/index.js';
 import type { AnalysisAct } from '../../namespaces.js';
 import type { DeclareAnalysisOptions, InteractionSession } from '../../index.js';
-import { allCalculations } from '../../../calculations/index.js';
 
 const DEF: DashboardDef = {
   data: {

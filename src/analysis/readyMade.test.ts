@@ -6,8 +6,8 @@ import { clusteringAnalysis, correlationAnalysis, groupByAnalysis, regressionAna
 import { defineAnalysis } from './defineAnalysis.js';
 import { flowChart } from './engine/index.js';
 import { formulaAnalysis } from './formula.js';
-import * as door from './index.js';
-import { layoutAnalysis } from './layout.js';
+import * as door from '../calculations/index.js';
+import { layoutAnalysis } from './layout/analysis.js';
 import { rankAnalysis } from './rank.js';
 import type * as readyMade from './readyMade.js';
 import type { AnalysisModule, RelatedRows } from './types.js';
@@ -55,7 +55,7 @@ const CALLS: Record<Name, { readonly options: object; readonly rows?: readonly R
 /** What is left when a value is written down, without how long the work took. */
 const written = (value: unknown): unknown => JSON.parse(JSON.stringify(value, (key, part: unknown) => (key === 'elapsedMs' ? 'some time' : part)));
 
-describe('a calculation made with a function of vizfootprint/analysis', () => {
+describe('a calculation made with a function of vizfootprint/calculations', () => {
   it.each(Object.keys(CALLS) as Name[])('%s makes what the core makes, and it answers the same', async (name) => {
     const { options, rows = ROWS, related } = CALLS[name];
     const made = (door[name] as unknown as Make)(options as never);

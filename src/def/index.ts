@@ -22,10 +22,10 @@ export { DASHBOARD_LAYOUT } from './dashboardLayout.js';
 export { defFeatures } from './features.js';
 export type { DashboardFeatures, TableFeature, ViewFeature, LayerFeature, LinkFeature, RelationFeature, AnalysisFeature, EncodingRulesFeature, FdrFeature } from './features.js';
 export type { ParsedDashboardDef } from './validate.js';
-// An analysis named as DATA — one of the two forms of `AnalysisSlot`, and the key
+// An analysis named as DATA — the other form of `AnalysisSlot`, and the key
 // that makes a whole def JSON-serialisable. See ./README.md.
-export { BUILTIN_ANALYSES, BuiltinAnalysisError, isBuiltinRecord, validateBuiltinAnalysis } from './builtinAnalyses.js';
-// One of those as a page brings it along, from ../calculations/.
+export { BuiltinAnalysisError, isBuiltinRecord, validateBuiltinAnalysis } from './builtinAnalyses.js';
+// One of those as a page brings it along, from ../calculations/, where the options of each have their names.
 export type { Calculation } from './builtinAnalyses.js';
 // Which tables the declared ACTS land, read off the declaration — the one owner
 // every door that judges a table name reads (./README.md, "Layers", law 2).
@@ -36,13 +36,10 @@ export type { MintedTable } from './builtinAnalyses.js';
 // (./actFilled.ts; ./README.md, "Two doors for a computed table").
 export { unfilledTableRefusal } from './actFilled.js';
 export { actFilledTables, tableFilledBy } from './filledBy.js';
-export type { BuiltinAnalysisDecl, BuiltinAnalysisName, GroupByDecl, CorrelationDecl, RegressionDecl, ClusteringDecl, FormulaDecl, LayoutDecl, BringOverDecl, DeriveDecl, AggregateDecl, RankDecl, KeyedColumnDecl, RollupDecl, BuiltinAnalysisContext } from './builtinAnalyses.js';
+export type { BuiltinAnalysisDecl, BuiltinAnalysisContext } from './builtinAnalyses.js';
 // A receipt: how a declaration's values were made, carried with it, judged as data and bounded at the door, never interpreted.
 export { judgeReceipt, RECEIPT_MAX_BYTES, RECEIPT_MAX_DEPTH } from './receipt.js';
 export type { Receipt, ReceiptValue } from './receipt.js';
-// What a keyed column's record holds, and the join counts its act answers with.
-export { UNMATCHED_NAMED } from '../derive/index.js';
-export type { KeyedColumnOutput, KeyedJoin, KeyedKey, KeyedPair, KeyedValue } from '../derive/index.js';
 // The DECLARATION a `derive` record carries, from the barrel that owns the
 // record. WHY here and not a subpath of its own: the grammar is consumed as ONE
 // act, never op by op, so what a def author has to be able to NAME is the tree
@@ -50,8 +47,10 @@ export type { KeyedColumnOutput, KeyedJoin, KeyedKey, KeyedPair, KeyedValue } fr
 // …and, beside it, the vocabulary a MEASURE is written in — the ops that fold
 // rows, read off the op table itself so a screen offering them can never offer
 // one this grammar does not have.
-export { OPS_VERSION, REDUCER_OPS } from '../derive/index.js';
-export type { Calendar, ColExpr, DeriveKind, DerivedColumnDecl, Expr, LitExpr, Literal, Measure, OpExpr, OpName, Over } from '../derive/index.js';
+export { REDUCER_OPS } from '../derive/ops.js';
+export type { OpName } from '../derive/ops.js';
+export { OPS_VERSION } from '../derive/types.js';
+export type { Calendar, ColExpr, DeriveKind, DerivedColumnDecl, Expr, LitExpr, Literal, Measure, OpExpr, Over } from '../derive/types.js';
 export {
   DISPATCH_VERBS,
   DEFAULT_INTENTS,
@@ -81,7 +80,7 @@ export { quote } from '../name/quote.js';
 // The one isolate words set among other words take (../name/isolate.ts) — so a renderer that joins titles keeps each one's direction to itself.
 export { isolate } from '../name/isolate.js';
 // The one reader of what a date is (../derive/dates.ts): an ISO date that exists, or null — so a chart asked to place `2024-02-30` refuses it as the derive grammar does, instead of placing 1 March.
-export { epochDayOf } from '../derive/index.js';
+export { epochDayOf } from '../derive/dates.js';
 // The one reader of a date cell's moment (../data/rangeEnd.ts): the rule a range compares by, so a chart places, counts and selects a date by one reading in every zone.
 export { momentOf } from '../data/rangeEnd.js';
 // The one reading of a row id (../data/rowId.ts): the text a cell names a row by, or undefined — so a chart's locate port and the pointer name a row as the hover and the session do.

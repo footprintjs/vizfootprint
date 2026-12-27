@@ -18,16 +18,8 @@ import { flowChart } from 'footprintjs';
 import type { FlowChart } from 'footprintjs';
 import { buildDashboard } from '../def/index.js';
 import { makeDashboardDef } from '../session/dashboard.fixture.js';
-import {
-  defineAnalysis,
-  normalApproxPValue,
-  pearson,
-  quantileBins,
-  readRecordedScalar,
-  type ColumnsOutput,
-  type DataRow,
-  type ScalarOutput,
-} from '../analysis/index.js';
+import { pearson, type ColumnsOutput, type ScalarOutput } from '../analysis/index.js';
+import { defineAnalysis, normalApproxPValue, quantileBins, readRecordedScalar, type DataRow } from '../calculations/index.js';
 import { resolveAgentTier, resolveKernelTier } from './index.js';
 import type { CrossTierSlice } from './index.js';
 import { runKernel } from './kernel.fixture.js';

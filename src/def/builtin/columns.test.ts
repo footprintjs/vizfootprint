@@ -4,7 +4,7 @@
  * nothing of it (`../../session/runtime/`). Both go by what stands here, so what stands here has to be all of it.
  */
 import { describe, expect, it } from 'vitest';
-import type { DataRow } from '../../analysis/index.js';
+import type { DataRow } from '../../calculations/index.js';
 import type { Row } from '../../data/index.js';
 import type { RelationEdge } from '../types.js';
 import { fromRecord } from '../register.js';

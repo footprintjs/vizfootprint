@@ -1,12 +1,12 @@
 /** AN ACT GOES BY ITS CALL (`asCalled.ts`), whatever the app does with its own objects while the act runs. */
 import { flowChart } from 'footprintjs';
 import { describe, expect, it } from 'vitest';
-import { defineAnalysis, type AnalysisModule, type ScalarOutput } from '../../../analysis/index.js';
+import { type AnalysisModule, type ScalarOutput } from '../../../analysis/index.js';
+import { allCalculations, defineAnalysis } from '../../../calculations/index.js';
 import type { Cause } from '../../../cause/index.js';
 import { buildDashboard } from '../../../def/index.js';
 import type { AnalysisCommit, DeclareAnalysisOptions } from '../../types.js';
 import { asCalled } from './asCalled.js';
-import { allCalculations } from '../../../calculations/index.js';
 
 /** An app's own object, before the library's `readonly`. */
 type Own = { -readonly [K in keyof DeclareAnalysisOptions]: DeclareAnalysisOptions[K] } & { cause: Cause; input?: Record<string, unknown>[] };

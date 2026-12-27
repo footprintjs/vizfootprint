@@ -1,4 +1,5 @@
-import type { DerivedColumnDecl, KeyedPair, Measure, Expr } from '../../derive/index.js';
+import type { KeyedPair } from '../../derive/keyedValues.js';
+import type { DerivedColumnDecl, Expr, Measure } from '../../derive/types.js';
 import type { Receipt } from '../receipt.js';
 import type { RankAnalysisOptions } from '../../analysis/rankOptions.js';
 

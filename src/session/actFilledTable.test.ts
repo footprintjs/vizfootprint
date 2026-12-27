@@ -23,11 +23,10 @@ import { describe, expect, it } from 'vitest';
 import { buildDashboard, buildDashboardAsync, layerAddress, validateDashboardDef } from '../def/index.js';
 import type { DashboardDef, RelationDecl, SourceAdapter } from '../def/index.js';
 import type { Cause } from '../cause/index.js';
-import { defineAnalysis } from '../analysis/index.js';
-import type { AnalysisModule, AnalysisOutput, DataRow, ScalarOutput, TableOutput } from '../analysis/index.js';
+import { allCalculations, defineAnalysis, type DataRow } from '../calculations/index.js';
+import type { AnalysisModule, AnalysisOutput, ScalarOutput, TableOutput } from '../analysis/index.js';
 import { flowChart } from 'footprintjs';
 import type { Row } from '../data/index.js';
-import { allCalculations } from '../calculations/index.js';
 
 const cause: Cause = { requestedBy: 'user', computedBy: 'user', intent: 'a test' };
 const id = (r: { ok: boolean; commit?: { id: string } }): string => (r.ok && r.commit ? r.commit.id : '');

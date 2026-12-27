@@ -57,8 +57,8 @@ it('a page that brings the calculations of the library along by name loads it wi
   `)).toEqual({ first: [], later: ['footprintjs', 'foottrace'] });
 });
 
-const ANALYSIS = { door: './src/analysis/index.ts', file: 'src/analysis/readyMade.ts' } as const;
-const BUILD = { door: './src/calculations/index.ts', file: 'src/calculations/build.ts' } as const;
+const DOOR_OF_ALL = './src/calculations/index.ts';
+const READY_MADE = 'src/analysis/readyMade.ts';
 const source = { id: 'src', version: '1' };
 const RANK = {
   schema: { source, table: 't', grain: 'one row', columns: [
@@ -69,32 +69,32 @@ const RANK = {
   operationId: 'o', resultRef: 'r',
 };
 
-/** Every function that makes a calculation: its door, the file that hands the engine over for it, and what an app writes to make one. The chart of `defineAnalysis` is the app's own. */
-const MADE: Readonly<Record<string, { readonly door: string; readonly file: string; readonly made?: string }>> = {
-  bringOverAnalysis: { ...ANALYSIS, made: 'bringOverAnalysis()' },
-  buildBuiltinAnalysis: { ...BUILD, made: "buildBuiltinAnalysis({ builtin: 'correlation', x: 'x', y: 'y' })" },
-  clusteringAnalysis: { ...ANALYSIS, made: "clusteringAnalysis({ column: 'x', k: 2 })" },
-  correlationAnalysis: { ...ANALYSIS, made: "correlationAnalysis({ x: 'x', y: 'y' })" },
-  defineAnalysis: ANALYSIS,
-  formulaAnalysis: { ...ANALYSIS, made: "formulaAnalysis({ expression: 'x * 2', name: 'z' })" },
-  groupByAnalysis: { ...ANALYSIS, made: "groupByAnalysis({ by: 'x', measure: 'y' })" },
-  layoutAnalysis: { ...ANALYSIS, made: 'layoutAnalysis()' },
-  rankAnalysis: { ...ANALYSIS, made: `rankAnalysis(${JSON.stringify(RANK)})` },
-  regressionAnalysis: { ...ANALYSIS, made: "regressionAnalysis({ x: 'x', y: 'y' })" },
+/** Every function that makes a calculation: the file that hands the engine over for it, and what an app writes to make one. The chart of `defineAnalysis` is the app's own. */
+const MADE: Readonly<Record<string, { readonly file: string; readonly made?: string }>> = {
+  bringOverAnalysis: { file: READY_MADE, made: 'bringOverAnalysis()' },
+  buildBuiltinAnalysis: { file: 'src/calculations/build.ts', made: "buildBuiltinAnalysis({ builtin: 'correlation', x: 'x', y: 'y' })" },
+  clusteringAnalysis: { file: READY_MADE, made: "clusteringAnalysis({ column: 'x', k: 2 })" },
+  correlationAnalysis: { file: READY_MADE, made: "correlationAnalysis({ x: 'x', y: 'y' })" },
+  defineAnalysis: { file: READY_MADE },
+  formulaAnalysis: { file: READY_MADE, made: "formulaAnalysis({ expression: 'x * 2', name: 'z' })" },
+  groupByAnalysis: { file: READY_MADE, made: "groupByAnalysis({ by: 'x', measure: 'y' })" },
+  layoutAnalysis: { file: READY_MADE, made: 'layoutAnalysis()' },
+  rankAnalysis: { file: READY_MADE, made: `rankAnalysis(${JSON.stringify(RANK)})` },
+  regressionAnalysis: { file: READY_MADE, made: "regressionAnalysis({ x: 'x', y: 'y' })" },
 };
 
 it('the list above holds every one of them', async () => {
-  const doors = { ...(await import('../index.js')), ...(await import('../../calculations/index.js')) };
-  expect(Object.keys(doors).filter((name) => /^(?!validate).+Analysis$/.test(name)).sort()).toEqual(Object.keys(MADE));
+  const door = await import('../../calculations/index.js');
+  expect(Object.keys(door).filter((name) => /^(?!validate).+Analysis$/.test(name)).sort()).toEqual(Object.keys(MADE));
 });
 
-it.each(Object.entries(MADE))('%s, called by the app itself, brings it along', async (name, { door, file }) => {
-  expect((await engineIn(`export { ${name} } from '${door}';`)).first).toEqual(['footprintjs', 'foottrace', DOOR, file]);
+it.each(Object.entries(MADE))('%s, called by the app itself, brings it along', async (name, { file }) => {
+  expect((await engineIn(`export { ${name} } from '${DOOR_OF_ALL}';`)).first).toEqual(['footprintjs', 'foottrace', DOOR, file]);
 });
 
-it.each(Object.entries(MADE).filter(([, { made }]) => made !== undefined))('a page bundled with %s alone has the chart of it at once', async (name, { door, made }) => {
+it.each(Object.entries(MADE).filter(([, { made }]) => made !== undefined))('a page bundled with %s alone has the chart of it at once', async (name, { made }) => {
   const { outputFiles } = await build({ ...PAGE, splitting: false, platform: 'node',
-    stdin: { ...FROM, contents: `import { ${name} } from '${door}'; export const first = ${made}.def.build().root.id;` } });
+    stdin: { ...FROM, contents: `import { ${name} } from '${DOOR_OF_ALL}'; export const first = ${made}.def.build().root.id;` } });
   const page: { first: unknown } = await import(/* @vite-ignore */ `data:text/javascript;base64,${Buffer.from(outputFiles[0]!.contents).toString('base64')}`);
   expect(page.first).toEqual(expect.any(String));
 });

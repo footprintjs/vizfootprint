@@ -2,9 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { FlowChartExecutor, flowChart } from 'footprintjs';
 import { vizAsTools } from 'vizfootprint/agent';
 import { buildDashboard } from 'vizfootprint/def';
-import { traceOf, type ScalarOutput } from 'vizfootprint/analysis';
-import { correlationAnalysis, defineAnalysis, readRecordedScalar, type AnalysisDef } from 'vizfootprint/calculations';
-import { allCalculations } from 'vizfootprint/calculations';
+import { type ScalarOutput } from 'vizfootprint/analysis';
+import { allCalculations, correlationAnalysis, defineAnalysis, readRecordedScalar, traceOf, type AnalysisDef } from 'vizfootprint/calculations';
 
 function session() {
   return buildDashboard({

@@ -14,12 +14,12 @@ import {
   adjacencyOf,
   distancesOf,
   place,
-  layoutAnalysis,
   LayoutError,
   LAYOUT_NODE_CAP,
   DEFAULT_GRAPH_COLUMNS,
   type LayoutAdjacency,
 } from './layout.js';
+import { layoutAnalysis } from './layout/analysis.js';
 import type { DataRow } from './builtins.js';
 
 // ── the graphs the tests are written over ────────────────────────────────────

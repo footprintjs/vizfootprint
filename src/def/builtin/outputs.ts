@@ -3,7 +3,7 @@ import { isObject } from '../record.js';
 import { nameRecord } from '../../data/rowRecord.js';
 import { kindOf } from './kinds/index.js';
 import { isBuiltinRecord } from './validate.js';
-import { resultTypeOf } from '../../derive/index.js';
+import { resultTypeOf } from '../../derive/resultType.js';
 
 /**
  * A TABLE AN ACT LANDS, as the DECLARATION already states it.

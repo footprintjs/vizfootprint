@@ -5,7 +5,7 @@ A session lands the values of a calculation, and `why` walks into its run. Neith
 `traceOf(snapshot)` makes one from a run of FootPrintJS, and reads its record with Foottrace. `defineAnalysis` does that for you. Call it yourself for an analysis with a runner of its own:
 
 ```ts
-import { traceOf } from 'vizfootprint/analysis';
+import { traceOf } from 'vizfootprint/calculations';
 
 const analysis = {
   id: 'risk', kind: 'transform', def,

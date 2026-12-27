@@ -1,4 +1,4 @@
-/** WHAT `vizfootprint/calculations` HANDS OUT: the twelve, and the names that leave `vizfootprint/analysis` and `vizfootprint/def` in version 12. */
+/** WHAT `vizfootprint/calculations` HANDS OUT: the twelve, and what a calculation is made with. */
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import * as analysis from '../analysis/index.js';
@@ -13,7 +13,7 @@ describe('the calculations of the library, by name', () => {
   });
 
   it('are all twelve, each under the name that its records carry', () => {
-    expect(Object.keys(twelve).sort()).toEqual([...def.BUILTIN_ANALYSES].sort());
+    expect(Object.keys(twelve).sort()).toEqual([...calculations.BUILTIN_ANALYSES].sort());
     for (const [name, { builtin }] of Object.entries(twelve)) expect(builtin).toBe(name);
   });
 
@@ -29,17 +29,17 @@ it('the program that ships with the guide runs, with its calculations and withou
 describe('the other names there', () => {
   const others = Object.entries(calculations).filter(([name]) => !Object.hasOwn(twelve, name) && name !== 'allCalculations' && name !== 'buildBuiltinAnalysis');
 
-  it('are the very same as at the doors that have them until version 12', () => {
-    const today: Record<string, unknown> = { ...analysis, ...def };
-    for (const [name, value] of others) expect(value, name).toBe(today[name]);
+  it('are at no other door: what makes a calculation is imported from one place', () => {
+    expect(others.filter(([name]) => name in analysis || name in def)).toEqual([]);
   });
 
-  it('are this list: a page that moves its import finds each one', () => {
+  it('are this list', () => {
     expect(others.map(([name]) => name).sort()).toEqual([
       'AnalysisDefError', 'BUILTIN_ANALYSES', 'BringOverError', 'COUNTS_SUFFIX', 'FORMULA_FUNCTIONS', 'FormulaError', 'REGRESSION_MIN_POINTS', 'UNMATCHED_NAMED',
       'bringOverAnalysis', 'bringOverColumns', 'bringOverProblems', 'broughtColumnName', 'broughtColumnNames', 'clusteringAnalysis',
       'correlationAnalysis', 'correlationPValue', 'defineAnalysis', 'evaluateFormula', 'formulaAnalysis', 'formulaColumnProblems', 'groupByAnalysis',
-      'layoutAnalysis', 'normalApproxPValue', 'ols', 'parseFormula', 'quantileBins', 'rankAnalysis', 'readRecordedScalar', 'regressionAnalysis', 'validateAnalysisDef',
+      'layoutAnalysis', 'normalApproxPValue', 'ols', 'parseFormula', 'quantileBins', 'rankAnalysis', 'readRecordedScalar', 'regressionAnalysis', 'traceOf',
+      'validateAnalysisDef',
     ]);
   });
 });

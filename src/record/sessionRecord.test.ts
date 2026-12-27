@@ -5,7 +5,7 @@
 import { flowChart } from 'footprintjs';
 import { keysReadFromMap, sliceForKey, sliceToJSON, stateAt, timeTravel } from 'foottrace';
 import { describe, expect, it } from 'vitest';
-import { defineAnalysis } from '../analysis/index.js';
+import { allCalculations, defineAnalysis } from '../calculations/index.js';
 import type { Cause } from '../cause/index.js';
 import type { Row } from '../data/index.js';
 import { buildDashboard, buildDashboardAsync, type AnalysisSlot, type BuiltinAnalysisDecl, type DashboardDef, type SourceAdapter } from '../def/index.js';
@@ -13,7 +13,6 @@ import { serializeLog, type CommitRecord } from '../log/index.js';
 import type { DeclareAnalysisOptions } from '../session/index.js';
 import { columnKey, sessionRecord, SessionRecordError, type SessionRecord } from './index.js';
 import { shownBy } from './shown.coverage.helpers.js';
-import { allCalculations } from '../calculations/index.js';
 
 const cause: Cause = { requestedBy: 'user', computedBy: 'user', intent: 'a test' };
 const DAYS: readonly Row[] = ([['mon', 12, 40, 'n'], ['tue', 15, 38, 'n'], ['wed', 21, 30, 's'], ['thu', 27, 18, 's'], ['fri', 30, 12, 's']] as const).map(([id, heat, cups, shop]) => ({ id, heat, cups, shop }));

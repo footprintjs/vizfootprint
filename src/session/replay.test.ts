@@ -15,8 +15,8 @@
 import { describe, expect, it } from 'vitest';
 import { flowChart } from 'footprintjs';
 import { buildDashboard } from '../def/index.js';
-import { defineAnalysis } from '../analysis/index.js';
-import type { ColumnsOutput, DataRow } from '../analysis/index.js';
+import { allCalculations, defineAnalysis, type DataRow } from '../calculations/index.js';
+import type { ColumnsOutput } from '../analysis/index.js';
 import type { DefinedAnalysis } from '../analysis/types/definition.js';
 import { foldOnce, numbers } from '../data/fold.js';
 import { quantileBins } from '../analysis/stats.js';
@@ -28,7 +28,6 @@ import type { Cause } from '../cause/index.js';
 import type { DashboardDef } from '../def/index.js';
 import type { InteractionSession } from './session.js';
 import { makeDashboardDef, SAMPLE_ROWS } from './dashboard.fixture.js';
-import { allCalculations } from '../calculations/index.js';
 
 const cause: Cause = { requestedBy: 'user', computedBy: 'user', intent: 'a test' };
 type Session = ReturnType<ReturnType<typeof buildDashboard>['createSession']>;

@@ -7,13 +7,12 @@
  * log: a session that held one such step could not be opened again.
  */
 import { describe, expect, it } from 'vitest';
-import type { DataRow } from '../../../analysis/index.js';
+import { allCalculations, type DataRow } from '../../../calculations/index.js';
 import type { Actor, Cause } from '../../../cause/index.js';
 import { buildDashboard, type DashboardDef } from '../../../def/index.js';
 import type { CommitRecord } from '../../../log/index.js';
 import { openOrderedHistory, restoreOrderedHistory, type DeclareAnalysisOptions, type InteractionSession } from '../../index.js';
 import { CutTables } from './cutTables.js';
-import { allCalculations } from '../../../calculations/index.js';
 
 const DEF: DashboardDef = {
   data: {

@@ -49,13 +49,15 @@ A record stays the data that it is, `{ builtin: 'formula', … }`. Definitions a
 | `correlation` | how two number columns move together, with a p-value |
 | `regression` | a straight line through two number columns |
 
-Beside them are the names that a page uses to make or read a calculation itself: `defineAnalysis`, `buildBuiltinAnalysis`, `correlationAnalysis` and the others like it, `parseFormula`, `BUILTIN_ANALYSES`, and the types of every record. The layouts that a network is drawn with (`layered`, `grid`, `networkMap`) are for charts, and stay in `vizfootprint/analysis`.
+Beside them, and at no other entry, are the names that a page uses to make or read a calculation itself: `defineAnalysis`, `traceOf`, `buildBuiltinAnalysis`, `correlationAnalysis` and the others like it, `parseFormula`, `BUILTIN_ANALYSES`, and the types of every record. The layouts that a network is drawn with (`layered`, `grid`, `networkMap`) are for charts, and stay in `vizfootprint/analysis`.
 
 ## A calculation of your own
 
 It does not go in this list, which takes the library's own and refuses anything else. [Make it with `defineAnalysis`](../analysis/README.md) and put it in the definition, under `analyses`, as always. A definition of an analysis that was not made into one is refused there.
 
 ## What it costs
+
+A page with the line installs the engine beside VizFootprint: `npm install footprintjs`. Without it, this import fails and names what is missing. No other entry of the library asks for it, except `vizfootprint/studio/make`, which brings all twelve.
 
 Importing one of the twelve into a bundled page does not load FootPrintJS. The first calculation does, [as always](../analysis/engine/README.md). `defineAnalysis` and the functions that make a calculation bring it along at once, also as always.
 

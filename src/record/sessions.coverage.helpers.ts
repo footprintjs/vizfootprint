@@ -6,7 +6,7 @@
  * A step that is refused leaves no commit, and that is a fine answer here.
  */
 import { flowChart } from 'footprintjs';
-import { defineAnalysis } from '../analysis/index.js';
+import { allCalculations, defineAnalysis } from '../calculations/index.js';
 import type { Cause } from '../cause/index.js';
 import { memoryProvider, type DataProvider, type IntervalBounds, type PredicateClause, type Row } from '../data/index.js';
 import { buildDashboard, type AnalysisSlot, type BuiltinAnalysisDecl, type DashboardDef, type DataSourceDef } from '../def/index.js';
@@ -19,7 +19,6 @@ import { effectiveColumnsOf } from '../session/runtime/read/columns.js';
 import { tableFor } from '../session/runtime/read/views.js';
 import type { LiveSession } from '../session/runtime/state.js';
 import { axesOf, isHere } from './shown.coverage.helpers.js';
-import { allCalculations } from '../calculations/index.js';
 
 export type Session = ReturnType<ReturnType<typeof buildDashboard>['createSession']>;
 

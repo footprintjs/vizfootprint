@@ -7,12 +7,11 @@
  * replay used to run that one, and answered with its numbers and no gap.
  */
 import { describe, expect, it } from 'vitest';
-import { correlationAnalysis, defineAnalysis, formulaAnalysis, groupByAnalysis, type DataRow } from '../../../analysis/index.js';
+import { allCalculations, correlationAnalysis, defineAnalysis, formulaAnalysis, groupByAnalysis, type DataRow } from '../../../calculations/index.js';
 import type { Cause } from '../../../cause/index.js';
 import { buildDashboard, type AnalysisSlot, type DashboardDef } from '../../../def/index.js';
 import { aggregateAnalysis } from '../../../derive/index.js';
 import { openOrderedHistory, restoreOrderedHistory, type InteractionSession } from '../../index.js';
-import { allCalculations } from '../../../calculations/index.js';
 
 const cause: Cause = { requestedBy: 'user', computedBy: 'user' };
 const ROWS = [1, 2, 3, 4].map((m) => ({ id: `r${m}`, line: m % 2 ? 'x' : 'y', m, k: 5 - m * m })) as unknown as DataRow[];
