@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildDashboard, vizAsTools, vizToolDescriptors } from 'vizfootprint';
-import { BUILTIN_ANALYSES } from 'vizfootprint/def';
+import { BUILTIN_ANALYSES } from 'vizfootprint/calculations';
 import { ENCODING_RESPONSES, LINK_RESPONSES } from '../../src/links/index.ts';
 import { section, word, smallSession, person } from './fixture.mjs';
 

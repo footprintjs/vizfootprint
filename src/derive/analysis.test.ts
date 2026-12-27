@@ -9,7 +9,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import type { DataRow } from '../analysis/index.js';
+import type { DataRow } from '../calculations/index.js';
 import { deriveAnalysis, deriveWords, type DerivedColumnDecl } from './index.js';
 
 /** The demo's own shape: a row the source marked `unavailable` carries `cases = 0`. */

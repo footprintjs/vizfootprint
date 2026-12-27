@@ -13,9 +13,8 @@ import { describe, expect, it } from 'vitest';
 import { buildDashboard } from '../def/index.js';
 import type { DashboardDef } from '../def/index.js';
 import type { Cause } from '../cause/index.js';
-import type { DataRow } from '../analysis/index.js';
+import { allCalculations, type DataRow } from '../calculations/index.js';
 import { rowIdText } from '../data/rowId.js';
-import { allCalculations } from '../calculations/index.js';
 
 const cause: Cause = { requestedBy: 'user', computedBy: 'user', intent: 'a test' };
 

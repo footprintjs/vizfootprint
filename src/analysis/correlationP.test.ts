@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { HypothesisRecord } from '../fdr/index.js';
-import { correlationAnalysis, correlationPValue, normalApproxPValue, type DataRow } from './index.js';
+import { correlationAnalysis, correlationPValue, normalApproxPValue, type DataRow } from '../calculations/index.js';
 
 const rows = (pairs: ReadonlyArray<readonly [number, number]>): DataRow[] => pairs.map(([x, y]) => ({ x, y }));
 /** r = 0.98 over 3 rows: t on ONE degree of freedom. */

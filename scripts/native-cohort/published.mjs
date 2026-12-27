@@ -23,8 +23,8 @@ function inspectInstalled(root, pins) {
   const manifest = parse(regular(join(root, 'package.json')));
   const lock = parse(regular(join(root, 'package-lock.json'), 8 * 1024 * 1024));
   assert.equal(manifest.dependencies.footprintjs, undefined, 'the host owns the engine peer');
-  assert.equal(typeof manifest.peerDependencies.footprintjs, 'string', 'required engine peer missing');
-  assert.notEqual(manifest.peerDependenciesMeta?.footprintjs?.optional, true, 'engine peer must be required');
+  assert.equal(typeof manifest.peerDependencies.footprintjs, 'string', 'engine peer missing');
+  assert.equal(manifest.peerDependenciesMeta?.footprintjs?.optional, true, 'engine peer must be optional');
   const census = physicalCensus(root, parse), versions = {}, roots = {};
   for (const name of ['agentfootprint', 'agentthinkingui']) {
     assert(!census.packages.some(pkg => pkg.name === name), 'demo-only package installed in root graph');

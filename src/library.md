@@ -15,8 +15,8 @@ The package includes the runnable examples and selected guides. Other guides and
 | [Serve session tools](agent/README.md) | `vizfootprint/agent` | [src/agent/index.ts](agent/index.ts) | [`vizAsTools`](../examples/selection-history.mjs) |
 | [Record session history](session/README.md) | `vizfootprint/session` | [src/session/index.ts](session/index.ts) | [`openOrderedHistory`](../skills/vizfootprint/examples/history.mjs) |
 | [Load a definition](def/README.md) | `vizfootprint/def` | [src/def/index.ts](def/index.ts) | `parseDashboardDef` |
-| [Declare an analysis](analysis/README.md) | `vizfootprint/analysis` | [src/analysis/index.ts](analysis/index.ts) | `defineAnalysis` |
-| [Bring the calculations of the library along](calculations/README.md) | `vizfootprint/calculations` | [src/calculations/index.ts](calculations/index.ts) | [`formula`](../examples/bring-calculations.mjs) |
+| [Lay out a network](analysis/README.md) | `vizfootprint/analysis` | [src/analysis/index.ts](analysis/index.ts) | `layered` |
+| [Calculate, with the library's calculations or your own](calculations/README.md) | `vizfootprint/calculations` | [src/calculations/index.ts](calculations/index.ts) | [`formula`](../examples/bring-calculations.mjs) |
 | [Read over HTTP](source/README.md) | `vizfootprint/source` | [src/source/index.ts](source/index.ts) | `httpSource` |
 | [Read a file in Node](source/README.md) | `vizfootprint/source/file` | [src/source/file.ts](source/file.ts) | `fileSource` |
 | [Apply live keyed updates](live/README.md) | `vizfootprint/live` | [src/live/index.ts](live/index.ts) | `createLiveTable` |

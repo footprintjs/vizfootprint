@@ -11,8 +11,8 @@
 import { describe, expect, it } from 'vitest';
 import { flowChart } from 'footprintjs';
 import { buildDashboard, buildDashboardAsync } from '../def/index.js';
-import { clusteringAnalysis, defineAnalysis, groupByAnalysis } from '../analysis/index.js';
-import type { AnalysisModule, ColumnsOutput, DataRow } from '../analysis/index.js';
+import { clusteringAnalysis, defineAnalysis, groupByAnalysis, type DataRow } from '../calculations/index.js';
+import type { AnalysisModule, ColumnsOutput } from '../analysis/index.js';
 import { foldOnce, numbers } from '../data/fold.js';
 import { reject, type DataProvider } from '../data/index.js';
 import { quantileBins } from '../analysis/stats.js';

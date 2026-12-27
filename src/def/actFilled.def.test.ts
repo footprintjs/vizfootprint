@@ -27,12 +27,10 @@ import { unfilledTableRefusal } from './actFilled.js';
 import { actFilledTables, tableFilledBy } from './filledBy.js';
 import type { Dashboard } from './buildDashboard.js';
 import type { DashboardDef, DashboardRuntime } from './index.js';
-import { groupByAnalysis } from '../analysis/index.js';
-import { defineAnalysis } from '../analysis/index.js';
-import type { AnalysisModule, ColumnsOutput, DataRow } from '../analysis/index.js';
+import { allCalculations, defineAnalysis, groupByAnalysis, type DataRow } from '../calculations/index.js';
+import type { AnalysisModule, ColumnsOutput } from '../analysis/index.js';
 import { flowChart } from 'footprintjs';
 import type { LandedColumns, Row } from '../data/index.js';
-import { allCalculations } from '../calculations/index.js';
 
 /** Three nodes in two groups — the parent an act reads. */
 const NODES: readonly Row[] = [

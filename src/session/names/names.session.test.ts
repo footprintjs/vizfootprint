@@ -10,15 +10,13 @@
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { BUILTIN_ANALYSES, buildDashboard, type DashboardDef } from '../../def/index.js';
-import { buildBuiltinAnalysis } from '../../calculations/index.js';
+import { buildDashboard, type DashboardDef } from '../../def/index.js';
+import { allCalculations, buildBuiltinAnalysis, BUILTIN_ANALYSES, type DataRow } from '../../calculations/index.js';
 import { memoryProvider } from '../../data/index.js';
 import type { Cause } from '../../cause/index.js';
-import type { DataRow } from '../../analysis/index.js';
 import { vizAsTools } from '../../agent/vizAsTools.js';
 import { fixedTableOf, NAME_CHANNELS } from './rule.js';
 import { UNNAMED_ACTOR } from './decide.js';
-import { allCalculations } from '../../calculations/index.js';
 
 const cause: Cause = { requestedBy: 'user', computedBy: 'user', intent: 'a test' };
 const asAgent: Cause = { requestedBy: 'agent', computedBy: 'agent', intent: 'a test' };

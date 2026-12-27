@@ -427,7 +427,7 @@ groupByAnalysis({ by, measure })         // :261 → 'table'   (transform): grou
   redefined — `types.ts:17`); L2 `causeClauseFromEmission` for predicate re-entry (test-side);
   `footprintjs` (`flowChart`, `FlowChartExecutor`, `getSnapshot`/`RuntimeSnapshot` — `defineAnalysis.ts:26-27`,
   `builtins.ts:25-26`) and `footprintjs/trace` (`sliceForKey`, `keysReadFromExecutionTree`, `sliceToJSON`
-  — test-side). **`footprintjs` is now a runtime `dependency`** (was devDependency) — L3 imports it (`package.json`).
+  — test-side). **`footprintjs` is an optional peer**: only `vizfootprint/calculations` loads it (`src/analysis/engine/doors.test.ts`).
 
 ### Non-goals / §5-vs-reality flags
 - **Never emits a row-id list** as an output (R11 forbids it — outputs are schema/value shapes that

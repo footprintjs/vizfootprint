@@ -18,12 +18,7 @@
  */
 import { buildDashboard, vizAsTools, type DashboardDef, type InteractionSession, type VizToolsPort } from 'vizfootprint/agent';
 import type { ActorMeta } from 'vizfootprint/selection';
-import {
-  correlationAnalysis,
-  clusteringAnalysis,
-  regressionAnalysis,
-  groupByAnalysis,
-} from 'vizfootprint/analysis';
+import { correlationAnalysis, clusteringAnalysis, regressionAnalysis, groupByAnalysis } from 'vizfootprint/calculations';
 import { parseCSVTyped } from 'vizfootprint/data';
 
 const ALPHA = 0.05;

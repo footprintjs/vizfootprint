@@ -16,7 +16,7 @@ import ts from 'typescript';
 
 // A normal Viz build excludes fixtures. Compile only Lane C's shared definition in memory.
 const fixture = readFileSync(new URL('../src/session/dashboard.fixture.ts', import.meta.url), 'utf8')
-  .replace("from '../analysis/index.js'", "from '" + import.meta.resolve('vizfootprint/analysis') + "'");
+  .replace("from '../calculations/index.js'", "from '" + import.meta.resolve('vizfootprint/calculations') + "'");
 const { outputText } = ts.transpileModule(fixture, {compilerOptions:{target:ts.ScriptTarget.ES2022, module:ts.ModuleKind.ESNext}});
 const { makeDashboardDef } = await import('data:text/javascript;base64,' + Buffer.from(outputText).toString('base64'));
 

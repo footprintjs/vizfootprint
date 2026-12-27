@@ -10,9 +10,8 @@
 import { describe, expect, it } from 'vitest';
 import { buildDashboard, buildDashboardAsync, defFeatures } from './index.js';
 import type { DashboardDef, SourceAdapter } from './index.js';
-import { correlationAnalysis } from '../analysis/index.js';
+import { allCalculations, correlationAnalysis } from '../calculations/index.js';
 import { voiceOf } from '../links/index.js';
-import { allCalculations } from '../calculations/index.js';
 
 const CELLS = [
   { disease: 'A', cases: 3, state: 'present' },

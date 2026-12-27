@@ -9,10 +9,10 @@ import { typedEntries } from './entries.mjs';
 const tasks = {
   'vizfootprint': ['Build a dashboard', 'buildDashboard', 'skills/vizfootprint/examples/agent.mjs'],
   'vizfootprint/agent': ['Serve session tools', 'vizAsTools', 'examples/selection-history.mjs'],
-  'vizfootprint/analysis': ['Declare an analysis', 'defineAnalysis'],
+  'vizfootprint/analysis': ['Lay out a network', 'layered'],
   'vizfootprint/branches': ['Compare paths', 'commonAncestor'],
   'vizfootprint/browser': ['Register browser reads', 'registerVizFrontendTools'],
-  'vizfootprint/calculations': ['Bring the calculations of the library along', 'formula', 'examples/bring-calculations.mjs'],
+  'vizfootprint/calculations': ['Calculate, with the library\'s calculations or your own', 'formula', 'examples/bring-calculations.mjs'],
   'vizfootprint/cause': ['Validate authorship', 'parseCause'],
   'vizfootprint/conversation': ['Collect authorized results by conversation', 'createConversationDashboard', 'examples/conversation.mjs'],
   'vizfootprint/dashboard-charts': ['Propose a chart change', 'dashboardChartTools', 'skills/vizfootprint/examples/history.mjs'],

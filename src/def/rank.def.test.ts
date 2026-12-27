@@ -5,7 +5,8 @@
  * count without its rows (`session.ts` · `allRows`).
  */
 import { describe, expect, it } from 'vitest';
-import { buildDashboard, type DashboardDef, type RankDecl } from './index.js';
+import { buildDashboard, type DashboardDef } from './index.js';
+import { type RankDecl } from '../calculations/index.js';
 import { isRejection, memoryProvider, type DataProvider } from '../data/index.js';
 import { allCalculations } from '../calculations/index.js';
 

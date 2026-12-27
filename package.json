@@ -565,6 +565,9 @@
     "@uwdata/mosaic-sql": {
       "optional": true
     },
+    "footprintjs": {
+      "optional": true
+    },
     "react": {
       "optional": true
     },

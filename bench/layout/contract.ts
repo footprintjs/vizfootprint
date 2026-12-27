@@ -91,7 +91,7 @@ export interface PlacedPositions {
 }
 
 /**
- * The five exports the bench needs from `src/analysis/layout.ts`.
+ * The five exports the bench needs, handed out by `seam.ts`.
  * `layoutAnalysis` is the builtin factory, three are its phases, and
  * `LAYOUT_NODE_CAP` is the ceiling its refusal quotes.
  */

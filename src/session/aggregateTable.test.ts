@@ -26,12 +26,11 @@ import { buildDashboard, buildDashboardAsync, layerAddress, validateDashboardDef
 import type { DashboardDef, SourceAdapter } from '../def/index.js';
 import type { Cause } from '../cause/index.js';
 import { flowChart } from 'footprintjs';
-import { defineAnalysis } from '../analysis/index.js';
-import type { AnalysisModule, ColumnsOutput, DataRow } from '../analysis/index.js';
+import { allCalculations, defineAnalysis, type DataRow } from '../calculations/index.js';
+import type { AnalysisModule, ColumnsOutput } from '../analysis/index.js';
 import type { Expr, Measure } from '../derive/index.js';
 import { vizAsTools } from '../agent/index.js';
 import { noSqlConnection } from './dashboard.fixture.js';
-import { allCalculations } from '../calculations/index.js';
 
 const cause: Cause = { requestedBy: 'user', computedBy: 'user', intent: 'a test' };
 

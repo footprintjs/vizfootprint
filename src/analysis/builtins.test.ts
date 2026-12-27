@@ -9,14 +9,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { sliceForKey, keysReadFromExecutionTree, sliceToJSON } from 'foottrace';
-import {
-  clusteringAnalysis,
-  correlationAnalysis,
-  regressionAnalysis,
-  groupByAnalysis,
-  normalApproxPValue,
-  type DataRow,
-} from './index.js';
+import { clusteringAnalysis, correlationAnalysis, regressionAnalysis, groupByAnalysis, normalApproxPValue, type DataRow } from '../calculations/index.js';
 import {
   SourceRegistry,
   builtinSelection,

@@ -6,7 +6,7 @@ import { describe, it, expect } from 'vitest';
 import { buildDashboard, buildDashboardAsync, validateDashboardDef, DashboardDefError } from './index.js';
 import { memoryProvider, type DataProvider, type Row } from '../data/index.js';
 import { makeDashboardDef, SAMPLE_ROWS } from '../session/dashboard.fixture.js';
-import { correlationAnalysis } from '../analysis/index.js';
+import { correlationAnalysis } from '../calculations/index.js';
 import type { DashboardDef } from './index.js';
 
 describe('validateDashboardDef (R12 firewall)', () => {

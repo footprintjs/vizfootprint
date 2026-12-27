@@ -12,16 +12,8 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import {
-  evaluateFormula,
-  formulaAnalysis,
-  formulaColumnProblems,
-  FormulaError,
-  FORMULA_FUNCTIONS,
-  parseFormula,
-  type FormulaNode,
-} from './index.js';
-import type { DataRow } from './index.js';
+import { evaluateFormula, formulaAnalysis, formulaColumnProblems, FormulaError, FORMULA_FUNCTIONS, parseFormula, type FormulaNode } from '../calculations/index.js';
+import type { DataRow } from '../calculations/index.js';
 import type { ColumnInfo } from '../data/types.js';
 
 /** The tree of an expression that parses, or the test fails saying what it refused. */

@@ -56,9 +56,9 @@ import type { LayoutContract, LayoutDistances } from './contract.js';
 // The one static import of the thing under measurement. `run.mjs` refuses to
 // bundle this file unless `src/analysis/layout.ts` exists, so an absent layout
 // is a sentence and not a bundler error.
-import * as layoutModule from '../../src/analysis/layout.js';
+import * as seam from './seam.js';
 
-const layout = layoutModule as unknown as LayoutContract;
+const layout = seam as unknown as LayoutContract;
 const COLS = { key: DEFAULT_COLUMNS.key, from: DEFAULT_COLUMNS.from, to: DEFAULT_COLUMNS.to };
 
 // ── The plan ─────────────────────────────────────────────────────────────────

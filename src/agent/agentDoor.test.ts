@@ -9,11 +9,10 @@ import { describe, expect, it } from 'vitest';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { buildDashboard, type DashboardDef } from '../def/index.js';
-import type { DataRow } from '../analysis/index.js';
+import { allCalculations, type DataRow } from '../calculations/index.js';
 import { mcpServer } from '../mcp/index.js';
 import type { InteractionSession } from '../session/index.js';
 import { vizAsTools } from './vizAsTools.js';
-import { allCalculations } from '../calculations/index.js';
 
 const DEF: DashboardDef = {
   data: {

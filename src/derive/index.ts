@@ -8,14 +8,13 @@
  * one ({@link ./analysis.ts}). Read {@link ./README.md} first: it carries the
  * laws with an example each.
  *
- * This barrel is the folder's door, and TWO edges leave through it:
- * `../def/builtinAnalyses.ts` takes the factory (`deriveAnalysis`, the
- * `derive` record's one act), and `../def/index.ts` republishes `OPS_VERSION`
- * plus the declaration types onto the package's published `./def` entry — so
- * those names are PUBLIC, and renaming one is a breaking change. The grammar
- * RUNS as one act, never op by op; what leaves as names is only what a def
- * author must be able to write down. Everything else on this door serves the
- * folder's own tests.
+ * This barrel gathers the folder for its tests. A file that ships takes what it
+ * needs from the file that has it, because the acts here bring the engine: the
+ * core takes the grammar alone (`../def/index.ts` hands out `OPS_VERSION` and
+ * the declaration types at `vizfootprint/def`), and `../calculations/` takes the
+ * acts. Those names are PUBLIC, and renaming one is a breaking change. The
+ * grammar RUNS as one act, never op by op; what leaves as names is only what a
+ * def author must be able to write down.
  */
 
 export type { Calendar, Cell, CellReader, ColExpr, DeriveJudgement, DeriveKind, DeriveType, DerivedColumnDecl, Expr, ExprJudgement, LitExpr, Literal, Measure, OpExpr, Over } from './types.js';

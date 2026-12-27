@@ -17,7 +17,7 @@
 
 import { buildDashboard } from '../../src/agent/index.js';
 import type { Dashboard, DashboardDef } from '../../src/agent/index.js';
-import { clusteringAnalysis, correlationAnalysis, groupByAnalysis, regressionAnalysis, type DataRow } from '../../src/analysis/index.js';
+import { clusteringAnalysis, correlationAnalysis, groupByAnalysis, regressionAnalysis, type DataRow } from '../../src/calculations/index.js';
 import type { AnalysisSlot, CapabilityDecl, GrainDecl, ViewEncodingDecl } from '../../src/def/index.js';
 import type { LinkDecl } from '../../src/links/index.js';
 import type { ProseDecl, ProseSlot } from '../../src/prose/index.js';

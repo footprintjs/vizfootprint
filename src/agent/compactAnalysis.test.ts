@@ -2,12 +2,10 @@ import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { buildDashboard, vizAsTools, whatLanded, type DashboardDef, type VizToolsOptions, type VizAnalysisResult, type VizCompactAnalysisResult } from './index.js';
 import { analysisResultProjector } from './compactAnalysis.js';
 import type { AnalysisOutput } from '../analysis/index.js';
-import { rankAnalysis } from '../analysis/index.js';
+import { allCalculations, rankAnalysis, type RankDecl } from '../calculations/index.js';
 import { memoryProvider } from '../data/index.js';
 import { makeDashboardDef, SAMPLE_ROWS } from '../session/dashboard.fixture.js';
 import type { DispatchResult } from '../session/index.js';
-import type { RankDecl } from '../def/index.js';
-import { allCalculations } from '../calculations/index.js';
 
 const schema = { source: { id: 'synthetic:nodes', version: 'basis:1' }, table: 'nodes', grain: 'one retained node summary', columns: [
   { name: 'node', type: 'string' as const, role: 'identifier' as const, meaning: 'Complete node identifier' },

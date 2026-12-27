@@ -5,7 +5,7 @@
  * one relation or a choice of two, every reducer, with and without a filter.
  */
 import { describe, expect, it } from 'vitest';
-import type { DataRow } from '../../analysis/index.js';
+import type { DataRow } from '../../calculations/index.js';
 import type { Row } from '../../data/index.js';
 import { makeRng } from '../../fdr/index.js';
 import { aggregateAnalysis, rollupAnalysis, type Expr, type Measure } from '../index.js';

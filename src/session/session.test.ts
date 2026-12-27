@@ -11,7 +11,7 @@ import { makeDashboardDef, SAMPLE_ROWS, CATEGORIES } from './dashboard.fixture.j
 import { causeHistogram, serializeLog, replayLog } from '../log/index.js';
 import { hypothesisRecordsFromLog } from '../fdr/index.js';
 import type { Cause } from '../cause/index.js';
-import { defineAnalysis, type DataRow } from '../analysis/index.js';
+import { defineAnalysis, type DataRow } from '../calculations/index.js';
 
 const userCause = (intent?: string): Cause => ({ requestedBy: 'user', computedBy: 'user', ...(intent ? { intent } : {}) });
 

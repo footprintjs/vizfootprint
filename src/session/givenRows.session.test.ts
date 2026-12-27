@@ -5,13 +5,13 @@
  */
 import { flowChart } from 'footprintjs';
 import { describe, expect, it } from 'vitest';
-import { defineAnalysis, type ColumnsOutput } from '../analysis/index.js';
+import { type ColumnsOutput } from '../analysis/index.js';
+import { allCalculations, defineAnalysis } from '../calculations/index.js';
 import type { Cause } from '../cause/index.js';
 import type { Row } from '../data/index.js';
 import { buildDashboard, type BuiltinAnalysisDecl, type DashboardDef } from '../def/index.js';
 import type { CommitRecord } from '../log/index.js';
 import type { AnalysisCommit } from './types.js';
-import { allCalculations } from '../calculations/index.js';
 
 const cause: Cause = { requestedBy: 'user', computedBy: 'user', intent: 'a test' };
 const DATA: Record<string, readonly Row[]> = {
