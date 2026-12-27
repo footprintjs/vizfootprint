@@ -2,7 +2,6 @@ import type { Cause } from '../../../cause/index.js';
 import type { AgentCallIdentity } from '../../../log/index.js';
 import { approvalOf, type Approved } from '../../approvedAct.js';
 import { NO_RELATED_ROWS, type RelatedRows } from '../../../analysis/index.js';
-import { engineHere, loadEngine } from '../../../analysis/engine/index.js';
 import { judgeAnalysisReads } from '../../../def/relations.js';
 import { isPValue, ledgerRowToRecord, TEST_ANALOG_FIELD, type FdrStep, type TestAct } from '../../../fdr/index.js';
 import type { Row } from '../../../data/index.js';
@@ -76,11 +75,12 @@ export async function performGated(session: LiveSession,
   columns: readonly string[] | undefined,
 ): Promise<AnalysisCommit> {
   if (!declared) throw unknownAnalysis(id);
-  const given = heldRows(opts.input, declared); // the rows the call brought, before the act waits
-  // THE ENGINE, BEFORE ANYTHING IS ASKED OF THE TABLE (`../../../analysis/engine/`). The first act of a page waits here
-  // for it to load. A refresh may take a column away meanwhile, so the columns are judged and the rows are read after
-  // that wait, one right after the other as ever. A later act waits for nothing.
-  if (!engineHere()) await loadEngine();
+  // WHAT THE CALCULATION STILL HAS TO LOAD, BEFORE ANYTHING IS ASKED OF THE TABLE. The first act of a page may wait here.
+  // A refresh may take a column away meanwhile, so the columns are judged and the rows are read after that wait, one
+  // right after the other as ever. A later act waits for nothing.
+  const loading = declared.load?.();
+  const given = heldRows(opts.input, declared, loading !== undefined); // the rows the call brought, as they are now
+  if (loading !== undefined) await loading;
 
   const table = opts.table ?? session.defaultTable;
   // the same record; where it names no table, it keeps the absence vocabulary of the rows it is about to read
@@ -247,13 +247,13 @@ export async function performGated(session: LiveSession,
           : [];
   // MAY NOTHING IT COMPUTED LAND (`./landing.ts`)? Asked here, where the engine can still be asked, and answered below, once
   // everything that could refuse the act before it has spoken. A test that reported its result left that behind: it stays an act
-  const asked = hypothesis === undefined ? nothingLands(session, { analysisId: id, analysis, output, snapshot: run.snapshot, reads: table, takenAsAgent: gate.agent, cuts: cut !== undefined, fills }) : [];
+  const asked = hypothesis === undefined ? nothingLands(session, { analysisId: id, analysis, output, trace: run.trace, reads: table, takenAsAgent: gate.agent, cuts: cut !== undefined, fills }) : [];
   const barred = asked instanceof Promise ? await asked : asked;
   // …and the commit of an act over rows that a replay would not read from the table says what they were (`AnalysisAct.rows`)
-  const telling: RowsTold | Promise<RowsTold> = askRows === undefined || barred.length > 0 ? { ...(columns === undefined ? {} : { rows: { columns } }), picks: [] } : askRows({ output, snapshot: run.snapshot, placing });
+  const telling: RowsTold | Promise<RowsTold> = askRows === undefined || barred.length > 0 ? { ...(columns === undefined ? {} : { rows: { columns } }), picks: [] } : askRows({ output, trace: run.trace, placing });
   const { picks: ownPicks, ...brought } = telling instanceof Promise ? await telling : telling;
   // …and one of code says which columns it lands, none among them, as no record says it (`AnalysisAct.lands`)
-  const named = analysis.record !== undefined ? {} : { lands: output.as !== 'columns' ? [] : columnsToLand(session, { analysisId: id, out: output, snapshot: run.snapshot, analysis, takenAsAgent: gate.agent }) };
+  const named = analysis.record !== undefined ? {} : { lands: output.as !== 'columns' ? [] : columnsToLand(session, { analysisId: id, out: output, trace: run.trace, analysis, takenAsAgent: gate.agent }) };
   // an approval's position is judged again here, with nothing awaited before the commit and before the budget is
   // spent: the reads and the run above may have let another act land (`positionGuard` says the same of every door)
   const shownAt = approved?.asOf;
@@ -342,7 +342,7 @@ export async function performGated(session: LiveSession,
   let slots: ReadonlyMap<string, string> = EMPTY_SLOTS;
   let gap: AnalysisCommit['gap'];
   if (run.result.output.as === 'columns') {
-    const written = await writeColumns(session, id, run.result.output, run.snapshot, record.id, 'declareAnalysis', analysis, gate.agent, placing);
+    const written = await writeColumns(session, id, run.result.output, run.trace, record.id, 'declareAnalysis', analysis, gate.agent, placing);
     materialized = written.materialized;
     slots = written.slots;
     gap = written.gap;
@@ -371,7 +371,7 @@ export async function performGated(session: LiveSession,
     analysisId: id,
     declaringCommitId: record.id,
     inputSelectionCommitIds: [...new Set([...ownPicks, ...picks])],
-    ...(run.snapshot ? { snapshot: run.snapshot } : {}),
+    ...(run.trace ? { trace: run.trace } : {}),
     ...(opts.correlationId !== undefined ? { correlationId: opts.correlationId } : {}),
     ...(fdrStep ? { fdrStep } : {}),
   };

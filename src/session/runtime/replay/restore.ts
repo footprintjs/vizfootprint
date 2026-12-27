@@ -21,7 +21,6 @@ import { carryErrorBudget } from './errorBudget.js';
 import { markNotMade, otherColumnsWords, readsNotMade, readsNotMadeWords, rowsGivenWords, type MissingRead } from './notMade.js';
 import { placementFor } from '../analysis/placement.js';
 import { foldEveryLanding } from '../relations/fold.js';
-import { engineHere, loadEngine } from '../../../analysis/engine/index.js';
 import { withColumns } from '../analysis/handedRows.js';
 import { resolveAnalysisInput } from '../analysis/rows.js';
 import { columnsToLand, writeColumns } from '../analysis/columns.js';
@@ -224,9 +223,10 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
       // the absence vocabulary of the rows it read, as on the walk.
       const performing = analysisOver(session, act.analysis, act.table);
       const threw = (error: unknown): Promise<void> => failed('effect-failed', `commit ${rec.id} ran analysis "${analysisId}", but re-running it threw: ${messageOf(error)}`);
-      // …and with the engine here before its rows are read, as on the walk (`../analysis/perform.ts`)
+      // …and with all of it loaded before its rows are read, as on the walk (`../analysis/perform.ts`)
       try {
-        if (!engineHere()) await loadEngine();
+        const loading = performing.load?.();
+        if (loading !== undefined) await loading;
       } catch (error) {
         await threw(error);
         continue;
@@ -269,7 +269,7 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
       }
       const output = run.result.ok ? run.result.output : undefined;
       if (output?.as === 'columns' && unnamed) {
-        lands = columnsToLand(session, { analysisId, out: output, snapshot: run.snapshot, analysis: performing, takenAsAgent: false }).map((name) => ({ kind: 'column', name, table: output.table }));
+        lands = columnsToLand(session, { analysisId, out: output, trace: run.trace, analysis: performing, takenAsAgent: false }).map((name) => ({ kind: 'column', name, table: output.table }));
       }
       if (absent !== undefined) {
         await leaveOut(absent);
@@ -297,7 +297,7 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
           await failed('guard-failed', `commit ${rec.id} ran analysis "${analysisId}", but its values could not be placed again: ${'refusal' in placing ? placing.refusal : placing.rejected}`);
           continue;
         }
-        const written = await writeColumns(session, analysisId, output, run.snapshot, rec.id, 'replay', performing, false, placing);
+        const written = await writeColumns(session, analysisId, output, run.trace, rec.id, 'replay', performing, false, placing);
         slots = written.slots;
         const left = lands.filter(({ name }) => !written.materialized.includes(name));
         if (left.length > 0) {
@@ -332,7 +332,7 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
         analysisId,
         declaringCommitId: rec.id,
         inputSelectionCommitIds: input.picks,
-        ...(run.snapshot ? { snapshot: run.snapshot } : {}),
+        ...(run.trace ? { trace: run.trace } : {}),
         ...(rec.correlationId !== undefined ? { correlationId: rec.correlationId } : {}),
         // the ledger row this test was carried into, so `why().fdr` answers on a replay as it does on a walk
         ...(carried.steps.has(rec.id) ? { fdrStep: carried.steps.get(rec.id)! } : {}),

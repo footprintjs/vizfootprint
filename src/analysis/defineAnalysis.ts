@@ -25,7 +25,8 @@
 
 import type { FlowChart } from 'footprintjs';
 import { engine, engineHere, loadEngine } from './engine/index.js';
-import { retainScalarRun } from './scalarProvenance/index.js';
+import { recordedScalarKey, retainScalarRun } from './scalarProvenance/index.js';
+import { traceOf } from './trace/index.js';
 import { isPValue, type HypothesisRecord } from '../fdr/index.js';
 import {
   ANALYSIS_KINDS,
@@ -271,7 +272,8 @@ export function defineAnalysis<I = unknown, O extends AnalysisOutput = AnalysisO
         opts.sink?.(hypothesis); // the L4 emission seam (P3.4 wires the stepper)
       }
 
-      return { result, snapshot, ...(hypothesis ? { hypothesis } : {}) };
+      const answerKey = result.ok && result.output.as === 'scalar' ? recordedScalarKey(snapshot, result.output) : undefined;
+      return { result, snapshot, trace: traceOf(snapshot, answerKey), ...(hypothesis ? { hypothesis } : {}) };
     },
   };
 }

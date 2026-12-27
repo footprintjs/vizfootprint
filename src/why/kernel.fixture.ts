@@ -25,6 +25,8 @@
 
 import { flowChart, FlowChartExecutor } from 'footprintjs';
 import type { RuntimeSnapshot } from 'footprintjs';
+import { traceOf } from '../analysis/trace/index.js';
+import type { RunTrace } from './types.js';
 import { loadEngine } from '../analysis/engine/index.js';
 
 /** One row of the toy dataset. */
@@ -99,9 +101,10 @@ export function buildKernelChart() {
     .build();
 }
 
-/** One kernel result: the full snapshot plus the values callers care about. */
+/** One kernel result: the full snapshot, what `why` asks of it, and the values callers care about. */
 export interface KernelResult {
   readonly snapshot: RuntimeSnapshot;
+  readonly trace: RunTrace;
   readonly rowCount: number;
   /** correlationId as it stands in committed state (proves it threaded). */
   readonly committedCorrelationId: string;
@@ -115,6 +118,7 @@ export async function runKernel(input: KernelInput): Promise<KernelResult> {
   const snapshot = executor.getSnapshot();
   return {
     snapshot,
+    trace: traceOf(snapshot),
     rowCount: snapshot.sharedState.rowCount as number,
     committedCorrelationId: snapshot.sharedState.corrId as string,
   };

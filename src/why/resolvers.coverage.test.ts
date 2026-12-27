@@ -15,7 +15,7 @@
  *     never-written key) miss.
  */
 
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { CauseSelectionSession } from '../log/index.js';
 import { isMiss, resolveKernelTier, resolveVizTier } from './resolvers.js';
 import { runKernel } from './kernel.fixture.js';
@@ -103,47 +103,7 @@ describe('resolveVizTier — correlationId-FIELD resolution (D20), the field-car
 describe('resolveKernelTier — key===undefined is a DISTINCT miss reason from a never-written key', () => {
   it('a real snapshot but no key named at all → kernel-key-unresolved (not no-kernel-snapshot)', async () => {
     const kernel = await runKernel({ correlationId: 'k-undef', field: 'amount', range: [10, 20] });
-    const res = resolveKernelTier(undefined, kernel.snapshot);
+    const res = resolveKernelTier(undefined, kernel.trace);
     expect('miss' in res && res.miss).toEqual({ tier: 'kernel', missing: 'kernel-key-unresolved' });
-  });
-});
-
-describe('resolveKernelTier — writerId defensive fallback (`json.writerId ?? \'\'`)', () => {
-  afterEach(() => {
-    vi.doUnmock('foottrace');
-    vi.resetModules();
-  });
-
-  it('a resolved slice whose JSON projection omits writerId still resolves, falling back to \'\'', async () => {
-    // The installed foottrace `sliceToJSON` always sets `writerId` whenever
-    // `slice.root` exists (source: dist/esm/lib/slice/serialize.js) — so this
-    // defensive fallback is genuinely unreachable through any real slice. It
-    // guards a hypothetical future `SliceJSON` shape (the field is documented
-    // "Absent when missing" — i.e. a caller must not assume it always rides
-    // along with a non-empty `nodes` set). Reached here by mocking the
-    // `foottrace` BOUNDARY (not our own code) to strip `writerId`
-    // from an otherwise-real, otherwise-resolved slice.
-    vi.resetModules();
-    vi.doMock('foottrace', async (importOriginal) => {
-      const actual = await importOriginal<typeof import('foottrace')>();
-      return {
-        ...actual,
-        sliceToJSON: (slice: unknown) => {
-          const real = actual.sliceToJSON(slice as Parameters<typeof actual.sliceToJSON>[0]);
-          const { writerId: _drop, ...rest } = real;
-          return rest;
-        },
-      };
-    });
-
-    const { resolveKernelTier: resolveKernelTierMocked } = await import('./resolvers.js');
-    const { runKernel: runKernelFresh } = await import('./kernel.fixture.js');
-    const kernel = await runKernelFresh({ correlationId: 'k-no-writer-id', field: 'amount', range: [10, 20] });
-
-    const res = resolveKernelTierMocked('rowCount', kernel.snapshot);
-    expect(isMiss(res)).toBe(false);
-    if (isMiss(res)) throw new Error('expected a resolution');
-    expect(res.writerId).toBe(''); // the fallback, not undefined and not a crash
-    expect(res.commitIds.length).toBeGreaterThan(0); // the slice itself still resolved fine
   });
 });

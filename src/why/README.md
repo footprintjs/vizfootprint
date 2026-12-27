@@ -156,7 +156,7 @@ if (answer.ok && answer.kernel) {
 
 The optional fields are omitted when no such evidence was reported, preserving the old serialized result. They do not rewrite the reader's notes.
 
-Nothing here is inferred by this library. [`readerShape.fixture.ts`](readerShape.fixture.ts)
+Nothing here is inferred by this library. [`readerShape.fixture.ts`](../analysis/trace/readerShape.fixture.ts)
 stops compiling when the reader's slice gains a field at the top level, on a
 node, on an edge, or inside the records copied from it, so a new caveat there
 cannot be ignored by accident. It is compiled against the development reader

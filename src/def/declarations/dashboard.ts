@@ -127,6 +127,8 @@ export interface RegisteredAnalysis {
   readonly id: string;
   readonly kind: AnalysisKind;
   readonly def: AnalysisDef<unknown, AnalysisOutput>;
+  /** Start loading what it cannot run without. An act waits for that before its rows are read. Nothing comes back once it is here, and a module that was handed over has no `load`: it brought all it needs. */
+  readonly load?: () => Promise<unknown> | undefined;
   run(input: readonly Row[], opts?: RunAnalysisOptions): Promise<AnalysisRunResult<AnalysisOutput>>;
   /**
    * The builtin RECORD this analysis was built from, when it was built from one

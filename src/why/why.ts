@@ -126,7 +126,7 @@ export function why(target: WhyTarget, sources: WhySources): WhyResult {
   }
 
   // ── kernel ────────────────────────────────────────────────────────────────────
-  const kernelRes = resolveKernelTier(sources.kernelKey, sources.kernelSnapshot);
+  const kernelRes = resolveKernelTier(sources.kernelKey, sources.kernelTrace);
   let kernel: CrossTierSlice['kernel'] = null;
   if (isMiss(kernelRes)) {
     misses.push(kernelRes.miss);

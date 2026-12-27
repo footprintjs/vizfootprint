@@ -1,5 +1,5 @@
 import type { LINK_RESPONSES, ReachRelation } from '../../links/index.js';
-import type { RuntimeSnapshot } from 'footprintjs';
+import type { RunTrace } from './trace.js';
 
 /** The three provenance tiers a value can depend on. */
 export type Tier = 'viz' | 'agent' | 'kernel';
@@ -132,5 +132,5 @@ export interface CorrelationEnvelope {
   readonly correlationId: string;
   readonly viz?: { readonly commitId: string };
   readonly agent?: AgentEventFrame;
-  readonly kernel?: { readonly snapshot: RuntimeSnapshot; readonly key: string };
+  readonly kernel?: { readonly trace: RunTrace; readonly key: string };
 }

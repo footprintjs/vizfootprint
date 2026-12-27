@@ -10,11 +10,14 @@
 import { describe, expect, it } from 'vitest';
 import { FlowChartExecutor } from 'footprintjs';
 import { keysReadFromExecutionTree, sliceForKey, sliceToJSON } from 'foottrace';
-import { CauseSelectionSession } from '../log/index.js';
-import { why } from './index.js';
-import { buildKernelChart, runKernel } from './kernel.fixture.js';
+import { CauseSelectionSession } from '../../log/index.js';
+import { why } from '../../why/index.js';
+import { buildKernelChart, runKernel } from '../../why/kernel.fixture.js';
+import { resolveKernelTier, sliceHasLimits } from '../../why/resolvers.js';
+import { loadEngine } from '../engine/index.js';
+import { traceOf } from './index.js';
+import { sliceLimits } from './limits.js';
 import { READER_SHAPE } from './readerShape.fixture.js';
-import { resolveKernelTier, sliceHasLimits, sliceLimits } from './resolvers.js';
 
 /** A viz log holding one brush commit. */
 function oneCommit(id: string) {
@@ -83,9 +86,10 @@ describe('a run whose reads were not recorded', () => {
     const blind = new FlowChartExecutor(chart);
     blind.setReadTracking('off');
     await blind.run({ input: { correlationId: 'q', field: 'amount', range: [10, 20] } });
+    await loadEngine();
 
-    const seen = resolveKernelTier('rowCount', tracked.getSnapshot());
-    const unseen = resolveKernelTier('rowCount', blind.getSnapshot());
+    const seen = resolveKernelTier('rowCount', traceOf(tracked.getSnapshot()));
+    const unseen = resolveKernelTier('rowCount', traceOf(blind.getSnapshot()));
     if ('miss' in seen || 'miss' in unseen) throw new Error('expected two slices');
     // with reads recorded the chain is three commits; without them the reader sees the writer alone
     expect(seen.commitIds).toHaveLength(3);
@@ -106,8 +110,8 @@ describe('the reader’s slice shape is the one the limits were written against'
 
 describe('why() — the answer carries the limits', () => {
   it('a kernel run that read its input from args says so, and is not complete', async () => {
-    const { snapshot } = await runKernel({ correlationId: 'q1', field: 'amount', range: [10, 20] });
-    const resolved = resolveKernelTier('rowCount', snapshot);
+    const { trace } = await runKernel({ correlationId: 'q1', field: 'amount', range: [10, 20] });
+    const resolved = resolveKernelTier('rowCount', trace);
     if ('miss' in resolved) throw new Error('expected a slice');
     // the fixture's first stage reads the correlation id, the field and the range from the run's
     // args: the chain ends there, and what came in through the args is not in it
@@ -122,7 +126,7 @@ describe('why() — the answer carries the limits', () => {
     });
 
     const records = oneCommit('viz-q1');
-    const answer = why({ kind: 'column', column: 'rowCount' }, { vizRecords: records, declaringCommitId: records[0]!.id, inputSelectionCommitIds: [], kernelSnapshot: snapshot, kernelKey: 'rowCount' });
+    const answer = why({ kind: 'column', column: 'rowCount' }, { vizRecords: records, declaringCommitId: records[0]!.id, inputSelectionCommitIds: [], kernelTrace: trace, kernelKey: 'rowCount' });
     if (!answer.ok) throw new Error('expected an answer');
     expect(answer.kernel!.limits).toEqual(resolved.limits);
     expect(answer.flags.kernelLimitsReported).toBe(true);
