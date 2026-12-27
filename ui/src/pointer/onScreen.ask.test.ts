@@ -525,6 +525,21 @@ describe('S3 — no press for an act that will not land', () => {
     expect(commits(r.session)).toHaveLength(1);
   });
 
+  it('another analysis was registered while the person was asked: nothing lands, and nothing says that the session moved', async () => {
+    const r = rig({
+      answer: async (_, session) => {
+        session.registerAnalysis('late', { builtin: 'formula', table: 'dresses', name: 'late', expression: 'price * 200' } as never);
+        return YES;
+      },
+    });
+    r.session.registerAnalysis('late', { builtin: 'formula', table: 'dresses', name: 'late', expression: 'price * 2' } as never);
+    const result = await r.port.call('viz.dispatch', { verb: 'analyze', analysisId: 'late' });
+    expect(result).toMatchObject({ ok: false, reason: 'NOT_LANDED', detail: ASKED_DETAIL.sessionMoved, shown: { status: 'moved' } });
+    expect(JSON.stringify(result)).toContain('The session changed before the act was performed');
+    expect(JSON.stringify(result)).not.toContain('moved on');
+    expect(commits(r.session)).toHaveLength(0);
+  });
+
   it('the session moved while the person was asked, with no glide: no highlight of the act, nothing lands', async () => {
     const r = rig({
       answer: async (_, session) => {

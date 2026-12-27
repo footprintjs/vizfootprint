@@ -24,7 +24,7 @@
  */
 
 import type { Actor } from '../cause/index.js';
-import type { AgentCallIdentity, Approval } from '../log/index.js';
+import type { AgentCallIdentity, Approval, StatedApproval } from '../log/index.js';
 import { parseAgentCall } from '../log/agentCall.js';
 import { orderedActsPart } from './orderedActs.js';
 import type { VizPortRefusal, VizPrepare, VizPrepared, VizToolCallContext, VizToolResult, VizToolsOptions, VizToolsPort } from './port.js';
@@ -37,6 +37,7 @@ import type { InteractionSession } from '../session/index.js';
 import type { DispatchAction } from '../session/index.js';
 import { directionDeclared, type DirectionOwner } from '../session/declaredDirection.js';
 import { levelsDeclared, type LevelsOwner } from '../session/declaredLevels.js';
+import { approvalFor, type IsReplaced } from '../session/shownAnalysis.js';
 import { openPathEventPager } from './pathEventPaging/pager.js';
 import { pathEventDescriptor } from './pathEventPaging/request.js';
 import { callPaths } from './pathActions.js';
@@ -127,11 +128,11 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
    * prepared at: the SESSION judges it, at the door and again just before the commit, and a moved one is answered
    * as the gesture tools answer it (`POSITION_MOVED`, `./gestures/position.ts`).
    */
-  async function landDispatch(action: DispatchAction, agentCall: AgentCallIdentity | undefined, approval: Approval | undefined, at: string): Promise<VizToolResult> {
+  async function landDispatch(action: DispatchAction, agentCall: AgentCallIdentity | undefined, approval: Approval | undefined, at: string, isReplaced?: IsReplaced): Promise<VizToolResult> {
     const result = await session.dispatch(action, {
       as: source,
       ...(agentCall !== undefined ? { agentCall } : {}),
-      ...approvedAt(approval, at),
+      ...approvedAt(approval, at, isReplaced),
     });
     return movedUnder(approval, at, result.ok ? undefined : result.rejection) ?? withDeclared(projectDispatch(result), acts);
   }
@@ -157,9 +158,9 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
     }
   }
 
-  /** `approval`, with the position the call was prepared at, as a session door takes it; nothing when the host stated none. */
-  const approvedAt = (approval: Approval | undefined, at: string): { approval?: Approval & { asOf: string } } =>
-    approval === undefined ? {} : { approval: { ...approval, asOf: at } };
+  /** `approval`, with the position the call was prepared at and the analysis it was shown with, as a session door takes it; nothing when the host stated none. */
+  const approvedAt = (approval: Approval | undefined, at: string, isReplaced?: IsReplaced): { approval?: StatedApproval } =>
+    approval === undefined ? {} : { approval: approvalFor({ ...approval, asOf: at }, isReplaced) };
 
   /**
    * A `paths` call prepared. Adopting a path lands commits (each step of the other path, replayed as a new act), so
@@ -185,7 +186,7 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
     if ('ok' in act) return refusedCall(act);
     // the one act a host may land with an approval, or decline: who asked it, and in which call
     const held = { ...heldAt(session, askedActs(source, agentCall, [act])), ...analysisAt(session, act) };
-    return readyCall(tool, (approval) => landDispatch(act, agentCall, approval, held.at), held, act);
+    return readyCall(tool, (approval) => landDispatch(act, agentCall, approval, held.at, held.changed), held, act);
   }
 
   const callProposeChart = proposeChartCall(session, source);

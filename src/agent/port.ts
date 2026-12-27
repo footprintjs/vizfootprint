@@ -149,8 +149,8 @@ export type VizPrepared =
        * Land the call and answer its result. A second call answers the first one's promise: the call never lands twice.
        *
        * `land({ approval })` states who approved it. The approval is recorded on every commit the call lands, and
-       * the call lands only where the session stood at prepare, and runs only the analysis that stood under its name
-       * then (`guard-failed` otherwise, and nothing lands). If the session moved, a call of one act lands
+       * the call lands only where the session stood at prepare, and runs an analysis by its name only while that is the
+       * one that stood there then (`guard-failed` otherwise, and nothing lands). If the session moved, a call of one act lands
        * nothing and answers `POSITION_MOVED`. A call of several steps (`clear_all`, `open`, an adopted path) is
        * judged step by step: the steps it landed before the session moved stay landed, with the approval, the
        * rest are not sent, and the answer says which. An approval that cannot be read, or one beside a call that
@@ -161,7 +161,7 @@ export type VizPrepared =
       land(options?: VizLandOptions): Promise<VizToolResult>;
       /**
        * True when the session stands elsewhere than where it stood when this call was prepared, when a relative
-       * step would now lead elsewhere, or when another analysis stands under the name that the call runs. A read: ask
+       * step would now lead elsewhere, or when the analysis that it runs by its name is not known to be the same one. A read: ask
        * it any number of times, before or after `land`.
        *
        * The position names the cursor only: the commit the session stands at. Data that changes under an unchanged

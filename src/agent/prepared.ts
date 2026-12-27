@@ -8,7 +8,8 @@
  *   beside the act to the session (`../session/approvedAct.ts`), which records
  *   it on every commit the call lands and lands the call only where it stood
  *   at prepare.
- * - `stale()` says whether the session still stands there.
+ * - `stale()` says whether the call would now land elsewhere, or do something
+ *   else than when it was read.
  * - `decline(...)` records that someone said no: one gap and its `refused`
  *   act, through the session's own refusal path, and no commit.
  *
@@ -58,7 +59,7 @@ export interface Asked {
 /** Hold the moment a call is read: where the session stands now. */
 export const heldAt = (session: InteractionSession, place: Pick<Held, 'asked' | 'nothing'> = {}): Held => ({ session, at: positionOf(session), ...place });
 
-/** For a call of one act: whether another analysis stands under the name it runs than now, when the call is read (`../session/shownAnalysis.ts`). */
+/** For a call of one act: holds the analysis that it runs by its name, as it stands now, when the call is read (`../session/shownAnalysis.ts`). */
 export function analysisAt(session: InteractionSession, act: DispatchAction): Pick<Held, 'changed'> {
   // a session the library did not build has no such door, and its calls are not held for a yes
   const changed = showAnalysis in session ? (session as InteractionSession & ShownAnalysisOwner)[showAnalysis](act) : undefined;

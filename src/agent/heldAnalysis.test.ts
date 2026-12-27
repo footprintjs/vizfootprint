@@ -1,18 +1,19 @@
 /**
  * A YES TO RUN AN ANALYSIS IS FOR THE ONE THAT STOOD UNDER ITS NAME when the call was prepared.
  *
- * | meanwhile, under the same name            | `stale()` | a land with a yes          | a land without one |
- * |-------------------------------------------|-----------|----------------------------|--------------------|
- * | nothing                                   | false     | lands                      | lands              |
- * | another analysis                          | true      | refused, and nothing lands | runs the new one   |
- * | one where there was none                  | true      | refused, and nothing lands | runs the new one   |
- * | the same record, or the same code, again  | false     | lands                      | lands              |
- * | another one, and the first one back again | false     | lands                      | lands              |
+ * | registered meanwhile, under the same name    | `stale()` | a land with a yes          | a land without one |
+ * |----------------------------------------------|-----------|----------------------------|--------------------|
+ * | nothing                                      | false     | lands                      | lands              |
+ * | another analysis                             | true      | refused, and nothing lands | runs the new one   |
+ * | one where there was none                     | true      | refused, and nothing lands | runs the new one   |
+ * | the same record, or the same module, again   | false     | lands                      | lands              |
+ * | another one, and then the first one again    | false     | lands                      | lands              |
+ * | code made anew, or a raw def again           | true      | refused: nobody can tell   | runs the new one   |
  */
 import { describe, expect, it } from 'vitest';
 import { flowChart } from 'footprintjs';
 import { defineAnalysis } from '../analysis/index.js';
-import { buildDashboard, type AnalysisSlot } from '../def/index.js';
+import { buildDashboard, type AnalysisSlot, type DashboardDef } from '../def/index.js';
 import type { InteractionSession } from '../session/index.js';
 import { showAnalysis } from '../session/shownAnalysis.js';
 import { vizAsTools, type VizPrepared } from './index.js';
@@ -22,16 +23,18 @@ const KIM = { approval: { by: 'user', approver: 'Kim' } } as const;
 const RUN = { verb: 'analyze', analysisId: 'more' };
 
 const times = (by: number): AnalysisSlot => ({ builtin: 'formula', table: 'sales', name: 'more', expression: `cups * ${by}` });
-/** Written in code, so no record says what it does. */
-const coded = (): AnalysisSlot => defineAnalysis({
+/** Written in code, so no record says what it does: as a raw def, and as the module that is made of one. */
+const raw = (): Parameters<typeof defineAnalysis>[0] => ({
   id: 'more', kind: 'transform', produces: 'columns', inputs: [],
   build: () => flowChart('count', (scope) => scope.$setValue('more', scope.$getArgs<{ given: number[] }>().given), 'count').build(),
   toRunInput: (rows: readonly object[]) => ({ given: rows.map((_, at) => at) }),
   readOutput: () => ({ ok: true, output: { as: 'columns', table: 'sales', columns: { more: { type: 'float' } } } }),
-}) as AnalysisSlot;
+});
+const coded = (): AnalysisSlot => defineAnalysis(raw()) as AnalysisSlot;
 
+const SALES: DashboardDef = { data: { sales: { rows: [{ id: 'a', cups: 3 }, { id: 'b', cups: 5 }], key: 'id' } }, defaultTable: 'sales', actors: {} };
 function session(slot: AnalysisSlot | null = times(2)): InteractionSession {
-  const made = buildDashboard({ data: { sales: { rows: [{ id: 'a', cups: 3 }, { id: 'b', cups: 5 }], key: 'id' } }, defaultTable: 'sales', actors: {} }).createSession();
+  const made = buildDashboard(SALES).createSession();
   if (slot) made.registerAnalysis('more', slot);
   return made;
 }
@@ -52,8 +55,16 @@ describe('another analysis under the name', () => {
     expect(call.stale!()).toBe(true);
     const answer = await call.land(KIM);
     expect(answer).toMatchObject({ ok: false });
-    expect(JSON.stringify(answer)).toContain('another analysis stands under \\"more\\" than when this call was prepared');
+    expect(JSON.stringify(answer)).toContain('analysis \\"more\\" was registered after this call was prepared and is not known to be the one that was shown');
     expect([on.commits('anywhere'), on.gaps().map(({ code, op, target }) => [code, op, target])]).toEqual([[], [['guard-failed', 'analyze', 'more']]]);
+  });
+
+  it('is told as a move where the session moved as well', async () => {
+    const on = session();
+    const call = await held(on);
+    on.registerAnalysis('more', times(200));
+    await on.dispatch({ verb: 'annotate', target: 'view:x', note: 'a note', cause: { requestedBy: 'user', computedBy: 'user' } } as never);
+    expect(await call.land(KIM)).toMatchObject({ ok: false, reason: 'POSITION_MOVED' });
   });
 
   it('can still be declined, as nothing of the call landed', async () => {
@@ -110,27 +121,60 @@ describe('the same analysis under the name', () => {
     expect(ran(on)).toEqual([['Kim', 'cups * 2']]);
   });
 
-  it('is the very same code, where it is code. Two that look alike are two', async () => {
-    const [mine, other] = [coded(), coded()];
-    for (const [again, lands] of [[mine, true], [other, false]] as const) {
-      const on = session(mine);
-      const call = await held(on);
-      on.registerAnalysis('more', again);
-      expect(call.stale!()).toBe(!lands);
-      expect((await call.land(KIM))['ok']).toBe(lands);
-      expect(on.commits('anywhere').map(({ approval }) => approval?.approver)).toEqual(lands ? ['Kim'] : []);
-    }
+  const [kept, plain] = [coded(), raw() as AnalysisSlot];
+  it.each([
+    ['is the very same module, where it is code', kept, kept, true],
+    ['is not known to be code that looks alike', kept, coded(), false],
+    ['is not known to be a raw def, as each time it is registered makes another module of it', plain, plain, false],
+  ])('%s', async (_, first, again, lands) => {
+    const on = session(first);
+    const call = await held(on);
+    on.registerAnalysis('more', again);
+    expect(call.stale!()).toBe(!lands);
+    expect((await call.land(KIM))['ok']).toBe(lands);
+    expect(on.commits('anywhere').map(({ approval }) => approval?.approver)).toEqual(lands ? ['Kim'] : []);
+  });
+
+  it('can be the one of the dashboard itself, registered over', async () => {
+    const on = buildDashboard({ ...SALES, analyses: { more: times(2) as never } }).createSession();
+    const [same, other] = [await held(on), await held(on)];
+    on.registerAnalysis('more', times(2));
+    expect(await same.land(KIM)).toMatchObject({ ok: true });
+    on.registerAnalysis('more', times(200));
+    expect([other.stale!(), (await other.land(KIM))['ok'], ran(on)]).toEqual([true, false, [['Kim', 'cups * 2']]]);
   });
 });
 
-describe('what an act brings itself', () => {
-  it('was shown with it, so nothing under the name makes the call stale', async () => {
+describe('the tool that declares one', () => {
+  it('runs by its name too, when it brings none', async () => {
+    const on = session();
+    const call = await held(on, { analysisId: 'more' }, {}, 'viz.declare_analysis');
+    on.registerAnalysis('more', times(200));
+    expect([call.stale!(), (await call.land(KIM))['ok'], ran(on)]).toEqual([true, false, []]);
+  });
+
+  it('shows what it brings, so nothing under the name makes the call stale', async () => {
     const on = session(null);
     const call = await held(on, { analysisId: 'more', def: times(2) }, {}, 'viz.declare_analysis');
     on.registerAnalysis('more', times(2));
     expect(call.stale!()).toBe(false);
     expect(await call.land(KIM)).toMatchObject({ ok: true });
     expect(ran(on)).toEqual([['Kim', 'cups * 2']]);
+  });
+});
+
+describe('a host that wraps dispatch', () => {
+  const later = () => new Promise<void>((done) => setTimeout(done));
+  it.each<[string, (inner: InteractionSession) => InteractionSession['dispatch']]>([
+    ['with a copy of the act', (inner) => (act, options) => inner.dispatch({ ...act }, options)],
+    ['with a copy of the options', (inner) => (act, options) => inner.dispatch(act, { ...options })],
+    ['after a wait', (inner) => async (act, options) => (await later(), inner.dispatch(act, options))],
+  ])('cannot turn the yes to another analysis, %s', async (_, wrap) => {
+    const on = session();
+    const dispatch = wrap(on);
+    const call = await held(new Proxy(on, { get: (target, key) => (key === 'dispatch' ? dispatch : Reflect.get(target, key, target)) }));
+    const landing = (on.registerAnalysis('more', times(200)), call.land(KIM));
+    expect([(await landing)['ok'], ran(on)]).toEqual([false, []]);
   });
 });
 
