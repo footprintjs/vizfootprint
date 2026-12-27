@@ -59,7 +59,7 @@ describe('the act that lands a computed column', () => {
   });
 
   it('says what the record holds and no more', () => {
-    // no declaration on the record (a module or a raw def): which analysis, as before
+    // no declaration on the record (a module): which analysis, as before
     expect(actWords(analysis('rate'))).toBe('analysis rate');
     // a declaration that lands no single named column
     expect(actWords(analysis('groupby', { builtin: 'groupBy', by: 'region', measure: 'cases', name: 'counts' }))).toBe('analysis groupby');

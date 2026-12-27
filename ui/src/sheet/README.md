@@ -181,7 +181,7 @@ The page brings `formula` along for this form, and `aggregate` for the next one:
 
 The act rides `SessionView.addColumn`, which is the `analyze` verb carrying its own declaration — a builtin `formula` record, which is data, so an in-process session and a polled endpoint get the same bytes and the same library judges them.
 
-**A column added here replays from the log alone.** The record rides on the commit, so a log carrying it is enough to rebuild the column in a session that declares nothing — no pre-registration, no host cooperation. That is the library's law 6 doing the work; this form only has to hand over the two words a person typed.
+**A column added here replays from the log alone.** The record rides on the commit, so a log carrying it is enough to rebuild the column in a session that declares nothing, on a page that brings `formula`. Nothing has to be registered first. That is the library's law 6 doing the work; this form only has to hand over the two words a person typed.
 
 ## Cut a table — the same act, one level out
 

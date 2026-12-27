@@ -216,10 +216,10 @@ The two keys the chart uses beside the column's own (`"<name> input"` and `"<nam
 
 A formula replays like any other act, which is the point of building it this way: the replay re-performs it at its own position over the table it read, and its column lands in the slot its own commit id names. Two branches that computed the same column name keep their own numbers on both sides.
 
-And it replays **from the log alone**. The commit's value slot carries `{ id, table, def }` — the record the analysis was built from — because a record is data and there was never a reason for a commit to be an incomplete record of its own act. So a formula declared at runtime, through the desk's *add a column*, replays into a session that declares nothing:
+And it replays **from the log alone**. The commit's value slot carries `{ id, table, def }` — the record the analysis was built from — because a record is data and there was never a reason for a commit to be an incomplete record of its own act. So a formula declared at runtime, through the desk's *add a column*, replays into a session that declares nothing, on a page that brings `formula`:
 
 ```ts
-const fresh = buildDashboard(defWithNoAnalyses).createSession();
+const fresh = buildDashboard(defWithNoAnalyses, { analyses: [formula] }).createSession();
 await fresh.replay(JSON.stringify(source.log.records));   // { ok: true, reran: 1, filed: 0 }
 ```
 

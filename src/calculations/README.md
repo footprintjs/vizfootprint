@@ -26,10 +26,11 @@ A record stays the data that it is, `{ builtin: 'formula', … }`. Definitions a
 | Where the calculation is named | What the page is told |
 | --- | --- |
 | in the definition | It does not open. The sentence names the calculation and the line to write. |
-| in an act, of a person or an assistant | The act is refused under `needs-analysis-kind`. Nothing lands. |
+| in an act of a person | The act is refused under `needs-analysis-kind`. Nothing lands. |
+| in a call of an assistant | It was offered only what the page brought. A call with another one is refused, and nothing lands. |
 | in the page's own call of `declareAnalysis` or `registerAnalysis`, as `def` | The call throws the sentence, as for any record it cannot take. Nothing lands. |
-| in a saved session, at `replay` | It opens with every step. The column or table of that step is missing, and `gaps()` says why, under `needs-analysis-kind`. |
-| in an [ordered history](../session/orderedHistory/README.md) | It does not open, because it opens whole or not at all. |
+| in a saved session, at `replay` | It opens with every step. If the step made a column or a table, that is missing, and `gaps()` names it and says why, under `needs-analysis-kind`. Any other answer, such as a correlation, is on its commit and is not missing. |
+| in an [ordered history](../session/orderedHistory/README.md) | It does not open if a column or a table would be missing, because it opens whole or not at all. |
 
 ## What is here
 

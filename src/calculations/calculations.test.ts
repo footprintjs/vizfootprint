@@ -22,7 +22,7 @@ describe('the calculations of the library, by name', () => {
   });
 });
 
-it('the program that ships with the guide does it both ways, and opens the older session', async () => {
+it('the program that ships with the guide runs, with its calculations and without one of them', async () => {
   await import(/* @vite-ignore */ fileURLToPath(new URL('../../examples/bring-calculations.mjs', import.meta.url))); // it checks its own answers
 });
 

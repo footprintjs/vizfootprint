@@ -46,6 +46,13 @@ describe('a definition that names a calculation which the page did not bring', (
   });
 });
 
+it('keeps the list that was judged, also where the page changes its own while the data is on its way', async () => {
+  const list: Calculation[] = [formula];
+  const building = buildDashboardAsync({ ...DEF, analyses: { earned: EARNED } }, { analyses: list });
+  list.length = 0;
+  expect((await (await building).createSession().declareAnalysis('earned', { cause })).materialized).toEqual(['earned']);
+});
+
 describe('an act that brings a record', () => {
   it('is refused where the calculation is not here: nothing lands, nothing is registered, and the gap says what is missing', async () => {
     const session = open([correlation]);
@@ -58,12 +65,20 @@ describe('an act that brings a record', () => {
     expect(JSON.stringify(answer)).toContain('the page did not bring');
     expect([session.log.records, session.analysisIds()]).toEqual([[], []]);
   });
+
+  it('is not offered to an assistant where the page brought none, so a call with one is refused before anything is asked', async () => {
+    const session = open();
+    const answer = await vizAsTools(session).call('viz.declare_analysis', { analysisId: 'earned', def: EARNED });
+    expect(answer).toMatchObject({ ok: false, reason: 'PAYLOAD_INVALID', detail: expect.stringContaining('does not take the argument "def"') as unknown });
+    expect([session.log.records, session.analysisIds()]).toEqual([[], []]);
+  });
 });
 
 describe('a saved session with a step whose calculation is not here', () => {
+  const identity = { stream: 'sales', generation: 'one', dataRevision: 'v1' };
   async function saved(): Promise<InteractionSession> {
     const session = open(allCalculations);
-    await session.declareAnalysis('earned', { def: EARNED, cause });
+    await session.declareAnalysis('takings', { def: EARNED, cause });
     await session.declareAnalysis('together', { def: { ...TOGETHER, y: 'earned' }, cause });
     await session.dispatch({ verb: 'select', viewId: 'bars', field: 'id', value: 'a', cause });
     return session;
@@ -74,17 +89,17 @@ describe('a saved session with a step whose calculation is not here', () => {
     const session = open([correlation]);
     expect(await session.replay(before.log.records)).toMatchObject({ ok: true, filed: 1 });
     expect(session.log.records.map(({ id }) => id)).toEqual(before.log.records.map(({ id }) => id));
-    expect(session.gaps()).toMatchObject([{ code: 'needs-analysis-kind', op: 'replay', target: 'earned', detail: expect.stringContaining(`ran analysis "earned", and ${words('formula', 'correlation')}`) as unknown }]);
+    expect(session.gaps()).toMatchObject([{ code: 'needs-analysis-kind', op: 'replay', target: 'takings', detail: expect.stringContaining(`ran analysis "takings", and column "earned" on table "sales" is not here: ${words('formula', 'correlation')}`) as unknown }]);
     expect(await earned(session)).toContain('earned');
     const listed = (await session.overview()).analyses;
-    expect(listed).toMatchObject([{ id: 'earned', kind: 'transform', produces: 'columns', ready: false, blockedBy: 'needs-analysis-kind' }, { id: 'together', kind: 'test', produces: 'scalar', ready: false, blockedBy: 'needs-column' }]);
+    expect(listed).toMatchObject([{ id: 'takings', kind: 'transform', produces: 'columns', ready: false, blockedBy: 'needs-analysis-kind' }, { id: 'together', kind: 'test', produces: 'scalar', ready: false, blockedBy: 'needs-column' }]);
   });
 
   it('answers a run of that step by its name with the same words, and lands nothing', async () => {
     const session = open();
     await session.replay((await saved()).log.records);
     const count = session.log.records.length;
-    expect(await session.declareAnalysis('earned', { cause })).toMatchObject({ result: { ok: false }, gap: { code: 'needs-analysis-kind', detail: expect.stringContaining(words('formula')) as unknown } });
+    expect(await session.declareAnalysis('takings', { cause })).toMatchObject({ result: { ok: false }, gap: { code: 'needs-analysis-kind', detail: expect.stringContaining(words('formula')) as unknown } });
     expect(session.log.records).toHaveLength(count);
   });
 
@@ -92,11 +107,31 @@ describe('a saved session with a step whose calculation is not here', () => {
     const before = open(allCalculations);
     await before.dispatch({ verb: 'annotate', target: '', note: 'start', cause });
     const start = before.log.records[0]!.id;
-    const step = (await before.declareAnalysis('earned', { def: EARNED, cause })).commit!.id;
+    const step = (await before.declareAnalysis('takings', { def: EARNED, cause })).commit!.id;
     const session = open();
     await session.replay(before.log.records);
     session.newPathAt(start, 'side');
     expect(await session.bringOver(step, { as: 'user' })).toMatchObject({ ok: false, gap: { code: 'needs-analysis-kind', detail: expect.stringContaining(words('formula')) as unknown } });
+  });
+
+  it('names a missing table in the same way', async () => {
+    const before = open(allCalculations);
+    const made = await before.declareAnalysis('cut', { def: { builtin: 'aggregate', table: 'sales', name: 'per_price', ops: 1, groupBy: ['price'], measures: [{ as: 'sold', expr: { op: 'sum', args: [{ col: 'units' }] } }] }, cause });
+    expect(made.gap).toBeUndefined();
+    const session = open();
+    await session.replay(before.log.records);
+    expect(session.gaps()).toMatchObject([{ target: 'cut', detail: expect.stringContaining(`ran analysis "cut", and table "per_price" is not here: ${words('aggregate')}`) as unknown }]);
+  });
+
+  it('misses nothing where the step left no column and no table: its answer is on its commit', async () => {
+    const before = open(allCalculations);
+    const history = openOrderedHistory(before, identity);
+    await before.declareAnalysis('together', { def: TOGETHER, cause });
+    const { body, sha256 } = await history.checkpoint();
+    const { session } = await restoreOrderedHistory(() => open(), identity, body, sha256);
+    expect(session.gaps()).toEqual([]);
+    expect(session.log.records.map(({ id }) => id)).toEqual(before.log.records.map(({ id }) => id));
+    expect((await session.overview()).analyses).toMatchObject([{ id: 'together', ready: false, blockedBy: 'needs-analysis-kind' }]);
   });
 
   it('is whole again on a page that brings it', async () => {
@@ -105,11 +140,10 @@ describe('a saved session with a step whose calculation is not here', () => {
     expect(await earned(session)).toEqual([6]); // the row that was picked
   });
 
-  it('is not opened as an ordered history, which is whole or not at all', async () => {
-    const identity = { stream: 'sales', generation: 'one', dataRevision: 'v1' };
+  it('is not opened as an ordered history without a column that it made: that opens whole or not at all', async () => {
     const before = open(allCalculations);
     const history = openOrderedHistory(before, identity);
-    await before.declareAnalysis('earned', { def: EARNED, cause });
+    await before.declareAnalysis('takings', { def: EARNED, cause });
     const { body, sha256 } = await history.checkpoint();
     await expect(restoreOrderedHistory(() => open([correlation]), identity, body, sha256)).rejects.toThrow();
     const { session } = await restoreOrderedHistory(() => open([formula]), identity, body, sha256);

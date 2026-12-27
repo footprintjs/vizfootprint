@@ -19,7 +19,8 @@ import type { WasmBackend } from '../wasmBackend.js';
 import { relationEdges } from '../relations.js';
 import { declaredViews, grainsByAddress } from '../views.js';
 import { registerAnalysisSlot } from '../register.js';
-import { absenceByTable, broughtFrom, keysByTable } from '../builtinAnalyses.js';
+import { absenceByTable, keysByTable } from '../builtinAnalyses.js';
+import type { Brought } from '../builtin/calculations.js';
 import { voiceOf, materializeLinks } from '../../links/index.js';
 import { ownRowsOf, layerLinkViewOf } from '../layers.js';
 import { layerAddress } from '../layerAddress.js';
@@ -55,6 +56,8 @@ function makeFdrStepperFactory(def: DashboardDef): () => FdrStepper {
 interface Assembly extends Landing {
   readonly revision: string;
   readonly options: BuildDashboardOptions;
+  /** What the page brought, read when it was judged. An app may change its list while a builder waits for the data. */
+  readonly calculations: Brought;
   readonly notes: readonly string[];
   readonly wasm: WasmBackend;
   readonly refresh?: Dashboard['refresh'];
@@ -71,7 +74,7 @@ interface Assembly extends Landing {
  * that way.
  */
 export function assemble(input: Assembly): Dashboard {
-  const { def, revision, options, providers, engines, sources, store, notes, journal,
+  const { def, revision, options, calculations, providers, engines, sources, store, notes, journal,
     derived, derivedTables, filled, landedColumns, wasm, refresh } = input;
   const saved: SavedStore = { list: [], minted: 0 }; // saved selections: logic beside the log, shared by every session (the counter rides the store: it outlives every session)
   const bookmarks: BookmarkStore = { list: [], minted: 0 }; // bookmarks: names on moments beside the log, shared by every session
@@ -88,7 +91,6 @@ export function assemble(input: Assembly): Dashboard {
   const defaultTable = def.defaultTable ?? tables[0]!;
 
   // ── promote declared analyses (L3) ──
-  const calculations = broughtFrom(options.analyses);
   const analyses = new Map<string, RegisteredAnalysis>();
   for (const [id, slot] of Object.entries(def.analyses ?? {})) {
     // the def's relations ride along: a `bringOver` record reads its joins off

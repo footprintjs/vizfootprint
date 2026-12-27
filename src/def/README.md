@@ -11,7 +11,7 @@ The same [layer rules](layer/README.md) and [built-in analysis specifications](b
 
 Read key by key, a `DashboardDef` is **data** — except two keys. `fdr.gamma` is an optional developer-authored sequence, and `analyses` used to be code in both of its forms: `AnalysisDef` requires `build` / `toRunInput` / `readOutput` functions, and `AnalysisModule` is *detected* by its `run` function. The built-in analyses are factories over plain options, but nothing resolved a NAME to one — so a definition could not name an analysis without someone writing TypeScript, and `JSON.parse(text)` could never produce one.
 
-An analysis slot now takes a third form: a **record naming a builtin and its options**.
+So an analysis slot also takes a **record naming a builtin and its options**.
 
 ```ts
 analyses: {
@@ -1027,7 +1027,7 @@ and changes nothing. Settling it is a task of its own.
 A demo should be able to say which of the library's features it covers, and a gallery should be able to filter on that. Written by hand, that list is a second source of truth beside the def, and it goes stale the first time somebody adds a view and forgets it. So it is **read off the build**: `defFeatures(dashboard)` projects, as data, what this dashboard can do.
 
 ```ts
-const card = defFeatures(buildDashboard(nndssDef(tables, graph)));
+const card = defFeatures(buildDashboard(nndssDef(tables, graph), { analyses: allCalculations }));
 card.views.find((v) => v.viewId === 'net')?.layers?.length;  // 2
 card.selectionKinds.includes('neighbourhood');               // true — a node can be walked from
 card.analyses.map((a) => a.builtin);                         // [..., 'layout', 'bringOver']
@@ -1051,8 +1051,8 @@ defFeatures(buildDashboard(minimalDef)).fdr;                // null, not { proce
 The same demo can build more than one definition. The CDC demo's desk builds its def WITH the co-occurrence graph; its story page builds the same demo WITHOUT it — and the two answer differently, exactly where the graph is:
 
 ```ts
-defFeatures(buildDashboard(nndssDef(tables, graph)));  // 5 tables · 10 views (one layered) · 8 analyses · 2 relations
-defFeatures(buildDashboard(nndssDef(tables)));         // 3 tables ·  9 views (none layered) · 6 analyses · 0 relations
+defFeatures(buildDashboard(nndssDef(tables, graph), { analyses: allCalculations }));  // 5 tables · 10 views (one layered) · 8 analyses · 2 relations
+defFeatures(buildDashboard(nndssDef(tables), { analyses: allCalculations }));         // 3 tables ·  9 views (none layered) · 6 analyses · 0 relations
 // desk-only: the `net` view, its two layers, the `network` chart kind,
 // the `neighbourhood` selection kind, the `nodes` / `edges` tables — and a different `revision`
 ```
