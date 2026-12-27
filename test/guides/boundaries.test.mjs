@@ -23,8 +23,8 @@ describe('README boundaries', () => {
     expect(notYet).toContain('[`vizfootprint/record`](src/record/README.md) makes a foottrace record of one path of it when your app asks for one.');
     const readers = /export \{([^}]+)\} from 'foottrace'/.exec(read('./src/analysis/engine/parts.ts'))[1].split(',').map((name) => name.trim());
     const users = files.filter((file) => !file.path.startsWith('src/analysis/engine/') && !ofTheRecord(file) && readers.some((name) => file.text.includes(`${name}(`))).map(({ path }) => path).sort();
-    expect(users).toEqual(['src/analysis/scalarProvenance/index.ts', 'src/why/resolvers.ts']);
-    expect(notYet).toContain(`${capital(word(users.length))} other places read those, \`src/why\` and \`src/analysis/scalarProvenance\`.`);
+    expect(users).toEqual(['src/analysis/scalarProvenance/index.ts', 'src/analysis/trace/index.ts']);
+    expect(notYet).toContain(`${capital(word(users.length))} other places read those, \`src/analysis/trace\` and \`src/analysis/scalarProvenance\`.`);
     expect(notYet).toContain('Both take foottrace from `src/analysis/engine`, which loads it with the first calculation.');
   });
 
