@@ -5,7 +5,7 @@ check. It rejects a host runtime/optional/peer declaration or npm alias, either
 bundle-field spelling, and an actual bundled package identity. It rejects any host name in built files
 including declarations. The profile check also scans the checkout for imports in
 library source and host names in local builds and debug maps.
-Development dependencies and the consumer's README adapter remain allowed.
+Development dependencies remain allowed, and so does an adapter that a guide shows.
 The existing locked TypeScript parser identifies source imports (including
 side-effect, type-only, dynamic and require forms), without mistaking comments
 or data strings for imports.

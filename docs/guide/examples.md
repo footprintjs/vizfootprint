@@ -2,7 +2,7 @@
 
 Each section below gives the reason for one capability, a small example and a link to the folder that holds the details.
 
-The examples are one script. Copy them in order into one `.mjs` file and run it with Node. They calculate, so install `footprintjs` beside VizFootprint. A comment that starts `// →` shows the value of the expression before it. In a checkout, `npm run docs:check` runs the script and checks every `// →` line. The examples are JavaScript. In strict TypeScript the same calls need type annotations, and a check of `ok` before a result is read.
+The examples are one script. Copy them in order into one `.mjs` file and run it with Node. They calculate, and one part draws, so install `footprintjs`, `react` and `react-dom` beside VizFootprint. A comment that starts `// →` shows the value of the expression before it. In a checkout, `npm run docs:check` runs the script and checks every `// →` line. The examples are JavaScript. In strict TypeScript the same calls need type annotations, and a check of `ok` before a result is read.
 
 ## A dashboard is data
 
@@ -104,7 +104,7 @@ const sides = await session.compare('main', 'the-south-instead');
 session.switchPath('main');
 ```
 
-Details: [`src/log/README.md`](../../src/log/README.md) (the log), [`src/branches/README.md`](../../src/branches/README.md) (paths) and [`src/session/README.md`](../../src/session/README.md) (the session that owns both). [Named paths](reference.md#named-paths-over-your-analysis-history) and [Tidying up](reference.md#tidying-up-without-erasing-anything) below list the path commands.
+Details: [`src/log/README.md`](../../src/log/README.md) (the log), [`src/branches/README.md`](../../src/branches/README.md) (paths) and [`src/session/README.md`](../../src/session/README.md) (the session that owns both). [Named paths](reference.md#named-paths-over-your-analysis-history) and [Tidying up](reference.md#tidying-up-without-erasing-anything) list the path commands.
 
 ## What an agent can read and do
 

@@ -4,7 +4,7 @@
 
 ## 12.1.0 — 2026-12-28
 
-- The install guide starts with npm: `npm install vizfootprint@12`. The major version stands in the command on purpose. Each GitHub release has the package as a file too, with checksums. [Install](docs/guide/install.md)
+- The install guide starts with npm: `npm install vizfootprint@12`. The major version stands in the command on purpose. This version is on GitHub as a file too, with checksums. [Install](docs/guide/install.md)
 - The README is one short page now. What it held has a page of its own in `docs/guide`, and those pages are in the package: [install](docs/guide/install.md), [more ways to start](docs/guide/start.md), [what you can do today](docs/guide/examples.md), [how it fits together](docs/guide/how-it-works.md), [not yet](docs/guide/limits.md), [reference](docs/guide/reference.md) and [upgrading](docs/guide/upgrading.md). A link to a heading of the old README opens the README's top. The tables of finished tasks stay in the repository, in `docs/dashboard-tasks.md`.
 - Removed: the code that asked which chart a typed phrase means (`routeIntent`). No import of the package reached it, so no app changes. An app that wants it writes the rule itself and calls the tools as before.
 
@@ -248,7 +248,7 @@
 
 - Add `vizfootprint/interaction` for nearest, radius, box and lasso queries on projected marks. Automatic search chooses a scan, a grid or a k-d tree. Applications can pin the strategy.
 - Opt into nearby picks on scatter and line charts. Keep tied marks, report row IDs only when complete and leave existing brushes in charge of drags. Speed up repeated shape lookups and date snapping.
-- **Breaking** for users of the separate GitHub archives. Install one `vizfootprint` package. Replace `vizfootprint-ui`, `vizfootprint-studio` and `vizfootprint-vega-lite` imports with `vizfootprint/ui`, `vizfootprint/studio` and `vizfootprint/vega-lite`. Keep module and stylesheet suffixes such as `/styles.css`. Read metadata at `vizfootprint/package.json`. See the [import migration table](README.md#release-notes-and-upgrades). Core imports stay the same.
+- **Breaking** for users of the separate GitHub archives. Install one `vizfootprint` package. Replace `vizfootprint-ui`, `vizfootprint-studio` and `vizfootprint-vega-lite` imports with `vizfootprint/ui`, `vizfootprint/studio` and `vizfootprint/vega-lite`. Keep module and stylesheet suffixes such as `/styles.css`. Read metadata at `vizfootprint/package.json`. See the [import migration table](docs/guide/upgrading.md#release-notes-and-upgrades). Core imports stay the same.
 - React and React DOM are optional for server users. Dynamically import a chart or report to load it on demand. The Vega-Lite adapter requires `vega@6.2.0` and `vega-lite@6.4.3` only when selected. Studio's desk, make and story entries still need the matching StoryDeck peer.
 
 ## 9.6.0 — 2026-12-16

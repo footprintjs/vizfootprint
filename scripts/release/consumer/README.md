@@ -38,7 +38,7 @@ contents, the host versions and each result. Any failure gives a nonzero exit st
 ## What the full check covers
 
 - It imports the public ES modules in Node and resolves every public asset, including the browser UMD entry.
-  It checks named imports in the core, UI, Studio and Vega-Lite guides and runs the root README as one script with 25 assertions.
+  It checks named imports in the core, UI, Studio and Vega-Lite guides and runs the examples page (`docs/guide/examples.md`) as one script with 27 assertions.
   Every link and picture of an installed guide must lead to a file in the same package or to its address at the matching source tag.
   An address of this repository at a branch is refused: the branch moves on, and the installed guide does not.
   The check reads `[words](address)`, `[words]: address`, `href="address"` and `src="address"`. It does not read an address written alone in the text.
@@ -72,11 +72,11 @@ of a calculation runs. That host checks the missing Vega and StoryDeck diagnosti
 minimum Vega pair. A second app installs the latest
 Vega and Vega-Lite first, adds the archive and compiles a chart without changing either engine.
 It then adds StoryDeck 0.45.0 beside the newest FootPrintJS that npm chose, and seeks through a story.
-The two other apps compile the README chart, lazy chart and layout examples under React 18 and 19,
+The two other apps compile the README chart, and the lazy chart, raw rows and layout examples of the guides, under React 18 and 19,
 in both NodeNext and bundler mode. These isolated hosts reject legacy packages and duplicate copies
 of VizFootprint, including nested and aliased dependencies.
 
-The smoke test bundles the installed README lazy chart and a report import. The stylesheet must survive
+The smoke test bundles the lazy chart of the installed guide and a report import. The stylesheet must survive
 the build. Each feature needs its own dynamic entry outside the startup imports. A bundled `buildDashboard`
 must hold FootPrintJS and Foottrace in no file. One that brings `formula` must start without them, and hold both
 in a later file. The server rendering

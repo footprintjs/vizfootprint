@@ -62,22 +62,55 @@ describe('docs/guide/limits.md: each pinned "Not yet" line is still a gap in the
     });
   });
 
-  it('a yes to bring over a path still counts when the path got another step meanwhile', async () => {
-    expect(notYet).toContain('**A yes to bring over a path can land something else than it showed.**');
-    expect(notYet).toContain('Meanwhile the path can get another step');
-    const session = smallSession();
-    const pick = (value) => session.dispatch({ verb: 'select', viewId: 'chart', field: 'a', value, cause: person(`pick ${value}`) });
-    const { commit: first } = await pick(1);
-    session.newPathAt(first.id, 'side');
-    await pick(2);
-    session.switchPath('main');
-    const held = await vizAsTools(session).prepare('viz.paths', { action: 'adopt', name: 'side' });
-    expect(held.status).toBe('ready');
-    session.switchPath('side');
-    await pick(3);
-    session.switchPath('main');
-    expect(held.stale()).toBe(false);
-    expect(await held.land({ approval: { by: 'user', approver: 'Kim' } })).toMatchObject({ ok: true, applied: 2 });
+  describe('a yes to bring over a path', () => {
+    /** `side` picked 2 and `other` picked 3, beside the path that the person is on. */
+    async function held(options = () => ({})) {
+      const session = smallSession();
+      const pick = (value) => session.dispatch({ verb: 'select', viewId: 'chart', field: 'a', value, cause: person(`pick ${value}`) });
+      const { commit: first } = await pick(1);
+      for (const [name, value] of [['side', 2], ['other', 3]]) {
+        session.newPathAt(first.id, name);
+        await pick(value);
+      }
+      session.switchPath('main');
+      const call = await vizAsTools(session, options(session)).prepare('viz.paths', { action: 'adopt', name: 'side' });
+      expect(call.status).toBe('ready');
+      const landed = async () => {
+        const before = session.commits('anywhere').length;
+        expect(await call.land({ approval: { by: 'user', approver: 'Kim' } })).toMatchObject({ ok: true });
+        return session.commits('anywhere').slice(before).map(({ value }) => value);
+      };
+      return { session, pick, call, landed };
+    }
+
+    it('still counts when the path got another step, or another path got its name', async () => {
+      expect(notYet).toContain('**A yes to bring over a path can land something else than it showed.**');
+      expect(notYet).toContain('Meanwhile the path can get or lose a step, another path can get its name');
+      expect(notYet).toContain('`stale()` is still false then, and the yes brings over what is there now');
+      const longer = await held();
+      longer.session.switchPath('side');
+      await longer.pick(3);
+      longer.session.switchPath('main');
+      expect(longer.call.stale()).toBe(false);
+      expect(await longer.landed()).toEqual([2, 3]);
+
+      const renamed = await held();
+      renamed.session.renamePath('side', 'was-side');
+      renamed.session.renamePath('other', 'side');
+      expect(renamed.call.stale()).toBe(false);
+      expect(await renamed.landed()).toEqual([3]);
+    });
+
+    it('lands with `pathEventPaging` although the dashboard has moved', async () => {
+      expect(notYet).toContain('With `pathEventPaging` the yes also lands when the dashboard has moved, although `stale()` is true.');
+      const moved = await held((session) => {
+        const grant = Object.freeze({ session, reader: 'reader', revision: session.revision, overviewPartSizes: true, pathEvents: true });
+        return { overviewMaxBytes: 1_000_000, pathEventPaging: true, readPosition: () => grant };
+      });
+      await moved.pick(3);
+      expect(moved.call.stale()).toBe(true);
+      expect(await moved.landed()).toEqual([2]);
+    });
   });
 
   it('distinguishes a standalone table sort from the table and sheet sorts a host records', async () => {
