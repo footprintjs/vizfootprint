@@ -210,11 +210,15 @@ describe('a step that stays behind', () => {
   function stepsToShow(on: InteractionSession, name: string) {
     const here = new Set(on.commits('path').map(({ id }) => id));
     const all = new Map(on.commits('anywhere').map((commit) => [commit.id, commit]));
-    const path = on.paths({ includeArchived: true }).find((known) => known.name === name)!;
+    const path = on.paths({ includeArchived: true }).find((known) => known.name === name);
     const steps = [];
-    for (let step = all.get(path.tip); step && !here.has(step.id); step = all.get(step.parent!)) steps.unshift(step);
+    for (let step = path && all.get(path.tip); step && !here.has(step.id); step = all.get(step.parent!)) steps.unshift(step);
     return steps;
   }
+  it('is among the ones to show, and a name that no path has gives none', async () => {
+    const { on } = await held();
+    expect([stepsToShow(on, 'side').length, stepsToShow(on, 'nobody').length]).toEqual([2, 0]);
+  });
   type Answer = { steps: { commitId: string; applied: boolean; landedAs?: string; skippedReason?: string }[] };
 
   /** What the page or a person does while the call waits, or while its first step runs, and how many steps come over. */
@@ -285,7 +289,7 @@ describe('a step that stays behind', () => {
       const { steps } = await call.land(yes) as Answer;
       expect(over()).toEqual(steps.slice(0, yes ? 1 : 2).map(({ commitId }) => commitId)); // `main` has a column of that name, and a yes picks nothing by it
       expect(on.gaps().filter(({ code }) => code === 'effect-failed')).toMatchObject([{ detail: expect.stringContaining(words) as string }]);
-      expect(steps[1]!.skippedReason).toBe(yes && `step ${steps[0]!.commitId} of path "side" landed here without all that it makes, and a later step can rest on it — with an approval the adopt stops there, and the rest of the path was not adopted`);
+      expect(steps[1]!.skippedReason).toBe(yes && `step ${steps[0]!.commitId} of path "side" landed here, but not all that it makes is known to be here, and a later step can rest on it — with an approval the adopt stops there, and the rest of the path was not adopted`);
     }
   });
 

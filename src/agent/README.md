@@ -1303,7 +1303,7 @@ to record the no through, and must not report it as recorded.
     const all = new Map(session.commits('anywhere').map((commit) => [commit.id, commit]));
     const path = session.paths({ includeArchived: true }).find((known) => known.name === name);
     const steps = [];
-    for (let step = all.get(path.tip); step && !here.has(step.id); step = all.get(step.parent)) steps.unshift(step);
+    for (let step = path && all.get(path.tip); step && !here.has(step.id); step = all.get(step.parent)) steps.unshift(step);
     ```
 
     `session.compare(…)` says how the two ends differ, which is less: it names no
@@ -1311,12 +1311,13 @@ to record the no through, and must not report it as recorded.
   - With a yes, the adopt stops at the first step that does not land, for
     whatever reason: a chart is proposed again and not brought over, or an
     analysis was registered again meanwhile and an agent may not carry the
-    step. It also stops after a calculation that landed without its column or
-    table. A later step can rest on that one, so none of them is sent. The
-    answer says so of each. So a yes can bring over fewer steps than were
-    shown, and never others. `stale()` does not foretell that. What a step
-    finds can differ, as each is a new act over what stands here: a walk along
-    the ties of a network is asked again, and can reach other nodes.
+    step. It also stops after a calculation that landed without all that it
+    makes, such as a column that could not be written. A later step can rest
+    on that one, so none of them is sent. The answer says so of each. So a yes
+    can bring over fewer steps than were shown, and never others. `stale()`
+    does not foretell that. What a step finds can differ, as each is a new act
+    over what stands here: a walk along the ties of a network is asked again,
+    and can reach other nodes.
   - With no approval, the adopt goes on after such a step, as always.
 - **`decline({ by, approver?, reason? })`** records the no and lands nothing
   (`VizDeclineOptions`). The session files one `declined` gap and, when a

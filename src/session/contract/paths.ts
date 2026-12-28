@@ -191,9 +191,9 @@ export interface SessionPaths {
    * the run continues, and the caller always gets its report.
    *
    * With an `approval` it stops at the first step that does not land here, for
-   * whatever reason, and after a calculation that landed without its column or
-   * table: the approver was shown the steps in their order, and a later one can
-   * rest on that one. The rest is reported as not sent.
+   * whatever reason, and after a calculation that landed without all of its
+   * columns or its table: the approver was shown the steps in their order, and a
+   * later one can rest on that one. The rest is reported as not sent.
    */
   adoptPath(name: string, opts?: { as?: Actor; agentCall?: AgentCallIdentity; correlationId?: string; approval?: StatedApproval }): Promise<AdoptPathResult>;
 

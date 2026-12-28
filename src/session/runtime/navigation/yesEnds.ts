@@ -22,6 +22,6 @@ export function hereInWhole(recipe: PlanRecipe, landed: Extract<Landing, { ok: t
 /** Why the step after `last` is not sent, or undefined where all of `last` is here. */
 export function yesEndsAfter(path: string, last: AdoptStep | undefined, whole: boolean): string | undefined {
   if (last === undefined || (last.landedAs !== undefined && whole)) return undefined;
-  const what = last.landedAs === undefined ? 'did not land here' : 'landed here without all that it makes';
+  const what = last.landedAs === undefined ? 'did not land here' : 'landed here, but not all that it makes is known to be here';
   return `step ${last.commitId} of path "${path}" ${what}, and a later step can rest on it — with an approval the adopt stops there, and the rest of the path was not adopted`;
 }

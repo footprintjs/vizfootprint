@@ -35,7 +35,7 @@ In a React 18 or 19 app with React DOM, on Node.js 22 or 24:
 npm install vizfootprint@12
 ```
 
-If npm answers that it has no version 12 yet, install the same package from its GitHub release, [with checksums](docs/guide/install.md#install-from-github) if you want to check it:
+The same package is on GitHub too, [with checksums](docs/guide/install.md#install-from-github) if you want to check it:
 
 ```sh
 npm install https://github.com/footprintjs/vizfootprint/releases/download/v12.1.0/vizfootprint-12.1.0.tgz
