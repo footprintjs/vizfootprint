@@ -252,9 +252,9 @@ Two laws, beside the first:
 
 **The edge owns a followed channel.** The target's own `reencode` of that channel is refused with a sentence that names the edge; to break a follow, edit the matrix. The wire keeps `encodings` as what a view *chose* and adds `effective` (bindings, followed, refused) and a flat `effectiveEncodings`: render `effective`, edit `encodings`. `onClear` and `fold` do not apply to an encoding edge and are refused at declaration. `why()` does not yet explain a followed binding; the effective block names the edge and its `link` commit carries the cause.
 
-## Routing and offers (steps 5 and 6)
+## Offers (step 6)
 
-**Routing, read-only** (its own module, `src/links/route.ts`; the ui barrel need not load routing). A view may declare a `does` sentence (`actors[viewId].does`): what acting on it does. `routeNodes(graph.views, does)` makes one node per VIEW that has a sentence and a voice (the act picks the kind; two kinds never tie on one sentence) — never guess a silent view's purpose. `routeIntent(phrase, nodes, port, options?)` requires the consumer's scorer, declared policy and decision callback; there is no built-in rule or scorer. Viz validates one numeric score per candidate in declaration order, then validates/projects the consumer's `move`, `stay`, `menu` or `unmatched` evidence without choosing that policy. Node data, callback inputs and returned evidence have separate ownership. The root README shows a thin host adapter that preserves the host scorer's traits. Routing lands nothing; the act that follows carries the verdict as evidence.
+A view may declare a `does` sentence (`actors[viewId].does`): what acting on it does.
 
 **Offers.** `overview().offers` lists every (view, kind) of the dashboard — a voice is declared and does not move, so neither does this list — and `overview().asOf` states, ONCE, the position they are all good AS OF: a stamp carrying the cursor. The view's `does` rides once too, on `views[]`. A `select`/`filter` may pass that position back as the moment it is answering; a stale one — the position moved since — is refused as a `stale-offer` gap naming the current one, and a session built with `requireOffer: true` refuses an act that names none. The tool list stays byte-stable: the offer is data in `whats_here`, not a new tool.
 

@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest';
 import { LAYER_MARKER, layerAddress } from '../../def/layerAddress.js';
 import { digest } from '../orderedHistory/journal.js';
-import { extension, identity, source, unavailable } from './joinCase.fixture.mjs';
-import { openJoinHistory, reopenJoinHistory } from './join.js';
+import { extension, identity, openSource, source, unavailable } from './joinCase.fixture.mjs';
+import { reopenJoinHistory } from './join.js';
 import { host, native } from './joinHost.fixture.mjs';
 import { joinProfile } from './joinProfile.js';
 import { MAX_HISTORY } from './profile.js';
@@ -27,7 +27,7 @@ it('recognizes the canonical single-layer address and refuses a reserved marker 
 
 it('refuses work outside the selected profile and native journal limit', async () => {
   const app = host();
-  const owner = openJoinHistory(source(), identity, app.options);
+  const owner = await openSource(app.options);
   expect(await owner.analyze()).toEqual(unavailable);
   expect(await owner.brush('score', [3, 6])).toEqual(unavailable);
   expect(await owner.rows('unknown')).toEqual(unavailable);
@@ -44,7 +44,7 @@ it('refuses work outside the selected profile and native journal limit', async (
 
 it('retains the native safe-next-allocation limit when reopening a source', async () => {
   const app = host();
-  const owner = openJoinHistory(source(), identity, app.options);
+  const owner = await openSource(app.options);
   expect((await owner.select('category', 'A')).ok).toBe(true);
   const capsule = JSON.parse((await owner.checkpoint()).body);
   capsule.commitFloor = Number.MAX_SAFE_INTEGER - 1;
@@ -62,7 +62,7 @@ it('retains the native safe-next-allocation limit when reopening a source', asyn
 
 it('distinguishes a drained cut from stale ownership and an unreconciled original inbox', async () => {
   const app = host();
-  const owner = openJoinHistory(source(), identity, app.options);
+  const owner = await openSource(app.options);
   expect((await owner.select('category', 'A')).ok).toBe(true);
   await app.save(owner);
   expect(await owner.qualify()).toBe('ready');

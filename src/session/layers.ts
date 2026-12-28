@@ -53,8 +53,8 @@ export function tableOf(place: Place, defaultTable: string): string {
  *
  * WHY the label falls back to the layerId and `does` never rides: the registry
  * refuses a source whose meta varies between commits, so the meta must be a
- * pure function of the map; and `does` is the VIEW's routing sentence — a
- * layer is not a place a phrase routes to.
+ * pure function of the map; and `does` is the VIEW's sentence: what acting
+ * on the whole view does, not on one layer.
  */
 export function metaOf(place: Place): ActorMeta {
   if (place.layer === undefined) return place.view.meta;

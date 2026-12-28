@@ -130,12 +130,6 @@ export async function prepareJoinSource(definition: DashboardDef, identity: Stre
 }
 
 /** Local opt-in owner. The host must retain exclusive custody of its reader and durable publication. */
-export function openJoinHistory(definition: DashboardDef, identity: StreamIdentity, host: JoinHost) {
-  const profile = joinProfile(definition);
-  requireProof(!profile.addition);
-  return ownJoin(profile, openOrderedHistory(built(profile.def, host).createSession(), identity), host);
-}
-
 export async function reopenJoinHistory(definition: DashboardDef, identity: StreamIdentity, host: JoinHost, capsule: Checkpoint, expectedReaderKey?: string,
   moved?: 'moved') {
   const profile = joinProfile(definition);

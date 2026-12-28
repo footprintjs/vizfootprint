@@ -15,7 +15,6 @@ import { buildDashboard, LAYER_MARKER, layerAddress } from '../def/index.js';
 import type { DashboardDef } from '../def/index.js';
 import { EDGES, NETWORK_RELATIONS, NODES, edgesLayer, makeNetworkDef, nodesLayer } from '../def/network.fixture.js';
 import { makeDashboardDef } from './dashboard.fixture.js';
-import { RESERVED_ID_MARKER } from './namespaces.js';
 import type { Cause } from '../cause/index.js';
 import { allCalculations } from '../calculations/index.js';
 
@@ -226,10 +225,6 @@ describe('layers — an address is a viewId, gated on the layer table', () => {
     const s = fresh({ capabilities: [{ viewId: 'net', canProbe: false }] });
     const res = await s.dispatch({ verb: 'select', viewId: NODES_ADDRESS, field: 'group', value: 'viral', cause: userCause() });
     expect(JSON.stringify(res)).toContain(`view \\"${NODES_ADDRESS}\\" declares no-probe capability`);
-  });
-
-  it('the marker is reserved beside the session names by import, never respelled', () => {
-    expect(RESERVED_ID_MARKER).toBe(LAYER_MARKER);
   });
 
   it('byte identity: the two flattened encoding lookups hold exactly the view ids when a def declares no layers', async () => {

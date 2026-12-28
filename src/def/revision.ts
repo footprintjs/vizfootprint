@@ -51,9 +51,6 @@ import { DashboardDefError } from './validate.js';
 
 export { isEarlierRevision } from '../earlier/index.js';
 
-/** The prefix a revision carries, so a reader can tell it from an `asOf` (`o-…`), a commit id (`s7`) or an answer name (`a-…`). */
-export const REVISION_PREFIX = 'r-';
-
 /**
  * The revision of a definition — computed once at build and frozen onto the
  * {@link Dashboard}. Throws a {@link DashboardDefError} with one problem, the

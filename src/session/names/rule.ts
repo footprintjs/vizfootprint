@@ -40,14 +40,6 @@ import type { Actor } from '../../cause/index.js';
 import { escapeQuote } from '../../name/quote.js';
 import type { AnalysisDeclarer } from '../types.js';
 
-/**
- * Every channel through which an analysis's act puts a name into the session.
- * The README's table (`../README.md`, *Who holds a name*) has rows for each, and
- * the tests are generated from those rows — a channel added here without rows
- * there fails them.
- */
-export const NAME_CHANNELS = ['analysis id', 'column', 'derived table', 'filled table'] as const;
-
 /** One name an act would land: a column on a table, or a table (a derived table — its measures with it — or a declared table an act fills). */
 export interface LandedName {
   readonly kind: 'column' | 'table';
@@ -56,7 +48,11 @@ export interface LandedName {
   readonly table: string;
 }
 
-/** Any name an analysis's act can put into the session: its own id, or a name it lands. */
+/**
+ * Any name an analysis's act can put into the session: its own id, or a name it lands.
+ * The README's table (`../README.md`, *Who holds a name*) has rows for each kind, and the
+ * tests are generated from those rows: a kind added here without rows there fails them.
+ */
 export type SessionName = { readonly kind: 'analysis'; readonly name: string } | LandedName;
 
 /**

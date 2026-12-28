@@ -1,9 +1,17 @@
 import { expect } from 'vitest';
 import { definition } from '../../../test/column-history.consumer.mjs';
+import { prepareJoinSource, reopenJoinHistory } from './join.js';
 
 export const identity = { stream:'join', generation:'one', dataRevision:'original' };
 export const source = () => ({ ...definition(), linkDefault:'none' });
 export const unavailable = { status:'unavailable' };
+
+/** A new source, opened as `openDashboardJoin` opens one: from the checkpoint of its empty history. */
+export async function openSource(host) {
+  const { reader, revision } = host.current();
+  const { checkpoint, readerKey } = await prepareJoinSource(source(), identity, reader, revision);
+  return reopenJoinHistory(source(), identity, host, checkpoint, readerKey);
+}
 
 export function extension() {
   const def = source();

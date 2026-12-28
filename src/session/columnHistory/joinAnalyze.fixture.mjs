@@ -5,8 +5,8 @@
  * history holds, with clocks taken out — the bytes `joinAnalyze.test.mjs`
  * holds equal to the build before the name rule (`joinAnalyze.before.test.json`).
  */
-import { openJoinHistory, reopenJoinHistory } from './join.js';
-import { apply, extension, identity, offer, source } from './joinCase.fixture.mjs';
+import { reopenJoinHistory } from './join.js';
+import { apply, extension, identity, offer, openSource, source } from './joinCase.fixture.mjs';
 import { host, native } from './joinHost.fixture.mjs';
 
 const checkpoint = (app) => app.snapshot().checkpoint;
@@ -14,7 +14,7 @@ const checkpoint = (app) => app.snapshot().checkpoint;
 /** A joined door, opened over a host that drained the original history and published the join. */
 export async function joinedDoor() {
   let app = host();
-  const first = openJoinHistory(source(), identity, app.options);
+  const first = await openSource(app.options);
   await first.select('category', 'A');
   await first.seek('s1');
   await apply(app, first, await offer(first));

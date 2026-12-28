@@ -1,12 +1,12 @@
 import { expect, it } from 'vitest';
 import { sameRestoredSource } from './checkpoint.js';
-import { openJoinHistory, reopenJoinWithOmission } from './join.js';
-import { apply, extension, identity, offer, source, unavailable } from './joinCase.fixture.mjs';
+import { reopenJoinWithOmission } from './join.js';
+import { apply, extension, offer, openSource, source, unavailable } from './joinCase.fixture.mjs';
 import { host, trialInbox } from './joinHost.fixture.mjs';
 
 it.each(['missing', 'unreadable'])('preserves an existing delivery when checkpoint selection is %s', async mode => {
   let app = host();
-  const original = openJoinHistory(source(), identity, app.options);
+  const original = await openSource(app.options);
   expect((await original.select('category', 'A')).ok).toBe(true);
   expect((await original.seek('s1')).ok).toBe(true);
   expect((await original.bookmark('join')).ok).toBe(true);
@@ -64,7 +64,7 @@ it.each(['missing', 'unreadable'])('preserves an existing delivery when checkpoi
 
 it('recognizes an exactly identical durable source checkpoint', async () => {
   const app=host();
-  const original=openJoinHistory(source(),identity,app.options);
+  const original=await openSource(app.options);
   const checkpoint=await original.checkpoint();
   expect(sameRestoredSource(checkpoint,structuredClone(checkpoint))).toBe(true);
 });

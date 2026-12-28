@@ -22,7 +22,7 @@ import { canonicalText, contentName } from '../name/index.js';
 import { oldCheck } from '../../test/historical-names/index.mjs';
 import { stableJson } from '../source/stableJson.js';
 import {
-  ANSWER_NAME_PREFIX, BASIS_DELIVERY_KEYS, DELIVERY_KEYS, answerName, earlierAnswerName, isAnswerName, isEarlierAnswerName, printedName,
+  BASIS_DELIVERY_KEYS, DELIVERY_KEYS, answerName, earlierAnswerName, isAnswerName, isEarlierAnswerName, printedName,
 } from './answerName.js';
 import { QUOTED_CHARACTERS } from './quoted.js';
 import { act, basisOf, here, text, BAND, PICK, REBIND, type Answer } from './admitDelta.coverage.helpers.js';
@@ -48,8 +48,6 @@ describe('the name of an answer', () => {
     // the 3.x name of the same answer, for the record: a length and 8 hex, which is gone
     expect(earlier(answer)).toBe('a-48-ababcc1e');
     expect(answerName(answer)).not.toContain('48');
-    expect(ANSWER_NAME_PREFIX).toBe('a-');
-    expect(answerName(answer).startsWith(ANSWER_NAME_PREFIX)).toBe(true);
   });
 
   it('is named as an answer: the same content named as another kind has another name', () => {

@@ -98,9 +98,10 @@ says nothing about the pointer. Only `hover: null` says nothing is hovered.
   pointer did not fit a byte budget rebuilds an answer with no `attention`.
 - **As data, once.** The answer is read through the owner the tool arguments
   use (`../toolArguments`): `admit` holds it to the names `hover`, `table`,
-  `ids` and `partly`, and `admitStrings` reads each list. Only own data
+  `ids` and `partly`, and `admitIds` reads each list. Only own data
   properties are read, each from its descriptor. The answer must be plain
-  data with exactly those names, and each id a string.
+  data with exactly those names, and each id one that names a row
+  (`../../data/rowId.ts`).
   - A getter is never run.
   - The `get`, `has` and `apply` hooks of a Proxy are never asked.
   - Telling a plain property from a getter does ask a Proxy for its

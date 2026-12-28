@@ -1,14 +1,14 @@
 import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
-import { openJoinHistory, reopenJoinHistory } from './join.js';
-import { apply, extension, identity, offer, source, unavailable } from './joinCase.fixture.mjs';
+import { reopenJoinHistory } from './join.js';
+import { apply, extension, identity, offer, openSource, source, unavailable } from './joinCase.fixture.mjs';
 import { host, native } from './joinHost.fixture.mjs';
 
 const checkpoint = app => app.snapshot().checkpoint;
 
 async function issueBeforeGrowth(app) {
-  const owner = openJoinHistory(source(), identity, app.options);
+  const owner = await openSource(app.options);
   expect((await owner.select('category','A')).commit.id).toBe('s1');
   expect(await owner.seek('s1')).toEqual({ok:true,cursor:'s1'});
   expect((await apply(app, owner, await offer(owner))).map(act => act.kind)).toEqual(['select','seek']);
@@ -132,7 +132,7 @@ if (process.env.VIZ_JOIN_PHASE) {
 
   it('refuses a crossed inbox at issue recovery and requires exact application before accepting', async () => {
     const app = host();
-    const owner = openJoinHistory(source(), identity, app.options);
+    const owner = await openSource(app.options);
     expect((await owner.select('category','A')).ok).toBe(true);
     const id = await offer(owner);
     await app.save(owner);
@@ -215,7 +215,7 @@ if (process.env.VIZ_JOIN_PHASE) {
 
   it('retains the spent allocator floor and refuses changed definitions and existing target state', async () => {
     const app = host();
-    const owner = openJoinHistory(source(),identity,app.options);
+    const owner = await openSource(app.options);
     expect((await owner.select('category','A')).commit.id).toBe('s1');
     const saved = {id:'p1',name:'spent',at:'2026-12-01T00:00:00Z',by:'user',from:['s41'],
       conditions:[{viewId:'incidents',kind:'point',field:'category',value:'A'}]};

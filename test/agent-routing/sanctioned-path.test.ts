@@ -8,7 +8,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { Agent, defineTool, mock } from '../../demo-agent/routing-host.js';
+import { Agent, defineTool, mock } from '../../demo-agent/host.js';
 import { resolveAgentTier, why } from '../../src/why/index.js';
 import type { AgentEventFrame, WhySources } from '../../src/why/index.js';
 import { CauseSelectionSession } from '../../src/log/index.js';

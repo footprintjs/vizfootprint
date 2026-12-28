@@ -57,7 +57,5 @@ export const agentSuites = [
   'demo-agent/src/analyst.coverage.test.ts',
   'demo-agent/src/analyst.exact-attribution.test.ts',
   'demo-agent/src/core.coverage.test.ts',
-  'test/agent-routing/equivalence.test.ts',
-  'test/agent-routing/route.test.ts',
   'test/agent-routing/sanctioned-path.test.ts',
 ];

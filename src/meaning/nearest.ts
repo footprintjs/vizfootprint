@@ -23,8 +23,6 @@ export const LONGEST = 128;
 export const MOST_NAMED = 5;
 /** How many unknown-view rows of one table get a hint; later ones get the plain sentence. */
 export const HINTED_ROWS = 5;
-/** The most steps one comparison takes. */
-export const MOST_STEPS_PER_COMPARISON = 1 + LONGEST * (2 * MOST_EDITS + 1);
 
 /** A counter a test hands in to count the work done; each comparison and each cell it fills is one step. */
 export interface Steps {

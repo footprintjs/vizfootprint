@@ -2911,10 +2911,10 @@ declared carries its whole record again on its commit, so a large declaration
 makes every later run of it as large.
 
 The tests are generated from the three tables below, live and after a replay
-(`names/names.session.test.ts`), and a channel in `NAME_CHANNELS` with no row
-here fails them. First, an act that brings a declaration — under the id `x`
-for the id channel, and a declaration of its own that lands the name for the
-others:
+(`names/names.session.test.ts`), and a kind of name (`SessionName`,
+`names/rule.ts`) with no row here fails them. First, an act that brings a
+declaration — under the id `x` for the id channel, and a declaration of its own
+that lands the name for the others:
 
 | channel | held by | reserved by | an agent's act | a person's act |
 |---|---|---|---|---|

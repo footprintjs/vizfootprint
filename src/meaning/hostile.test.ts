@@ -21,8 +21,11 @@
  */
 import { describe, expect, it } from 'vitest';
 import { HINTED_ROWS, MEANINGS_MAX_PROBLEMS, MEANINGS_MAX_ROWS, readMeanings, type MeaningsResult, type ViewActs } from './index.js';
-import { LONGEST, MOST_STEPS_PER_COMPARISON, type Steps } from './nearest.js';
+import { LONGEST, MOST_EDITS, type Steps } from './nearest.js';
 import { checkMeanings } from './readMeanings.js';
+
+/** The most steps one comparison takes, as `nearest.ts` states it. */
+const MOST_STEPS_PER_COMPARISON = 1 + LONGEST * (2 * MOST_EDITS + 1);
 
 const VIEWS: readonly ViewActs[] = [
   { viewId: 'genres', selectionKinds: ['point', 'match'] },

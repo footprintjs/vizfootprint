@@ -27,7 +27,7 @@ it('reports each prerequisite and excludes only the audited files, with a shared
     expect(existsSync(join(root, path)), path).toBe(true);
   }
   for (const path of [
-    'test/agent-routing/routeNodes.test.ts', 'test/workload/browserDeadline.test.mjs',
+    'test/workload/browserDeadline.test.mjs',
     'bench/draw/draw.test.ts', 'demo-agent/src/app.coverage.test.tsx',
     'demo-agent/src/deferredFocus.test.ts', 'demo-agent/src/stepNav.test.ts',
   ]) expect(excluded).not.toContain(path);

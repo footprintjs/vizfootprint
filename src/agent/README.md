@@ -1499,14 +1499,14 @@ each read by name (`toolCall/ownVerb.ts`).
 |---|---|---|
 | Tool descriptions | `toolMenu/descriptions.ts` | `WHATS_HERE_DESCRIPTION`, `DISPATCH_DESCRIPTION`, `DECLARE_ANALYSIS_DESCRIPTION`, `WHY_DESCRIPTION`, `FORK_DESCRIPTION`, `BOOKMARK_DESCRIPTION`, `PATHS_DESCRIPTION`, `COMPARE_DESCRIPTION`, `PROPOSE_CHART_DESCRIPTION` |
 | Input schemas | `toolMenu/schemas.ts` | `OPTIONAL_INTENT`, `DECLARE_ANALYSIS_SCHEMA`, `WHY_SCHEMA`, `FORK_SCHEMA`, `BOOKMARK_SCHEMA`, `PATHS_SCHEMA`, `COMPARE_SCHEMA`, `PROPOSE_CHART_SCHEMA`, `WHATS_HERE_SCHEMA` |
-| Input schemas | `toolMenu/dispatchSchema.ts` | `DISPATCH_SCHEMA` |
+| Input schemas | `toolMenu/dispatchSchema.ts` | `dispatchSchema` |
 | Catalogue and names | `toolMenu/catalog.ts` | `baseDescriptors`, `historyDescriptors`, `VizDescriptorOptions`, `descriptorSet`, `catalog`, `vizToolDescriptors`, `vizToolNames` |
 | Fire-time validators | `toolCall/shapes.ts` | `filterRangeIssue`, `walkPayloadError`, `isScalarValue`, `cellValuesIssue`, `isValidCellFields` |
 | Fire-time validators | `toolCall/action.ts` | `FILTER_RANGE_RULE`, `CELL_VALUES_RULE`, `actionBuilder`, holding `causeFor` and `buildAction`; a refused range or cell side says its fault, then the rule |
 | Listed arguments only | `toolArguments/admit.ts` | `Refused`, `Admitted`, `walked`, `admit` |
 | Listed arguments only | `toolArguments/refusal.ts` | `refusalSentence` |
 | Listed arguments only | `toolArguments/admission.ts` | `ArgumentAdmission`, `argumentAdmission` |
-| A list of texts, read as data | `toolArguments/strings.ts` | `StringsRefused`, `AdmittedStrings`, `admitStrings` |
+| A list of row ids, read as data | `toolArguments/strings.ts` | `StringsRefused`, `AdmittedStrings`, `admitIds` |
 | What `fork`, `bookmark` and `declare_analysis` hand to `dispatch` | `toolCall/ownVerb.ts` | `forkArguments`, `bookmarkArguments`, `analyzeArguments`, `AnalyzeDeclaration`, `analyzeDeclaration` |
 | The `why` target | `toolCall/whyTarget.ts` | `coerceWhyTarget` |
 | The `whats_here` arguments | `toolCall/lensArgs.ts` | `LensArgs`, `PART_LIST`, `readLensArgs` |

@@ -42,7 +42,8 @@ export function pickOfMark(tree: NodeTree, { key, box }: Pick<MapNode, 'key' | '
 
 /**
  * The pick that shows the map at `path` with nothing chosen on it: to let a
- * node go, or to press a step of the path. A box that no pick can open gives
+ * node go, to press a step of the path, or, with the path of the map around
+ * this one, to go up. A box that no pick can open gives
  * way to the nearest one around it that opens, and in the end to the first
  * map, so this always leads out.
  */
@@ -52,9 +53,4 @@ export function pickOfMap(tree: NodeTree, path: readonly unknown[]): MapPick {
     if (box?.opens) return { field: box.column, value: box.path.at(-1) };
   }
   return { field: tree.key, value: null };
-}
-
-/** The pick that goes one map up from `path`, or undefined on the first map. */
-export function pickToGoUp(tree: NodeTree, path: readonly unknown[]): MapPick | undefined {
-  return path.length === 0 ? undefined : pickOfMap(tree, path.slice(0, -1));
 }

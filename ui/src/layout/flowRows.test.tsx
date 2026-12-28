@@ -26,7 +26,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
-import { betterSplit, flowRows, flowShare, MAX_FLOW_CELLS, scoreSplit, type FlowCell, type FlowRoom } from './flowRows.js';
+import { betterSplit, flowRows, flowShare, MAX_FLOW_CELLS, type FlowCell, type FlowRoom } from './flowRows.js';
 import { VizCockpit, type CockpitChart } from './VizCockpit.js';
 import type { LayoutView } from '../adapter/types.js';
 
@@ -49,6 +49,16 @@ const GALLERY: readonly FlowCell[] = [
   { weight: 2.5 },
   { weight: 2.5 },
 ];
+
+/** A split weighed by the rule the file states, worked out here from each chart's share: `lengths` is its row lengths in order. */
+function scoreSplit(cells: readonly FlowCell[], lengths: readonly number[], room: FlowRoom): Parameters<typeof betterSplit>[0] {
+  const starts = lengths.map((_, row) => lengths.slice(0, row).reduce((sum, length) => sum + length, 0));
+  const spare = lengths.flatMap((length, row) => {
+    const charts = cells.slice(starts[row], starts[row]! + length);
+    return charts.flatMap(({ minWidth }, at) => (minWidth === undefined ? [] : [flowShare(charts, at, room) - minWidth]));
+  });
+  return { short: spare.filter((px) => px < 0).length, rows: lengths.length, slack: Math.min(Number.POSITIVE_INFINITY, ...spare) };
+}
 
 describe('flowRows, the fewest rows that give every chart its width', () => {
   it('keeps one row while every share is already at least its least width', () => {
