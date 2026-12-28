@@ -42,6 +42,9 @@ export interface CarriedStep {
  */
 const carried = new WeakMap<Cause, CarriedStep>();
 
+/** Whether a step ran an analysis. */
+export const isAnalysisStep = ({ viewId }: CommitRecord): boolean => viewId.startsWith(ANALYSIS_VIEW_PREFIX);
+
 /** An analysis step, as its commit tells it. */
 export interface StepTold extends Omit<ActReading, 'analysis' | 'picks'> {
   readonly commitId: string;

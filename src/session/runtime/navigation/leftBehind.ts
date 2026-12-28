@@ -1,8 +1,8 @@
-import { ANALYSIS_VIEW_PREFIX, foldStateAt, keysOf } from '../../../branches/index.js';
+import { foldStateAt, keysOf } from '../../../branches/index.js';
 import { clauseFields } from '../../../data/index.js';
 import type { CommitRecord } from '../../../log/index.js';
 import { messageOf } from '../../gapLedger.js';
-import { notToBeMade, readAbsent, readsMissing, stepTold, type NotCarried, type StepTold } from '../analysis/carriedStep.js';
+import { isAnalysisStep, notToBeMade, readAbsent, readsMissing, stepTold, type NotCarried, type StepTold } from '../analysis/carriedStep.js';
 import type { AbsentName } from '../read/derived.js';
 import { tableFor } from '../read/views.js';
 import { absentAt, readsAbsent, type Absent, type PickSaid } from '../replay/notMade.js';
@@ -37,7 +37,7 @@ export class LeftBehind {
 
   /** Why a step stays behind, or undefined where it may be carried. What it read is asked only where something is missing: any other adopt takes the turns it always took. */
   why(commit: CommitRecord): NotCarried | undefined | Promise<NotCarried | undefined> {
-    const step = isAnalysis(commit) ? stepTold(this.session, commit) : undefined;
+    const step = isAnalysisStep(commit) ? stepTold(this.session, commit) : undefined;
     const why = step === undefined ? undefined : notToBeMade(step);
     if (why !== undefined || this.nothingMissing) return why;
     // an engine that throws when it is asked must not take the report of the adopt with it (`./adopt.ts`): that step is not carried
@@ -46,7 +46,7 @@ export class LeftBehind {
 
   /** This path did not take a step: `why`, or for a reason of its own. */
   refused(commit: CommitRecord, why: NotCarried | undefined): void {
-    if (why !== undefined && isAnalysis(commit)) {
+    if (why !== undefined && isAnalysisStep(commit)) {
       const step = stepTold(this.session, commit);
       for (const name of step.lands) this.leave({ ...name, analysisId: step.analysisId, commitId: commit.id, given: why.given });
     }
@@ -63,7 +63,7 @@ export class LeftBehind {
   /** A step came over: what it landed or picked stands here now, and the steps after it read that. */
   carried(commit: CommitRecord): void {
     for (const viewId of viewsPickedBy(commit)) this.views.delete(viewId);
-    if (this.nothingMissing || !isAnalysis(commit)) return;
+    if (this.nothingMissing || !isAnalysisStep(commit)) return;
     for (const { kind, name, table } of stepTold(this.session, commit).lands) {
       if (kind === 'column') this.columns.get(table)?.delete(name);
       else for (const names of [this.tables, this.columns]) names.delete(name); // a table made anew has none of the old one's columns
@@ -115,8 +115,6 @@ export class LeftBehind {
     return undefined;
   }
 }
-
-const isAnalysis = ({ viewId }: CommitRecord): boolean => viewId.startsWith(ANALYSIS_VIEW_PREFIX);
 
 /** The views whose pick a commit makes, changes or takes back. */
 const viewsPickedBy = (commit: CommitRecord): string[] => keysOf(commit).flatMap((key) => (key.startsWith(PICK) ? [key.slice(PICK.length)] : []));

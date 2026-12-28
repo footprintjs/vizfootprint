@@ -1,7 +1,7 @@
 import type { Actor } from '../../../cause/index.js';
-import { ANALYSIS_VIEW_PREFIX } from '../../../branches/index.js';
 import { stepsSinceAncestor } from '../../branchPath.js';
 import type { IsReplaced } from '../../shownAnalysis.js';
+import { isAnalysisStep } from '../analysis/carriedStep.js';
 import { showDeclarationsOf } from '../analysis/shown.js';
 import type { LiveSession } from '../state.js';
 
@@ -17,4 +17,4 @@ export function showPathOf(session: LiveSession, name: string, actor: Actor): Is
 }
 
 const hasAnalysisStep = (session: LiveSession, end: string): boolean =>
-  stepsSinceAncestor(session.log.records, end, session._cursor).steps.some(({ viewId }) => viewId.startsWith(ANALYSIS_VIEW_PREFIX));
+  stepsSinceAncestor(session.log.records, end, session._cursor).steps.some(isAnalysisStep);

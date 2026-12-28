@@ -87,7 +87,7 @@ describe.each(PORTS)('through %s', (_, options) => {
     }
     const answer = await first.call.land(KIM);
     expect(answer).toMatchObject({ ok: false, gap: { code: 'guard-failed', op: 'adoptPath', target: 'side' } });
-    expect([JSON.stringify(answer).includes('would bring over has changed since this call was prepared'), adopted(first.on)]).toEqual([true, []]);
+    expect([JSON.stringify(answer).includes('would bring over is not known to be the same as when this call was prepared'), adopted(first.on)]).toEqual([true, []]);
     expect(first.call.decline!({ by: 'user' })).toMatchObject({ reason: 'DECLINED' }); // nothing of it landed
     await second.call.land();
     expect(adopted(second.on)).toEqual(without);
@@ -153,6 +153,7 @@ describe('an analysis that the page registers meanwhile', () => {
     await click(on, 'bars', 'Mon');
     on.newPathAt('s1', 'third');
     await click(on, 'dots', 'Wed');
+    await click(on, 'bars', 'Wed');
     on.newPathAt('s1', 'side');
     await has(on);
     then(on);
@@ -179,6 +180,32 @@ describe('an analysis that the page registers meanwhile', () => {
     expect([(await unchanged.call.land(KIM))['applied'], (await second.call.land())['applied']]).toEqual([was, is]);
   });
 
+  it('stops at the next step when it happens while the path is brought over, and does not without a yes', async () => {
+    for (const yes of [KIM, undefined]) {
+      const { on, call, landed } = await held();
+      const landing = call.land(yes);
+      on.registerAnalysis('more', more(200)); // the first step is on its way
+      const answer = await landing as { steps: { applied: boolean; skippedReason?: string }[] };
+      expect(landed()).toBe(yes ? 0 : 1); // the first step stays behind. The one after it picks by "more", and another one stands there
+      expect(answer.steps.map(({ applied }) => applied)).toEqual([false, !yes]);
+      if (yes) {
+        expect(answer.steps[1]!.skippedReason).toContain('another analysis was declared while path "side" was brought over');
+        expect(on.gaps().at(-1)).toMatchObject({ code: 'guard-failed', op: 'adoptPath', target: 'side' });
+      }
+    }
+  });
+
+  it.each<[string, Parameters<typeof held>[0]]>([
+    ['a person carries each step as it was', { as: 'user' }],
+    ['the path has no analysis step', { name: 'third' }],
+  ])('goes on when it happens then, where %s', async (_what, what) => {
+    const { on, call, landed } = await held(what);
+    const landing = call.land(KIM);
+    on.registerAnalysis('more', more(200));
+    expect(await landing).toMatchObject({ applied: 2, skipped: 0 });
+    expect(landed()).toBe(2);
+  });
+
   it.each<[string, Parameters<typeof held>[0], AnalysisSlot]>([
     ['is the same one again', {}, more(2)],
     ['is another one, and the path has no analysis step', { name: 'third' }, more(200)],
@@ -188,7 +215,7 @@ describe('an analysis that the page registers meanwhile', () => {
     on.registerAnalysis('more', slot);
     expect(call.stale!()).toBe(false);
     expect(await call.land(KIM)).toMatchObject({ ok: true, skipped: 0 });
-    expect(landed()).toBe(what?.name === 'third' ? 1 : 2);
+    expect(landed()).toBe(2);
   });
 });
 

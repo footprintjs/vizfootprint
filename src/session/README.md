@@ -1300,7 +1300,8 @@ not read as one.
   elsewhere. For a call that the agent port held, it also refuses whole
   (`guard-failed`) when the path would bring over something else by now
   (`shownPath.ts`). After that each step is expected where the adopt's own last
-  step left the session. If another act lands between two steps, the steps
+  step left the session, and an agent's adopt of a path with an analysis step
+  also stops when another analysis is declared meanwhile (`guard-failed`). If another act lands between two steps, the steps
   already landed stay landed, with the approval; the step that met the moved
   position files its `stale-offer` gap, and it and every later step are
   reported `applied: false` with that sentence and are not sent. The adopt
