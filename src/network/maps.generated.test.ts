@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { clauseMatcher } from '../data/predicate/matcher.js';
 import type { PredicateClause, Row } from '../data/types.js';
 import { makeRng, type Rng } from '../fdr/rng.js';
-import { pickOfMap, pickOfMark, pickToGoUp, type MapPick } from './gestures.js';
+import { pickOfMap, pickOfMark, type MapPick } from './gestures.js';
 import { mapAt, type NetworkMap } from './map.js';
 import { nameOf, namesOf, pickOne, randomWorld, slowly, type World } from './maps.fixture.js';
 import { networkOf } from './network.js';
@@ -133,9 +133,8 @@ describe('boxes on random tables', () => {
         // letting go stays here, or goes to the nearest map around it that a pick can open
         const stays = [...(box?.chain ?? [])].reverse().find((around) => around.box!.opens)?.box!.path ?? [];
         expect(shown(pickOfMap(tree, map.path))).toEqual({ path: stays });
-        const up = pickToGoUp(tree, map.path);
-        if (box === undefined) expect(up).toBeUndefined();
-        else expect(shown(up!).path.length).toBeLessThan(map.path.length);
+        // to go up is to ask for the map around this one
+        if (box !== undefined) expect(shown(pickOfMap(tree, map.path.slice(0, -1))).path.length).toBeLessThan(map.path.length);
       }
     }
     expect(refused).toBeGreaterThan(30);

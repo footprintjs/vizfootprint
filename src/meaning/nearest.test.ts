@@ -12,10 +12,12 @@ import {
   LONGEST,
   MOST_EDITS,
   MOST_NAMED,
-  MOST_STEPS_PER_COMPARISON,
   nearestIds,
   type Steps,
 } from './nearest.js';
+
+/** The most steps one comparison takes, as `nearest.ts` states it. */
+const MOST_STEPS_PER_COMPARISON = 1 + LONGEST * (2 * MOST_EDITS + 1);
 
 const chars = (text: string): string[] => [...text];
 

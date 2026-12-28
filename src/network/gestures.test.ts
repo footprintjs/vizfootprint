@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pickOfMap, pickOfMark, pickToGoUp } from './gestures.js';
+import { pickOfMap, pickOfMark } from './gestures.js';
 import { mapOf, treeOfShop, WITH_BOXES } from './shop.fixture.js';
 
 const tree = treeOfShop(WITH_BOXES, [['till', 'oven']], { boxRows: true });
@@ -13,12 +13,10 @@ describe('the pick of a gesture', () => {
     expect(pickOfMark(tree, mark(tree, 'office', 'back'))).toEqual({ field: 'id', value: 'office' });
   });
 
-  it('lets a thing go on its map, and goes up one map at a time until there is none', () => {
+  it('lets a thing go on its map, and shows each map around it up to the first', () => {
     expect(pickOfMap(tree, ['back', 'bakery'])).toEqual({ field: 'dept', value: 'bakery' });
+    expect(pickOfMap(tree, ['back'])).toEqual({ field: 'area', value: 'back' });
     expect(pickOfMap(tree, [])).toEqual({ field: 'id', value: null });
-    expect(pickToGoUp(tree, ['back', 'bakery'])).toEqual({ field: 'area', value: 'back' });
-    expect(pickToGoUp(tree, ['back'])).toEqual({ field: 'id', value: null });
-    expect(pickToGoUp(tree, [])).toBeUndefined();
   });
 
   it('refuses a box that shares its name, says where the other one is, and the way out it names works', () => {

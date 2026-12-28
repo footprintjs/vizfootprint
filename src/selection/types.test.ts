@@ -122,7 +122,7 @@ describe('SourceRegistry.register — `does` rides the rebuilt meta and counts i
     expect(() => r.register('x', { actor: 'user', does: 7 })).toThrow('actorMeta.does, if present, must be a string');
   });
 
-  it('a re-registration differing only in `does` throws — identity never silently forks on the routing text either', () => {
+  it('a re-registration differing only in `does` throws — identity never silently forks on that sentence either', () => {
     const r = new SourceRegistry();
     const first = r.register('v', { actor: 'user', does: 'filters by category' });
     expect(r.register('v', { actor: 'user', does: 'filters by category' })).toBe(first);

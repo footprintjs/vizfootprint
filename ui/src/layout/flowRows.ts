@@ -69,20 +69,6 @@ function rowScore(row: readonly FlowCell[], room: FlowRoom): { short: number; sl
   return { short, slack };
 }
 
-/** A split weighed by the rule: its row lengths in order. */
-export function scoreSplit(cells: readonly FlowCell[], lengths: readonly number[], room: FlowRoom): Score {
-  let start = 0;
-  let short = 0;
-  let slack = Number.POSITIVE_INFINITY;
-  for (const length of lengths) {
-    const row = rowScore(cells.slice(start, start + length), room);
-    short += row.short;
-    slack = Math.min(slack, row.slack);
-    start += length;
-  }
-  return { short, rows: lengths.length, slack };
-}
-
 /** The row lengths the flow band takes, by the rule above. */
 export function flowRows(cells: readonly FlowCell[], room?: FlowRoom): number[] {
   const n = cells.length;

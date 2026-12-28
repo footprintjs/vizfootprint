@@ -13,13 +13,16 @@
  */
 import { describe, expect, it } from 'vitest';
 import { DISPATCH_VERBS } from '../../def/index.js';
-import { DISPATCH_SCHEMA } from '../toolMenu/dispatchSchema.js';
+import { dispatchSchema } from '../toolMenu/dispatchSchema.js';
 import { buildDashboard } from '../../def/index.js';
 import { makeDashboardDef } from '../../session/dashboard.fixture.js';
 import { vizAsTools } from '../vizAsTools.js';
 import { actionBuilder, CELL_VALUES_RULE, FILTER_RANGE_RULE } from './action.js';
 
 type Arguments = Record<string, unknown>;
+
+/** The arguments `dispatch` lists. The names are the same with and without the directed walks. */
+const LISTED = dispatchSchema(false).properties;
 
 /** Every verb reads these two. */
 const EVERY_VERB = ['verb', 'intent'];
@@ -79,19 +82,19 @@ describe('the arguments each dispatch verb reads', () => {
   });
 
   it('every name a verb reads is a name the dispatch schema lists', () => {
-    const listed = Object.keys(DISPATCH_SCHEMA.properties);
+    const listed = Object.keys(LISTED);
     for (const verb of DISPATCH_VERBS) for (const name of [...EVERY_VERB, ...TABLE[verb].reads]) expect(listed, `${verb} ${name}`).toContain(name);
   });
 
   it('every name the dispatch schema lists is read by a verb, except asOf, which the port reads for select and filter', () => {
     const read = new Set([...EVERY_VERB, ...DISPATCH_VERBS.flatMap((verb) => TABLE[verb].reads)]);
-    expect(Object.keys(DISPATCH_SCHEMA.properties).filter((name) => !read.has(name))).toEqual(['asOf']);
+    expect(Object.keys(LISTED).filter((name) => !read.has(name))).toEqual(['asOf']);
   });
 
   it('a name outside a verb\'s row changes nothing about the action that verb builds', () => {
     for (const verb of DISPATCH_VERBS) {
       const row = TABLE[verb];
-      const others = Object.keys(DISPATCH_SCHEMA.properties).filter((name) => ![...EVERY_VERB, ...row.reads].includes(name));
+      const others = Object.keys(LISTED).filter((name) => ![...EVERY_VERB, ...row.reads].includes(name));
       const form = { verb, ...row.forms[0] };
       const withOthers = { ...Object.fromEntries(others.map((name) => [name, 'not read'])), ...form };
       expect(buildAction(withOthers), verb).toEqual(buildAction(form));

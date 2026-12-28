@@ -89,13 +89,11 @@ try {
   run('dependency tree', 'npm', 'ls', 'footprintjs', 'foottrace', '--all');
   run('host tree', 'npm', 'ls', '--prefix', 'demo-agent', 'agentfootprint', 'footprintjs', 'foottrace', '--all');
   report.installed = inspectIdentity(qualifiedLock);
-  run('routing boundary', 'npx', '--no-install', 'vitest', 'run', 'src/links/route.boundary.test.ts');
   for (const script of ['typecheck', 'typecheck:ui', 'typecheck:vega-lite',
     'typecheck:demo', 'typecheck:demo-agent', 'check:profile-package', 'test:coverage', 'test:studio']) {
     run(script, 'npm', 'run', script, ...(script === 'check:profile-package' ? ['--', '--no-build'] : []));
   }
   report.sheetMutant = checkSheetMutant(root, out);
-  run('routing negative controls', process.execPath, 'scripts/check-routing-mutant.mjs');
   assert.deepEqual(inspectIdentity(qualifiedLock), report.installed, 'installed identity changed during testing');
   report.status = 'passed';
 } catch (error) {

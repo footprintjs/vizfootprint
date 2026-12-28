@@ -6,8 +6,8 @@
  * Bounded by construction: at most `MEANINGS_MAX_ROWS` rows are read, each
  * view and each kind once; a kind is found in a set; a sentence names at most
  * five items; the nearest-id hint is worked out for the first `HINTED_ROWS`
- * unknown-view rows only, each at most `views × MOST_STEPS_PER_COMPARISON`
- * steps. The work is linear in the size of the table and the views.
+ * unknown-view rows only, each one bounded comparison (`./nearest.ts`) for
+ * each view. The work is linear in the size of the table and the views.
  */
 import { quote } from '../name/quote.js';
 import {

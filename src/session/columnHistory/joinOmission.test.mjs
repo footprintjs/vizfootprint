@@ -1,15 +1,15 @@
 import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';
-import { openJoinHistory, reopenJoinHistory, reopenJoinWithOmission } from './join.js';
-import { apply, extension, identity, offer, source, unavailable } from './joinCase.fixture.mjs';
+import { reopenJoinHistory, reopenJoinWithOmission } from './join.js';
+import { apply, extension, identity, offer, openSource, source, unavailable } from './joinCase.fixture.mjs';
 import { host, native, trialInbox } from './joinHost.fixture.mjs';
 
 const currentCheckpoint = app => app.snapshot().checkpoint;
 
 async function original() {
   const app = host();
-  const owner = openJoinHistory(source(),identity,app.options);
+  const owner = await openSource(app.options);
   expect((await owner.select('category','A')).ok).toBe(true);
   expect(await owner.seek('s1')).toEqual({ok:true,cursor:'s1'});
   expect((await owner.bookmark('before join')).ok).toBe(true);

@@ -170,6 +170,3 @@ export const dispatchSchema = (directedWalks: boolean) => ({
   required: ['verb'],
   additionalProperties: false,
 } as const);
-
-/** The schema over a dashboard that declares no direction. */
-export const DISPATCH_SCHEMA = dispatchSchema(false);

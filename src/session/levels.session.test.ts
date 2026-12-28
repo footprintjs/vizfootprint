@@ -10,7 +10,7 @@ import { vizAsTools } from '../agent/index.js';
 import type { Cause } from '../cause/index.js';
 import { clauseFromWire, type Row } from '../data/index.js';
 import { buildDashboard, type DashboardDef } from '../def/index.js';
-import { pickOfMap, pickOfMark, pickToGoUp, type MapPick } from '../network/gestures.js';
+import { pickOfMap, pickOfMark, type MapPick } from '../network/gestures.js';
 import { mapAt, type NetworkMap } from '../network/map.js';
 import { networkOf } from '../network/network.js';
 import { mapOfPick } from '../network/pick.js';
@@ -120,7 +120,7 @@ describe('a walk through the shop', () => {
     expect(await stand(s)).toEqual({ path: ['back', 'bakery'], faults: ['f1', 'f2', 'f5'], acts: 6 });
     for (const [path, faults, acts] of [[['back'], ['f1', 'f2', 'f4', 'f5'], 7], [[], ALL, 8]] as const) {
       const { tree, map } = await mapNow(s);
-      await select(s, pickToGoUp(tree, map.path));
+      await select(s, pickOfMap(tree, map.path.slice(0, -1)));
       expect(await stand(s)).toEqual({ path, faults, acts });
     }
   });

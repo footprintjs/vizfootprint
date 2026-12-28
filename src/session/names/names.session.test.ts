@@ -15,7 +15,7 @@ import { allCalculations, buildBuiltinAnalysis, BUILTIN_ANALYSES, type DataRow }
 import { memoryProvider } from '../../data/index.js';
 import type { Cause } from '../../cause/index.js';
 import { vizAsTools } from '../../agent/vizAsTools.js';
-import { fixedTableOf, NAME_CHANNELS } from './rule.js';
+import { fixedTableOf, type SessionName } from './rule.js';
 import { UNNAMED_ACTOR } from './decide.js';
 
 const cause: Cause = { requestedBy: 'user', computedBy: 'user', intent: 'a test' };
@@ -77,6 +77,13 @@ function readmeTable(header: string): string[][] {
   }
   return rows;
 }
+
+/** The README's channels for each kind of name an act can put into the session. A new kind does not compile until it is listed. */
+const CHANNELS: Record<SessionName['kind'], readonly string[]> = {
+  analysis: ['analysis id'],
+  column: ['column'],
+  table: ['derived table', 'filled table'],
+};
 
 /** One row's world: the definition, what happened before the act, and the act. */
 interface World {
@@ -155,7 +162,7 @@ describe('who holds a name — every row of the README\'s table', () => {
   const rows = readmeTable("| channel | held by | reserved by | an agent's act | a person's act |");
 
   it('has rows for every channel an act lands a name through, and no other', () => {
-    expect([...new Set(rows.map((row) => row[0]))].sort()).toEqual([...NAME_CHANNELS].sort());
+    expect([...new Set(rows.map((row) => row[0]))].sort()).toEqual(Object.values(CHANNELS).flat().sort());
   });
 
   for (const [channel, held, reserved, agentOutcome, personOutcome] of rows) {
