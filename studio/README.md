@@ -345,14 +345,15 @@ the demo instead — chips grouped by which reader vouched for them:
 
 ```tsx
 import { DemoGallery } from 'vizfootprint/studio/cards';
+import { allCalculations } from 'vizfootprint/calculations';
 import { buildDashboard, defFeatures } from 'vizfootprint/def';
 import { logFeatures } from 'vizfootprint/branches';
 
 <DemoGallery
   heading="What the demos cover"
   surfaces={[
-    { demo: 'CDC NNDSS', surface: 'desk',       declares: defFeatures(buildDashboard(nndssDef(tables, graph))), byHand: GESTURES },
-    { demo: 'CDC NNDSS', surface: 'story page', declares: defFeatures(buildDashboard(nndssDef(tables))), walked: logFeatures(payload.log, payload) },
+    { demo: 'CDC NNDSS', surface: 'desk',       declares: defFeatures(buildDashboard(nndssDef(tables, graph), { analyses: allCalculations })), byHand: GESTURES },
+    { demo: 'CDC NNDSS', surface: 'story page', declares: defFeatures(buildDashboard(nndssDef(tables), { analyses: allCalculations })), walked: logFeatures(payload.log, payload) },
   ]}
 />
 ```

@@ -177,7 +177,7 @@ Four laws, and they are all the same law seen from four sides:
 
 The columns the form lists are the ones a formula may READ — the number columns the table has at the cursor. They are listed, never enforced: a name that is not among them is refused by the session, in the session's words. The grammar itself, the five functions it knows and every refusal it makes are in [`vizfootprint/src/analysis/README.md`](https://github.com/footprintjs/vizfootprint/blob/v11.10.0/src/analysis/README.md).
 
-The page brings `formula` along for this form, and `aggregate` for the next one: `buildDashboard(def, { analyses: [formula, aggregate] })`, both from `vizfootprint/calculations`. Without them the act is refused, and the form shows the sentence that says so. Studio's desk brings them.
+The page brings `formula` along for this form, and `aggregate` for the next one: `buildDashboard(def, { analyses: [formula, aggregate] })`, both from `vizfootprint/calculations`. Without them the act is refused, and the form shows the sentence that says so. A page that shows this form through Studio's `Desk` brings them too. Studio's `Make` brings them itself.
 
 The act rides `SessionView.addColumn`, which is the `analyze` verb carrying its own declaration — a builtin `formula` record, which is data, so an in-process session and a polled endpoint get the same bytes and the same library judges them.
 
