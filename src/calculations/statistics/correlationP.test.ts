@@ -6,22 +6,20 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { HypothesisRecord } from '../../fdr/index.js';
-import { correlationAnalysis, correlationPValue, normalApproxPValue, type DataRow } from '../index.js';
+import { correlationAnalysis, correlationPValue, type DataRow } from '../index.js';
 
 const rows = (pairs: ReadonlyArray<readonly [number, number]>): DataRow[] => pairs.map(([x, y]) => ({ x, y }));
 /** r = 0.98 over 3 rows: t on ONE degree of freedom. */
 const THREE = rows([[1, 1], [2, 3], [3, 3.2]]);
 
 describe('correlationAnalysis — the default judge is the exact t test on n − 2 degrees of freedom', () => {
-  it('three rows: the p is the t test p (about 0.13), not the large-sample one (far below 0.05)', async () => {
+  it('three rows: the p is the t test p (about 0.13), not a large-sample one (far below 0.05)', async () => {
     const { result, hypothesis } = await correlationAnalysis({ x: 'x', y: 'y' }).run(THREE);
     expect(result.ok).toBe(true);
     const r = result.ok ? (result.output.value as number) : Number.NaN;
     expect(hypothesis!.pValue).toBe(correlationPValue(r, 3));
     expect(hypothesis!.pValue).toBeCloseTo(1 - (2 / Math.PI) * Math.atan(Math.abs(r * Math.sqrt(1 / (1 - r * r)))), 12);
     expect(hypothesis!.pValue).toBeGreaterThan(0.1);
-    // the large-sample approximation would have called it significant
-    expect(normalApproxPValue(r, 3)).toBeLessThan(0.05);
   });
 
   it('two rows have no p: the pair is not tested — the degenerate result with its n, no hypothesis, nothing in the sink', async () => {

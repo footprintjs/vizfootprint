@@ -19,7 +19,7 @@ import type { FlowChart } from 'footprintjs';
 import { buildDashboard } from '../def/index.js';
 import { makeDashboardDef } from '../session/dashboard.fixture.js';
 import { pearson, type ColumnsOutput, type ScalarOutput } from '../analysis/index.js';
-import { defineAnalysis, normalApproxPValue, quantileBins, readRecordedScalar, type DataRow } from '../calculations/index.js';
+import { correlationPValue, defineAnalysis, quantileBins, readRecordedScalar, type DataRow } from '../calculations/index.js';
 import { resolveAgentTier, resolveKernelTier } from './index.js';
 import type { CrossTierSlice } from './index.js';
 import { runKernel } from './kernel.fixture.js';
@@ -118,7 +118,7 @@ const corrDecoy = defineAnalysis<readonly DataRow[], ScalarOutput>({
   },
   test: {
     statistic: 'pearson-r',
-    pValue: ({ snapshot }) => normalApproxPValue(snapshot.sharedState.rval as number, snapshot.sharedState.nval as number),
+    pValue: ({ snapshot }) => correlationPValue(snapshot.sharedState.rval as number, snapshot.sharedState.nval as number)!,
   },
 });
 

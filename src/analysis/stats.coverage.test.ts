@@ -2,12 +2,12 @@
  * stats.coverage.test.ts — direct unit tests of the pure numeric kernels,
  * closing the edge-case gaps the integration tests (builtins.test.ts,
  * defineAnalysis.test.ts) never exercise: the `quantileBins` guard, `pearson`
- * with too few points, a tie-broken quantile sort, a zero-variance `ols` fit,
- * `pearson`'s bound at ±1, and `normalApproxPValue`'s early-return branches.
+ * with too few points, a tie-broken quantile sort, a zero-variance `ols` fit
+ * and `pearson`'s bound at ±1.
  */
 
 import { describe, it, expect } from 'vitest';
-import { mean, ols, pearson, quantileBins, normalApproxPValue } from './stats.js';
+import { mean, ols, pearson, quantileBins } from './stats.js';
 
 describe('mean', () => {
   it('is the arithmetic mean of a non-empty array', () => {
@@ -97,42 +97,5 @@ describe('ols', () => {
     expect(slope).toBeCloseTo(2, 10);
     expect(intercept).toBeCloseTo(1, 10);
     expect(domain).toEqual([0, 3]);
-  });
-});
-
-describe('normalApproxPValue', () => {
-  it('a non-finite r (NaN) returns 1, the answer that claims nothing', () => {
-    expect(normalApproxPValue(Number.NaN, 100)).toBe(1);
-  });
-
-  it('a non-finite r (Infinity) also returns 1', () => {
-    expect(normalApproxPValue(Number.POSITIVE_INFINITY, 100)).toBe(1);
-  });
-
-  it('a finite r with n < 3 (no p exists) returns 1, never 0 — two points are not "certain"', () => {
-    expect(normalApproxPValue(0.5, 2)).toBe(1);
-    expect(normalApproxPValue(1, 2)).toBe(1);
-    expect(normalApproxPValue(-1, 1)).toBe(1);
-  });
-
-  it('an r above 1 in size is not a correlation: 1, never 0', () => {
-    expect(normalApproxPValue(1.5, 100)).toBe(1);
-    expect(normalApproxPValue(-1.0000001, 100)).toBe(1);
-  });
-
-  it('a perfect line (|r| = 1) over three or more points returns 0, not a division by zero', () => {
-    expect(normalApproxPValue(1, 100)).toBe(0);
-    expect(normalApproxPValue(-1, 3)).toBe(0);
-  });
-
-  it('an ordinary finite r with n >= 3 and |r| < 1 computes a real two-sided p-value in (0, 1]', () => {
-    const p = normalApproxPValue(0.9, 12);
-    expect(p).toBeGreaterThan(0);
-    expect(p).toBeLessThan(0.01);
-  });
-
-  it('r = 0 (no correlation) gives p close to 1', () => {
-    const p = normalApproxPValue(0, 50);
-    expect(p).toBeCloseTo(1, 1);
   });
 });

@@ -37,8 +37,6 @@ correlationAnalysis({ x: 'price', y: 'rating', pValue: atLeast(10) });
 
 A perfect line over three or more rows is p = 0 exactly; a reader prints it with `formatPValue` (`vizfootprint/session`) as "p < 0.0001", never "p = 0". `pearson` keeps r inside [−1, 1], because rounding put about one exact line in four at 1.0000000000000002.
 
-`normalApproxPValue` stays exported, but no default uses it: it is a large-sample approximation, wrong by orders of magnitude at small n (about 0.000001 for that 3-row r). Where no p exists it returns 1, the answer that claims nothing.
-
 ## The `table` channel: where an act's rows LAND
 
 Three of the four rails land in something that already exists — `columns` writes onto the table the act read, `geometry` and `scalar` stay inside the answer, where a chart and a caption read them. The `table` channel is the one that needs somewhere to PUT a table, and there are exactly two doors, which answer different questions. Neither is in this folder: an analysis produces rows, and where they land is the dashboard's to say.

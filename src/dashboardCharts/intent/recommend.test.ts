@@ -66,7 +66,6 @@ describe('Goal before ranking', () => {
       .toMatchObject({ chartKind: 'map', channels: { region: 'field' } });
     const correlation = { ...grouped, intent: 'correlation' } as const;
     refused(correlation);
-    refused({ ...correlation, coefficient: 'value' });
     refused({ intent: 'correlation', columns: [value, volume] });
   });
 
@@ -105,7 +104,7 @@ describe('Goal before ranking', () => {
     refused({ ...grouped, intent: 'matrix', absence: [{ ...status, field: 'value' }] });
     refused({ intent: 'geography', region: 'region', columns: [group], absence: [status] });
     refused({ intent: 'geography', region: 'region', columns: [{ ...group, role: 'absence' }] });
-    refused({ intent: 'correlation', columns: [field, group, volume, value], coefficient: 'value' });
+    refused({ intent: 'correlation', columns: [field, group, volume, value] });
   });
 
   it('accepts up to 24 unique labels per bar but never an identifier as the category', () => {

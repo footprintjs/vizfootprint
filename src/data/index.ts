@@ -244,13 +244,6 @@ export {
   chooseEngine,
   defaultEnginePolicy,
   DEFAULT_ENGINE_THRESHOLDS,
-  /**
-   * @deprecated The name these thresholds had while they were an unmeasured
-   * placeholder (Q12). `bench/step0-wasm` measured the row axis, so the name
-   * stopped being true: import {@link DEFAULT_ENGINE_THRESHOLDS}. Kept for ONE
-   * release so a consumer pinned to the old name still resolves.
-   */
-  DEFAULT_ENGINE_THRESHOLDS as PLACEHOLDER_ENGINE_THRESHOLDS,
 } from './chooseEngine.js';
 export type { ChooseEngineOptions, DatasetStats, EnginePolicy, EngineThresholds } from './chooseEngine.js';
 

@@ -6,9 +6,7 @@
  * byte-identical committed state on every run.
  *
  * NOT a stats library. The default p-value judge of a correlation is the exact
- * t test (`../calculations/statistics/tdist.ts · correlationPValue`); `normalApproxPValue` below is a
- * large-sample approximation that no default uses, kept for callers who pass
- * it as their own judge.
+ * t test (`../calculations/statistics/tdist.ts · correlationPValue`).
  */
 
 /** Population mean of a non-empty numeric array. */
@@ -82,40 +80,4 @@ export function ols(
   const slope = sxx === 0 ? NaN : sxy / sxx;
   const intercept = my - slope * mx;
   return { slope, intercept, domain: [xmin, xmax] };
-}
-
-/** Standard-normal CDF via the Abramowitz-Stegun 7.1.26 erf approximation. */
-function phi(z: number): number {
-  /* v8 ignore next -- `phi` is module-private; its ONLY call site (below, `normalApproxPValue`)
-   * always passes `Math.abs(t)`, so `z < 0` is structurally unreachable via the public API. The
-   * sign-handling stays (rather than hardcoding `sign = 1`) so `phi` remains a correct, honest
-   * standard-normal CDF in its own right, not one silently coupled to how its one caller uses it. */
-  const sign = z < 0 ? -1 : 1;
-  const x = Math.abs(z) / Math.SQRT2;
-  const t = 1 / (1 + 0.3275911 * x);
-  const y =
-    1 -
-    ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) *
-      t *
-      Math.exp(-x * x);
-  return 0.5 * (1 + sign * y);
-}
-
-/**
- * A two-sided p-value for a Pearson correlation from a LARGE-SAMPLE normal
- * approximation of the t statistic. No default uses it: the library's default
- * judge is the exact t test, `correlationPValue`. At small n it is wrong by
- * orders of magnitude (r = 0.9796 over 3 rows: about 0.000001 here, about
- * 0.129 from t with one degree of freedom). Kept only for a caller who passes
- * it as their own judge.
- *
- * Its answer is always a number, so where no p exists — fewer than three
- * pairs, an r that is not finite, |r| above 1 — it returns 1, the answer that
- * claims nothing, never 0. A perfect line over three or more pairs gives 0.
- */
-export function normalApproxPValue(r: number, n: number): number {
-  if (!Number.isFinite(r) || n < 3 || Math.abs(r) > 1) return 1;
-  if (Math.abs(r) === 1) return 0;
-  const t = r * Math.sqrt((n - 2) / (1 - r * r));
-  return 2 * (1 - phi(Math.abs(t)));
 }

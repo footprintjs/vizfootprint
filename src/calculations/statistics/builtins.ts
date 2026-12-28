@@ -318,7 +318,5 @@ export function groupByAnalysis(opts: {
   });
 }
 
-// The default p-value judge (exact t test), and the large-sample approximation
-// no default uses (kept exported; its removal is a break for the next major).
+// The default p-value judge: the exact t test.
 export { correlationPValue } from './tdist.js';
-export { normalApproxPValue } from '../../analysis/stats.js';
