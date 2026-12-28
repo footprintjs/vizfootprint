@@ -546,7 +546,7 @@ One package supplies the sessions, charts, Studio and renderer bridge. [Install 
 | Use colors from plain JavaScript | [`vizfootprint/theme`](src/theme/README.md) | SVG, D3, Canvas or your own renderer |
 | Connect a D3 chart without React | `vizfootprint/ui/binding`, `vizfootprint/ui/binding/d3` | Your D3 selection. [Bind after the draw](ui/src/binding/README.md#d3) |
 | Compose sheets or open a report | `vizfootprint/studio/workspace`, `vizfootprint/studio/report` | The same React app |
-| Edit dashboards or replay a StoryDeck story | `vizfootprint/studio/desk`, `vizfootprint/studio/make`, `vizfootprint/studio/story` | [StoryDeck alias for your engine](studio/README.md#the-doors) |
+| Edit dashboards or replay a StoryDeck story | `vizfootprint/studio/desk`, `vizfootprint/studio/make`, `vizfootprint/studio/story` | [StoryDeck alias for your engine](studio/README.md#the-doors). `make` also calculates: `npm install footprintjs` |
 | Render a Vega-Lite specification | `vizfootprint/vega-lite` | `npm install vega@^6.2.0 vega-lite@^6.4.3` in the React app |
 
 For TypeScript, use `moduleResolution` set to `bundler`, `node16` or `nodenext` to resolve the subpaths. The package has one metadata entry, `vizfootprint/package.json`. Replace the old UI, Studio and bridge package names with the paths above.

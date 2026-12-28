@@ -2,7 +2,7 @@
 // npm's unaliased storydeck package is a different project.
 const advice = [
   'VizFootprint Studio needs the StoryDeck alias.',
-  'With FootPrintJS 16 or 17 run npm install storydeck@npm:footprint-storydeck@0.45.0.',
+  'Without FootPrintJS, or with FootPrintJS 16 or 17, run npm install storydeck@npm:footprint-storydeck@0.45.0.',
   'With FootPrintJS 15.3.0 and Foottrace 4 run npm install storydeck@npm:footprint-storydeck@0.44.0.',
   'With FootPrintJS 15 and Foottrace 3 run npm install storydeck@npm:footprint-storydeck@0.43.0.',
   'With FootPrintJS 14 run npm install storydeck@npm:footprint-storydeck@0.14.1.',

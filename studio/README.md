@@ -146,7 +146,7 @@ The `desk`, `make` and `story` entries load an optional peer named `storydeck`. 
 
 | Host | Install |
 | --- | --- |
-| FootPrintJS 16 or 17 | `npm install storydeck@npm:footprint-storydeck@0.45.0` |
+| No FootPrintJS, or FootPrintJS 16 or 17 | `npm install storydeck@npm:footprint-storydeck@0.45.0` |
 | FootPrintJS 15.3.0 and Foottrace 4 | `npm install storydeck@npm:footprint-storydeck@0.44.0` |
 | FootPrintJS 15 and Foottrace 3 | `npm install storydeck@npm:footprint-storydeck@0.43.0` |
 | FootPrintJS 14 | `npm install storydeck@npm:footprint-storydeck@0.14.1` |
