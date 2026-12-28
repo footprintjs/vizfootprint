@@ -19,7 +19,7 @@ const dashboard = buildDashboard(def, { analyses: [correlation, formula] });
 
 A page that only shows, filters and links charts needs none. Studio's `Make` brings all twelve itself. Its `Desk` works over a session that your page opens: bring `formula` and `aggregate` there if it shows the Data workbook, for the two forms that add a column and cut a table. The host of a [dashboard join](../session/columnHistory/PUBLIC-JOIN.md) brings `groupBy`.
 
-A record stays the data that it is, `{ builtin: 'formula', … }`. Definitions and sessions that were saved by an earlier version need no change.
+A record stays the data that it is, `{ builtin: 'formula', … }`. Definitions and sessions that were saved by an earlier version need no change, but for [an ordered history of a dashboard with an analysis in code](../../CHANGELOG.md).
 
 ## What happens without it
 
