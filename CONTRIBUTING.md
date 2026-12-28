@@ -4,7 +4,7 @@ You can help by reducing a bug to a small example, improving a guide, or sending
 
 ## Compatibility
 
-`main` is on its way to version 12. A change there may break an import or a call where that makes the library simpler. Take the old way out, without a bridge to the new one, and show both in the changelog. Within one released major version, keep existing imports, saved definitions and saved sessions working. A new major version comes when it is ready and not on a fixed date.
+Within one released major version, keep existing imports, saved definitions and saved sessions working. A change that breaks an import or a call waits for the next major version. Take the old way out there, without a bridge to the new one, and show both in the changelog. A new major version comes when it is ready and not on a fixed date.
 
 The starter list in the [quick start](README.md#quick-start) is a learning path. The same guarantees cover existing specialist imports. For a new experimental API, mark it **Experimental** in its documentation and declarations before its first release. Keep it opt-in, separate from stable imports and document changes to it in the changelog.
 

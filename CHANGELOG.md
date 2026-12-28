@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-The next release is 12.0.0. See the [compatibility policy](CONTRIBUTING.md#compatibility).
+## 12.0.0 — 2026-12-28
 
 - **Breaking.** A dashboard has the calculations of the library that its page brings along, and no others. Before, every dashboard had all twelve. A page that only shows, filters and links charts changes nothing. A page that calculates adds one line, with the ones that it uses:
 
