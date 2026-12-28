@@ -7,12 +7,13 @@ import { landedBefore } from '../../landedThrow.js';
 import { movedWhileRunning, offerStampOf } from '../../offers.js';
 import { stepsSinceAncestor } from '../../branchPath.js';
 import { CHART_VIEW_PREFIX, planBringOver } from '../../../branches/index.js';
-import type { AdoptPathResult, AdoptStep, BringOverResult } from '../../types.js';
+import type { AdoptPathResult, AdoptStep } from '../../types.js';
 import type { LiveSession } from '../state.js';
 import { offerStamp, movedSince } from '../changes/guards.js';
 import { refusedElsewhere, lifecycleGap } from './paths.js';
 import { executePlan } from './applyRecipe.js';
 import { LeftBehind } from './leftBehind.js';
+import { hereInWhole, yesEndsAfter, type Landing } from './yesEnds.js';
 import { refuseCarried } from '../analysis/carriedStep.js';
 import { noteRefused } from '../changes/refusal.js';
 
@@ -49,16 +50,15 @@ export async function adoptPath(session: LiveSession, name: string, opts: { as?:
   const left = new LeftBehind(session);
   /** Why no later step is sent. */
   let stopped: string | undefined;
+  /** Whether all of the last step that landed is here. */
+  let whole = true;
   // AN ADOPT IS BOUND TO THE POSITION IT READ (`heldGuard`): each step lands only where the adopt's own last
   // step left the session. A move between steps stops it — that step and every later one are not sent
   let standsAt = originTip;
   for (const step of steps) {
-    // UNDER A YES, NOTHING LANDS THAT RESTS ON A STEP THAT IS NOT HERE. Its approver was shown the steps in their order. So
-    // what lands is always the first of them, up to one that stays behind for whatever reason: the rest is not sent
-    const before = report.at(-1);
-    if (approved !== undefined && stopped === undefined && before !== undefined && before.landedAs === undefined) {
-      stopped = `step ${before.commitId} of path "${name}" did not land here, and a later step can rest on it — with an approval the adopt stops there, and the rest of the path was not adopted`;
-      noteRefused(session, refusedFor, session.gapLedger.file('guard-failed', 'adoptPath', stopped, name));
+    if (approved !== undefined && stopped === undefined) {
+      stopped = yesEndsAfter(name, report.at(-1), whole);
+      if (stopped !== undefined) noteRefused(session, refusedFor, session.gapLedger.file('guard-failed', 'adoptPath', stopped, name));
     }
     // asked before the position is judged, as it may read
     const asked = stopped === undefined ? left.why(step) : undefined;
@@ -106,7 +106,7 @@ export async function adoptPath(session: LiveSession, name: string, opts: { as?:
     // now (see `notifyAdapter`), so a throwing renderer leaves an applied
     // step and an `effect-failed` gap — which is what actually happened. A step
     // that lands and then throws is the same case: applied, with its gap filed.
-    let landed: BringOverResult | { readonly ok: true; readonly commit: { readonly id: string } };
+    let landed: Landing;
     const filedBefore = session.gapLedger.size;
     try {
       landed = stays !== undefined ? { ok: false, gap: refuseCarried(session, 'adoptPath', stays, refusedFor) } : await executePlan(session, plan, { replayedFrom: step.id }, 'adoptPath', opts.as, {
@@ -133,6 +133,7 @@ export async function adoptPath(session: LiveSession, name: string, opts: { as?:
     // the next step lands only where this one left the session
     if (landed.commit) {
       standsAt = landed.commit.id;
+      whole = hereInWhole(plan.recipe, landed);
       left.carried(step);
       if (expected !== undefined) expected = offerStampOf(landed.commit.id);
     }

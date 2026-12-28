@@ -1295,14 +1295,28 @@ to record the no through, and must not report it as recorded.
   gets its name. Then `stale()` is true, and an approved land lands nothing:
   the session refuses it (`guard-failed`) and says to prepare the call again.
   A land with no approval adopts what is there then, as always.
-  - The held call names the path and not its steps, so show those too:
-    `session.compare(…)` says what is different there.
+  - The held call names the path and not its steps, so show those too. They are
+    the commits from the path's end back to the first one that this path has:
+
+    ```js
+    const here = new Set(session.commits('path').map(({ id }) => id));
+    const all = new Map(session.commits('anywhere').map((commit) => [commit.id, commit]));
+    const path = session.paths({ includeArchived: true }).find((known) => known.name === name);
+    const steps = [];
+    for (let step = all.get(path.tip); step && !here.has(step.id); step = all.get(step.parent)) steps.unshift(step);
+    ```
+
+    `session.compare(…)` says how the two ends differ, which is less: it names no
+    note, no proposed chart, and no pick that a later one replaced.
   - With a yes, the adopt stops at the first step that does not land, for
     whatever reason: a chart is proposed again and not brought over, or an
     analysis was registered again meanwhile and an agent may not carry the
-    step. A later step can rest on that one, so none of them is sent. The
+    step. It also stops after a calculation that landed without its column or
+    table. A later step can rest on that one, so none of them is sent. The
     answer says so of each. So a yes can bring over fewer steps than were
-    shown, and never others. `stale()` does not foretell that.
+    shown, and never others. `stale()` does not foretell that. What a step
+    finds can differ, as each is a new act over what stands here: a walk along
+    the ties of a network is asked again, and can reach other nodes.
   - With no approval, the adopt goes on after such a step, as always.
 - **`decline({ by, approver?, reason? })`** records the no and lands nothing
   (`VizDeclineOptions`). The session files one `declined` gap and, when a
@@ -1321,7 +1335,8 @@ to record the no through, and must not report it as recorded.
   `decline` answers the first. `decline` answers `ALREADY_LANDED` only when
   something of the call landed, or may have: its land landed a commit, has
   not answered yet, or failed with an error. A land the session refused
-  whole (a moved position, a view that does not exist) landed nothing, so
+  whole (a moved position, a view that does not exist) landed nothing, nor
+  did an adopt with no `landedAs` on any of its steps, so
   the call is still open to a decline, and the no is recorded. A second
   `land` answers the first one's promise when it states no approval or the
   same one; when it states another it answers `ALREADY_LANDED`, or the first

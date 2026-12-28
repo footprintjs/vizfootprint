@@ -109,10 +109,14 @@ const some = (list: unknown): boolean => Array.isArray(list) && list.length > 0;
 
 /**
  * Whether a land's answer says nothing of the call landed. A refusal that names no step of its own as landed (a
- * gesture tool lists them as `cleared` or `landed`, beside a refusal too), or an adopt that applied no step
- * (`applied: 0`). Such a call can still be declined.
+ * gesture tool lists them as `cleared` or `landed`, beside a refusal too), or an adopt none of whose steps landed a
+ * commit: one that ran here and landed nothing is `applied` too. Such a call can still be declined.
  */
-const landedNothing = (answer: VizToolResult): boolean => (answer['ok'] === false ? !some(answer['cleared']) && !some(answer['landed']) : answer['applied'] === 0);
+const landedNothing = (answer: VizToolResult): boolean => {
+  if (answer['ok'] === false) return !some(answer['cleared']) && !some(answer['landed']);
+  const steps = answer['steps'];
+  return Array.isArray(steps) && steps.every((step: { landedAs?: string }) => step.landedAs === undefined);
+};
 
 /** What became of a land: not answered yet, answered with something landed or with nothing, or failed with an error. */
 type Outcome = 'pending' | 'something' | 'nothing' | 'failed';
