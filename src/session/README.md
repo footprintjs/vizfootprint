@@ -1312,11 +1312,12 @@ not read as one.
 - **With an approval, an adopt stops at the first step that does not land**
   (`yesEnds.ts`), for whatever reason: the step is refused, it throws, it lands
   nothing here, or it is a chart. It also stops after a calculation whose commit
-  landed and whose column or table did not: that step is `applied: true`, and its
-  own gap says why. A later step can rest on it, and its approver was shown it after
-  that one. So what lands is always the first steps of the path. The rest is
-  reported `applied: false` and not sent, and one `guard-failed` gap names the
-  step. With no approval the adopt goes on after such a step.
+  landed and not all of its columns, or not its table: that step is
+  `applied: true`, and its own gap says why. A later step can rest on it, and its
+  approver was shown it after that one. So what lands is always the first steps of
+  the path. The rest is reported `applied: false` and not sent, and one
+  `guard-failed` gap names the step. With no approval the adopt goes on after such
+  a step.
 - **The session takes the approval as stated.** It does not check that the
   approver is someone other than the act's author: `by: 'agent'` beside an
   agent's act is recorded as given.
