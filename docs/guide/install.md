@@ -49,7 +49,7 @@ shasum -a 256 -c SHA256SUMS &&
 
 The repository’s development lock uses `footprintjs@14.11.0`, `foottrace@3.3.1`, `react@18.3.1` and `react-dom@18.3.1`. These versions can also run the example.
 
-[Install options](#choose-what-you-need) · [Upgrade guide](upgrading.md#release-notes-and-upgrades) · [Build a chart](../../src/library.md) · [Connect an existing renderer](https://github.com/footprintjs/vizfootprint/blob/v12.0.0/examples/renderer-bridge/README.md) · [Wire a tool call](../../skills/vizfootprint/examples/server.mjs) · [Hand off to a coding agent](../../skills/vizfootprint/references/handoff.md)
+[Install options](#choose-what-you-need) · [Upgrade guide](upgrading.md#release-notes-and-upgrades) · [Build a chart](../../src/library.md) · [Connect an existing renderer](https://github.com/footprintjs/vizfootprint/blob/v12.1.0/examples/renderer-bridge/README.md) · [Wire a tool call](../../skills/vizfootprint/examples/server.mjs) · [Hand off to a coding agent](../../skills/vizfootprint/references/handoff.md)
 
 ## Versions and source builds
 
@@ -64,11 +64,11 @@ npm ci --strict-peer-deps
 npm run pack:release
 ```
 
-Use the files in `release/` with the [archive instructions](#install-from-github). [CHANGELOG.md](../../CHANGELOG.md) lists changes and [PACKAGING.md](../../PACKAGING.md) explains public imports. Maintainers can follow the [release process](https://github.com/footprintjs/vizfootprint/blob/v12.0.0/scripts/release/README.md).
+Use the files in `release/` with the [archive instructions](#install-from-github). [CHANGELOG.md](../../CHANGELOG.md) lists changes and [PACKAGING.md](../../PACKAGING.md) explains public imports. Maintainers can follow the [release process](https://github.com/footprintjs/vizfootprint/blob/v12.1.0/scripts/release/README.md).
 
 ## Quality checks
 
-[15 keyboard and accessibility examples](https://github.com/footprintjs/vizfootprint/blob/v12.0.0/bench/accessibility/README.md) check focus, names, values and updates in Chromium at 320 px. The badge in the README counts examples. The guide lists separate listening checks for VoiceOver and NVDA.
+[15 keyboard and accessibility examples](https://github.com/footprintjs/vizfootprint/blob/v12.1.0/bench/accessibility/README.md) check focus, names, values and updates in Chromium at 320 px. The badge in the README counts examples. The guide lists separate listening checks for VoiceOver and NVDA.
 
 [Main CI](https://github.com/footprintjs/vizfootprint/actions/workflows/checks.yml) runs on Node 22 and 24. Both the root and Studio suites require 100% statement, branch, function and line coverage for the source files in their coverage configurations. The badge shows that threshold. Each run reports the measured results.
 
