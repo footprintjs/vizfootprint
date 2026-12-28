@@ -29,7 +29,7 @@ import { parseAgentCall } from '../log/agentCall.js';
 import { orderedActsPart } from './orderedActs.js';
 import type { VizPortRefusal, VizPrepare, VizPrepared, VizToolCallContext, VizToolResult, VizToolsOptions, VizToolsPort } from './port.js';
 import { heldCopy } from './heldCopy.js';
-import { analysisAt, askedActs, heldAt, landPrepared, readyCall, refusedCall, type Held } from './prepared.js';
+import { analysisAt, askedActs, heldAt, landPrepared, pathAt, readyCall, refusedCall, type Held } from './prepared.js';
 import { positionMoved, positionOf } from './gestures/position.js';
 import { selectionHistoryDoor, type SelectionHistoryTool } from './selectionChanges.js';
 export type { VizDeclineOptions, VizHeldRefusal, VizLandOptions, VizPortRefusal, VizPrepare, VizPrepared, VizTool, VizToolCallContext, VizToolResult, VizToolsOptions, VizToolsPort } from './port.js';
@@ -161,26 +161,25 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
     }
   }
 
-  /** `approval`, with the position the call was prepared at and the analysis it was shown with, as a session door takes it; nothing when the host stated none. */
+  /** `approval`, with the position the call was prepared at and the analysis or the path it was shown with, as a session door takes it; nothing when the host stated none. */
   const approvedAt = (approval: Approval | undefined, at: string, isReplaced?: IsReplaced): { approval?: StatedApproval } =>
     approval === undefined ? {} : { approval: approvalFor({ ...approval, asOf: at }, isReplaced) };
 
   /**
-   * A `paths` call prepared. Adopting a path lands commits (each step of the other path, replayed as a new act), so
-   * a host may land it with an approval, on every commit it lands, or decline it. Every other action changes a
-   * name or the cursor and lands no commit.
+   * What a `paths` call holds of the moment it is read. Adopting a path lands commits (each step of the other path,
+   * replayed as a new act), so a host may land it with an approval, on every commit it lands, or decline it. Every
+   * other action changes a name or the cursor and lands no commit.
    */
-  function pathsCall(args: Record<string, unknown>, agentCall: AgentCallIdentity | undefined, correlationId: string | undefined): { held: Held; land: (approval?: Approval) => Promise<VizToolResult> } {
+  function pathsHeld(args: Record<string, unknown>, agentCall: AgentCallIdentity | undefined): Held {
     const name = args['name'];
-    const adopts = args['action'] === 'adopt' && typeof name === 'string';
-    const held = heldAt(session, adopts ? { asked: { by: source, ...(agentCall !== undefined ? { agentCall } : {}), op: 'adoptPath', target: name } } : {});
-    return {
-      held,
-      land: async (approval) => {
-        const answer = await callPaths(session, source, args, agentCall, correlationId, approvedAt(approval, held.at));
-        return movedUnder(approval, held.at, answer['ok'] === false ? answer['gap'] as { code: string } | undefined : undefined) ?? answer;
-      },
-    };
+    if (args['action'] !== 'adopt' || typeof name !== 'string') return heldAt(session);
+    return { ...heldAt(session, { asked: { by: source, ...(agentCall !== undefined ? { agentCall } : {}), op: 'adoptPath', target: name } }), ...pathAt(session, name) };
+  }
+
+  /** Land a `paths` call as it was held. */
+  async function landPaths(held: Held, args: Record<string, unknown>, agentCall: AgentCallIdentity | undefined, correlationId: string | undefined, approval: Approval | undefined): Promise<VizToolResult> {
+    const answer = await callPaths(session, source, args, agentCall, correlationId, approvedAt(approval, held.at, held.changed));
+    return movedUnder(approval, held.at, answer['ok'] === false ? answer['gap'] as { code: string } | undefined : undefined) ?? answer;
   }
 
   /** A dispatch-shaped call prepared: refused by the port, or ready with the one act it lands. */
@@ -291,8 +290,8 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
       // a page is asked by `action: 'events'` alone, so a call that adopts is never one. The arguments are admitted
       // at the land, as before; here only the plain `action` and `name` are looked at (no getter is run), to say
       // whether the call lands commits
-      const { held } = pathsCall({ action: plainValue(sent, 'action'), name: plainValue(sent, 'name') }, agentCall, context?.correlationId);
-      return readyCall(route, (approval) => pathPaging.pageIfRequested(sent) ?? admittedThen(name, heldArgs, (args) => pathsCall(args, agentCall, context?.correlationId).land(approval)), held);
+      const held = pathsHeld({ action: plainValue(sent, 'action'), name: plainValue(sent, 'name') }, agentCall);
+      return readyCall(route, (approval) => pathPaging.pageIfRequested(sent) ?? admittedThen(name, heldArgs, (args) => landPaths(held, args, agentCall, context?.correlationId, approval)), held);
     }
     const admitted = admitArguments(name, heldArgs);
     if ('refusal' in admitted) return refusedCall(admitted.refusal);
@@ -334,8 +333,8 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
         return preparedDispatch(route, bookmarkArguments(args), agentCall, correlationId);
       case 'paths': {
         // a path's own changes (switch, rename, archive …) are no dispatch act, so this call hands no `act`
-        const paths = pathsCall(args, agentCall, correlationId);
-        return readyCall(route, paths.land, paths.held);
+        const held = pathsHeld(args, agentCall);
+        return readyCall(route, (approval) => landPaths(held, args, agentCall, correlationId, approval), held);
       }
       case 'compare': {
         const [a, b] = [args['a'], args['b']];

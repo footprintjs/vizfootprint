@@ -7,8 +7,8 @@
  * So the yes itself carries which one that was: the port notes it on the very
  * approval object that it sends, and the session asks before the act runs. It is
  * a note beside the object and no field of it, so nothing that a caller writes
- * can pass for one. A host that wraps `dispatch` hands on the approval that it
- * was given: a copy of it carries no note.
+ * can pass for one. A host that wraps `dispatch` or `adoptPath` hands on the
+ * approval that it was given: a copy of it carries no note.
  *
  * The door is a symbol, as `./approvedAct.ts` has it: a session the library
  * built has it, and it is not on the session's public interface. The agent
