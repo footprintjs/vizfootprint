@@ -1296,7 +1296,8 @@ not read as one.
   before its two commits, which are written together: a moved position lands
   neither. An adopt judges `asOf` at its door and refuses whole
   (`stale-offer`, one gap and one side act) when the session stands
-  elsewhere. After that each step is expected where the adopt's own last
+  elsewhere. For a call that the agent port held, it also refuses whole
+  (`guard-failed`) when the path ends elsewhere than it did then. After that each step is expected where the adopt's own last
   step left the session. If another act lands between two steps, the steps
   already landed stay landed, with the approval; the step that met the moved
   position files its `stale-offer` gap, and it and every later step are

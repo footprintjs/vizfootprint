@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fixed: a person's yes to bring over a path (`viz.paths` with `adopt`, held with `prepare`) could land other steps than the ones that were there when the call was held. The call names the path, and it could be renamed or get a step meanwhile without the dashboard moving. Now `stale()` is true then, and a land with the yes is refused and lands nothing. A land without a yes is as before.
+- Fixed: with `pathEventPaging`, a yes to bring over a path also landed when the dashboard had moved since the call was held. It is now refused (`POSITION_MOVED`), as it always was without that option.
+
 ## 12.0.0 — 2026-12-28
 
 - **Breaking.** A dashboard has the calculations of the library that its page brings along, and no others. Before, every dashboard had all twelve. A page that only shows, filters and links charts changes nothing. A page that calculates adds one line, with the ones that it uses:

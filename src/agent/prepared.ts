@@ -37,7 +37,7 @@ export interface Held {
   readonly session: InteractionSession;
   /** Where the session stood when the call was read (`./gestures/position.ts`). */
   readonly at: string;
-  /** For a relative call, or one that runs an analysis by its name: whether it would now do something else at the same position. */
+  /** For a relative call, one that runs an analysis by its name, or one that adopts a path by its name: whether it would now do something else at the same position. */
   readonly changed?: () => boolean;
   /** Present only for a call that lands a commit: who asked, in which call, and what a decline of it is filed under. */
   readonly asked?: Asked;
@@ -64,6 +64,17 @@ export function analysisAt(session: InteractionSession, act: DispatchAction): Pi
   // a session the library did not build has no such door, and its calls are not held for a yes
   const changed = showAnalysis in session ? (session as InteractionSession & ShownAnalysisOwner)[showAnalysis](act) : undefined;
   return changed === undefined ? {} : { changed };
+}
+
+/**
+ * For a call that adopts a path: holds where the path of this name ends now, when the call is read. That and the
+ * position are what the steps to adopt are found from, and a rename or a person's step on it changes them with no
+ * move of the session.
+ */
+export function pathAt(session: InteractionSession, name: string): Required<Pick<Held, 'changed'>> {
+  const end = (): string | undefined => session.paths({ includeArchived: true }).find((path) => path.name === name)?.tip;
+  const shown = end();
+  return { changed: () => end() !== shown };
 }
 
 /**

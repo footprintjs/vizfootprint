@@ -35,6 +35,10 @@ export async function adoptPath(session: LiveSession, name: string, opts: { as?:
   if (name === session.refs.currentBranch()) {
     return lifecycleGap(session, 'adoptPath', `"${name}" is the path you are on — there is nothing to adopt`, name, opts.as ?? session.defaultActor);
   }
+  // an approval is for the steps its approver was shown (`../../shownAnalysis.ts`), and a path can change them with no move of the session
+  if (approved?.isReplaced?.() === true) {
+    return lifecycleGap(session, 'adoptPath', `path "${name}" does not end where it ended when this call was prepared, so the approval does not count for it — nothing landed; prepare the call again and ask again`, name, refusedFor);
+  }
   const { ancestor, steps } = stepsSinceAncestor(session.log.records, sourceTip, session._cursor);
   // Every plan is measured against where the adopt STARTED, so a conflict
   // means "your own path already touched this since the fork" — never "an

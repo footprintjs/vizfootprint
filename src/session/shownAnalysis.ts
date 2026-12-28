@@ -10,6 +10,9 @@
  * can pass for one. A host that wraps `dispatch` hands on the approval that it
  * was given: a copy of it carries no note.
  *
+ * An adopted path is named too, and its steps can change with no move of the session. The port notes that on the
+ * approval in the same way (`../agent/prepared.ts` · `pathAt`), and `adoptPath` asks.
+ *
  * The door is a symbol, as `./approvedAct.ts` has it: a session the library
  * built has it, and it is not on the session's public interface. The agent
  * port is its one caller (`../agent/prepared.ts`).

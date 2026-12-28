@@ -1289,6 +1289,14 @@ to record the no through, and must not report it as recorded.
   module may be registered again meanwhile. Two pieces of code cannot be
   compared, so code made anew does not count as the same. Make the module once
   (`defineAnalysis`) and keep it.
+- **A path that is adopted** is the one that had this name at `prepare`, with
+  the steps it had then. A rename gives the name to another path, and a person
+  can add a step to it and come back. Then `stale()` is true, and an approved
+  land lands nothing: the session refuses it (`guard-failed`) and says to
+  prepare the call again. A land with no approval adopts what is there now, as
+  always. The held call names the path and not its steps, so show those too:
+  `session.paths({ includeArchived: true })` says where it ends (`tip`), and
+  `session.compare(…)` what is different there.
 - **`decline({ by, approver?, reason? })`** records the no and lands nothing
   (`VizDeclineOptions`). The session files one `declined` gap and, when a
   host opened the ordered journal, one `refused` act that says who asked, who
@@ -1513,7 +1521,7 @@ each read by name (`toolCall/ownVerb.ts`).
 | Result projection | `toolCall/project.ts` | `dispatchProjector`, holding `projectDispatch` and `projectAnalysis` |
 | The `propose_chart` route | `toolCall/proposeChart.ts` | `proposeChartCall`, holding `callProposeChart` |
 | Public result types | `toolCall/results.ts` | `VizDispatchOk`, `VizDispatchRefusal`, `VizDispatchResult`, `VizAnalysisResult`, `VizServedAnalysisResult`, `VizServedDispatchResult`, `VizProposeChartResult` |
-| Prepare, then land; a person's yes or no on a held call | `prepared.ts` | `refusedCall`, `readyCall`, `landPrepared`, `Held`, `heldAt`, `analysisAt` |
+| Prepare, then land; a person's yes or no on a held call | `prepared.ts` | `refusedCall`, `readyCall`, `landPrepared`, `Held`, `heldAt`, `analysisAt`, `pathAt` |
 | What prepare read, held | `heldCopy.ts` | `heldCopy`: a copy of a call's containers, every one new, read once from their own data, a getter kept and run at most once, frozen on request; never throws |
 | The app's meaning table: the checks at registration and the held table | `declaredActs/table.ts` | `ViewMeaning`, `DeclaredMeaningOfAct`, `DeclaredActs`, `declaredActs` |
 | `declared` on a landed selection | `declaredActs/answer.ts` | `withDeclared` |
