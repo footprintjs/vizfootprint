@@ -1,6 +1,6 @@
 # Chart accessibility checks
 
-The [README badge](../../README.md#quality-checks) counts examples exercised by the automated suite. Each example mounts a public React component and uses keyboard input in headless Chromium at 320 CSS pixels wide. At the end of each task the page must still fit that width. The checks read Chromium’s accessibility tree, including focus and exposed states, and compare chart selections with the values the host received.
+The [README badge](../../docs/guide/install.md#quality-checks) counts examples exercised by the automated suite. Each example mounts a public React component and uses keyboard input in headless Chromium at 320 CSS pixels wide. At the end of each task the page must still fit that width. The checks read Chromium’s accessibility tree, including focus and exposed states, and compare chart selections with the values the host received.
 
 The count describes the size of this sample. It gives no percentage of library coverage, WCAG conformance claim or screen reader pass rate. Chromium cannot tell us what someone hears, whether a focus ring is clear, or how easily someone can finish a task.
 

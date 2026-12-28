@@ -68,8 +68,8 @@ Use the files in `release/` with the [archive instructions](#install-from-github
 
 ## Quality checks
 
-[15 keyboard and accessibility examples](https://github.com/footprintjs/vizfootprint/blob/v12.1.0/bench/accessibility/README.md) check focus, names, values and updates in Chromium at 320 px. The badge in the README counts examples. The guide lists separate listening checks for VoiceOver and NVDA.
+[15 keyboard and accessibility examples](https://github.com/footprintjs/vizfootprint/blob/v12.1.0/bench/accessibility/README.md) check focus, names, values and updates in Chromium at 320 px. The accessibility badge in the README counts examples. The guide lists separate listening checks for VoiceOver and NVDA.
 
-[Main CI](https://github.com/footprintjs/vizfootprint/actions/workflows/checks.yml) runs on Node 22 and 24. Both the root and Studio suites require 100% statement, branch, function and line coverage for the source files in their coverage configurations. The badge shows that threshold. Each run reports the measured results.
+[Main CI](https://github.com/footprintjs/vizfootprint/actions/workflows/checks.yml) runs on Node 22 and 24. Both the root and Studio suites require 100% statement, branch, function and line coverage for the source files in their coverage configurations. The coverage badge in the README shows that threshold. Each run reports the measured results.
 
 The website's source, `docs-site/` in the repository, has checks of its own. They run every code sample on its pages and compare the import names, tools, links and numbers there with this checkout.

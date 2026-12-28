@@ -72,6 +72,11 @@ describe('docs/guide/examples.md: the examples are one script, and it runs', () 
     });
   }
 
+  it('says what to install beside the library', () => {
+    expect(lines.some((line) => line.includes("from 'vizfootprint/ui"))).toBe(true); // the entries that draw need React
+    expect(guide).toContain('install `footprintjs`, `react` and `react-dom` beside VizFootprint.');
+  });
+
   it('imports only by package name — the names a consumer outside this checkout can resolve', () => {
     const imports = lines.filter((line) => line.startsWith('import '));
     expect(imports.length).toBeGreaterThan(0);
