@@ -150,9 +150,10 @@ export type VizPrepared =
        *
        * `land({ approval })` states who approved it. The approval is recorded on every commit the call lands, and
        * the call lands only where the session stood at prepare. It runs an analysis by its name only while that is the
-       * one that stood there then, and it adopts a path only while that brings over the same (`guard-failed`
-       * otherwise, and nothing lands). If the session moved, a call of one act lands
-       * nothing and answers `POSITION_MOVED`. A call of several steps (`clear_all`, `open`, an adopted path) is
+       * one that stood there then. It adopts a path only while that has the same steps and, for an agent's adopt with an
+       * analysis step, the same declarations are in force. Otherwise the answer is `guard-failed` and nothing lands. An
+       * adopt that meets another declaration on its way stops there, and the steps that it landed stay landed. If the
+       * session moved, a call of one act lands nothing and answers `POSITION_MOVED`. A call of several steps (`clear_all`, `open`, an adopted path) is
        * judged step by step: the steps it landed before the session moved stay landed, with the approval, the
        * rest are not sent, and the answer says which. An approval that cannot be read, or one beside a call that
        * lands no commit, is answered as a value ({@link VizHeldRefusal}) and nothing lands.
@@ -163,7 +164,8 @@ export type VizPrepared =
       /**
        * True when the session stands elsewhere than where it stood when this call was prepared, when a relative
        * step would now lead elsewhere, when the analysis that it runs by its name is not known to be the same one, or
-       * when the path that it adopts would bring over something else. A read: ask it any number of times, before or after `land`.
+       * when the path that it adopts has other steps, or an agent's adopt with an analysis step would meet other
+       * declarations. A read: ask it any number of times, before or after `land`.
        *
        * The position names the cursor only: the commit the session stands at. Data that changes under an unchanged
        * cursor (a table the host replaced) is not a moved position, here or for an approved `land`.

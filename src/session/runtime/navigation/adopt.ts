@@ -52,7 +52,7 @@ export async function adoptPath(session: LiveSession, name: string, opts: { as?:
   let stopped: string | undefined;
   // an agent carries an analysis step only as the declarations in force allow. Under a yes they stay the ones that its
   // approver was shown, up to the last step: with others a step could stay behind, and the one after it come over alone
-  const isDeclaredAnew = approved !== undefined && refusedFor === 'agent' && steps.some(isAnalysisStep) ? showDeclarationsOf(session) : () => false;
+  const isDeclaredAnew = approved !== undefined && refusedFor === 'agent' && steps.some(isAnalysisStep) ? showDeclarationsOf(session, report) : () => false;
   // AN ADOPT IS BOUND TO THE POSITION IT READ (`heldGuard`): each step lands only where the adopt's own last
   // step left the session. A move between steps stops it — that step and every later one are not sent
   let standsAt = originTip;

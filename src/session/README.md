@@ -1298,16 +1298,17 @@ not read as one.
   neither. An adopt judges `asOf` at its door and refuses whole
   (`stale-offer`, one gap and one side act) when the session stands
   elsewhere. For a call that the agent port held, it also refuses whole
-  (`guard-failed`) when the path would bring over something else by now
-  (`shownPath.ts`). After that each step is expected where the adopt's own last
-  step left the session, and an agent's adopt of a path with an analysis step
-  also stops when another analysis is declared meanwhile (`guard-failed`). If another act lands between two steps, the steps
+  (`guard-failed`) when the path has other steps by now, or an agent would
+  meet other declarations with an analysis step (`shownPath.ts`). After that each step is expected where the adopt's own last
+  step left the session. With an approval, an agent's adopt of a path with an
+  analysis step also stops when somebody declares another analysis meanwhile
+  (`guard-failed`). If another act lands between two steps, the steps
   already landed stay landed, with the approval; the step that met the moved
   position files its `stale-offer` gap, and it and every later step are
   reported `applied: false` with that sentence and are not sent. The adopt
   still answers `ok: true` — its `ok` means the adopt ran — so `applied: 0`
   with moved reasons on its steps means nothing landed. With no
-  approval the same holds (an act is bound to the position it read), in the
+  approval a move stops it too (an act is bound to the position it read), in the
   sentence of a moved history: `… so the steps it adopted stay landed and the
   rest of the path was not adopted — run it again`.
 - **The session takes the approval as stated.** It does not check that the

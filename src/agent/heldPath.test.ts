@@ -148,6 +148,18 @@ describe('an analysis that the page registers meanwhile', () => {
     await declare(on, 200);
   }
 
+  /** `side` ran "more" and "two". On `main` a person's act brought the "more" of `side` and did not land, so no commit declares it yet. */
+  async function broughtInVain(on: InteractionSession) {
+    on.registerAnalysis('two', more(3, 'two'));
+    await on.dispatch({ verb: 'analyze', analysisId: 'two', cause: PERSON });
+    await twoRuns(on);
+    on.registerAnalysis('more', more(200));
+    const begun = on.dispatch({ verb: 'analyze', analysisId: 'more', def: more(2), cause: PERSON });
+    on.switchPath('third');
+    await begun;
+    on.switchPath('main');
+  }
+
   async function held({ as = 'agent', name = 'side', has = twoRuns, then = () => {} }: { as?: 'agent' | 'user'; name?: string; has?: typeof twoRuns; then?: (on: InteractionSession) => void } = {}) {
     const on = buildDashboard(DEF, { analyses: allCalculations }).createSession();
     await click(on, 'bars', 'Mon');
@@ -192,6 +204,18 @@ describe('an analysis that the page registers meanwhile', () => {
         expect(answer.steps[1]!.skippedReason).toContain('another analysis was declared while path "side" was brought over');
         expect(on.gaps().at(-1)).toMatchObject({ code: 'guard-failed', op: 'adoptPath', target: 'side' });
       }
+    }
+  });
+
+  it('goes on when its own step is the first commit of a declaration, and still stops for one of somebody else', async () => {
+    for (const isAnother of [false, true]) {
+      const { on, call, landed } = await held({ has: broughtInVain });
+      expect([on.analysisDeclaredBy('more'), call.stale!()]).toMatchObject([{ by: 'unlanded', actor: 'user' }, false]);
+      const landing = call.land(KIM);
+      while (isAnother && landed() < 2) await null; // "two" and "more" are over, and the pick is still to come
+      if (isAnother) on.registerAnalysis('two', more(300, 'two'));
+      expect(await landing).toMatchObject(isAnother ? { applied: 2, skipped: 1 } : { applied: 3, skipped: 0 });
+      expect(on.analysisDeclaredBy('more')).toMatchObject({ by: 'act', actor: 'agent' });
     }
   });
 
