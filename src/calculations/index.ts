@@ -15,7 +15,7 @@ export {
 export { AnalysisDefError, validateAnalysisDef } from './making/index.js';
 export { readRecordedScalar } from './scalarProvenance/index.js';
 export type { AnalysisDef, DefinedAnalysis, ReadContext, RecordedRun, TestContext, TestDecl } from './making/index.js';
-export { correlationPValue, normalApproxPValue, REGRESSION_MIN_POINTS } from './statistics/index.js';
+export { correlationPValue, REGRESSION_MIN_POINTS } from './statistics/index.js';
 export type { DataRow } from './statistics/index.js';
 export { ols, quantileBins } from '../analysis/stats.js';
 export { evaluateFormula, FORMULA_FUNCTIONS, FormulaError, formulaColumnProblems, parseFormula } from './formula/index.js';

@@ -11,8 +11,6 @@ export interface ChartSubject extends Pick<ProposeChartsInput, 'columns' | 'abse
   readonly intent: ChartIntent;
   /** Region key selected by the host. Must match the registered geometry. */
   readonly region?: string;
-  /** @deprecated Use the signed correlation recipe on paired observations. */
-  readonly coefficient?: string;
   /** The host has verified one reported value per key (or pair), after any explicit upstream reduction. */
   readonly grain?: { readonly keys: readonly string[]; readonly unit: string };
 }

@@ -38,7 +38,7 @@ describe('the other names there', () => {
       'AnalysisDefError', 'BUILTIN_ANALYSES', 'BringOverError', 'COUNTS_SUFFIX', 'FORMULA_FUNCTIONS', 'FormulaError', 'REGRESSION_MIN_POINTS', 'UNMATCHED_NAMED',
       'bringOverAnalysis', 'bringOverColumns', 'bringOverProblems', 'broughtColumnName', 'broughtColumnNames', 'clusteringAnalysis',
       'correlationAnalysis', 'correlationPValue', 'defineAnalysis', 'evaluateFormula', 'formulaAnalysis', 'formulaColumnProblems', 'groupByAnalysis',
-      'layoutAnalysis', 'normalApproxPValue', 'ols', 'parseFormula', 'quantileBins', 'rankAnalysis', 'readRecordedScalar', 'regressionAnalysis', 'traceOf',
+      'layoutAnalysis', 'ols', 'parseFormula', 'quantileBins', 'rankAnalysis', 'readRecordedScalar', 'regressionAnalysis', 'traceOf',
       'validateAnalysisDef',
     ]);
   });

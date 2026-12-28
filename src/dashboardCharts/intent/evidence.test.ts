@@ -26,7 +26,7 @@ describe('Scope, grain and chart evidence', () => {
   });
 
   it('does not send a named measurement to a count heatmap as a Pearson coefficient', () => {
-    refuses({ ...pair, intent: 'correlation', coefficient: 'sales' }, /Pearson.*recipe/i);
+    refuses({ ...pair, intent: 'correlation' }, /Pearson.*recipe/i);
   });
 
   it('refuses unverified text keys and unsupported mapped measures explicitly', () => {

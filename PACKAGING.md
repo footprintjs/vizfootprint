@@ -131,8 +131,8 @@ may take the relative path and no door is minted for it.
   barrel is a subpath minted to avoid a bundler problem, and this one does not
   exist: the library declares `sideEffects: false`, the doors are ESM, and the
   demo's production build shakes the whole graph out. Measured, not assumed —
-  `linksToMermaid`, `BUILTIN_COERCERS`, `wasmProvider` and
-  `PLACEHOLDER_ENGINE_THRESHOLDS` all appear **zero** times in the built page,
+  `linksToMermaid`, `BUILTIN_COERCERS` and `wasmProvider`
+  all appear **zero** times in the built page,
   and the one wanted symbol appears once.
 - Answer 1 it is. `MAGNITUDE_CHANNELS` was already exported from
   `src/def/index.ts`. The import became `from 'vizfootprint/def'` and nothing in

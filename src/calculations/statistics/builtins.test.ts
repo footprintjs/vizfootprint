@@ -9,7 +9,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { sliceForKey, keysReadFromExecutionTree, sliceToJSON } from 'foottrace';
-import { clusteringAnalysis, correlationAnalysis, regressionAnalysis, groupByAnalysis, normalApproxPValue, type DataRow } from '../index.js';
+import { clusteringAnalysis, correlationAnalysis, regressionAnalysis, groupByAnalysis, type DataRow } from '../index.js';
 import {
   SourceRegistry,
   builtinSelection,
@@ -99,7 +99,7 @@ describe('COLUMN channel — cluster_id materializes, slices minimally (R9), re-
 describe('SCALAR channel — correlation → {r} + a HypothesisRecord, steps the real FDR stepper', () => {
   it('produces a scalar r and emits an imported HypothesisRecord into the sink', async () => {
     const captured: HypothesisRecord[] = [];
-    const mod = correlationAnalysis({ x: 'amount', y: 'size', pValue: normalApproxPValue });
+    const mod = correlationAnalysis({ x: 'amount', y: 'size' });
     const { result, hypothesis } = await mod.run(DATASET, { sink: (h) => captured.push(h), timestamp: 1 });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
@@ -168,7 +168,7 @@ describe('TABLE channel — groupby summary as a new queryable relation', () => 
 describe('R6 — a brush is NOT a test', () => {
   it('committing 100 interval emissions emits ZERO HypothesisRecords; one declared run emits exactly one', async () => {
     const captured: HypothesisRecord[] = [];
-    const analysis = correlationAnalysis({ x: 'amount', y: 'size', pValue: normalApproxPValue });
+    const analysis = correlationAnalysis({ x: 'amount', y: 'size' });
 
     const session = new CauseSelectionSession();
     for (let i = 0; i < 100; i++) {

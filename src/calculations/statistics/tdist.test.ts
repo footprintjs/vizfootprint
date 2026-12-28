@@ -8,7 +8,6 @@
  */
 import { describe, expect, it } from 'vitest';
 import { mulberry32 } from '../../fdr/rng.js';
-import { normalApproxPValue } from '../../analysis/stats.js';
 import { betaFraction, correlationPValue, incompleteBeta, logGamma } from './tdist.js';
 
 /** The two-sided tail of t on `df` degrees of freedom, reached through the correlation door (n = df + 2). */
@@ -156,8 +155,6 @@ describe('correlationPValue — generated properties (a seeded stream, 400 cases
 describe('correlationPValue — the edges, and the faults of the approximation it replaced', () => {
   it('r = 0.9796 over 3 rows is about 0.129, not one in a million', () => {
     expect(correlationPValue(0.9796, 3)!).toBeCloseTo(0.1288, 4);
-    // the fault, pinned: the large-sample approximation said ~0.000001
-    expect(normalApproxPValue(0.9796, 3)).toBeLessThan(1e-5);
   });
   it('has no p below three rows: no degree of freedom is left, and two points always lie on a line', () => {
     expect([correlationPValue(1, 2), correlationPValue(0.5, 2), correlationPValue(0.5, 1), correlationPValue(0.5, 0)]).toEqual([undefined, undefined, undefined, undefined]);

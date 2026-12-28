@@ -75,9 +75,9 @@ if you draw a categorical matrix that preserves signed values, zero and
 missing cells. The stock binned count heatmap needs different input.
 
 For `correlation`, use the [signed Pearson recipe](../README.md) with the
-original paired observations. The preview refuses a column passed as
-`coefficient`. It cannot verify a coefficient from a field name. The recipe
-reports sample counts for each pair and distinguishes unavailable cells from zero.
+original paired observations. The preview refuses this goal, because it cannot
+verify a coefficient from a field name. The recipe reports sample counts for
+each pair and distinguishes unavailable cells from zero.
 
 For `geography`, pass `region: 'state'` and
 `geometry: { field: 'state', values: ['Ohio'], featureKeys: ['Ohio', 'Utah'] }`.

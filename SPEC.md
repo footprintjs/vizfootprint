@@ -441,9 +441,7 @@ groupByAnalysis({ by, measure })         // :261 → 'table'   (transform): grou
   is emitted, and the FDR stepper neither counts nor rejects it (`src/session/correlationNoP.test.ts`).
   A caller's judge may answer `undefined` the same way; a minimum-rows policy is the host's, written
   as its own judge. `pearson` bounds r to [−1, 1] (rounding put about one exact line in four at
-  1.0000000000000002). `normalApproxPValue` (`stats.ts`) is a large-sample approximation that **no
-  default uses**; it stays exported for callers who pass it, and where no p exists it returns 1,
-  never 0.
+  1.0000000000000002).
 - **API-shape refinements from the freeze (flag):** SPEC's proposed `AnalysisDef.output:
   AnalysisOutput` was a *static* field, but an output is **value-bearing and produced at run time** —
   the freeze split it into a declarative `produces: O['as']` discriminant + a `readOutput(snapshot)`
