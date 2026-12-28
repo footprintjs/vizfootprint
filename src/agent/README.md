@@ -1289,6 +1289,21 @@ to record the no through, and must not report it as recorded.
   module may be registered again meanwhile. Two pieces of code cannot be
   compared, so code made anew does not count as the same. Make the module once
   (`defineAnalysis`) and keep it.
+- **A path that is adopted** brings over the steps it had at `prepare`, in
+  their order. Which ones those are can change while the session stands where
+  it stood: the path gets a step or loses one, it is renamed, or another one
+  gets its name. Then `stale()` is true, and an approved land lands nothing:
+  the session refuses it (`guard-failed`) and says to prepare the call again.
+  A land with no approval adopts what is there then, as always.
+  - The held call names the path and not its steps, so show those too:
+    `session.compare(…)` says what is different there.
+  - With a yes, the adopt stops at the first step that does not land, for
+    whatever reason: a chart is proposed again and not brought over, or an
+    analysis was registered again meanwhile and an agent may not carry the
+    step. A later step can rest on that one, so none of them is sent. The
+    answer says so of each. So a yes can bring over fewer steps than were
+    shown, and never others. `stale()` does not foretell that.
+  - With no approval, the adopt goes on after such a step, as always.
 - **`decline({ by, approver?, reason? })`** records the no and lands nothing
   (`VizDeclineOptions`). The session files one `declined` gap and, when a
   host opened the ordered journal, one `refused` act that says who asked, who

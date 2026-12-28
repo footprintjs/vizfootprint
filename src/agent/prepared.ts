@@ -25,6 +25,7 @@ import { parseApproval, type Approval } from '../log/approval.js';
 import { actTarget, commitFree, declineAct, declinedCall, declinedDetail, readDecline, type DeclineOwner } from '../session/approvedAct.js';
 import type { DispatchAction, GapOp, InteractionSession } from '../session/index.js';
 import { showAnalysis, type ShownAnalysisOwner } from '../session/shownAnalysis.js';
+import { showPath, type ShownPathOwner } from '../session/shownPath.js';
 import { positionOf } from './gestures/position.js';
 import { heldCopy } from './heldCopy.js';
 import type { VizHeldRefusal, VizLooksAt, VizPrepared, VizShowing, VizToolResult } from './port.js';
@@ -37,7 +38,7 @@ export interface Held {
   readonly session: InteractionSession;
   /** Where the session stood when the call was read (`./gestures/position.ts`). */
   readonly at: string;
-  /** For a relative call, or one that runs an analysis by its name: whether it would now do something else at the same position. */
+  /** For a relative call, one that runs an analysis by its name, or one that adopts a path by its name: whether it would now do something else at the same position. */
   readonly changed?: () => boolean;
   /** Present only for a call that lands a commit: who asked, in which call, and what a decline of it is filed under. */
   readonly asked?: Asked;
@@ -64,6 +65,11 @@ export function analysisAt(session: InteractionSession, act: DispatchAction): Pi
   // a session the library did not build has no such door, and its calls are not held for a yes
   const changed = showAnalysis in session ? (session as InteractionSession & ShownAnalysisOwner)[showAnalysis](act) : undefined;
   return changed === undefined ? {} : { changed };
+}
+
+/** For a call that adopts a path: holds the steps that the path has now, when the call is read (`../session/shownPath.ts`). */
+export function pathAt(session: InteractionSession, name: string): Pick<Held, 'changed'> {
+  return showPath in session ? { changed: (session as InteractionSession & ShownPathOwner)[showPath](name) } : {};
 }
 
 /**

@@ -29,6 +29,10 @@ export async function adoptPath(session: LiveSession, name: string, opts: { as?:
   // own last step left the session (the act door judges each, at its door and again at its commit)
   let expected = approved?.asOf;
   if (expected !== undefined && expected !== offerStamp(session)) return refusedElsewhere(session, 'adoptPath', expected, name, refusedFor);
+  // an approval is for the steps that its approver was shown, and the same position does not say that (`../../shownPath.ts`)
+  if (approved?.isReplaced?.() === true) {
+    return lifecycleGap(session, 'adoptPath', `path "${name}" does not have the steps it had when this call was prepared, so the approval does not count for it — nothing landed; prepare the call again and ask again`, name, refusedFor);
+  }
   opts = { as: opts.as, agentCall: identity.identity, correlationId: opts.correlationId };
   const sourceTip = session.refs.tipOf(name); // archived paths answer too — adopting from one is fair
   if (sourceTip === undefined) return lifecycleGap(session, 'adoptPath', `no path named "${name}"`, name, opts.as ?? session.defaultActor);
@@ -43,25 +47,33 @@ export async function adoptPath(session: LiveSession, name: string, opts: { as?:
 
   const report: AdoptStep[] = [];
   const left = new LeftBehind(session);
-  let movedUnder: string | undefined;
+  /** Why no later step is sent. */
+  let stopped: string | undefined;
   // AN ADOPT IS BOUND TO THE POSITION IT READ (`heldGuard`): each step lands only where the adopt's own last
   // step left the session. A move between steps stops it — that step and every later one are not sent
   let standsAt = originTip;
   for (const step of steps) {
+    // UNDER A YES, NOTHING LANDS THAT RESTS ON A STEP THAT IS NOT HERE. Its approver was shown the steps in their order. So
+    // what lands is always the first of them, up to one that stays behind for whatever reason: the rest is not sent
+    const before = report.at(-1);
+    if (approved !== undefined && stopped === undefined && before !== undefined && before.landedAs === undefined) {
+      stopped = `step ${before.commitId} of path "${name}" did not land here, and a later step can rest on it — with an approval the adopt stops there, and the rest of the path was not adopted`;
+      noteRefused(session, refusedFor, session.gapLedger.file('guard-failed', 'adoptPath', stopped, name));
+    }
     // asked before the position is judged, as it may read
-    const asked = movedUnder === undefined ? left.why(step) : undefined;
+    const asked = stopped === undefined ? left.why(step) : undefined;
     const stays = asked instanceof Promise ? await asked : asked;
-    if (movedUnder !== undefined) {
-      report.push({ commitId: step.id, applied: false, conflicts: [], skippedReason: movedUnder });
+    if (stopped !== undefined) {
+      report.push({ commitId: step.id, applied: false, conflicts: [], skippedReason: stopped });
       continue;
     }
     if (session._cursor !== standsAt) {
       // an approval names the position its approver was shown, and is refused in those words
-      movedUnder = expected !== undefined
+      stopped = expected !== undefined
         ? movedSince(session, expected)
         : movedWhileRunning(standsAt, session._cursor, report.some((r) => r.applied) ? 'the steps it adopted stay landed and the rest of the path was not adopted' : undefined);
-      noteRefused(session, refusedFor, session.gapLedger.file('stale-offer', 'adoptPath', movedUnder, name));
-      report.push({ commitId: step.id, applied: false, conflicts: [], skippedReason: movedUnder });
+      noteRefused(session, refusedFor, session.gapLedger.file('stale-offer', 'adoptPath', stopped, name));
+      report.push({ commitId: step.id, applied: false, conflicts: [], skippedReason: stopped });
       continue;
     }
     if (step.viewId.startsWith(CHART_VIEW_PREFIX)) {
@@ -115,7 +127,7 @@ export async function adoptPath(session: LiveSession, name: string, opts: { as?:
       report.push({ commitId: step.id, applied: false, conflicts: plan.conflicts, skippedReason: landed.gap.detail });
       left.refused(step, stays);
       // the session moved under the step while it read: nothing more is sent (the step's own refusal is its record)
-      if (landed.gap.code === 'stale-offer' && session._cursor !== standsAt) movedUnder = landed.gap.detail;
+      if (landed.gap.code === 'stale-offer' && session._cursor !== standsAt) stopped = landed.gap.detail;
       continue;
     }
     // the next step lands only where this one left the session

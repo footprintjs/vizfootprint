@@ -189,6 +189,10 @@ export interface SessionPaths {
    * across paths. A step whose replay THROWS (an analysis stage, a mounted
    * adapter) is reported as a skip with the thrown message and files a gap —
    * the run continues, and the caller always gets its report.
+   *
+   * With an `approval` it stops at the first step that does not land here, for
+   * whatever reason: the approver was shown the steps in their order, and a
+   * later one can rest on that one. The rest is reported as not sent.
    */
   adoptPath(name: string, opts?: { as?: Actor; agentCall?: AgentCallIdentity; correlationId?: string; approval?: StatedApproval }): Promise<AdoptPathResult>;
 

@@ -30,7 +30,7 @@ import { escapeQuote, quoteCharacters } from '../name/quote.js';
 import { notedOn, type IsReplaced } from './shownAnalysis.js';
 import type { DispatchAction, GapOp, GapRow } from './types.js';
 
-/** An approval as the act door read it: what the commit records, the position to judge and, for an analysis run by its name, whether that is still the one that was shown. */
+/** An approval as the act door read it: what the commit records, the position to judge and, for an analysis run by its name or an adopted path, whether that is still the one that was shown. */
 export interface Approved {
   readonly approval: Approval;
   readonly asOf?: string;

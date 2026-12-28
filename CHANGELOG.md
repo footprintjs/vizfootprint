@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Fixed: a person's yes to bring over a path (`viz.paths` with `adopt`, held with `prepare`) could land something else than what was there when the call was held. The call names the path, and meanwhile it could get a step, or another path could get its name. Now `stale()` is true then, and a land with the yes is refused and lands nothing.
+- Fixed: with a yes, bringing over a path stops at the first step that does not land, and `adoptPath` with an `approval` does too. Before, it went on, so a pick could come over without the calculation that it picked by. The answer names the step for each later one, which is not sent. A chart that was proposed on the path is such a step, as it is proposed again and not brought over. Without a yes, nothing changes.
+- Fixed: with `pathEventPaging`, a yes to bring over a path also landed when the dashboard had moved since the call was held. It is now refused (`POSITION_MOVED`), as it always was without that option.
+
 ## 12.1.0 — 2026-12-28
 
 - The install guide starts with npm: `npm install vizfootprint@12`. The major version stands in the command on purpose. This version is on GitHub as a file too, with checksums. [Install](docs/guide/install.md)
