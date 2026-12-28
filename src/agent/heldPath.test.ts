@@ -17,6 +17,7 @@
 import { describe, expect, it } from 'vitest';
 import { flowChart } from 'footprintjs';
 import { allCalculations, defineAnalysis } from '../calculations/index.js';
+import { memoryProvider, type DataProvider } from '../data/index.js';
 import { buildDashboard, type AnalysisSlot, type DashboardDef } from '../def/index.js';
 import type { InteractionSession } from '../session/index.js';
 import { showPath } from '../session/shownPath.js';
@@ -189,9 +190,9 @@ describe('a step that stays behind', () => {
     await click(on, 'dots', 'Wed');
   }
 
-  type What = { as?: 'agent' | 'user'; has?: typeof twoRuns; then?: (on: InteractionSession) => unknown };
-  async function held({ as = 'agent', has = twoRuns, then = () => {} }: What = {}) {
-    const on = buildDashboard(DEF, { analyses: allCalculations }).createSession();
+  type What = { as?: 'agent' | 'user'; has?: typeof twoRuns; then?: (on: InteractionSession) => unknown; engine?: DataProvider };
+  async function held({ as = 'agent', has = twoRuns, then = () => {}, engine }: What = {}) {
+    const on = buildDashboard(DEF, { analyses: allCalculations, ...(engine ? { providers: { sales: engine } } : {}) }).createSession();
     await click(on, 'bars', 'Mon');
     on.newPathAt('s1', 'third');
     await click(on, 'dots', 'Wed');
@@ -204,6 +205,15 @@ describe('a step that stays behind', () => {
     /** The steps of the path that stand here now, by the commits that this call landed. */
     const over = () => on.commits('anywhere').filter(({ id }) => !known.has(id)).map(({ cause }) => cause.replayedFrom);
     return { on, call: call as Ready, over };
+  }
+  /** What `src/agent/README.md` tells a host to show beside the call. */
+  function stepsToShow(on: InteractionSession, name: string) {
+    const here = new Set(on.commits('path').map(({ id }) => id));
+    const all = new Map(on.commits('anywhere').map((commit) => [commit.id, commit]));
+    const path = on.paths({ includeArchived: true }).find((known) => known.name === name)!;
+    const steps = [];
+    for (let step = all.get(path.tip); step && !here.has(step.id); step = all.get(step.parent!)) steps.unshift(step);
+    return steps;
   }
   type Answer = { steps: { commitId: string; applied: boolean; landedAs?: string; skippedReason?: string }[] };
 
@@ -224,11 +234,13 @@ describe('a step that stays behind', () => {
   it.each(CASES)('keeps the later ones back too, under a yes: %s', async (_what, what, change, when, withYes, without) => {
     for (const [yes, count] of [[KIM, withYes], [undefined, without]] as const) {
       const { on, call, over } = await held(what);
+      const shown = stepsToShow(on, 'side').map(({ id }) => id);
       if (when === 'before') await change(on);
       expect(call.stale!()).toBe(false); // the steps are the ones that were shown
       meanwhile = () => { if (when === 'during') change(on); };
       const { steps } = await call.land(yes) as Answer;
       meanwhile = () => {};
+      expect(steps.map(({ commitId }) => commitId)).toEqual(shown);
       expect(steps.filter(({ applied }) => applied)).toHaveLength(count);
       expect(over()).toEqual(steps.filter(({ applied }) => applied).map(({ commitId }) => commitId));
       if (yes) expect(over()).toEqual(steps.slice(0, count).map(({ commitId }) => commitId)); // always the first ones
@@ -241,6 +253,39 @@ describe('a step that stays behind', () => {
       const { steps } = await call.land(yes) as Answer;
       const [all, fit, pick] = [steps.map(({ applied }) => applied), steps.at(-2)!, steps.at(-1)!];
       expect([all, fit.landedAs, over().includes(pick.commitId)]).toEqual([[true, true, !yes], undefined, !yes]);
+    }
+  });
+
+  it('leaves the call open to a no where that was the first one, as nothing of it landed', async () => {
+    const { call, over } = await held({ has: async (on) => {
+      on.registerAnalysis('fit', { builtin: 'correlation', x: 'cups', y: 'cakes' });
+      await on.dispatch({ verb: 'select', viewId: 'bars', field: 'day', value: null, cause: PERSON });
+      on.newPathAt(on.cursor()!, 'from here');
+      on.switchPath('side');
+      await run(on, 'fit');
+      await click(on, 'bars', 'Tue');
+      on.switchPath('from here');
+      await click(on, 'dots', 'Wed');
+    } });
+    expect(await call.land(KIM)).toMatchObject({ applied: 1, steps: [{ applied: true }, { applied: false }] });
+    expect(over()).toEqual([]);
+    expect(call.decline!({ by: 'user' })).toMatchObject({ reason: 'DECLINED' });
+  });
+
+  it.each([
+    ['cannot write it', 'materializeColumn', 'disk full'],
+    ['fails before it is asked to', 'columns', 'the engine went away'],
+  ] as const)('is also a calculation that landed its commit and not its column, as the engine %s', async (_what, door, words) => {
+    for (const yes of [KIM, undefined]) {
+      const engine = memoryProvider({ sales: DEF.data!['sales']!.rows! });
+      const { on, call, over } = await held({ as: 'user', engine });
+      const works = engine[door].bind(engine) as (...asked: unknown[]) => never;
+      let failed = false;
+      Object.assign(engine, { [door]: (...asked: unknown[]) => { if (!failed && over().length === 1) throw (failed = true, new Error(words)); return works(...asked); } });
+      const { steps } = await call.land(yes) as Answer;
+      expect(over()).toEqual(steps.slice(0, yes ? 1 : 2).map(({ commitId }) => commitId)); // `main` has a column of that name, and a yes picks nothing by it
+      expect(on.gaps().filter(({ code }) => code === 'effect-failed')).toMatchObject([{ detail: expect.stringContaining(words) as string }]);
+      expect(steps[1]!.skippedReason).toBe(yes && `step ${steps[0]!.commitId} of path "side" landed here without all that it makes, and a later step can rest on it — with an approval the adopt stops there, and the rest of the path was not adopted`);
     }
   });
 

@@ -1309,9 +1309,11 @@ not read as one.
   approval the same holds (an act is bound to the position it read), in the
   sentence of a moved history: `… so the steps it adopted stay landed and the
   rest of the path was not adopted — run it again`.
-- **With an approval, an adopt stops at the first step that does not land**, for
-  whatever reason: the step is refused, it throws, it lands nothing here, or it
-  is a chart. A later step can rest on it, and its approver was shown it after
+- **With an approval, an adopt stops at the first step that does not land**
+  (`yesEnds.ts`), for whatever reason: the step is refused, it throws, it lands
+  nothing here, or it is a chart. It also stops after a calculation whose commit
+  landed and whose column or table did not: that step is `applied: true`, and its
+  own gap says why. A later step can rest on it, and its approver was shown it after
   that one. So what lands is always the first steps of the path. The rest is
   reported `applied: false` and not sent, and one `guard-failed` gap names the
   step. With no approval the adopt goes on after such a step.
