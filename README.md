@@ -22,7 +22,7 @@ Charts describe what they draw. Agents can point to a mark, filter a view and sa
   <a href="https://github.com/footprintjs/vizfootprint/actions/workflows/checks.yml"><img alt="Viz checks on main" src="https://github.com/footprintjs/vizfootprint/actions/workflows/checks.yml/badge.svg?branch=main&amp;event=push"></a>
   <a href="https://github.com/footprintjs/vizfootprint/releases/latest"><img alt="Latest GitHub release" src="https://img.shields.io/github/v/release/footprintjs/vizfootprint?label=release&amp;color=6747cb"></a>
   <a href="docs/guide/install.md#quality-checks"><img alt="Coverage gate 100%" src="https://img.shields.io/badge/coverage_gate-100%25-6747cb"></a>
-  <a href="https://github.com/footprintjs/vizfootprint/blob/v12.1.0/bench/accessibility/README.md"><img alt="Accessibility checks in Chromium, 15 examples" src="https://img.shields.io/badge/accessibility-15_Chromium_examples-6747cb"></a>
+  <a href="https://github.com/footprintjs/vizfootprint/blob/v12.1.1/bench/accessibility/README.md"><img alt="Accessibility checks in Chromium, 15 examples" src="https://img.shields.io/badge/accessibility-15_Chromium_examples-6747cb"></a>
   <a href="docs/guide/install.md"><img alt="Node.js 22 and 24" src="https://img.shields.io/badge/Node.js-22_%7C_24-6747cb"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-9b6000"></a>
 </p>
@@ -38,7 +38,7 @@ npm install vizfootprint@12
 The same package is on GitHub too, [with checksums](docs/guide/install.md#install-from-github) if you want to check it:
 
 ```sh
-npm install https://github.com/footprintjs/vizfootprint/releases/download/v12.1.0/vizfootprint-12.1.0.tgz
+npm install https://github.com/footprintjs/vizfootprint/releases/download/v12.1.1/vizfootprint-12.1.1.tgz
 ```
 
 Render `<FirstChart />`. You should see Tea at four and Coffee at seven. The stylesheet applies inside `VizTheme`.
@@ -77,7 +77,7 @@ Next, [draw from raw rows or load a chart on demand](docs/guide/start.md), or [t
 
 ![The agent points to North at eight minutes. You click North. Your next question includes the changed Wait chart. A saved finding reopens that step.](skills/vizfootprint/turns.svg)
 
-<p align="center"><a href="https://github.com/footprintjs/vizfootprint/blob/v12.1.0/examples/host-walkthrough/README.md">Run the headless check from source</a> · Scripted conversation with synthetic data</p>
+<p align="center"><a href="https://github.com/footprintjs/vizfootprint/blob/v12.1.1/examples/host-walkthrough/README.md">Run the headless check from source</a> · Scripted conversation with synthetic data</p>
 
 | | What happens on the dashboard |
 | --- | --- |
@@ -129,11 +129,11 @@ AgentFootprint is optional. Use your own framework to call the tools. [Run the a
 | [Upgrading](docs/guide/upgrading.md) | What each version asks of your app |
 | [All public imports](src/library.md) | Every entry, with its source and its guide |
 
-For an agent: [chart context](skills/vizfootprint/references/turns.md) and [agent tools](skills/vizfootprint/references/tools.md). For measurements: [performance](https://github.com/footprintjs/vizfootprint/blob/v12.1.0/PERFORMANCE.md).
+For an agent: [chart context](skills/vizfootprint/references/turns.md) and [agent tools](skills/vizfootprint/references/tools.md). For measurements: [performance](https://github.com/footprintjs/vizfootprint/blob/v12.1.1/PERFORMANCE.md).
 
 ## Contributing and license
 
-[Run your first test](https://github.com/footprintjs/vizfootprint/blob/v12.1.0/CONTRIBUTING.md) · [Report a bug or suggest a feature](https://github.com/footprintjs/vizfootprint/issues/new/choose) · [Code of conduct](https://github.com/footprintjs/vizfootprint/blob/v12.1.0/CODE_OF_CONDUCT.md) · [What was done, and what is open](https://github.com/footprintjs/vizfootprint/blob/v12.1.0/docs/dashboard-tasks.md)
+[Run your first test](https://github.com/footprintjs/vizfootprint/blob/v12.1.1/CONTRIBUTING.md) · [Report a bug or suggest a feature](https://github.com/footprintjs/vizfootprint/issues/new/choose) · [Code of conduct](https://github.com/footprintjs/vizfootprint/blob/v12.1.1/CODE_OF_CONDUCT.md) · [What was done, and what is open](https://github.com/footprintjs/vizfootprint/blob/v12.1.1/docs/dashboard-tasks.md)
 
 Use sample rows in public reports. [Report security concerns privately](https://github.com/footprintjs/vizfootprint/security/policy).
 
