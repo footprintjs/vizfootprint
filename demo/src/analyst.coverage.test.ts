@@ -9,9 +9,8 @@
  * Same jsdom brush-gesture technique as the other two coverage files
  * (MouseEvents typed as pointer events, a `getBoundingClientRect` stub).
  *
- * Fixture datasets are hand-tuned (verified with a throwaway pearson/
- * normalApproxPValue script against the real formulas in src/analysis/
- * stats.ts and src/fdr/lordPlusPlus.ts / gamma.ts) to land specific,
+ * Fixture datasets are hand-tuned (verified with a throwaway script against
+ * the formulas in src/analysis/stats.ts and src/fdr/) to land specific,
  * REAL outcomes: a perfect-enough correlation for an actual FDR DISCOVERY,
  * a moderate one for "significant but not a discovery", a flat one for
  * "not significant", a constant-rating slice for a genuine degenerate fit,
