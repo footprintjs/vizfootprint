@@ -17,7 +17,7 @@ const result = validateVegaLiteSpec({
 console.log(result.ok);
 ```
 
-This check runs in Node. The example prints `true`. For a GitHub-only release, [use the single archive](../../README.md#install-from-github) and install the same Vega peers.
+This check runs in Node. The example prints `true`. You can also [install the release file from GitHub](../../docs/guide/install.md#install-from-github), with the same Vega peers.
 
 - `vegaLiteRenderer(spec, options)` is the bridge.
 - `validateVegaLiteSpec(spec)` checks a spec before it is mounted, for example one an agent proposed, and
@@ -31,4 +31,4 @@ spec in Node before mounting a renderer in the browser. From the repository root
 
 Only projects using this bridge need `vega` and `vega-lite`. The private bridge tests pin the minimum pair, Vega 6.2.0 and Vega-Lite 6.4.3. The installed example also checks the current pair. Use matching releases within both ranges. For example, Vega-Lite 6.5.0 needs Vega 6.4.0 or newer in major 6. Load the bridge on demand with `await import('vizfootprint/vega-lite')`.
 
-Install and release steps are in the [top README](https://github.com/footprintjs/vizfootprint/blob/v12.0.0/README.md#status-and-install).
+Install steps are in the [install guide](../../docs/guide/install.md).

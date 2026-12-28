@@ -4,8 +4,8 @@ import { BUILTIN_ANALYSES } from 'vizfootprint/calculations';
 import { ENCODING_RESPONSES, LINK_RESPONSES } from '../../src/links/index.ts';
 import { section, word, smallSession, person } from './fixture.mjs';
 
-describe('README.md: "What you can do today" keeps one example and one README link per capability', () => {
-  const capabilities = section('What you can do today').split('\n### ').slice(1);
+describe('docs/guide/examples.md: "What you can do today" keeps one example and one README link per capability', () => {
+  const capabilities = section('What you can do today').split('\n## ').slice(1);
 
   it('has the seven capabilities', () => {
     expect(capabilities.map((text) => text.split('\n')[0])).toEqual([

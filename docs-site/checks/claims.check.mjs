@@ -61,8 +61,8 @@ test('every link from a docs page leads somewhere', () => {
   assert.deepEqual(lost, []);
 });
 
-test('the README still has the list the limits page points to', () => {
-  assert.match(read(join(repo, 'README.md')), /^## Not yet$/m);
+test('the guide still has the list the limits page points to', () => {
+  assert.match(read(join(repo, 'docs/guide/limits.md')), /^# Not yet$/m);
 });
 
 test('the tools in the docs are the tools the library gives', async () => {

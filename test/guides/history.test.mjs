@@ -1,8 +1,9 @@
 import { beforeAll, describe, expect, it } from 'vitest';
+import { vizAsTools } from 'vizfootprint';
 import { createSessionView, sessionSource } from '../../ui/src/adapter/index.ts';
-import { readme, section, person, smallSession } from './fixture.mjs';
+import { section, person, smallSession } from './fixture.mjs';
 
-describe('README.md: each pinned "Not yet" line is still a gap in the code', () => {
+describe('docs/guide/limits.md: each pinned "Not yet" line is still a gap in the code', () => {
   const notYet = section('Not yet');
 
   it('a navigate with no window is accepted and lands no commit', async () => {
@@ -61,11 +62,29 @@ describe('README.md: each pinned "Not yet" line is still a gap in the code', () 
     });
   });
 
+  it('a yes to bring over a path still counts when the path got another step meanwhile', async () => {
+    expect(notYet).toContain('**A yes to bring over a path can land something else than it showed.**');
+    expect(notYet).toContain('Meanwhile the path can get another step');
+    const session = smallSession();
+    const pick = (value) => session.dispatch({ verb: 'select', viewId: 'chart', field: 'a', value, cause: person(`pick ${value}`) });
+    const { commit: first } = await pick(1);
+    session.newPathAt(first.id, 'side');
+    await pick(2);
+    session.switchPath('main');
+    const held = await vizAsTools(session).prepare('viz.paths', { action: 'adopt', name: 'side' });
+    expect(held.status).toBe('ready');
+    session.switchPath('side');
+    await pick(3);
+    session.switchPath('main');
+    expect(held.stale()).toBe(false);
+    expect(await held.land({ approval: { by: 'user', approver: 'Kim' } })).toMatchObject({ ok: true, applied: 2 });
+  });
+
   it('distinguishes a standalone table sort from the table and sheet sorts a host records', async () => {
     expect(notYet).toContain('**A standalone table keeps its sort locally.**');
     expect(notYet).toContain('wiring `onArrange` to `setLayoutNote`');
     expect(notYet).toContain('A `Sheet` host records its sort with `setSheetSort`');
-    expect(readme).toContain('A host can record table header sorts.');
+    expect(section('Where it is going: data → research → story')).toContain('A host can record table header sorts.');
 
     const session = smallSession();
     const view = createSessionView(sessionSource(session));

@@ -50,7 +50,6 @@ The package includes the runnable examples and selected guides. Other guides and
 - **Derive** · [evaluation](derive/evaluation/README.md) · [operations](derive/operations/README.md) · [validation](derive/validation/README.md)
 - **Encoding** · [frame](encoding/frame/README.md) · [proposal](encoding/proposal/README.md) · [ranking](encoding/ranking/README.md)
 - **Interaction** · [geometry](interaction/geometry/README.md) · [search](interaction/search/README.md)
-- **Links** · [route](links/route/README.md)
 - **Log** · [commit](log/commit/README.md)
 - **Mosaic** · [mosaic selection](mosaic/mosaicSelection/README.md)
 - **Network** · [picture](network/picture/README.md)

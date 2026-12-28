@@ -20,11 +20,11 @@ export function FirstChart() {
 }
 ```
 
-[Connect a session](#quick-start) · [Use the release archive](https://github.com/footprintjs/vizfootprint/blob/v12.0.0/README.md#install-from-github)
+[Connect a session](#quick-start) · [Install](../docs/guide/install.md)
 
 ### Plot source rows
 
-Starting with 11.1.0, you can use the prepared inputs above or pass [raw rows](src/charts/observations/README.md). For example, `<VizBar data={orders} x="drink" y="price" aggregate="sum" />` totals prices by drink. For dates, try `<VizLine data={orders} x="day" y="price" aggregate="mean" />`.
+You can use the prepared inputs above or pass [raw rows](src/charts/observations/README.md). For example, `<VizBar data={orders} x="drink" y="price" aggregate="sum" />` totals prices by drink. For dates, try `<VizLine data={orders} x="day" y="price" aggregate="mean" />`.
 
 ## Load one feature
 
@@ -48,7 +48,7 @@ Use [Context Binding](src/binding/README.md) for charts drawn by Highcharts, vis
 
 Use [History Binding](src/history/README.md) to build Back, Forward and bookmark controls with the same cursor and navigation as the time bar. Load `vizfootprint/ui/history` on demand.
 
-[Dashboard foundations](https://github.com/footprintjs/vizfootprint#dashboard-foundations) tracks chart context, responsive layout, interaction and lazy loading.
+[Dashboard foundations](https://github.com/footprintjs/vizfootprint/blob/v12.0.0/docs/dashboard-tasks.md#dashboard-foundations) tracks chart context, responsive layout, interaction and lazy loading.
 
 [Load one chart at a time](src/entries/README.md) with React.lazy. The main entry and individual charts share the same dashboard context.
 

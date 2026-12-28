@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import root from '../../vitest.config.ts';
 import studio from '../../studio/vitest.config.ts';
-import { here, read, readme, section } from './fixture.mjs';
+import { here, pages, read, readme, section } from './fixture.mjs';
 
 const intro = readme.split('## Quick start')[0];
 
@@ -13,8 +13,8 @@ it('links to main checks and release assets and distinguishes the coverage gate 
   expect(intro).toContain('/vizfootprint/releases/latest');
   expect(intro).toContain('github/v/release/footprintjs/vizfootprint');
   expect(intro).toContain('coverage_gate-100%25');
-  expect(intro).toContain('href="#quality-checks"');
-  expect(section('Status and install')).toContain('### Quality checks');
+  expect(intro).toContain('href="docs/guide/install.md#quality-checks"');
+  expect(section('Quality checks')).toContain('100% statement');
   const threshold = { statements: 100, branches: 100, functions: 100, lines: 100 };
   for (const config of [root, studio]) expect(config.test.coverage.thresholds).toMatchObject(threshold);
   for (const cmd of ['test:coverage', 'test:studio']) expect(workflow).toContain('run: npm run ' + cmd);
@@ -26,26 +26,28 @@ it('keeps local assets and links in the introduction usable from a checkout', ()
   const anchors = new Set([...readme.matchAll(/^#{1,6} (.+)$/gm)].map(([, name]) => '#' + name.toLowerCase().replaceAll(' ', '-')));
   for (const [, path] of intro.matchAll(/(?:href|src)="([^"]+)"/g)) {
     if (path.startsWith('#')) expect(anchors.has(path), path).toBe(true);
-    else if (!path.startsWith('https://')) expect(existsSync(here(path)), path).toBe(true);
+    else if (!path.startsWith('https://')) expect(existsSync(here(path.split('#')[0])), path).toBe(true);
   }
 });
 
-it('starts with a runnable example and documents both npm and the checkout lock', () => {
-  const quick = section('Quick start');
+it('installs from npm and from the release file, and names the versions of the checkout lock', () => {
+  const install = section('Install');
   // The peer report temporarily replaces the working lock to exercise older
   // hosts. The archive fallback also records the authored checkout versions.
   const lock = JSON.parse(process.env.SOURCE_HEAD
     ? execFileSync('git', ['show', 'HEAD:package-lock.json'], { cwd: here('./'), encoding: 'utf8' })
     : read('./package-lock.json'));
   for (const name of ['footprintjs', 'foottrace', 'react', 'react-dom']) {
-    expect(quick).toContain(name + '@' + lock.packages['node_modules/' + name].version);
+    expect(install).toContain(name + '@' + lock.packages['node_modules/' + name].version);
   }
-  expect(quick).toMatch(/^npm install vizfootprint$/m);
-  expect(quick).toContain('npm install vizfootprint footprintjs@');
-  expect(quick).toContain('npm install ./vizfootprint-[0-9]*.tgz footprintjs@');
-  expect(quick).not.toMatch(/vizfootprint-(?:ui|studio|vega-lite)/);
-  expect(quick).toContain('node node_modules/vizfootprint/skills/vizfootprint/examples/history.mjs');
-  expect(readme.indexOf('shasum -a 256')).toBeLessThan(readme.indexOf('Upgrading from 8.x'));
+  const named = 'npm install vizfootprint@' + parseInt(JSON.parse(read('./package.json')).version, 10);
+  expect(install).toContain('\n' + named + '\n');
+  expect(install).toContain('\n' + named + ' footprintjs@');
+  expect(install).toContain('npm install ./vizfootprint-[0-9]*.tgz footprintjs@');
+  expect(install).not.toMatch(/vizfootprint-(?:ui|studio|vega-lite)/);
+  expect(install).toContain('node node_modules/vizfootprint/skills/vizfootprint/examples/history.mjs');
+  // Until the registry's default is this major, a command without it installs an empty package.
+  for (const [path, text] of pages) expect(text, path).not.toMatch(/npm install vizfootprint(?!@)\b/);
 });
 
 it('points installed readers to the source examples at their release tag', () => {
@@ -67,20 +69,20 @@ it('keeps the starter chart in both READMEs in sync with the installed example',
 });
 
 it('shows real lazy chart and report paths, separate from the first render', () => {
-  const quick = section('Quick start');
+  const start = section('More ways to start');
   const { exports } = JSON.parse(read('./package.json'));
   for (const name of ['ui/bar', 'studio/report']) {
     expect(exports['./' + name]?.types).toBeDefined();
-    expect(quick).toContain(`import('vizfootprint/${name}')`);
+    expect(start).toContain(`import('vizfootprint/${name}')`);
   }
-  expect(quick).toContain('lazy(() => import(');
-  expect(quick).toContain('<Suspense fallback=');
+  expect(start).toContain('lazy(() => import(');
+  expect(start).toContain('<Suspense fallback=');
 });
 
 it('keeps the release archive, contribution guide and private reporting path discoverable', () => {
   const { version } = JSON.parse(read('./package.json'));
   const repo = 'https://github.com/footprintjs/vizfootprint';
-  const archive = section('Quick start').split('### Install from GitHub')[1];
+  const archive = section('Install from GitHub');
   expect(archive).toContain('shasum -a 256 -c SHA256SUMS &&\n  npm install ./');
   expect(archive).toContain(' &&\n  node node_modules/vizfootprint/skills/vizfootprint/examples/history.mjs');
   const community = section('Contributing and license');

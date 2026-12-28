@@ -38,7 +38,6 @@ describe('a guide that ships in a package', () => {
       const anchors = text => [...text.matchAll(/\]\([^)]*(#[^\s)]+)\)/g)].map(match => match[1]);
       expect(anchors(read(path)), path).toEqual(anchors(readFileSync(join(ROOT, path), 'utf8')));
     }
-    expect(files).toContain('dist/links/route.js');
     expect(files.filter(f => /\.(?:js|cjs|d\.ts)$/.test(f) && /^\/\/# sourceMappingURL=/m.test(read(f)))).toEqual([]);
     // A bundler's ignore hint must reach the host, or an optional import becomes a warning there.
     const hints = text => text.match(/@vite-ignore|webpackIgnore/g)?.length ?? 0;

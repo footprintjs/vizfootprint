@@ -21,12 +21,13 @@ const rows = programs.map(file => {
 const calculating = programs.filter(file => read('examples/' + file).includes("'vizfootprint/calculations'")).map(file => '`' + file + '`');
 
 // Retag feature guides in the checkout even when only their links ship.
-const guides = new Set(guideFiles('', [...files, 'src', ...workspaces.map(dir => dir + '/src')]));
+const TASKS = 'docs/dashboard-tasks.md'; // stays in the checkout, and the contributing links lead to it
+const guides = new Set(guideFiles('', [...files, TASKS, 'src', ...workspaces.map(dir => dir + '/src')]));
 const generated = ['src/library.md', 'examples/README.md', 'skills/vizfootprint/README.md', 'skills/vizfootprint/references/comparison.md'];
 for (const file of guides) {
   if (generated.includes(file)) continue;
   const original = read(file);
-  const text = file === 'README.md' ? foundationSummary(original) : original;
+  const text = file === TASKS ? foundationSummary(original) : original;
   const tagged = atRelease(text, version);
   if (tagged !== original) checkedFile(file, tagged, write);
 }

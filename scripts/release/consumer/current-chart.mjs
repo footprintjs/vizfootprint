@@ -38,20 +38,21 @@ export function checkPlainTypes(host) {
   for (const bundler of [true, false]) compile(host.run, ['plain.mts'], bundler);
 }
 
-// Compile the exact installed README examples, including their CSS imports.
+// Compile the exact installed guide examples, including their CSS imports.
 export function checkReact({ scratch, run, write }) {
   const read = path => readFileSync(join(scratch, path), 'utf8');
-  function example(pkg, index = 0) {
-    const text = read('node_modules/' + pkg + '/README.md');
+  function example(pkg, index = 0, page = 'README.md') {
+    const text = read('node_modules/' + pkg + '/' + page);
     const code = [...text.matchAll(/^```tsx\n([\s\S]*?)^```/gm)][index]?.[1];
-    assert(code, pkg + ' README missing TSX example ' + (index + 1));
+    assert(code, pkg + '/' + page + ' missing TSX example ' + (index + 1));
     return code;
   }
   const chart = example('vizfootprint');
   assert.equal(example('vizfootprint/ui'), chart, 'Keep the two first charts in sync');
   write('chart.tsx', chart);
-  write('lazy.tsx', example('vizfootprint', 1));
-  write('raw.tsx', example('vizfootprint', 2));
+  const start = 'docs/guide/start.md';
+  write('raw.tsx', example('vizfootprint', 0, start));
+  write('lazy.tsx', example('vizfootprint', 1, start));
   write('layout.tsx', example('vizfootprint/studio'));
   const pkg = JSON.parse(read('node_modules/vizfootprint/package.json'));
   const entries = Object.keys(pkg.exports).filter(key => (key === './ui' || key.startsWith('./ui/'))

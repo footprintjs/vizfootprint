@@ -36,4 +36,4 @@ A trusted custom adapter implements `run(job, signal, beforeSend)`. Call `before
 - An AbortSignal cancels one request. Closing the executor cancels all requests. The default 30 second deadline includes queue time. The sliced adapter checks the queue clock before each step, even when the scheduler resumes ahead of timer callbacks. One synchronous step can run past the deadline. The executor rejects a late result and closes the iterator.
 - Chart jobs prepare replaceable copies. A [DuckDB connection](../def/README.md#wasm-limits) may hold state across queries, so it has its own lifetime and refuses excess operations immediately.
 
-[Dense geometry](dense/README.md) · [Spatial queries](points/README.md) · [Measurements](../../README.md#execution-costs)
+[Dense geometry](dense/README.md) · [Spatial queries](points/README.md) · [Measurements](../../docs/guide/reference.md#execution-costs)
