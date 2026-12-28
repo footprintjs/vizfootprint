@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { read, readme } from './fixture.mjs';
+import { pages, read } from './fixture.mjs';
 
 /** What an example may import, by the name a consumer types, resolved to source. */
 const MODULES = {
@@ -14,7 +14,8 @@ const MODULES = {
 const CHECK = /^(.*\S)\s*\/\/ → (.+)$/;
 const IMPORT = /^import \{([^}]+)\} from '([^']+)';$/;
 
-const blocks = [...readme.matchAll(/```js\n([\s\S]*?)```/g)].map((m) => m[1]);
+const guide = pages.get('docs/guide/examples.md');
+const blocks = [...guide.matchAll(/```js\n([\s\S]*?)```/g)].map((m) => m[1]);
 const lines = blocks.join('\n').split('\n');
 const checks = lines.filter((line) => CHECK.test(line));
 
@@ -32,7 +33,7 @@ function compile() {
   return new AsyncFunction('__import', '__check', body.join('\n'));
 }
 
-describe('README.md: the examples are one script, and it runs', () => {
+describe('docs/guide/examples.md: the examples are one script, and it runs', () => {
   const found = new Map();
   let failure;
 
@@ -40,7 +41,7 @@ describe('README.md: the examples are one script, and it runs', () => {
     try {
       await compile()(
         (name) => {
-          if (!(name in MODULES)) throw new Error(`a README example imports "${name}", which examples.test.mjs cannot resolve — add it to MODULES`);
+          if (!(name in MODULES)) throw new Error(`an example imports "${name}", which examples.test.mjs cannot resolve — add it to MODULES`);
           return MODULES[name]();
         },
         (line, actual, expected) => found.set(line, { actual, expected }),

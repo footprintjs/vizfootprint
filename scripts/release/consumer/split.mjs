@@ -5,9 +5,9 @@ import { relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 
-const readme = readFileSync('node_modules/vizfootprint/README.md', 'utf8');
-const example = [...readme.matchAll(/^```tsx\n([\s\S]*?)^```/gm)][1]?.[1];
-assert(example, 'The README must show how to defer a chart');
+const guide = readFileSync('node_modules/vizfootprint/docs/guide/start.md', 'utf8');
+const example = [...guide.matchAll(/^```tsx\n([\s\S]*?)^```/gm)][1]?.[1];
+assert(example, 'The guide must show how to defer a chart');
 const { metafile: { outputs } } = await build({
   stdin: {
     contents: example + "\nexport const report = () => import('vizfootprint/studio/report');",
@@ -23,7 +23,7 @@ const dynamic = entry.imports.filter(item => item.kind === 'dynamic-import').map
 const startup = new Set();
 function collectEager(output) {
   for (const source of Object.keys(output.inputs)) {
-    assert(!/node_modules\/vizfootprint\/.*\.js$/.test(source), 'Lazy README example eagerly bundled ' + source);
+    assert(!/node_modules\/vizfootprint\/.*\.js$/.test(source), 'Lazy example eagerly bundled ' + source);
   }
   for (const item of output.imports) {
     if (item.external || item.kind === 'dynamic-import' || startup.has(item.path)) continue;

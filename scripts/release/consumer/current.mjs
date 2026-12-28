@@ -70,10 +70,12 @@ for (const { react, types, domTypes, quickStart } of apps) {
     noExtras(initial, { react: true });
     host.verify(initial);
     if (quickStart) {
-      // Only package names are substituted by archive paths until publication.
-      const readme = readFileSync(join(host.scratch, 'node_modules/vizfootprint/README.md'), 'utf8');
-      const command = 'npm install vizfootprint ' + peers.join(' ');
-      assert(readme.includes(command + '\nnode ' + history + '\n'), 'Keep the tested install in sync with the README');
+      // Only the package name is substituted by the archive path until publication.
+      const core = join(host.scratch, 'node_modules/vizfootprint');
+      const guide = readFileSync(join(core, 'docs/guide/install.md'), 'utf8');
+      const major = parseInt(JSON.parse(readFileSync(join(core, 'package.json'), 'utf8')).version, 10);
+      const command = 'npm install vizfootprint@' + major + ' ' + peers.join(' ');
+      assert(guide.includes(command + '\nnode ' + history + '\n'), 'Keep the tested install in sync with docs/guide/install.md');
       checkHistory(host);
     }
 

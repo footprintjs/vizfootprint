@@ -1,8 +1,8 @@
-// Keep the README table as the only source for the bookmark counts.
-export function foundationSummary(readme) {
+// Keep the table of docs/dashboard-tasks.md as the only source for the bookmark counts.
+export function foundationSummary(page) {
   const bookmark = /^.*<!-- foundations -->$/gm;
-  if (readme.match(bookmark)?.length !== 1) throw Error('Expected one foundations bookmark.');
-  const section = readme.split(/^## Dashboard foundations$/m)[1]?.split(/^## /m)[0];
+  if (page.match(bookmark)?.length !== 1) throw Error('Expected one foundations bookmark.');
+  const section = page.split(/^## Dashboard foundations$/m)[1]?.split(/^## /m)[0];
   const rows = section?.match(/^\| [A-Z]+\d+ \|.*$/gm) ?? [];
   const ids = new Set();
   let released = 0;
@@ -15,6 +15,6 @@ export function foundationSummary(readme) {
     if (status === 'Released') released++;
   }
   if (!ids.size) throw Error('Missing dashboard foundation tasks.');
-  return readme.replace(bookmark,
+  return page.replace(bookmark,
     `**[Dashboard foundations](#dashboard-foundations)** · ${released} released · ${ids.size - released} remaining for release <!-- foundations -->`);
 }

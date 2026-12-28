@@ -3,7 +3,7 @@
 Add independent dashboards, slides and reports to a React 18 or 19 app. Import the Studio entry you need.
 
 ```sh
-npm install https://github.com/footprintjs/vizfootprint/releases/download/v12.0.0/vizfootprint-12.0.0.tgz
+npm install vizfootprint@12
 ```
 
 ```tsx
@@ -18,7 +18,7 @@ export function ChooseLayout() {
 }
 ```
 
-[Use the release archive](https://github.com/footprintjs/vizfootprint/blob/v12.0.0/README.md#install-from-github) · [Choose an entry and its peers](#the-doors)
+[Install from GitHub](../docs/guide/install.md#install-from-github) · [Choose an entry and its peers](#the-doors)
 
 [Open several independent dashboard sheets](src/workspace/README.md) with `vizfootprint/studio/workspace`. Load this entry only for tabs, split views, slides that cite several sheets or an assistant bound to the active sheet.
 
@@ -244,7 +244,7 @@ tsconfig.build.json` for the declarations. React, `vizfootprint`,
 copies of the commit-id counter meeting in one page is the failure that rule
 exists to prevent.
 
-The [single release archive](../README.md#install-from-github) includes the core and UI modules used by Studio, their declarations and the MIT license.
+The [single package](../docs/guide/install.md) includes the core and UI modules used by Studio, their declarations and the MIT license.
 
 No UMD bundle, and no stylesheet — both are decisions rather than omissions, and
 both are argued at the top of `build.mjs`.

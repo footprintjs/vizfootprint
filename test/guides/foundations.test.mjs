@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest';
 import { foundationSummary } from '../../scripts/guides/foundations.mjs';
-import { readme } from './fixture.mjs';
+import { read } from './fixture.mjs';
+
+const tasks = read('./docs/dashboard-tasks.md');
 
 const sample = `Bookmark <!-- foundations -->
 
@@ -12,7 +14,7 @@ const sample = `Bookmark <!-- foundations -->
 | F2 | Open | Unrelated | Outside the checklist. |`;
 
 it('keeps the bookmark current and changes only its line when a task ships', () => {
-  expect(foundationSummary(readme)).toBe(readme);
+  expect(foundationSummary(tasks)).toBe(tasks);
   for (const state of ['Open', 'Testing', 'Merged', 'Released']) {
     const input = sample.replace('F1 | Open', 'F1 | ' + state);
     const output = foundationSummary(input);
@@ -31,7 +33,7 @@ it('rejects missing or ambiguous task records', () => {
 
 it('keeps all original context findings and six follow-ups visible', () => {
   for (const id of ['CTX1', 'CTX2', 'CTX3', 'CTX4', 'F1', 'F2', 'F3', 'F4', 'F5', 'F6']) {
-    expect(readme).toContain('| ' + id + ' |');
+    expect(tasks).toContain('| ' + id + ' |');
   }
 });
 

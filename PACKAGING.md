@@ -8,7 +8,7 @@ Import the React pieces individually through `vizfootprint/ui/theme`, `vizfootpr
 The release includes compiled modules, editor declarations, styles, runnable examples and selected guides.
 Use the [package guide](src/library.md) to find the corresponding source and longer guides at the release tag.
 
-Publish only `vizfootprint`. The UI, Studio and Vega-Lite workspaces are private build inputs. The agent demo and website keep their own private installs. See [installation options](README.md#status-and-install) or the [release process](https://github.com/footprintjs/vizfootprint/blob/v12.0.0/scripts/release/README.md).
+Publish only `vizfootprint`. The UI, Studio and Vega-Lite workspaces are private build inputs. The agent demo and website keep their own private installs. See [installation options](docs/guide/install.md) or the [release process](https://github.com/footprintjs/vizfootprint/blob/v12.0.0/scripts/release/README.md).
 
 ---
 
@@ -267,7 +267,7 @@ Its engine, reader, context and React packages are links to that exact root
 installation. The shared engine must own charts on both sides of an interaction.
 The agent and debugger live only in the private install. Neither travels in a
 release archive. Use `npm run typecheck:demo-agent` to check both the dashboard
-and the real host routing fixture.
+and the agent call test.
 
 `demo/` and `demo-agent/` import `vizfootprint/log`, `vizfootprint/data`,
 `vizfootprint/agent` and the rest, exactly as an outside consumer would. Nothing
@@ -342,7 +342,7 @@ from each exported declaration to its source file.
 
 Consumers install one archive and import only the features they need. Loading
 `vizfootprint/session` requires no React. A React app can load a chart on
-demand with `import('vizfootprint/ui/bar')`. The [install table](README.md#status-and-install)
+demand with `import('vizfootprint/ui/bar')`. The [install table](docs/guide/install.md#choose-what-you-need)
 covers the optional StoryDeck and Vega-Lite peers.
 
 The UI and Studio builds keep shared VizFootprint imports external. This lets

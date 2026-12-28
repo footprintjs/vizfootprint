@@ -9,7 +9,8 @@
  * `.cts`, `.js`, `.jsx`, `.mjs`, `.cjs`: the packages, their tests and
  * fixtures, `studio/`, `demo/`, `demo-agent/`, `ui/gallery`, `scripts/`,
  * `test/`, `examples/`, `bench/`, `spikes/`), every `README.md`, and every
- * other `.md` under `src/`. It does not read `docs/` and the reports under
+ * other `.md` under `src/` and `docs/guide/`. It does not read the rest of
+ * `docs/` and the reports under
  * `bench/` (records of past work), `PACKAGING.md`, `SPEC.md`, JSON, or
  * anything under `node_modules`, `dist`, `coverage` or a dot folder.
  *
@@ -48,7 +49,8 @@ import { join } from 'node:path';
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 const NOT_READ = new Set(['node_modules', 'dist', 'coverage', 'docs']);
 const CODE = /\.(?:[cm]?ts|tsx|[cm]?js|jsx)$/;
-const isProse = path => /(?:^|\/)README\.md$/.test(path) || (path.startsWith('src/') && path.endsWith('.md'));
+const GUIDE = 'docs/guide/'; // the pages the front README leads to
+const isProse = path => /(?:^|\/)README\.md$/.test(path) || (/^(?:src|docs\/guide)\//.test(path) && path.endsWith('.md'));
 
 /** The files that must spell an earlier name. Each says why, and each must still need its place here. */
 const EXEMPT = new Map([
@@ -192,7 +194,7 @@ function sourceFiles() {
   const listed = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], { cwd: HERE, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   return [...new Set(listed.split('\0'))]
     .filter(name => name !== '' && (CODE.test(name) || isProse(name)))
-    .filter(name => !name.split('/').slice(0, -1).some(dir => NOT_READ.has(dir) || dir.startsWith('.')))
+    .filter(name => name.startsWith(GUIDE) || !name.split('/').slice(0, -1).some(dir => NOT_READ.has(dir) || dir.startsWith('.')))
     .filter(name => existsSync(join(HERE, name)))
     .sort();
 }
@@ -210,7 +212,9 @@ describe('no public name ends in a version or a number', () => {
     }
     expect(files.length).toBeGreaterThan(1200);
     expect(files).not.toContain('CHANGELOG.md');
-    expect(files.some(file => /(?:^|\/)(?:node_modules|dist|coverage|docs)\//.test(file))).toBe(false);
+    expect(files.some(file => /(?:^|\/)(?:node_modules|dist|coverage)\//.test(file))).toBe(false);
+    expect(files.filter(file => /(?:^|\/)docs\//.test(file)).every(file => file.startsWith(GUIDE)), 'of docs/ only the guide').toBe(true);
+    expect(files).toContain(`${GUIDE}install.md`);
     expect(files.some(file => file.startsWith('ui/types/')), 'a build output is never read').toBe(false);
   });
 

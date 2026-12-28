@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The install guide starts with npm: `npm install vizfootprint@12`. The major version stands in the command on purpose. Each GitHub release has the package as a file too, with checksums. [Install](docs/guide/install.md)
+- The README is one short page now. What it held has a page of its own in `docs/guide`, and those pages are in the package: [install](docs/guide/install.md), [more ways to start](docs/guide/start.md), [what you can do today](docs/guide/examples.md), [how it fits together](docs/guide/how-it-works.md), [not yet](docs/guide/limits.md), [reference](docs/guide/reference.md) and [upgrading](docs/guide/upgrading.md). A link to a heading of the old README opens the README's top. The tables of finished tasks stay in the repository, in `docs/dashboard-tasks.md`.
+- Removed: the code that asked which chart a typed phrase means (`routeIntent`). No import of the package reached it, so no app changes. An app that wants it writes the rule itself and calls the tools as before.
+
 ## 12.0.0 — 2026-12-28
 
 - **Breaking.** A dashboard has the calculations of the library that its page brings along, and no others. Before, every dashboard had all twelve. A page that only shows, filters and links charts changes nothing. A page that calculates adds one line, with the ones that it uses:
