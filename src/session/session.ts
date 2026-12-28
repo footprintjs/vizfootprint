@@ -10,6 +10,7 @@ import { calculationsBrought } from './declaredCalculations.js';
 import { directionDeclared } from './declaredDirection.js';
 import { levelsDeclared } from './declaredLevels.js';
 import { showAnalysis, type ShownAnalysisOwner } from './shownAnalysis.js';
+import { showPath, type ShownPathOwner } from './shownPath.js';
 import type { BuiltinAnalysisName } from '../def/builtin/names.js';
 import { declaresDirection } from '../def/relations.js';
 import { declineAct, type Approved, type DeclinedAct } from './approvedAct.js';
@@ -40,6 +41,7 @@ import { rebuildFold } from './runtime/navigation/fold.js';
 import { branches, paths, switchPath, renamePath, newPathAt, archivePath, restorePath, discardFromHere } from './runtime/navigation/paths.js';
 import { recordAt, sourceVersion } from './runtime/navigation/lookups.js';
 import { adoptPath } from './runtime/navigation/adopt.js';
+import { showPathOf } from './runtime/navigation/shownPath.js';
 import { compare } from './runtime/navigation/compare.js';
 import { bringOver, undo } from './runtime/navigation/undo.js';
 import { derivedTablesAt, filledTablesAt } from './runtime/read/derived.js';
@@ -221,6 +223,7 @@ class InteractionSessionImpl extends SessionState implements LiveSession {
   dispatch(...args: Parameters<InteractionSession['dispatch']>) { return dispatch(this, ...args); }
   [declineAct](declined: DeclinedAct): GapRow { return handleDeclineAct(this, declined); }
   [showAnalysis](...args: Parameters<ShownAnalysisOwner[typeof showAnalysis]>) { return showAnalysisOf(this, ...args); }
+  [showPath](...args: Parameters<ShownPathOwner[typeof showPath]>) { return showPathOf(this, ...args); }
   registerAnalysis(...args: Parameters<InteractionSession['registerAnalysis']>) { return registerAnalysis(this, ...args); }
   analysisDeclaredBy(...args: Parameters<InteractionSession['analysisDeclaredBy']>) { return analysisDeclaredBy(this, ...args); }
   hasAnalysis(...args: Parameters<InteractionSession['hasAnalysis']>) { return hasAnalysis(this, ...args); }

@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Fixed: a person's yes to bring over a path (`viz.paths` with `adopt`, held with `prepare`) could land other steps than the ones that were there when the call was held. The call names the path, and it could be renamed or get a step meanwhile without the dashboard moving. Now `stale()` is true then, and a land with the yes is refused and lands nothing. A land without a yes is as before.
+- Fixed: a person's yes to bring over a path (`viz.paths` with `adopt`, held with `prepare`) could land something else than what was there when the call was held. The call names the path. Meanwhile it could get a step, or another path could get its name, or the page could register an analysis that keeps one of its steps back, and the dashboard did not move. Now `stale()` is true then, and a land with the yes is refused and lands nothing. A land without a yes is as before.
 - Fixed: with `pathEventPaging`, a yes to bring over a path also landed when the dashboard had moved since the call was held. It is now refused (`POSITION_MOVED`), as it always was without that option.
 
 ## 12.0.0 — 2026-12-28

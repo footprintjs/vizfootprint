@@ -25,6 +25,7 @@ import { parseApproval, type Approval } from '../log/approval.js';
 import { actTarget, commitFree, declineAct, declinedCall, declinedDetail, readDecline, type DeclineOwner } from '../session/approvedAct.js';
 import type { DispatchAction, GapOp, InteractionSession } from '../session/index.js';
 import { showAnalysis, type ShownAnalysisOwner } from '../session/shownAnalysis.js';
+import { showPath, type ShownPathOwner } from '../session/shownPath.js';
 import { positionOf } from './gestures/position.js';
 import { heldCopy } from './heldCopy.js';
 import type { VizHeldRefusal, VizLooksAt, VizPrepared, VizShowing, VizToolResult } from './port.js';
@@ -66,15 +67,9 @@ export function analysisAt(session: InteractionSession, act: DispatchAction): Pi
   return changed === undefined ? {} : { changed };
 }
 
-/**
- * For a call that adopts a path: holds where the path of this name ends now, when the call is read. That and the
- * position are what the steps to adopt are found from, and a rename or a person's step on it changes them with no
- * move of the session.
- */
-export function pathAt(session: InteractionSession, name: string): Required<Pick<Held, 'changed'>> {
-  const end = (): string | undefined => session.paths({ includeArchived: true }).find((path) => path.name === name)?.tip;
-  const shown = end();
-  return { changed: () => end() !== shown };
+/** For a call that adopts a path: holds what `by` would bring over from it, as it stands now, when the call is read (`../session/shownPath.ts`). */
+export function pathAt(session: InteractionSession, name: string, by: Actor): Pick<Held, 'changed'> {
+  return showPath in session ? { changed: (session as InteractionSession & ShownPathOwner)[showPath](name, by) } : {};
 }
 
 /**

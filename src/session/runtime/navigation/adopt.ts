@@ -29,15 +29,15 @@ export async function adoptPath(session: LiveSession, name: string, opts: { as?:
   // own last step left the session (the act door judges each, at its door and again at its commit)
   let expected = approved?.asOf;
   if (expected !== undefined && expected !== offerStamp(session)) return refusedElsewhere(session, 'adoptPath', expected, name, refusedFor);
+  // an approval is for what its approver was shown, and the same position does not say that (`../../shownPath.ts`)
+  if (approved?.isReplaced?.() === true) {
+    return lifecycleGap(session, 'adoptPath', `what path "${name}" would bring over has changed since this call was prepared, so the approval does not count for it — nothing landed; prepare the call again and ask again`, name, refusedFor);
+  }
   opts = { as: opts.as, agentCall: identity.identity, correlationId: opts.correlationId };
   const sourceTip = session.refs.tipOf(name); // archived paths answer too — adopting from one is fair
   if (sourceTip === undefined) return lifecycleGap(session, 'adoptPath', `no path named "${name}"`, name, opts.as ?? session.defaultActor);
   if (name === session.refs.currentBranch()) {
     return lifecycleGap(session, 'adoptPath', `"${name}" is the path you are on — there is nothing to adopt`, name, opts.as ?? session.defaultActor);
-  }
-  // an approval is for the steps its approver was shown (`../../shownAnalysis.ts`), and a path can change them with no move of the session
-  if (approved?.isReplaced?.() === true) {
-    return lifecycleGap(session, 'adoptPath', `path "${name}" does not end where it ended when this call was prepared, so the approval does not count for it — nothing landed; prepare the call again and ask again`, name, refusedFor);
   }
   const { ancestor, steps } = stepsSinceAncestor(session.log.records, sourceTip, session._cursor);
   // Every plan is measured against where the adopt STARTED, so a conflict

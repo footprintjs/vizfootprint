@@ -7,6 +7,7 @@ along its parent chain. [Path operations](paths.ts) handle branching and
 archiving. [Undo](undo.ts) builds a plan and [applies it](applyRecipe.ts).
 
 [Adopt](adopt.ts) carries the steps of another path over, one after the other.
+[Shown path](shownPath.ts) holds what it would bring over, for a call that waits for a person's yes.
 [Left behind](leftBehind.ts) holds the ones that would give another answer here, as no
 log carries their rows, and the later steps that read what those landed or whose rows
 a pick on it had chosen. [Walk again](walkAgain.ts) judges a walk before it is asked

@@ -46,6 +46,7 @@ lists the helpers that each operation reuses.
 | `tablesInfo.ts` | the Sources rows — one of the two parts of `overview()` that project the MAP and not the trace; the other is `overview().relations` (`runtime.relations` echoed by reference, resolved once at build — [`../def/README.md`](../def/README.md), "Relations") |
 | `approvedAct.ts` | a person's yes or no on an act, as the host states it: the approval read once as plain data (`readApproved`), which acts land no commit to approve (`commitFree`), a decline read the same way with its reason cut at 300 characters (`readDecline`), the one sentence a decline is filed under (`declinedDetail`), and the symbol door a prepared call declines through (`declineAct`) |
 | `shownAnalysis.ts` | which analysis an approver was shown, for a call that runs one by its name: the symbol door a prepared call holds it through (`showAnalysis`), and the note of it on the approval (`approvalFor`, `notedOn`) |
+| `shownPath.ts` | the same for a call that adopts a path: the symbol door through which a prepared call holds what the path would bring over (`showPath`) |
 | `gapLedger.ts` | the R14 ledger, and `messageOf`, which turns whatever third-party code threw into a sentence a gap can carry |
 | `viewWindow.ts` | a view's window (the range of x / y it is asked to show; a view that cannot draw a channel's range says so): the scope it lands under and the one codec for its stored value ("A view's window", below) |
 | `columnCondition.ts` | a condition on a column as a chart's own act: the comparisons a declared type is offered (`conditionsFor`) and their words (`conditionWords`, a date's strict bounds read "after" and "before" by `rangeWords`, a date's equal "on the UTC day"), the typed text read once by the column's type, and the emission it lands (`conditionEmission`: an interval, a point or a match) or the sentence refusing it before anything lands. A number takes equal, not equal and one of beside its bounds and compares by value (`1` is `1.0`; `-0` is recorded as `0`); a literal that would land as another number is refused, naming it (a non-zero text that reads 0, such as `1e-400`; a whole number the record would print as another number, decided by reading the typed text exactly whatever its spelling and comparing it with the text the record prints, `String(n)`: `9007199254740993` and `9007199254740993.0` print `9007199254740992` and are refused; `1e20`, `1e23`, `1e300` and `-9007199254740992` print the number typed and land; past that range a typed fraction, which no double holds, is refused too), and one of lands each value once, in the order first typed. A date value names a moment (year 0001 on), so a day of year 0000 is refused in its own words ("is before 0001-01-01, the first day a moment can name"), never compared as text; 9999-12-31 is refused as a day, because the day after it cannot be named. A date's equal is the moments of that UTC day, recorded as the half-open range `[day, { exclusive: next day }]`, never compared as text; a date is not offered not equal or one of, since a match would compare its text and a set of days is more than one range. The screen's `<ColumnFilter>` and an agent's tool read the same rule; the column is a plain shape (`ConditionColumn`), so an overview's column facet fits as it is |
@@ -1297,7 +1298,8 @@ not read as one.
   neither. An adopt judges `asOf` at its door and refuses whole
   (`stale-offer`, one gap and one side act) when the session stands
   elsewhere. For a call that the agent port held, it also refuses whole
-  (`guard-failed`) when the path ends elsewhere than it did then. After that each step is expected where the adopt's own last
+  (`guard-failed`) when the path would bring over something else by now
+  (`shownPath.ts`). After that each step is expected where the adopt's own last
   step left the session. If another act lands between two steps, the steps
   already landed stay landed, with the approval; the step that met the moved
   position files its `stale-offer` gap, and it and every later step are
@@ -1320,7 +1322,7 @@ not read as one.
   that is not known to be the same by then. What counts as the same is said
   under [a step carried to another path](#a-step-carried-to-another-path-declares-nothing).
   The note is on the approval object itself, so a host that wraps `dispatch`
-  hands that object on as it was given. An act that a host sends itself, with an
+  or `adoptPath` hands that object on as it was given. An act that a host sends itself, with an
   approval and nothing prepared, is judged by its position alone.
 
 A person's no lands no commit. The agent port's prepared call declines

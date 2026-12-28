@@ -1289,14 +1289,17 @@ to record the no through, and must not report it as recorded.
   module may be registered again meanwhile. Two pieces of code cannot be
   compared, so code made anew does not count as the same. Make the module once
   (`defineAnalysis`) and keep it.
-- **A path that is adopted** is the one that had this name at `prepare`, with
-  the steps it had then. A rename gives the name to another path, and a person
-  can add a step to it and come back. Then `stale()` is true, and an approved
-  land lands nothing: the session refuses it (`guard-failed`) and says to
-  prepare the call again. A land with no approval adopts what is there now, as
-  always. The held call names the path and not its steps, so show those too:
-  `session.paths({ includeArchived: true })` says where it ends (`tip`), and
-  `session.compare(…)` what is different there.
+- **A path that is adopted** brings over what it would have brought at
+  `prepare`. That can change while the session stands where it stood: the path
+  gets a step or loses one, it is renamed, or another one gets its name. And
+  an agent carries an analysis step only as the declarations in force allow
+  (`../session/names/README.md`), so for a path with such a step, any analysis
+  that the page registers meanwhile counts, unless it is the same one again.
+  Then `stale()` is true, and an approved land lands nothing: the session
+  refuses it (`guard-failed`) and says to prepare the call again. This is asked
+  once, when the land begins. A land with no approval adopts what is there
+  then, as always. The held call names the path and not its steps, so show
+  those too: `session.compare(…)` says what is different there.
 - **`decline({ by, approver?, reason? })`** records the no and lands nothing
   (`VizDeclineOptions`). The session files one `declined` gap and, when a
   host opened the ordered journal, one `refused` act that says who asked, who

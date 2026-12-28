@@ -173,7 +173,7 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
   function pathsHeld(args: Record<string, unknown>, agentCall: AgentCallIdentity | undefined): Held {
     const name = args['name'];
     if (args['action'] !== 'adopt' || typeof name !== 'string') return heldAt(session);
-    return { ...heldAt(session, { asked: { by: source, ...(agentCall !== undefined ? { agentCall } : {}), op: 'adoptPath', target: name } }), ...pathAt(session, name) };
+    return { ...heldAt(session, { asked: { by: source, ...(agentCall !== undefined ? { agentCall } : {}), op: 'adoptPath', target: name } }), ...pathAt(session, name, source) };
   }
 
   /** Land a `paths` call as it was held. */
