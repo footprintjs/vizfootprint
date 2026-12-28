@@ -6,6 +6,7 @@
  * library itself would have raised.
  */
 import { describe, it, expect } from 'vitest';
+import { vizAsTools, vizToolDescriptors } from 'vizfootprint/agent';
 import { DashboardDefError } from 'vizfootprint/def';
 import { openDesk, buildRefusals } from './open.js';
 import { assembleDef } from './steps.js';
@@ -21,6 +22,13 @@ describe('openDesk', () => {
     expect(opened.desk.plan.views.map((v) => `${v.id}:${v.chartKind}`)).toEqual(['regions:bar', 'quarters:line']);
     expect(opened.desk.session.commits('anywhere')).toEqual([]);
     expect(opened.desk.def).toEqual(assembleDef(salesDraft()));
+    opened.desk.view.dispose();
+  });
+
+  it('brings all twelve calculations: an assistant at this desk is offered the whole menu', () => {
+    const opened = openDesk(assembleDef(salesDraft()));
+    if (!opened.ok) throw new Error(opened.refusals.join('; '));
+    expect(vizAsTools(opened.desk.session).tools()).toEqual(vizToolDescriptors());
     opened.desk.view.dispose();
   });
 

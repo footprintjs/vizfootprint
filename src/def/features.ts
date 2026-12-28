@@ -173,7 +173,7 @@ export interface DashboardFeatures {
  * The feature card of one built dashboard.
  *
  * ```ts
- * const card = defFeatures(buildDashboard(nndssDef(tables, graph)));
+ * const card = defFeatures(buildDashboard(nndssDef(tables, graph), { analyses: allCalculations }));
  * card.views.find((v) => v.viewId === 'net')?.layers?.length;  // 2
  * card.selectionKinds.includes('neighbourhood');               // true — a node can be walked from
  * ```
