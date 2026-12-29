@@ -1,6 +1,7 @@
 /**
  * Install one real release beside an older app. npm works offline with tiny local
- * archives for the engine and reader. Actual runtime imports run in consumer/.
+ * archives for the engine, the reader and FootTrail. Actual runtime imports run in
+ * consumer/. There npm brings the real FootTrail along, and nothing asks for it by name.
  */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -40,7 +41,7 @@ function install(dir) {
   manifest(dir, { name: 'older-app', private: true, workspaces: [workspace], dependencies: legacy });
   copyFileSync(join(root, 'release', filename), join(dir, filename));
   const dependencies = { vizfootprint: 'file:../../' + filename };
-  for (const name of ['footprintjs', 'foottrace']) {
+  for (const name of ['footprintjs', 'foottrace', 'foottrailjs']) {
     const peer = json(join(root, 'node_modules', name, 'package.json'));
     dependencies[name] = 'file:../../' + stub(name, peer.version);
   }
