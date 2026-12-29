@@ -5,20 +5,17 @@ import { OpenCalls } from './calls.js';
 import { placeName } from './changes.js';
 import { createEntries } from './entries.js';
 import { HeldCalls } from './held.js';
-import { hiding } from './hidden/index.js';
-import { holding } from './holding.js';
+import { holding, type HoldingAgent } from './holding.js';
 import { followLog } from './news.js';
 import { quietly } from './quietly.js';
 import { takePlace } from './taken.js';
 import { ACTIONS } from './tools.js';
-import type { ActionList, Agent } from './types.js';
+import type { ActionList } from './types.js';
 
 /** The options of `vizAsTools`. Only an assistant asks through a list, so nobody else can be named as the one who acts. */
 export interface JoinActionListOptions extends Omit<VizToolsOptions, 'as'> {
   /** For the page: a call broke off, with this fault. The list and the assistant hear only that it did, as a fault can say anything. It is called and not waited for, so a promise that fails in it is yours to catch. */
   readonly onFault?: (fault: unknown) => void;
-  /** Columns whose values an assistant must not learn, in whatever table. The list hides by name what it writes down, and it does not read the answers of Viz: name them here too. [What this covers](hidden/README.md). */
-  readonly hidden?: readonly string[];
 }
 
 export interface JoinedActionList {
@@ -43,8 +40,8 @@ export interface JoinedActionList {
    * The same assistant, and each of its calls is held when its turn comes. Hand this one to whatever makes the tools for a
    * model, and a rule of your page can ask a person about a call by `held`. `run` is the name that the list knows it by.
    */
-  holding(agent: Agent, run?: string): Agent;
-  /** Takes the actions out of the list again and stops listening. The session stays as it is. */
+  holding(agent: HoldingAgent, run?: string): HoldingAgent;
+  /** Takes the actions out of the list again, says there that all of it is gone, and stops listening. The session stays as it is. */
   leave(): void;
 }
 
@@ -59,9 +56,9 @@ const bare = (tool: string): string => tool.slice(tool.search(/[^.-]*$/));
  * a moment later. A session saves what it always saved, but for two things. A call without a name gets one, and its commits
  * carry it. And of two calls with one name, the second is refused while the first is at work.
  */
-export function joinActionList(session: InteractionSession, list: ActionList, { onFault, hidden, ...options }: JoinActionListOptions = {}): JoinedActionList {
+export function joinActionList(session: InteractionSession, list: ActionList, { onFault, ...options }: JoinActionListOptions = {}): JoinedActionList {
   const prefix = options.namespace ?? 'viz';
-  const port = hiding(vizAsTools(session, { ...options, as: 'agent' }), session, hidden);
+  const port = vizAsTools(session, { ...options, as: 'agent' });
   const acting = port.tools().filter(({ name }) => ACTIONS.has(bare(name)));
   const names = Object.freeze(acting.map(({ name }) => name));
   const action = names.find((name) => bare(name) === 'dispatch')!;
@@ -74,12 +71,12 @@ export function joinActionList(session: InteractionSession, list: ActionList, { 
     const news = followLog(list, { session, calls, prefix, action });
     undo.push(news.stop);
     const ask = createAsk({ session, port, calls, held, news, onFault });
-    const entryOf = createEntries({ ask, held, port, onFault, place: placeName(prefix), bare });
+    const entryOf = createEntries({ ask, held, port, news, onFault, place: placeName(prefix), bare });
     for (const tool of [...acting, ...port.tools().filter(({ name }) => !names.includes(name))]) {
       const added = list.add(tool.name, entryOf(tool));
       undo.push(() => added.remove());
     }
-    news.handOver(); // where the dashboard stands, if something happened on it before
+    news.handOver(); // where the dashboard stands, and which rows it has
   } catch (fault) {
     leave(); // half joined is not joined
     throw fault;
@@ -90,7 +87,7 @@ export function joinActionList(session: InteractionSession, list: ActionList, { 
     names,
     hold,
     held: held.shown.bind(held),
-    holding: (agent: Agent, run?: string) => holding(agent, run, { isOwn: (action) => names.includes(action), hold, onFault }),
+    holding: (agent: HoldingAgent, run?: string) => holding(agent, run, { isOwn: (action) => names.includes(action), hold, isDone: held.isDone.bind(held), onFault }),
     leave,
   });
 }

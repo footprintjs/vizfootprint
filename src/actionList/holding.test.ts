@@ -55,13 +55,46 @@ describe('an assistant whose calls are held', () => {
     const broken = new Error('no');
     const [read, noNames] = [vi.spyOn(session, 'commits').mockImplementationOnce(() => { throw broken; }), vi.spyOn(crypto, 'getRandomValues')];
     noNames.mockImplementationOnce(() => { throw broken; });
-    const calls = [{ ask: 'viz.dispatch', input: pick('Mon') }, { ask: 'viz.dispatch', input: pick('Mon'), call: 'c2' }];
-    expect(await holding(agent, 'r').turn(calls as never)).toMatchObject([{ refused: 'GONE' }, { refused: 'GONE' }]);
+    const [one, two] = [{ ask: 'viz.dispatch', input: pick('Mon') }, { ask: 'viz.dispatch', input: pick('Mon'), call: 'c2' }];
+    for (const call of [one, two]) expect(await holding(agent, 'r').turn([call] as never)).toMatchObject([{ refused: 'GONE' }]);
     expect(agent.got.map(({ input }) => held(input))).toEqual([undefined, undefined]);
     expect(faults).toEqual([broken, broken]);
     read.mockRestore();
     noNames.mockRestore();
     expect(session.commits('anywhere')).toEqual([]);
+  });
+
+  it('holds nothing after a call that was not done, as the list tries none of the rest', async () => {
+    const fly = { ask: 'viz.dispatch', input: { verb: 'fly' } }, mon = { ask: 'viz.dispatch', input: pick('Mon') };
+    for (const [calls, held] of [[[mon, fly, mon], 2], [[fly, mon, mon], 1]] as const) {
+      const { holding, held: heldOf, ask } = joined();
+      const agent = madeUpAgent(ask);
+      await holding(agent, 'r').turn(calls as never);
+      expect(agent.got.filter(({ input }) => heldOf(input))).toHaveLength(held);
+    }
+  });
+
+  it('holds nothing after a call of which only a part was done', async () => {
+    const { holding, held, ask, session } = joined({ gestures: ['open'] });
+    const agent = madeUpAgent(ask), lands = session.dispatch.bind(session);
+    vi.spyOn(session, 'dispatch').mockImplementationOnce(lands).mockResolvedValueOnce({ ok: false, rejection: { code: 'guard-failed', detail: 'no' } } as never);
+    expect(await holding(agent, 'r').turn([{ ask: 'viz.open', input: { viewId: 'dots' } }, { ask: 'viz.dispatch', input: pick('Mon') }] as never)).toMatchObject([{ failed: 'Only a part of it was done.' }, {}]);
+    expect(agent.got.map(({ input }) => held(input) !== undefined)).toEqual([true, false]);
+  });
+
+  it('hands on what nobody can read, so that the list can answer it, and goes on after it', async () => {
+    const { holding } = joined();
+    const got: unknown[] = [];
+    const agent = { look: () => 0, async turn(calls: AsyncIterable<unknown>) { for await (const one of calls) got.push(one); return []; } } as unknown as Agent;
+    const locked = Object.defineProperty({}, 'ask', { get() { throw new Error('no'); } });
+    await holding(agent).turn([null, 'text', locked, { ask: 7 }, { ask: 'viz.dispatch', input: pick('Mon') }] as never);
+    expect(got.slice(0, 4)).toEqual([null, 'text', locked, { ask: 7 }]);
+    expect(got[4]).toHaveProperty('input.status', 'ready');
+  });
+
+  it('has no `ask`: a held call stands in a turn', () => {
+    const { holding, ask } = joined();
+    expect(Object.keys(holding(madeUpAgent(ask)))).toEqual(['look', 'turn']);
   });
 
   it('holds calls on a page without `https` too, where a browser gives no `randomUUID`', async () => {

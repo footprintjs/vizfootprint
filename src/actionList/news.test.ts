@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import type { InteractionSession } from '../session/index.js';
 import { OpenCalls } from './calls.js';
-import { dashboard, click, madeUpList, pick } from './madeUpList.coverage.helpers.js';
+import { click, dashboard, joined, madeUpList, pick } from './madeUpList.coverage.helpers.js';
 import { followLog } from './news.js';
 import type { Changes } from './types.js';
 
@@ -79,13 +79,15 @@ it('tells two commits of one call once each when the page looks again while the 
 it('tells a commit again when the list broke before its line had begun, and once when it broke later', async () => {
   const session = dashboard().createSession();
   const { list, entries } = madeUpList();
-  let breaks: 'at once' | 'later' | undefined = 'at once';
+  let breaks: 'at once' | 'later' | undefined;
   const begin: typeof list.begin = (action, news) => {
     if (breaks === 'at once') throw new Error('list broke');
     const line = list.begin(action, news);
     return { done: (changes) => { line.done(changes); if (breaks === 'later') throw new Error('list broke'); } };
   };
   const news = followLog({ ...list, begin }, { session, calls: new OpenCalls(), action: 'viz.dispatch', prefix: 'viz' });
+  news.handOver();
+  breaks = 'at once';
   await session.dispatch(click('Mon'));
   expect(entries).toEqual([]);
   breaks = 'later';
@@ -114,7 +116,7 @@ const toFront = { verb: 'navigate', viewId: 'layout:dashboard', field: 'focus', 
 it.each(['begin', 'done', 'landed'] as const)('tells what a page lands from inside "%s" in its turn, and says of nobody that they went somewhere', async (from) => {
   const session = dashboard().createSession(), calls = new OpenCalls();
   const { list, entries } = madeUpList();
-  let answers = 1;
+  let answers = 0;
   const answer = (at: string): void => {
     if (at === from && answers-- > 0) void session.dispatch(toFront);
   };
@@ -123,7 +125,9 @@ it.each(['begin', 'done', 'landed'] as const)('tells what a page lands from insi
     answer('begin');
     return { done: (changes) => { line.done(changes); answer('done'); } };
   };
-  followLog({ ...list, begin }, { session, calls, action: 'viz.dispatch', prefix: 'viz' });
+  const news = followLog({ ...list, begin }, { session, calls, action: 'viz.dispatch', prefix: 'viz' });
+  news.handOver();
+  answers = 1;
   if (from === 'landed') calls.begin({ toolCallId: 'c1' }, { landed: (changes) => { entries.push({ action: 'own', by: { kind: 'agent' }, input: {}, changes }); answer('landed'); } });
   await session.dispatch(click('Mon'), { agentCall: { toolCallId: 'c1' } });
   await Promise.resolve();
@@ -134,10 +138,48 @@ it.each(['begin', 'done', 'landed'] as const)('tells what a page lands from insi
 it('says of each line what it stands on: a commit on the one before it, a way to another place on nothing', async () => {
   const session = dashboard().createSession();
   const { list } = madeUpList(), reads: unknown[] = [];
-  followLog({ ...list, begin: (_, news) => (reads.push(news.reads), { done() {} }) }, { session, calls: new OpenCalls(), action: 'viz.dispatch', prefix: 'viz' });
+  const news = followLog({ ...list, begin: (_, news) => (reads.push(news.reads), { done() {} }) }, { session, calls: new OpenCalls(), action: 'viz.dispatch', prefix: 'viz' });
   await session.dispatch(click('Mon'));
   await session.dispatch(click('Tue'));
   session.seek('s1');
   await Promise.resolve();
-  expect(reads).toEqual([['viz:commit'], ['viz:commit'], []]);
+  news.stop();
+  expect(reads).toEqual([[], ['viz:commit'], ['viz:commit'], [], []]);
+});
+
+const NOBODY = { by: { kind: 'unknown' }, input: undefined };
+
+it('says first where the dashboard stands, also where nothing has happened on it: the list can know of another one', () => {
+  const { ends, entries } = joined();
+  expect(ends).toStrictEqual([{ action: 'joined', ...NOBODY, changes: { 'viz:commit': undefined } }]);
+  expect(entries).toEqual([]);
+});
+
+it('says last that all is gone that still stood there, and nothing after that', async () => {
+  const { session, ends, entries, leave } = joined();
+  await session.dispatch(click('Mon'));
+  await session.dispatch(click('Tue', 'dots'));
+  await session.dispatch(click(null));
+  leave();
+  leave();
+  await session.dispatch(click('Mon'));
+  expect(ends.slice(1)).toStrictEqual([{ action: 'left', ...NOBODY, changes: { 'viz:commit': undefined, 'viz:selection:dots': undefined } }]);
+  expect(entries).toHaveLength(3);
+});
+
+it('writes to its end what is new when the page leaves from inside a line, and only then that all is gone', async () => {
+  const session = Object.defineProperty(dashboard().createSession(), 'onSessionChange', { value: undefined }); // so that the list hears of both at once
+  const { list, listens } = madeUpList(), names: [string, unknown][] = [];
+  const news = followLog({
+    ...list,
+    begin(action) {
+      if (action === 'viz.dispatch') news.stop();
+      return { done: (changes) => void names.push([action, changes?.['viz:commit']]) };
+    },
+  }, { session, calls: new OpenCalls(), action: 'viz.dispatch', prefix: 'viz' });
+  await session.dispatch(click('Mon'));
+  await session.dispatch(click('Tue'));
+  news.handOver();
+  expect(names).toEqual([['joined', undefined], ['viz.dispatch', 's1'], ['viz.dispatch', 's2'], ['left', undefined]]);
+  expect(listens()).toBe(false);
 });

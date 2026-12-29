@@ -105,7 +105,7 @@ Use `vizfootprint/ui/binding` without React or a session. Keep the previous cont
 
 ## Add what you need
 
-A page that shows, filters and links charts needs only React. `npm` brings [FootTrail](https://www.npmjs.com/package/foottrailjs) along, for [the one list of actions](src/actionList/README.md) that people and an assistant share. Install these beside VizFootprint when your page uses them.
+A page that shows, filters and links charts needs only React. From version 13 on, `npm` brings [FootTrail](https://www.npmjs.com/package/foottrailjs) along, for [the one list of actions](src/actionList/README.md) that people and an assistant share. Install these beside VizFootprint when your page uses them.
 
 | Your page | Install |
 | --- | --- |

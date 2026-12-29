@@ -4,15 +4,13 @@ import { listChangesAt, listChangesBetween } from './changes.js';
 import type { Changes } from './types.js';
 
 export class Place {
-  /** `undefined` while the list knows nothing of a dashboard on which something happened already. */
+  /** `undefined` until the dashboard has said its first word. */
   #told: string | null | undefined;
 
   constructor(
     private readonly session: InteractionSession,
     private readonly prefix: string,
-  ) {
-    this.#told = session.commits('anywhere').length > 0 ? undefined : session.cursor();
-  }
+  ) {}
 
   get told(): string | null | undefined {
     return this.#told;
@@ -25,6 +23,10 @@ export class Place {
     if (to === this.#told) return undefined;
     const log = this.session.commits('anywhere');
     return this.#told === undefined ? listChangesAt(log, to, this.prefix) : listChangesBetween(log, this.#told, to, this.prefix);
+  }
+  /** The place and every pick that the list was told of, and that is not there any more once the dashboard is gone. */
+  get gone(): Changes {
+    return listChangesBetween(this.session.commits('anywhere'), this.#told ?? null, null, this.prefix);
   }
   /** The list has heard it. */
   standsAt(at: string | null): void {

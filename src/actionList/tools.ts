@@ -15,6 +15,9 @@ export const ACTIONS: ReadonlyMap<string, string> = new Map([
   ['open', 'Brings one chart to the front.'],
 ]);
 
+/** These take away what others have picked, and do not name it. So an assistant has to know first how the dashboard stands now. */
+export const SWEEPING: ReadonlySet<string> = new Set(['clear_all', 'step', 'fork', 'paths']);
+
 /** The same for those that only look something up. */
 export const LOOKS: ReadonlyMap<string, string> = new Map([
   ['whats_here', 'Says what the dashboard shows now: charts, columns, picks, calculations, notes, paths. Read it before you act.'],

@@ -1,5 +1,5 @@
 /** THE REAL THING: the list of FootTrail, as it is on npm. What a page does with the two is shown here. */
-import { createActions, createTrail } from 'foottrailjs';
+import { createActions, createTrail, openTrail } from 'foottrailjs';
 import { describe, expect, it } from 'vitest';
 import { joinActionList, type JoinActionListOptions, type JoinedActionList } from './joinActionList.js';
 import { click, dashboard, pick } from './madeUpList.coverage.helpers.js';
@@ -32,7 +32,8 @@ function page({ redact = [], ...options }: JoinActionListOptions & { readonly re
   };
   return { session, trail, charts, agent, plain, turn, asked: () => asked };
 }
-const lines = (trail: ReturnType<typeof createTrail>) => trail.steps().map(({ action, by, approved }) => [action, by.kind, approved?.kind]);
+/** What the trail says between the first line of the dashboard and its last one. */
+const lines = (trail: ReturnType<typeof createTrail>) => trail.steps().filter(({ action }) => action !== 'joined' && action !== 'left').map(({ action, by, approved }) => [action, by.kind, approved?.kind]);
 
 describe('with FootTrail', () => {
   it('writes a line for a click of a person, and one for what an assistant did with a yes', async () => {
@@ -75,21 +76,102 @@ describe('with FootTrail', () => {
     expect(lines(trail)).toEqual([]);
   });
 
-  it('keeps a column from an assistant where the page names it for both: the list by itself does not read the answers of Viz', async () => {
-    const seen = async (options: Parameters<typeof page>[0]) => {
-      const { session, trail, agent, turn } = page(options);
-      await session.dispatch(click('Tue'));
-      return JSON.stringify([await turn([{ look: 'viz.whats_here', input: {} }]), agent.look(), trail.record()]);
-    };
-    expect(await seen({ redact: ['day'] })).toContain('Tue');
-    expect(await seen({ redact: ['day'], hidden: ['day'] })).not.toContain('Tue');
+  it('keeps a value that the page redacts out of the trail, and not out of the answers of Viz, as the guide says', async () => {
+    const { session, trail, agent, turn } = page({ redact: ['day'] });
+    await session.dispatch(click('Tue'));
+    const heard = JSON.stringify(await turn([{ look: 'viz.whats_here', input: {} }]));
+    expect([heard.includes('Tue'), JSON.stringify([agent.look(), trail.record()]).includes('Tue')]).toEqual([true, false]);
   });
 
-  it('is gone after the charts have left, and the session goes on', async () => {
+  it('is gone after the charts have left, with all that the list knew of them, and the session goes on', async () => {
     const { session, trail, charts, agent } = page();
+    await session.dispatch(click('Tue'));
+    expect(agent.look().state).toEqual({ 'viz:commit': 's1', 'viz:selection:bars': 's1' });
     charts.leave();
     await session.dispatch(click('Mon'));
-    expect(lines(trail)).toEqual([]);
-    expect(agent.look()).toMatchObject({ offers: [] });
+    expect(lines(trail)).toHaveLength(1);
+    expect(agent.look()).toMatchObject({ offers: [], state: {} });
+  });
+
+  it('tells a trail from an earlier visit where the dashboard stands, and all that stands there where its session comes along, as the guide says', async () => {
+    const { session, trail } = page();
+    await session.dispatch(click('Tue'));
+    await session.dispatch(click(null));
+    await session.dispatch(click('Mon', 'dots'));
+    const reopened = dashboard().createSession();
+    await reopened.replay(session.commits('anywhere').slice(0, 2));
+    for (const [next, state] of [[reopened, { 'viz:commit': 's2', 'viz:selection:dots': 's3' }], [dashboard().createSession(), { 'viz:selection:dots': 's3' }]] as const) {
+      const list = createActions(openTrail(trail.save()));
+      joinActionList(next, list);
+      expect(list.agent({ kind: 'agent', run: 'run-2' }).look().state).toEqual(state);
+    }
+  });
+
+  it('says that nobody knows what a call has changed that is at work when the charts leave, and the next dashboard is told right', async () => {
+    const actions = createActions(createTrail()), session = dashboard().createSession();
+    const charts = joinActionList(session, actions);
+    const agent = actions.agent({ kind: 'agent', run: 'run-1' });
+    agent.look('viz.dispatch');
+    const answering = agent.ask('viz.dispatch', pick('Tue'));
+    charts.leave();
+    expect([await answering, session.commits('anywhere').length]).toMatchObject([{ ended: 'done', changes: 'not known' }, 1]);
+    const next = dashboard().createSession();
+    joinActionList(next, actions);
+    await next.dispatch(click('Mon', 'dots'));
+    expect(agent.look().state).toEqual({ 'viz:commit': 's1', 'viz:selection:dots': 's1' });
+  });
+
+  it('lets an assistant pick by name whatever a person did meanwhile, and clear all only what it has seen', async () => {
+    const actions = createActions(createTrail()), session = dashboard().createSession();
+    joinActionList(session, actions, { gestures: ['clear_all', 'step'] });
+    const agent = actions.agent({ kind: 'agent', run: 'run-1' });
+    const at = () => session.commits('anywhere').length;
+    for (const name of ['viz.dispatch', 'viz.clear_all', 'viz.step']) agent.look(name);
+    await session.dispatch(click('Tue'));
+    expect(await agent.turn([{ ask: 'viz.dispatch', input: pick('Mon', 'dots') }])).toMatchObject([{ ended: 'done' }]);
+    await session.dispatch(click('Mon'));
+    expect([await agent.turn([{ ask: 'viz.clear_all' }]), at()]).toMatchObject([[{ refused: 'gone on', now: { state: { 'viz:selection:bars': 's3' } } }], 3]);
+    expect([await agent.turn([{ ask: 'viz.clear_all' }, { ask: 'viz.step', input: { to: 'back' } }, { ask: 'viz.step', input: { to: 'back' } }]), at()]).toMatchObject([[{ ended: 'done' }, { ended: 'done' }, { ended: 'done' }], 4]);
+  });
+
+  it('has two dashboards in one list: one assistant with held calls on both, and one that leaves takes only its own along', async () => {
+    const actions = createActions(createTrail()), [east, west] = [dashboard().createSession(), dashboard().createSession()];
+    const [first, second] = [joinActionList(east, actions, { namespace: 'east' }), joinActionList(west, actions, { namespace: 'west' })];
+    const agent = second.holding(first.holding(actions.agent({ kind: 'agent', run: 'run-1' }), 'run-1'), 'run-1');
+    for (const name of ['east.dispatch', 'west.dispatch']) agent.look(name);
+    const calls = ['east', 'west', 'east'].map((side) => ({ ask: `${side}.dispatch`, input: pick('Mon') }));
+    expect(await agent.turn(calls)).toMatchObject([{ ended: 'done' }, { ended: 'done' }, { ended: 'done' }]);
+    first.leave();
+    expect(agent.look().state).toEqual({ 'west:commit': 's1', 'west:selection:bars': 's1' });
+  });
+
+  it('stops after a call that Viz refuses, and the session has one refusal and not one for each of the rest', async () => {
+    const { session, turn } = page();
+    const wrong = { ask: 'viz.dispatch', input: { ...pick('Tue'), field: 'dya' } };
+    expect(await turn([wrong, wrong, null as never, wrong])).toMatchObject([{ refused: 'by the app' }, { refused: 'not done' }, { refused: 'not done' }, { refused: 'not done' }]);
+    expect(session.gaps()).toHaveLength(1);
+  });
+
+  it('can forbid what nobody can be asked about, with the rule from the guide', async () => {
+    const actions = createActions(createTrail()), session = dashboard().createSession();
+    const goesBack = (input: unknown): boolean => {
+      const held = charts.held(input);
+      return held?.status === 'ready' && held.approvable === false;
+    };
+    const mine: ActionList = {
+      ...actions,
+      add: (name, action) => actions.add(name, { ...action, check: (question) => action.check?.(question) || (goesBack(question.input) && 'Only a person goes back.') }),
+    };
+    const charts: JoinedActionList = joinActionList(session, mine, { gestures: ['step'] });
+    const agent = charts.holding(actions.agent({ kind: 'agent', run: 'run-1' }), 'run-1');
+    await session.dispatch(click('Mon'));
+    await session.dispatch(click('Tue'));
+    for (const [ask, input] of [['viz.step', { to: 's1' }], ['viz.fork', { fromCommitId: 's1' }], ['viz.dispatch', { verb: 'fork', fromCommitId: 's1' }], ['viz.paths', { action: 'new', commitId: 's1' }]] as const) {
+      agent.look(ask);
+      expect(await agent.turn([{ ask, input }])).toMatchObject([{ refused: 'does not fit', why: ['Only a person goes back.'] }]);
+    }
+    agent.look('viz.dispatch');
+    expect(await agent.turn([{ ask: 'viz.dispatch', input: pick('Mon') }])).toMatchObject([{ ended: 'done' }]);
+    expect(session.cursor()).toBe('s3');
   });
 });

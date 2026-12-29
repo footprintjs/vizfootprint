@@ -1,14 +1,14 @@
 /**
  * WHAT IS NEW, in its own order: a commit of an open call goes to its step, any other one is news for the list. So is a way to
  * another place in the log, and so are new rows under the charts. A session does not say who did these two, so the list says
- * that nobody knows.
+ * that nobody knows. The first line says what the dashboard brings along, and the last one that all of it is gone.
  */
 import type { CommitRecord } from '../log/index.js';
 import type { InteractionSession } from '../session/index.js';
 import { actorOf, approverOf } from './actors.js';
 import type { OpenCalls } from './calls.js';
 import { listChangesOf, placeName } from './changes.js';
-import { Data, rowsName, type Versions } from './data.js';
+import { Data, type Versions } from './data.js';
 import { namesOf } from './names.js';
 import { Place } from './place.js';
 import { quietly } from './quietly.js';
@@ -22,6 +22,9 @@ interface Parts {
   readonly prefix: string;
 }
 
+/** What nobody known has done, and what stands on nothing that was told before. */
+const BY_NOBODY_KNOWN: BeginOptions = { by: { kind: 'unknown' }, reads: [] };
+
 /** To open a saved session is nobody's act. The place where it ends is told. */
 const isReplayed = (commit: CommitRecord): boolean => commit.cause.replayed === true;
 
@@ -29,9 +32,9 @@ const isReplayed = (commit: CommitRecord): boolean => commit.cause.replayed === 
 export function followLog(list: ActionList, { session, calls, action, prefix }: Parts) {
   const log = () => session.commits('anywhere');
   const place = new Place(session, prefix);
-  const data = new Data(session);
+  const data = new Data(session, prefix);
   let next = log().length;
-  let [isLooking, isOver] = [false, false];
+  let [isLooking, isLeaving, isOver] = [false, false, false];
   let unsubscribe: ReturnType<NonNullable<InteractionSession['onSessionChange']>> | undefined;
   /** A session that is just opening a saved log stands at one place after the other, and at none of them for good. */
   const isOpening = (): boolean => unsubscribe?.ready?.() === false;
@@ -44,31 +47,41 @@ export function followLog(list: ActionList, { session, calls, action, prefix }: 
   });
 
   /** A list that breaks before the line has begun hears of the same thing again at its next look. */
-  function tell(news: BeginOptions, changes: Changes, told: () => void): void {
-    const line = list.begin(action, news);
+  function tell(name: string, news: BeginOptions, changes: Changes, told: () => void): void {
+    const line = list.begin(name, news);
     told();
     line.done(changes);
   }
+  /** Also where nothing has happened on the dashboard yet: the list can be from an earlier visit, and know of another one. */
+  function joined(at: string | null): void {
+    const rows = data.newRows() ?? {};
+    tell('joined', BY_NOBODY_KNOWN, { ...place.changesTo(at), ...data.changesTo(rows) }, () => {
+      place.standsAt(at);
+      data.standsOn(rows);
+    });
+  }
+  /** Whatever stands in this place next has none of it, and counts its commits from the start again. */
+  const left = (): void => tell('left', BY_NOBODY_KNOWN, { ...place.gone, ...data.gone }, () => undefined);
+
   function wentTo(to: string | null): void {
+    if (place.told === undefined) return joined(to);
     const changes = place.changesTo(to);
-    if (changes) tell({ by: { kind: 'unknown' }, input: { verb: 'seek', to }, reads: [] }, changes, () => place.standsAt(to));
+    if (changes) tell(action, { ...BY_NOBODY_KNOWN, input: { verb: 'seek', to } }, changes, () => place.standsAt(to));
   }
   function gotRows(seen?: Versions): void {
     const rows = data.newRows(seen);
-    if (!rows) return;
-    const changes = Object.fromEntries(Object.entries(rows).map(([table, version]) => [rowsName(prefix, table), version]));
-    tell({ by: { kind: 'unknown' }, input: { verb: 'refresh', tables: Object.keys(rows) }, reads: [] }, changes, () => data.standsOn(rows));
+    if (rows) tell(action, { ...BY_NOBODY_KNOWN, input: { verb: 'refresh', tables: Object.keys(rows) } }, data.changesTo(rows), () => data.standsOn(rows));
   }
   function landed(commit: CommitRecord): void {
-    if (commit.data) gotRows(commit.data); // whoever made this commit saw these rows
-    wentTo(commit.parent); // and stood there
+    wentTo(commit.parent); // whoever made this commit stood there
+    if (commit.data) gotRows(commit.data); // and saw these rows
     const step = calls.stepOf(commit);
     const changes = listChangesOf(commit, prefix);
     const told = (): void => {
       next += 1;
       place.standsAt(commit.id);
     };
-    if (!step) return tell(newsOf(commit), changes, told);
+    if (!step) return tell(action, newsOf(commit), changes, told);
     told();
     quietly(() => step.landed(changes));
   }
@@ -83,16 +96,26 @@ export function followLog(list: ActionList, { session, calls, action, prefix }: 
         else landed(all[next]!);
         if (next === all.length) all = log(); // a list or a page can land something from inside the line that it is told
       }
-      if (!isOpening()) wentTo(session.cursor());
+      if (isOpening()) return;
+      wentTo(session.cursor());
       gotRows();
     } finally {
       isLooking = false;
+      if (isLeaving) goAway();
     }
   }
 
   const listening = list.listen(look);
   function handOver(): void {
     if (next < log().length || place.isBehind || data.isBehind) quietly(() => listening.heard());
+  }
+  /** What is new is told first. A list that was told nothing was never joined to the end, so nothing is gone from it. */
+  function goAway(): void {
+    isLeaving = false;
+    if (place.told !== undefined) handOver();
+    isOver = true; // a list can look a last time when it stops
+    if (place.told !== undefined) quietly(left);
+    quietly(() => listening.stop());
   }
   try {
     unsubscribe = session.onSessionChange?.(handOver);
@@ -111,11 +134,12 @@ export function followLog(list: ActionList, { session, calls, action, prefix }: 
       place.standsAt(to);
       quietly(() => step.landed(changes));
     },
+    /** Nobody tells the list any more what changes. */
+    isOver: (): boolean => isOver,
     stop(): void {
       unsubscribe?.();
-      if (place.told !== undefined) handOver(); // a list that was told nothing was never joined to the end
-      isOver = true; // a list can look a last time when it stops
-      quietly(() => listening.stop());
+      if (isLooking) isLeaving = true; // a page can leave from inside a line: that one is written to its end first
+      else goAway();
     },
   };
 }

@@ -11,19 +11,25 @@ const session = buildDashboard({
 }).createSession();
 const pick = (value) => ({ verb: 'select', viewId: 'bars', field: 'day', value });
 
-// The list of the page, with a button of its own. The page asks a person before an assistant picks Monday.
+// The list of the page, with a button of its own. The page has two rules for an assistant on the charts.
 const trail = createTrail();
 const list = createActions(trail);
 const print = list.add('page.print', { does: 'Prints the page.', run: () => 'printed' });
-const charts = joinActionList(session, {
-  ...list,
-  add: (name, action) => list.add(name, name === 'viz.dispatch' ? { ...action, confirm: ({ input }) => mayGo(input) } : action),
-});
-const mayGo = (input) => {
+// 1. A person says yes to all that would leave a commit.
+const confirm = ({ input }) => {
   const held = charts.held(input);
   if (!held) return 'This call was not held.'; // nothing passes without a question, and a yes for it is refused
-  return held.status === 'ready' && held.act.value === 'Mon' && 'May the assistant pick Monday?';
+  return held.status === 'ready' && held.approvable === true && `May the assistant do this? ${JSON.stringify(held.act ?? held.shows)}`;
 };
+// 2. What leaves no commit, such as a way back to an older pick, nobody can be asked about. So only a person does that.
+const onlyForward = ({ input }) => {
+  const held = charts.held(input);
+  return held?.status === 'ready' && held.approvable === false && 'Only a person goes back.';
+};
+const charts = joinActionList(session, {
+  ...list,
+  add: (name, action) => list.add(name, action.looks ? action : { ...action, confirm, check: (question) => action.check(question) || onlyForward(question) }),
+});
 
 // A person presses the button, and clicks on a chart, as always. The trail hears of both.
 print.press();
@@ -45,9 +51,14 @@ await turn(pick('Mon'), { kind: 'user' });
 const { value, approval } = session.commits('anywhere').at(-1);
 assert.deepEqual([value, approval], ['Mon', { by: 'user' }]);
 
+// Nor does it get back to Tuesday by going back in time.
+agent.look('viz.fork');
+const [back] = await agent.turn([{ ask: 'viz.fork', input: { fromCommitId: session.commits('anywhere')[0].id } }]);
+assert.deepEqual(back.why, ['Only a person goes back.']);
+
 // One trail has it all. It holds names and no values.
 const picked = { verb: 'select', viewId: 'bars' };
-assert.deepEqual(trail.steps().filter(({ ended }) => ended === 'done').map(({ by, action, input }) => [by.kind, action, input]), [
+assert.deepEqual(trail.steps().filter(({ action, ended }) => action !== 'joined' && ended === 'done').map(({ by, action, input }) => [by.kind, action, input]), [
   ['user', 'page.print', undefined],
   ['user', 'viz.dispatch', picked],
   ['agent', 'viz.dispatch', picked],

@@ -20,6 +20,11 @@ describe('what stands in the list', () => {
     expect([reads, writes, anyTime]).toEqual([['left:commit'], ['left:commit'], true]);
   });
 
+  it('stops an assistant that has not seen how the dashboard stands now, before what takes away the picks of others', () => {
+    const { actions } = joined({ gestures: ['clear_all', 'open', 'step'], notes: true });
+    expect([...actions].filter(([, { looks, anyTime }]) => !looks && !anyTime).map(([name]) => name)).toEqual(['viz.fork', 'viz.paths', 'viz.step', 'viz.clear_all']);
+  });
+
   it('knows its tools under another name too', () => {
     expect(joined({ namespace: 'left', names: 'api-safe' }).names).toEqual(['v_left-dispatch', 'v_left-declare_analysis', 'v_left-fork', 'v_left-bookmark', 'v_left-paths', 'v_left-propose_chart']);
   });
@@ -97,6 +102,14 @@ describe('an assistant asks', () => {
     const { ask } = joined({ onFault: (one) => { heard.push(one); throw new Error('the page broke'); } }, session);
     Object.defineProperty(session, 'dispatch', { value: () => Promise.reject(fault) });
     await expect(ask('viz.dispatch', pick('Mon'))).rejects.toMatchObject({ message: 'The call broke off.', cause: fault });
+    expect(heard).toEqual([fault]);
+  });
+
+  it('hears of a look that breaks off the same as of an act', async () => {
+    const session = dashboard().createSession(), heard: unknown[] = [], fault = new Error('bad column: patient Smith');
+    const { actions } = joined({ onFault: (one) => heard.push(one) }, session);
+    Object.defineProperty(session, 'overview', { value: () => Promise.reject(fault) });
+    await expect(actions.get('viz.whats_here')!.looks!({})).rejects.toMatchObject({ message: 'The call broke off.', cause: fault });
     expect(heard).toEqual([fault]);
   });
 });
@@ -269,12 +282,12 @@ describe('beginning and end', () => {
   });
 
   it('is not half begun when the list takes only some of the actions', async () => {
-    const { list, actions, listens, entries } = madeUpList(), session = dashboard().createSession();
+    const { list, actions, listens, entries, ends } = madeUpList(), session = dashboard().createSession();
     const picky: typeof list = { ...list, add: (name, action) => { if (name === 'viz.paths') throw new Error('not now'); return list.add(name, action); } };
     expect(() => joinActionList(session, picky)).toThrow('not now');
     await session.dispatch(click('Mon'));
     expect(() => joinActionList(session, picky)).toThrow('not now'); // also with something to tell
-    expect([actions.size, listens(), entries.length]).toEqual([0, false, 0]);
+    expect([actions.size, listens(), entries.length, ends.length]).toEqual([0, false, 0, 0]);
     picky.add = list.add;
     expect(joinActionList(session, picky).names).toContain('viz.paths');
   });
@@ -297,22 +310,21 @@ describe('beginning and end', () => {
     await session.dispatch(click('Mon'));
     await session.dispatch(click('Mon', 'dots'));
     await session.dispatch(click(null));
-    const { entries } = joined({}, session);
+    const { entries, ends } = joined({}, session);
     await session.dispatch(click('Tue', 'dots'));
-    expect(entries).toStrictEqual([
-      { action: 'viz.dispatch', by: { kind: 'unknown' }, input: { verb: 'seek', to: 's3' }, changes: { 'viz:commit': 's3', 'viz:selection:bars': undefined, 'viz:selection:dots': 's2' } },
+    expect([...ends, ...entries]).toStrictEqual([
+      { action: 'joined', by: { kind: 'unknown' }, input: undefined, changes: { 'viz:commit': 's3', 'viz:selection:bars': undefined, 'viz:selection:dots': 's2' } },
       { action: 'viz.dispatch', by: { kind: 'user' }, input: { verb: 'select', viewId: 'dots' }, changes: { 'viz:commit': 's4', 'viz:selection:dots': 's4' } },
     ]);
   });
 
   it('tells a list that comes back what was taken away meanwhile', async () => {
-    const { session, list, entries, leave } = joined();
+    const { session, list, ends, leave } = joined();
     await session.dispatch(click('Mon'));
     leave();
     await session.dispatch(click(null));
-    entries.length = 0;
     joinActionList(session, list);
-    expect(entries.map(({ changes }) => changes)).toStrictEqual([{ 'viz:commit': 's2', 'viz:selection:bars': undefined }]);
+    expect(ends.at(-1)!.changes).toStrictEqual({ 'viz:commit': 's2', 'viz:selection:bars': undefined });
   });
 
   it('tells a list that joins while a saved session is opening the same at its end', async () => {
@@ -324,10 +336,11 @@ describe('beginning and end', () => {
     const session = dashboard().createSession();
     const opening = session.replay(before.commits('anywhere'));
     while (session.commits('anywhere').length < 2) await Promise.resolve();
-    const { entries } = joined({}, session);
+    const { entries, ends } = joined({}, session);
+    expect(ends).toEqual([]);
     await opening;
     await new Promise(setImmediate);
-    expect(entries).toMatchObject([{ input: { to: 's4' }, changes: { 'viz:commit': 's4', 'viz:selection:bars': 's1', 'viz:selection:dots': 's3' } }]);
+    expect([entries, ends]).toMatchObject([[], [{ action: 'joined', changes: { 'viz:commit': 's4', 'viz:selection:bars': 's1', 'viz:selection:dots': 's3' } }]]);
   });
 
   it('says where an opened session ends, and not where it passed by, whatever else is heard meanwhile', async () => {

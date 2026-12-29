@@ -4,19 +4,18 @@
  */
 import type { CommitRecord } from '../log/index.js';
 import type { InteractionSession } from '../session/index.js';
+import type { Changes } from './types.js';
 
 /** By table. Rows that stand in the definition never change, so they have none. */
 export type Versions = NonNullable<CommitRecord['data']>;
 
-/** The name of the rows of a table, in the state of a list. */
-export const rowsName = (prefix: string, table: string): string => `${prefix}:data:${table}`;
-
 export class Data {
-  #told: Versions;
+  #told: Versions = {};
 
-  constructor(private readonly session: InteractionSession) {
-    this.#told = this.#now();
-  }
+  constructor(
+    private readonly session: InteractionSession,
+    private readonly prefix: string,
+  ) {}
 
   #now(): Versions {
     return this.session.log.stampData?.() ?? {};
@@ -32,6 +31,14 @@ export class Data {
     const now = Object.entries(this.#now());
     const isNew = ([table, version]: (typeof now)[number]): boolean => version !== this.#told[table] && (!seen || seen[table] === version);
     return now.some(isNew) ? Object.fromEntries(now.filter(isNew)) : undefined;
+  }
+  /** These rows, by their names in the state of a list. */
+  changesTo(rows: { readonly [table: string]: string | undefined }): Changes {
+    return Object.fromEntries(Object.entries(rows).map(([table, version]) => [`${this.prefix}:data:${table}`, version]));
+  }
+  /** All rows that the list was told of, and that are not there any more once the dashboard is gone. */
+  get gone(): Changes {
+    return this.changesTo(Object.fromEntries(Object.keys(this.#told).map((table) => [table, undefined])));
   }
   /** The list has heard it. */
   standsOn(rows: Versions): void {

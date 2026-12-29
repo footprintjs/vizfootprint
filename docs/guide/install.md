@@ -6,7 +6,7 @@ In a React 18 or 19 app with React DOM, on Node.js 22 or 24, install one package
 npm install vizfootprint@12
 ```
 
-`npm` brings `foottrailjs` along. VizFootprint requires it for [the one list of actions](../../src/actionList/README.md) that a page shares with its assistant, and a page without that list loads nothing of it.
+From version 13 on, `npm` brings `foottrailjs` along. VizFootprint requires it for [the one list of actions](../../src/actionList/README.md) that a page shares with its assistant, and a page without that list loads nothing of it.
 
 Add `footprintjs` if the page [calculates](../../src/calculations/README.md): `npm install vizfootprint@12 footprintjs`.
 

@@ -41,7 +41,6 @@ The package includes the runnable examples and selected guides. Other guides and
 | [Serve tools over MCP](mcp/README.md) | `vizfootprint/mcp` | [src/mcp/index.ts](mcp/index.ts) | `mcpServer` |
 | [Collect authorized results by conversation](conversation/README.md) | `vizfootprint/conversation` | [src/conversation/index.ts](conversation/index.ts) | [`createConversationDashboard`](../examples/conversation.mjs) |
 
-- **Action list** · [hidden](actionList/hidden/README.md)
 - **Agent** · [attention](agent/attention/README.md) · [chart kinds](agent/chartKinds/README.md) · [compare result](agent/compareResult/README.md) · [declared acts](agent/declaredActs/README.md) · [gestures](agent/gestures/README.md) · [note](agent/note/README.md) · [overview budget](agent/overviewBudget/README.md) · [path event paging](agent/pathEventPaging/README.md) · [point approval](agent/pointApproval/README.md) · [tool arguments](agent/toolArguments/README.md) · [tool call](agent/toolCall/README.md) · [tool menu](agent/toolMenu/README.md) · [walk selection](agent/walkSelection/README.md)
 - **Analysis** · [layout](analysis/layout/README.md) · [drawn](analysis/layout/drawn/README.md) · [layered](analysis/layout/layered/README.md)
 - **Calculations** · [bring over](calculations/bringOver/README.md) · [derived](calculations/derived/README.md) · [rollup](calculations/derived/rollup/README.md) · [engine](calculations/engine/README.md) · [formula](calculations/formula/README.md) · [scalar provenance](calculations/scalarProvenance/README.md) · [trace](calculations/trace/README.md)

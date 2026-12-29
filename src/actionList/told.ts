@@ -13,9 +13,10 @@ function reasonOf({ reason, gap }: VizToolResult): string {
   return typeof word === 'string' && word !== '' ? word : 'refused';
 }
 
-/** What changed is told as it lands, so nothing is left to say of that here. */
-export function toldOf(answer: VizToolResult): Told {
-  if (answer['ok'] !== false) return { changes: {}, say: answer };
+/** What changed is told as it lands, so nothing is left to say of that here. After the charts have left the list, nobody tells it. */
+export function toldOf(answer: VizToolResult, isOver = false): Told {
+  const changes = isOver ? 'not known' : {};
+  if (answer['ok'] !== false) return { changes, say: answer };
   const isPart = isSome(answer['landed']) || isSome(answer['cleared']);
-  return isPart ? { changes: {}, failed: 'Only a part of it was done.', say: answer } : { refused: reasonOf(answer), say: answer };
+  return isPart ? { changes, failed: 'Only a part of it was done.', say: answer } : { refused: reasonOf(answer), say: answer };
 }

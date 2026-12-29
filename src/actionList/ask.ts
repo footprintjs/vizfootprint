@@ -33,6 +33,13 @@ function land(shown: Held, { approved }: OwnStep): ReturnType<Held['land']> {
   return shown.land(approval && { approval });
 }
 
+/** A yes for what lands no commit is all that Viz turns away before it lands anything: without the yes, the call still counts. */
+function landed(shown: Held, answer: VizToolResult): void {
+  const { refused, failed } = toldOf(answer);
+  shown.isHandedIn = refused !== 'NOTHING_TO_APPROVE';
+  shown.isDone = refused === undefined && failed === undefined;
+}
+
 export function createAsk({ session, port, calls, held, news, onFault }: Parts) {
   return async function ask(tool: string, input: unknown, step: OwnStep): Promise<VizToolResult> {
     const { by } = step;
@@ -48,7 +55,7 @@ export function createAsk({ session, port, calls, held, news, onFault }: Parts) 
       const answering = shown ? land(shown, step) : port.call(tool, input, identity); // `call` and nothing before it: one wait more could change which of two acts comes first
       news.moved(step, from); // nothing else can run between the line above and this one
       const answer = await answering;
-      if (shown) shown.isHandedIn = !toldOf(answer).refused; // a no does not count: Viz says itself whether such a call is still open
+      if (shown) landed(shown, answer);
       return answer;
     } catch (cause) {
       throw brokeOff(cause, onFault);

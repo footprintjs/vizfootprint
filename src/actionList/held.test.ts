@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { click, joined, KIM, pick, TWICE } from './madeUpList.coverage.helpers.js';
 
 describe('a yes', () => {
@@ -22,7 +22,7 @@ describe('a yes', () => {
     const { hold, ask, session } = joined();
     const held = await hold('viz.dispatch', pick('Mon'));
     await session.dispatch(click('Tue'));
-    expect(await ask('viz.dispatch', held, {}, KIM)).toHaveProperty('refused');
+    expect(await ask('viz.dispatch', held, {}, KIM)).toMatchObject({ refused: 'CHANGED_SINCE' });
     expect(session.commits('anywhere')).toHaveLength(1);
   });
 
@@ -31,7 +31,7 @@ describe('a yes', () => {
     session.registerAnalysis('twice', TWICE.def);
     const held = await hold('viz.dispatch', { verb: 'analyze', analysisId: 'twice' });
     session.registerAnalysis('twice', { ...TWICE.def, expression: 'cups * 200' });
-    expect(await ask('viz.dispatch', held, {}, KIM)).toMatchObject({ refused: expect.any(String), say: { ok: false } });
+    expect(await ask('viz.dispatch', held, {}, KIM)).toMatchObject({ refused: 'CHANGED_SINCE' });
     expect([entries, session.commits('anywhere')]).toEqual([[], []]);
   });
 
@@ -159,11 +159,49 @@ describe('a yes', () => {
     expect(wrong(held, { run: 'r' })).toContain('counts once');
   });
 
+  it('is not asked for once the dashboard stands elsewhere, and is again when it is back', async () => {
+    const { hold, session, actions } = joined();
+    const wrong = (input: unknown) => actions.get('viz.dispatch')!.check({ input, by: { kind: 'agent' } });
+    await session.dispatch(click('Mon'));
+    const held = await hold('viz.dispatch', pick('Tue'));
+    await session.dispatch(click('Mon', 'dots'));
+    expect(wrong(held)).toContain('stands elsewhere');
+    session.seek('s1');
+    expect(wrong(held)).toBe(false);
+  });
+
+  it('is not asked for again after a landing that Viz refused: it would give the same no', async () => {
+    const { hold, ask, session, actions } = joined();
+    const held = await hold('viz.dispatch', pick('Mon'));
+    const dispatch = vi.spyOn(session, 'dispatch').mockResolvedValueOnce({ ok: false, rejection: { code: 'guard-failed', detail: 'no' } } as never);
+    expect(await ask('viz.dispatch', held, {}, KIM)).toMatchObject({ say: { ok: false } });
+    dispatch.mockRestore();
+    expect(actions.get('viz.dispatch')!.check({ input: held, by: { kind: 'agent' } })).toContain('counts once');
+    expect(session.commits('anywhere')).toEqual([]);
+  });
+
+  it('counts from somebody whose name no commit can hold, and the commit says what kind of actor it was', async () => {
+    const { hold, ask, session } = joined();
+    for (const id of ['', 'K'.repeat(257)]) expect(await ask('viz.dispatch', await hold('viz.dispatch', pick('Mon')), {}, { kind: 'user', id })).toMatchObject({ say: { ok: true } });
+    expect(session.commits('anywhere').map(({ approval }) => approval)).toEqual([{ by: 'user' }, { by: 'user' }]);
+  });
+
   it('changes nothing for a call that Viz refused when it was held', async () => {
     const { hold, ask, entries } = joined();
     const held = await hold('viz.dispatch', { verb: 'fly' });
     expect(await ask('viz.dispatch', held, {}, KIM)).toEqual({ refused: 'PAYLOAD_INVALID', say: held.status === 'refused' && held.result });
     expect(entries).toEqual([]);
+  });
+
+  it('or a no for something that is not held changes nothing, and a no by nobody known ends the call all the same', async () => {
+    const { hold, ask, actions, session } = joined();
+    const { declined } = actions.get('viz.dispatch')!;
+    const held = await hold('viz.dispatch', pick('Mon'));
+    declined(pick('Mon'), KIM);
+    expect(session.gaps()).toEqual([]);
+    declined(held, { kind: 'unknown' });
+    expect(session.gaps()).toEqual([]);
+    expect(await ask('viz.dispatch', held, {}, KIM)).toMatchObject({ refused: 'DECLINED' });
   });
 
   it('by nobody known counts for nothing', async () => {

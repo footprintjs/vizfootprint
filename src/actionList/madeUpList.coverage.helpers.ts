@@ -26,6 +26,8 @@ interface Added extends Pick<Action, 'does' | 'takes' | 'looks' | 'reads' | 'wri
 export function madeUpList() {
   const actions = new Map<string, Added>();
   const entries: Entry[] = [];
+  /** The first line of a dashboard and its last one stand here, so that `entries` has only what happened in between. */
+  const ends: Entry[] = [];
   let look: (() => void) | undefined;
   let made = 0;
   const list = {
@@ -33,7 +35,9 @@ export function madeUpList() {
       actions.set(name, action);
       return { remove: () => void actions.delete(name) };
     },
-    begin: (action: string, { by, input, approved }: Pick<Entry, 'by' | 'input' | 'approved'>) => ({ done: (changes: Changes) => void entries.push({ action, by, input, ...(approved && { approved }), changes }) }),
+    begin: (action: string, { by, input, approved }: Pick<Entry, 'by' | 'input' | 'approved'>) => ({
+      done: (changes: Changes) => void (action === 'joined' || action === 'left' ? ends : entries).push({ action, by, input, ...(approved && { approved }), changes }),
+    }),
     /** It looks a last time when it stops, as a real one can. */
     listen(asked: () => void) {
       look = asked;
@@ -47,7 +51,7 @@ export function madeUpList() {
     const landed = (changes: Changes): void => void entries.push({ action: name, by: actor, input: noted, ...(approved && { approved }), changes });
     return action.tells(await action.run(input, { id: `${name}#${++made}`, by: actor, ...(approved && { approved }), landed }));
   }
-  return { list, ask, entries, actions, listens: () => look !== undefined };
+  return { list, ask, entries, ends, actions, listens: () => look !== undefined };
 }
 
 const DEF: DashboardDef = {

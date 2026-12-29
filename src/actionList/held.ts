@@ -11,7 +11,7 @@ import type { AgentCallIdentity, Approval } from '../log/index.js';
 import type { InteractionSession } from '../session/index.js';
 import { identityOf } from './callName.js';
 import { namesIn, plainText, saysOnly } from './names.js';
-import { DECLINED, GONE, HANDED_IN, OTHER_CALL } from './refusals.js';
+import { CHANGED_SINCE, DECLINED, GONE, HANDED_IN, OTHER_CALL } from './refusals.js';
 import type { Actor } from './types.js';
 
 export interface Held {
@@ -24,7 +24,12 @@ export interface Held {
   readonly identity: AgentCallIdentity;
   /** What of it a list may write down. */
   readonly names: Record<string, string>;
+  /** The dashboard stands elsewhere by now, or what the call runs or brings over is another one. */
+  readonly isStale: () => boolean;
+  /** Viz lands it once, and gives the first answer again after that, also where it was a no. */
   isHandedIn: boolean;
+  /** All of it was done. */
+  isDone: boolean;
   /** Somebody has said no to it. It stays so, also where the session could record nothing: for a call that lands no commit, or by somebody unknown. */
   isDeclined: boolean;
 }
@@ -66,7 +71,7 @@ export class HeldCalls {
       const words = { held: newHeldName(), tool, ...names };
       const shown = Object.freeze({ ...prepared, toJSON: () => ({ ...words }) });
       this.#name({ shown, words });
-      this.#held.set(shown, { tool, land: (options) => (prepared.status === 'ready' ? prepared.land(options) : prepared.result), decline: (who) => void (prepared.status === 'ready' && prepared.decline?.(who)), identity, names, isHandedIn: false, isDeclined: false });
+      this.#held.set(shown, { tool, land: (options) => (prepared.status === 'ready' ? prepared.land(options) : prepared.result), decline: (who) => void (prepared.status === 'ready' && prepared.decline?.(who)), identity, names, isStale: () => prepared.status === 'ready' && prepared.stale?.() === true, isHandedIn: false, isDone: false, isDeclined: false });
       return shown;
     });
   }
@@ -95,7 +100,8 @@ export class HeldCalls {
     if (!held) return this.#isGone(input) ? GONE : undefined;
     if (held.isDeclined) return DECLINED;
     if (held.isHandedIn) return HANDED_IN;
-    return (call && call !== held.identity.toolCallId) || (run || undefined) !== held.identity.runId ? OTHER_CALL : undefined;
+    if ((call && call !== held.identity.toolCallId) || (run || undefined) !== held.identity.runId) return OTHER_CALL;
+    return held.isStale() ? CHANGED_SINCE : undefined;
   }
 
   /** What is known of this input, if it is a call of this tool that is held here. */
@@ -103,6 +109,10 @@ export class HeldCalls {
     const shown = this.shown(input);
     const held = shown && this.#held.get(shown);
     return held?.tool === tool ? held : undefined;
+  }
+
+  isDone(tool: string, input: unknown): boolean {
+    return this.of(tool, input)?.isDone === true;
   }
 
   /** A no ends it, whoever said it. */

@@ -7,7 +7,8 @@
 - **One list of actions for the whole page. Experimental.** `joinActionList(session, list)`, from the new entry `vizfootprint/action-list`, puts the charts into the list that your page has made with FootTrail for its buttons and its assistant.
   - An assistant finds what the charts can do and what they show in that one list, and asks there. The session judges each call as before. A person's click goes straight to the session, as before, and the trail hears of both.
   - Hold a call with `holding` or `hold`, and your page can show a person what will happen before they say yes. The yes counts once, and only while the dashboard stands where it stood. A no ends the call.
-  - `hidden: ['pay']` keeps the values of a column from the assistant. They are covered in every answer, and a call that names the column is refused, as is one that runs a calculation which no assistant declared. [What this covers, and what it cannot](src/actionList/hidden/README.md).
+  - An assistant that clears all picks, or goes back, has to know first how the dashboard stands now.
+  - It keeps no column from an assistant. What `redact` of the trail keeps out of the list is still in the answers of the charts. [What this does not do](src/actionList/README.md#what-this-does-not-do).
   - What the list may write down is names and commit ids, and no values. [What the list hears](src/actionList/README.md), and [one small program](examples/action-list.mjs).
 
 - **The schema of `viz.dispatch` says all that it takes.** It left out that a link can have the response `follow`, and that `record` can be `null`. A host that checks a call against the schema turned these away.
