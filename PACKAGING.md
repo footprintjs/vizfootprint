@@ -21,6 +21,7 @@ The table lists the core module entries and the manifest. The [package guide](sr
 | `vizfootprint` | the same module as `/agent`. The L5 entry declares itself "the one L5 entry" and re-exports the declare + connect halves, so the root is that barrel rather than a second list that could drift from it |
 | `vizfootprint/dashboard-charts` | Propose adding or removing a chart, then recheck the revision before applying a decision. Includes a dedicated CommonJS require target. |
 | `vizfootprint/agent` | L5 — `buildDashboard` → `createSession` → `vizAsTools` |
+| `vizfootprint/action-list` | puts what a dashboard can do into the list of actions that the page made with FootTrail, for its buttons and its assistant, and tells that list what people do on the charts (`joinActionList`). Experimental |
 | `vizfootprint/def` | the `DashboardDef` schema, its validator and the typed parse door (`parseDashboardDef`), and `whatFits` beside `fitsFor` (with `policyRecommender` and `proposeCharts` beside both); re-exports the links and encoding planes and the source layer beside the def that declares them, and the one content name (`contentName` for a value, `contentNameOfText`, `contentNameOfBytes`, `contentNameFold`, `canonicalText`, from the leaf `src/name`) beside `inlineVersion` |
 | `vizfootprint/session` | the interaction session: dispatch, cursor, branches, folds. `bindNetwork` turns a gesture on a drawn network into one act |
 | `vizfootprint/analysis` | what an analysis answers (types), the layouts `layered` and `grid` with the types a layout of your own fills in, and `placesOnMap` for one map of boxes |
@@ -175,6 +176,15 @@ soon as it loads, and a page that only opens a session loads Foottrace
 for nothing: only this door knows how a calculation is made and run, so only this
 door of the core imports the optional `footprintjs` peer. An app without it opens every
 other one, except `vizfootprint/studio/make`, which brings all twelve calculations.
+
+### The peer that is not optional
+
+`foottrailjs` (`^0.3.0`) is required, so `npm install vizfootprint` brings it along. It
+has the list of actions that a page shares between its buttons, its libraries and its
+assistant, and `vizfootprint/action-list` puts the charts into that list. It is a peer and
+not a dependency, as the page makes the list: page and library have to mean the same copy.
+Only `src/actionList/types.ts` names it, for its types alone. So a page that does not use the
+list loads nothing of it. A test holds both.
 
 ### The optional peer that needs no subpath at all
 

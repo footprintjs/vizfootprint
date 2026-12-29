@@ -16,6 +16,7 @@ The package includes the runnable examples and selected guides. Other guides and
 | [Record session history](session/README.md) | `vizfootprint/session` | [src/session/index.ts](session/index.ts) | [`openOrderedHistory`](../skills/vizfootprint/examples/history.mjs) |
 | [Load a definition](def/README.md) | `vizfootprint/def` | [src/def/index.ts](def/index.ts) | `parseDashboardDef` |
 | [Lay out a network](analysis/README.md) | `vizfootprint/analysis` | [src/analysis/index.ts](analysis/index.ts) | `layered` |
+| [Share one list of actions with the rest of the page](actionList/README.md) | `vizfootprint/action-list` | [src/actionList/index.ts](actionList/index.ts) | [`joinActionList`](../examples/action-list.mjs) |
 | [Calculate, with the library's calculations or your own](calculations/README.md) | `vizfootprint/calculations` | [src/calculations/index.ts](calculations/index.ts) | [`formula`](../examples/bring-calculations.mjs) |
 | [Read over HTTP](source/README.md) | `vizfootprint/source` | [src/source/index.ts](source/index.ts) | `httpSource` |
 | [Read a file in Node](source/README.md) | `vizfootprint/source/file` | [src/source/file.ts](source/file.ts) | `fileSource` |
@@ -40,6 +41,7 @@ The package includes the runnable examples and selected guides. Other guides and
 | [Serve tools over MCP](mcp/README.md) | `vizfootprint/mcp` | [src/mcp/index.ts](mcp/index.ts) | `mcpServer` |
 | [Collect authorized results by conversation](conversation/README.md) | `vizfootprint/conversation` | [src/conversation/index.ts](conversation/index.ts) | [`createConversationDashboard`](../examples/conversation.mjs) |
 
+- **Action list** · [hidden](actionList/hidden/README.md)
 - **Agent** · [attention](agent/attention/README.md) · [chart kinds](agent/chartKinds/README.md) · [compare result](agent/compareResult/README.md) · [declared acts](agent/declaredActs/README.md) · [gestures](agent/gestures/README.md) · [note](agent/note/README.md) · [overview budget](agent/overviewBudget/README.md) · [path event paging](agent/pathEventPaging/README.md) · [point approval](agent/pointApproval/README.md) · [tool arguments](agent/toolArguments/README.md) · [tool call](agent/toolCall/README.md) · [tool menu](agent/toolMenu/README.md) · [walk selection](agent/walkSelection/README.md)
 - **Analysis** · [layout](analysis/layout/README.md) · [drawn](analysis/layout/drawn/README.md) · [layered](analysis/layout/layered/README.md)
 - **Calculations** · [bring over](calculations/bringOver/README.md) · [derived](calculations/derived/README.md) · [rollup](calculations/derived/rollup/README.md) · [engine](calculations/engine/README.md) · [formula](calculations/formula/README.md) · [scalar provenance](calculations/scalarProvenance/README.md) · [trace](calculations/trace/README.md)

@@ -133,8 +133,8 @@ export const dispatchSchema = (directedWalks: boolean) => ({
     },
     response: {
       type: ['string', 'null'],
-      enum: ['filter', 'highlight', 'navigate', 'mirror', 'none', null],
-      description: 'link only: what the target does with it — filter drops rows, highlight dims them, navigate moves the viewport, mirror outlines the value, none turns the link off; null un-declares the edit (back to the def\'s rule).',
+      enum: ['filter', 'highlight', 'navigate', 'mirror', 'follow', 'none', null],
+      description: 'link only: what the target does with it — filter drops rows, highlight dims them, navigate moves the viewport, mirror outlines the value, follow takes over the binding (kind "encoding" only, which takes no other but none), none turns the link off; null un-declares the edit (back to the def\'s rule).',
     },
     mapping: { type: 'array', description: 'link only, optional: [{ from, to }] field renames when the source field is not the target\'s column.' },
     asOf: { type: 'string', description: 'select/filter, optional: whats_here.asOf, copied verbatim — the position the answer you are acting on was made at (whats_here.offers lists the view + kind you may act on, and they are all good AS OF that one position). Stale (the position moved since) is refused, naming the current one; a session may require it.' },
@@ -147,7 +147,7 @@ export const dispatchSchema = (directedWalks: boolean) => ({
     channel: { type: 'string', description: 'The visual channel to rebind, e.g. "x" | "y" | "color" (reencode) — must be valid for the view.' },
     slot: { type: 'string', enum: ['title', 'caption', 'altShort', 'altLong', 'howToRead'], description: 'describe only: which of the view\'s words to set.' },
     record: {
-      type: 'object',
+      type: ['object', 'null'],
       description:
         'describe only: the words as a RECORD — { text, author: { kind: "agent", model? }, levels?: ["construction"|"statistic"|"trend"], basis?: { encodings?, filters?, columns?, analysisId? } }. ' +
         'An agent MUST state a basis (what the words were written against) and may never claim a cause. basis.filters is an OBJECT keyed by view — copy whats_here.filters verbatim ({} when nothing is selected; an empty clause for a view means no selection there; a list is refused); basis.encodings copies whats_here.effectiveEncodings[viewId] (never for "dashboard"). A ref on a commit may carry claim: { measure: "rows", value, table? } — the number its words state: the rows selected at that commit with every filter then in force, of the named table (required when there is more than one) or of the only table, as the whole dashboard counts them (a filter on a column the table lacks is dropped; while a filter reaches it across a relation, the check is not-checked with reason relation-filter); never on a bookmark (refused: cite the commit it marks, which the refusal names); value is a whole number, and when the ref\'s span holds digits one run of them must be value. Every read then serves refs[].check on that record, never stored. Omit `record` (or pass null) to go back to the def\'s own words.',

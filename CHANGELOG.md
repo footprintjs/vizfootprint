@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- **Breaking.** VizFootprint requires FootTrail (`foottrailjs`, `^0.3.0`). `npm install vizfootprint` brings it along, and nothing in your code changes. Another package manager may ask you to add it. A page that does not use the list of actions below loads nothing of it.
+
+- **One list of actions for the whole page. Experimental.** `joinActionList(session, list)`, from the new entry `vizfootprint/action-list`, puts the charts into the list that your page has made with FootTrail for its buttons and its assistant.
+  - An assistant finds what the charts can do and what they show in that one list, and asks there. The session judges each call as before. A person's click goes straight to the session, as before, and the trail hears of both.
+  - Hold a call with `holding` or `hold`, and your page can show a person what will happen before they say yes. The yes counts once, and only while the dashboard stands where it stood. A no ends the call.
+  - `hidden: ['pay']` keeps the values of a column from the assistant. They are covered in every answer, and a call that names the column is refused, as is one that runs a calculation which no assistant declared. [What this covers, and what it cannot](src/actionList/hidden/README.md).
+  - What the list may write down is names and commit ids, and no values. [What the list hears](src/actionList/README.md), and [one small program](examples/action-list.mjs).
+
+- **The schema of `viz.dispatch` says all that it takes.** It left out that a link can have the response `follow`, and that `record` can be `null`. A host that checks a call against the schema turned these away.
+
+- **Shorter words** for the tool `viz.note` and for `since` of `viz.whats_here`.
+
 ## 12.2.0 — 2026-12-29
 
 - **Nobody is asked in vain.** A person who says yes to an act of an assistant could be told right after that the act is not possible: a column that is not there, a name that is taken, a view that does not exist. `prepare` now asks the session's own rules first. If the session would refuse the call as things stand, even with a yes, `prepare` answers `{ status: 'refused', result }` with the refusal that `call` gives, and the refusal is on record at that moment (`gaps()`, and the ordered history when one is open). `onScreen` then shows nothing and asks nobody, and its answer has no `shown`. [What is judged when](src/agent/README.md#prepare-then-land)

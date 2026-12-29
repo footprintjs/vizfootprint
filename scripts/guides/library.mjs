@@ -8,6 +8,7 @@ import { typedEntries } from './entries.mjs';
 // symbol and optional runnable example here. A new public import needs a task.
 const tasks = {
   'vizfootprint': ['Build a dashboard', 'buildDashboard', 'skills/vizfootprint/examples/agent.mjs'],
+  'vizfootprint/action-list': ['Share one list of actions with the rest of the page', 'joinActionList', 'examples/action-list.mjs'],
   'vizfootprint/agent': ['Serve session tools', 'vizAsTools', 'examples/selection-history.mjs'],
   'vizfootprint/analysis': ['Lay out a network', 'layered'],
   'vizfootprint/branches': ['Compare paths', 'commonAncestor'],

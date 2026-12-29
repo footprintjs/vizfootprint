@@ -44,6 +44,10 @@
       "types": "./dist/analysis/index.d.ts",
       "default": "./dist/analysis/index.js"
     },
+    "./action-list": {
+      "types": "./dist/actionList/index.d.ts",
+      "default": "./dist/actionList/index.js"
+    },
     "./calculations": {
       "types": "./dist/calculations/index.d.ts",
       "default": "./dist/calculations/index.js"
@@ -441,6 +445,7 @@
     "examples/measure-data.mjs",
     "examples/selection-history.mjs",
     "examples/session-record.mjs",
+    "examples/action-list.mjs",
     "examples/bring-calculations.mjs",
     "examples/nearby.mjs",
     "examples/directed-network.mjs",
@@ -535,13 +540,14 @@
     "@vitest/coverage-v8": "^4.1.10",
     "d3-selection": "^3.0.0",
     "esbuild": "^0.28.1",
+    "footprintjs": "14.11.0",
+    "foottrailjs": "^0.3.0",
     "playwright-core": "^1.58.2",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "storydeck": "npm:footprint-storydeck@^0.14.1",
     "typescript": "^5.5.0",
-    "vitest": "^4.0.0",
-    "footprintjs": "14.11.0"
+    "vitest": "^4.0.0"
   },
   "dependencies": {
     "foottrace": "^2.1.0 || ^3.1.0 || ^4.0.0"
@@ -552,6 +558,7 @@
     "@uwdata/mosaic-core": ">=0.28.0",
     "@uwdata/mosaic-sql": ">=0.28.0",
     "footprintjs": "^14.0.0 || ^15.0.0 || ^16.0.0 || ^17.0.0",
+    "foottrailjs": "^0.3.0",
     "react": ">=18",
     "react-dom": ">=18",
     "storydeck": "^0.14.1 || ^0.43.0 || ^0.44.0 || ^0.45.0",
