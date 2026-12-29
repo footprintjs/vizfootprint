@@ -201,6 +201,16 @@ describe('what a refused call leaves', () => {
     expect(text((prepared as { result: unknown }).result)).toBe(text(await portOf(other).call('viz.declare_analysis', held)));
   });
 
+  it('a calculation whose answer goes into no table is ready, and lands, also over a table with no key', async () => {
+    const def = makeDashboardDef();
+    const { rows } = def.data['data'] as { rows: readonly object[] };
+    const session = buildDashboard({ ...def, data: { ...def.data, copy: { rows: [...rows] } } } as typeof def, { analyses: allCalculations }).createSession();
+    const prepared = ready(await portOf(session).prepare('viz.declare_analysis', { analysisId: 'mine', def: { builtin: 'regression', x: 'price', y: 'rating' }, table: 'copy' }));
+    expect([session.gaps(), session.log.records]).toEqual([[], []]);
+    expect(await prepared.land({ approval: { by: 'user' } })).toMatchObject({ ok: true });
+    expect(session.log.records).toHaveLength(1);
+  });
+
   it('a calculation that lands one of its two columns is ready, and lands that one', async () => {
     const session = network();
     const prepared = ready(await portOf(session).prepare('viz.declare_analysis', layout({ xColumn: 'size' })));
