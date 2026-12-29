@@ -1,6 +1,12 @@
 # Release notes and upgrades
 
-**12.2.0 · Moving from 12.1** — Most apps change nothing. If your app holds a call before it runs (`prepare`), a call that the session would refuse even after a person's yes now comes back at once as `{ status: 'refused', result }`, and nobody has to be asked. `result` is the answer that `call` gives, so an app that hands it on to the assistant needs no change. If your app prepares several calls first and lands them later, prepare each one when it is its turn: a call that needs an earlier one to have landed is refused now. Read [what is judged when](../../src/agent/README.md#prepare-then-land).
+**12.2.0 · Moving from 12.1** — Most apps change nothing. If your app holds a call before it runs (`prepare`, also through `onScreen`), a call that is known to be impossible, even with a person's yes, now comes back at once as `{ status: 'refused', result }`, and nobody has to be asked. `result` is the answer that `call` gives, so an app that hands it on to the assistant needs no change. The refusal is in `gaps()` from that moment. Three things to look at:
+
+- **Keep handling a refusal from `land`.** What only a run shows, and what changed since, is still answered there.
+- **Prepare each call when it is its turn.** If your app prepares several calls first and lands them later, a call that needs an earlier one to have landed is refused now.
+- **Read `shown` only where it is there.** For a call refused this early, `onScreen` shows nothing, asks nobody, and its answer has no `shown`.
+
+Read [what is judged when](../../src/agent/README.md#prepare-then-land).
 
 **12.1.1 · Moving from 12.1.0** — Most apps change nothing. If your app asks a person for a yes before an assistant brings over a path (`viz.paths` with `adopt`), that yes now counts only for the steps the path had when the call was held. The steps come over in their order, and the adopt stops at the first one that cannot. So a yes can bring over fewer steps than before. Read [what a yes covers](../../src/agent/README.md#a-persons-yes-or-no-on-a-held-call).
 
