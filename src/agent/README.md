@@ -1195,8 +1195,9 @@ land.
 **Nobody is asked in vain.** A call that a person may be asked about
 (`approvable`, below) is put to the session's own rules at `prepare`, with the
 yes that the person would give. If the session would refuse it even then, the
-call comes back `refused`, with the refusal that `call` would answer, and that
-refusal is on record: one `gap`, and one `refused` act in an ordered history.
+call comes back `refused`, with the refusal that `call` would answer (a
+calculation that would also throw in its run is refused here, while its `call`
+throws), and that refusal is on record: one `gap`, and one `refused` act in an ordered history.
 So a host asks only about a call that can land as things stand.
 
 - What is judged there is what is known without reading a row: the views, the
@@ -1207,7 +1208,8 @@ So a host asks only about a call that can land as things stand.
   refused, twice.
 - What only a run shows is judged at the land, as before: what a calculation
   makes of the rows, and a column that `bringOver` does not find in the other
-  table. `clear_all` and `open` are made from what the session holds at
+  table. So is a calculation that leaves its answer in a table whose engine does
+  not say its columns at `prepare`: it may say them by the land. `clear_all` and `open` are made from what the session holds at
   `prepare`, so they are not judged there either. An act that changes nothing
   (a sort that is in force already) and a path of which no step can come over
   are `ready` too.
@@ -1216,10 +1218,10 @@ So a host asks only about a call that can land as things stand.
 - Prepare a call when it is its turn. A call that needs an earlier one to have
   landed (a pick on a column that a calculation is still to make) is refused at
   `prepare`, although it would work by then.
-- Only a session that stands as the library built it is asked. Where a page put
-  a function of its own in the place of one of the session's (`dispatch`), wraps
-  the session or puts a Proxy before it, only the page knows what its door would
-  answer. So a call is `ready` there, as it was before, and is judged at the
+- Only a session whose functions are the library's is asked. Where a page put a
+  function of its own in the place of one of them (`dispatch`), forbids one,
+  wraps the session or puts a Proxy before it, only the page knows what its door
+  would answer. So a call is `ready` there, as it was before, and is judged at the
   land, through that door.
 
 The approval port (`openPointApproval`) prepares the same way: its `dispatch`

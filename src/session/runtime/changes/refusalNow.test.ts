@@ -5,6 +5,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { buildDashboard } from '../../../def/index.js';
 import type { InteractionSession } from '../../index.js';
+import { clearAllAction } from '../../clearAll.js';
 import { makeDashboardDef } from '../../dashboard.fixture.js';
 import type { LiveSession } from '../state.js';
 import { functionsOf } from './refusalNow.js';
@@ -72,6 +73,26 @@ describe('the refusal that a call would meet now', () => {
     const asks = vi.fn((on: InteractionSession) => on.dispatch(pick('ghost')));
     expect(await refusalNow(session, asks)).toBeUndefined();
     expect([asks.mock.calls.length, session.gaps()]).toEqual([0, []]);
+  });
+
+  it('is asked of no session on which the page forbids a function, so that even a read of it throws', async () => {
+    const session = Object.defineProperty(fresh(), 'replay', { get: () => { throw new Error('The page does not permit a replay.'); } });
+    const asks = vi.fn((on: InteractionSession) => on.dispatch(pick('ghost')));
+    expect(await refusalNow(session, asks)).toBeUndefined();
+    expect([asks.mock.calls.length, session.gaps()]).toEqual([0, []]);
+  });
+
+  it('uses up no id of a commit: a clear of two selections is judged, and the next commit has the id that it would have had', async () => {
+    const [judged, twin] = [fresh(), fresh()];
+    for (const session of [judged, twin]) {
+      await session.dispatch(pick('bar'), { as: 'user' });
+      await session.dispatch(pick('scatter'), { as: 'user' });
+    }
+    const clear = clearAllAction(cause);
+    expect(await refusalNow(judged, (on) => on.dispatch(clear, { as: 'user' }))).toBeUndefined();
+    const [one, other] = [await judged.dispatch(clear, { as: 'user' }), await twin.dispatch(clear, { as: 'user' })];
+    expect(one).toMatchObject({ ok: true, commit: { viewId: clear.viewId } });
+    expect((one as { commit: { id: string } }).commit.id).toBe((other as { commit: { id: string } }).commit.id);
   });
 
   it('a door that forgets to say where its judging ends still lands nothing: its commit stops it', async () => {

@@ -20,7 +20,7 @@ A door says where its judging ends: it calls `publication.judged()` once, after 
 | The answer | What is left behind |
 |---|---|
 | it would land, it has nothing to land, or it throws | nothing |
-| the session is not as the library built it: a page put a function of its own on it, wrapped it, or put a Proxy before it | nothing: it is not judged |
+| the session's functions are not all the library's: a page put one of its own there, forbids one, wrapped the session, or put a Proxy before it | nothing: it is not judged |
 | it would be refused, even with a yes | the refusal, as a land leaves it: one gap, one `refused` act |
 
 Run `npm test -- src/session/runtime/changes/refusalNow.test.ts src/agent/judged.test.ts`. The second one makes many calls of every kind, good and wrong. It prepares each on one session, calls it on a twin, and compares the two.

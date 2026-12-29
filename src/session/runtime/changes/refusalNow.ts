@@ -37,8 +37,13 @@ export function functionsOf(type: { readonly prototype: object }): Written {
 }
 
 /** No function of the page stands in the place of one of the library's: what such a door would answer, only the page knows. */
-const isAsBuilt = (session: LiveSession, written: Written): boolean =>
-  Reflect.ownKeys(written).every((name) => (session as unknown as Written)[name] === written[name]);
+function isAsBuilt(session: LiveSession, written: Written): boolean {
+  try {
+    return Reflect.ownKeys(written).every((name) => (session as unknown as Written)[name] === written[name]);
+  } catch {
+    return false; // a function of the library can be read, so what throws there is the page's
+  }
+}
 
 /**
  * This session as it stands, for judging: every read is the session's own, and every act stops where it would land.
