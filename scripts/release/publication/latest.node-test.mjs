@@ -5,7 +5,7 @@ import { labels, moveLatest, mustMove } from './latest.mjs';
 const pack = { name: 'vizfootprint', version: '12.1.1' };
 
 test('the label moves forward only', () => {
-  for (const latest of [undefined, '12.1.0', '12.0.9', '11.10.0', '9.99.99', '12.1.1-beta.0', '0.0.0-stage']) {
+  for (const latest of ['12.1.0', '12.0.9', '11.10.0', '9.99.99', '12.1.1-beta.0', '0.0.0-stage']) {
     assert.equal(mustMove(latest, '12.1.1'), true, latest);
   }
   assert.equal(mustMove('12.1.1', '12.1.1'), false);
@@ -13,23 +13,24 @@ test('the label moves forward only', () => {
     assert.throws(() => mustMove(latest, '12.1.1'), /does not go back/, latest);
   }
   for (const version of ['12.1.1-beta.0', '12.1', 'next', undefined]) assert.throws(() => mustMove('12.1.0', version));
-  assert.throws(() => mustMove('latest', '12.1.1'));
+  for (const latest of [undefined, null, '', 'latest', '12.1']) assert.throws(() => mustMove(latest, '12.1.1'), /did not say/);
 });
 
-/** A registry that shows a moved label after some looks. */
-function registry(latest, { after = 0, refuses } = {}) {
-  let left, asked;
+/** A registry that shows a moved label after some looks. `answers`: the error that npm gives to the move. */
+function registry(latest, { after = 0, answers, moves = true, lost = () => false } = {}) {
+  let left, asked, looks = 0;
   const calls = [];
   return {
     calls,
     read: async name => {
       calls.push('read ' + name);
+      if (lost(looks++)) throw new Error('HTTP 503');
       return { next: '12.1.1', latest: asked && left-- <= 0 ? asked : latest };
     },
     move: spec => {
       calls.push('move ' + spec);
-      if (refuses) throw refuses;
-      [asked, left] = [spec.split('@')[1], after];
+      if (moves) [asked, left] = [spec.split('@')[1], after];
+      if (answers) throw answers;
     },
     pause: async () => { calls.push('pause'); },
   };
@@ -42,6 +43,20 @@ test('it moves once, and waits until npm shows it', async () => {
     'read vizfootprint', 'pause', 'read vizfootprint', 'pause', 'read vizfootprint']);
 });
 
+test('a look that fails after the move is no answer', async () => {
+  assert.equal(await moveLatest(pack, registry('12.1.0', { lost: look => look === 1 || look === 2 })), true);
+  await assert.rejects(moveLatest(pack, registry('12.1.0', { lost: look => look > 0 })), /does not show it yet/);
+  const npm = registry('12.1.0', { after: Infinity });
+  await assert.rejects(moveLatest(pack, npm), /does not show it yet/);
+  assert.equal(npm.calls.filter(call => call === 'pause').length, 24);
+});
+
+test('without a first look nothing moves', async () => {
+  const npm = registry('12.1.0', { lost: () => true });
+  await assert.rejects(moveLatest(pack, npm), /503/);
+  assert.deepEqual(npm.calls, ['read vizfootprint']);
+});
+
 test('a second run finds it there, and a newer one stays', async () => {
   for (const [latest, answer] of [['12.1.1', false], ['12.2.0', /does not go back/]]) {
     const npm = registry(latest);
@@ -51,14 +66,14 @@ test('a second run finds it there, and a newer one stays', async () => {
   }
 });
 
-test('a refusal says that the version is public, and what to do', async () => {
-  const refuses = new Error('E403');
-  await assert.rejects(moveLatest(pack, registry('12.1.0', { refuses })), error => {
-    assert.match(error.message, /is published, but npm did not move latest/);
+test('an error of npm says what to do, unless the label has moved all the same', async () => {
+  const answers = new Error('E403');
+  await assert.rejects(moveLatest(pack, registry('12.1.0', { answers, moves: false })), error => {
+    assert.match(error.message, /Allow npm dist-tag/);
     assert.match(error.message, /npm dist-tag add vizfootprint@12\.1\.1 latest$/);
-    return error.cause === refuses;
+    return error.cause === answers;
   });
-  await assert.rejects(moveLatest(pack, registry('12.1.0', { after: Infinity })), /does not show it yet/);
+  assert.equal(await moveLatest(pack, registry('12.1.0', { answers })), true);
 });
 
 test('the labels come from the public registry', async () => {
@@ -67,5 +82,5 @@ test('the labels come from the public registry', async () => {
     return Response.json({ latest: '12.1.0' }, { status });
   };
   assert.deepEqual(await labels('vizfootprint', ask(200)), { latest: '12.1.0' });
-  await assert.rejects(labels('vizfootprint', ask(503)), /label lookup failed/);
+  await assert.rejects(labels('vizfootprint', ask(503)), /HTTP 503/);
 });
