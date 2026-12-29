@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 12.2.0 — 2026-12-29
+
 - **Nobody is asked in vain.** A person who says yes to an act of an assistant could be told right after that the act is not possible: a column that is not there, a name that is taken, a view that does not exist. `prepare` now asks the session's own rules first. If the session would refuse the call as things stand, even with a yes, `prepare` answers `{ status: 'refused', result }` with the refusal that `call` gives, and the refusal is on record at that moment (`gaps()`, and the ordered history when one is open). `onScreen` then shows nothing and asks nobody. [What is judged when](src/agent/README.md#prepare-then-land)
   - What changes for a host that uses `prepare`: such a call was `ready` before, and its `land` answered the refusal. A host that hands on the `result` of a refused call needs no change. A host that prepares several calls and lands them later prepares each one when it is its turn: a call that needs an earlier one to have landed is refused now.
   - What only a run shows is still answered at the land: a calculation does not run for a question. `call` is as it was.
