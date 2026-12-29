@@ -58,4 +58,4 @@ As each question finishes, [add its authorized results](../../src/conversation/R
 
 [Install VizFootprint](install.md), then run `node node_modules/vizfootprint/examples/conversation.mjs` for the JavaScript example.
 
-[Try two linked charts](https://footprintjs.github.io/vizfootprint/start/) · [Load a single chart](https://github.com/footprintjs/vizfootprint/blob/v12.1.1/ui/src/entries/README.md) · [See how chart context changes](../../skills/vizfootprint/references/comparison.md)
+[Try two linked charts](https://footprintjs.github.io/vizfootprint/start/) · [Load a single chart](https://github.com/footprintjs/vizfootprint/blob/v12.2.0/ui/src/entries/README.md) · [See how chart context changes](../../skills/vizfootprint/references/comparison.md)
