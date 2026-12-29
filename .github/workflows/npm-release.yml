@@ -11,7 +11,7 @@ on:
         required: true
         type: string
       mode:
-        description: Dry run or publish with the next tag
+        description: Dry run, or publish and make it the default once both installs pass
         required: true
         type: choice
         options: [preview, publish]
@@ -113,3 +113,33 @@ jobs:
         env:
           VIZ_ARCHIVES: ${{ runner.temp }}/viz-pack
         run: node scripts/release/publication/installed.mjs
+
+  latest:
+    needs: install
+    runs-on: ubuntu-24.04
+    environment: npm
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+          package-manager-cache: false
+      # The first npm that can move a label with the identity of a workflow is 11.21.0.
+      - run: npm install --global npm@11.21.3 --ignore-scripts --no-audit --no-fund
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: viz-pack-24-${{ github.sha }}
+          path: ${{ runner.temp }}/viz-pack
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.run_id }}
+      - name: Make this version the one that npm installs by default
+        env:
+          VIZ_ARCHIVES: ${{ runner.temp }}/viz-pack
+        run: node scripts/release/publication/promote.mjs

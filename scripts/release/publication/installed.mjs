@@ -4,11 +4,10 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { noExtras } from '../consumer/isolated.mjs';
-import { json, registry, verifiedPacks } from './verify.mjs';
+import { json, packsOfRun, registry } from './verify.mjs';
 
-const { VIZ_ARCHIVES: dir, RELEASE_VERSION: version, GITHUB_SHA: head, CHECK_RUN: run } = process.env;
-const tree = execFileSync('git', ['rev-parse', 'HEAD^{tree}'], { encoding: 'utf8' }).trim();
-const packs = verifiedPacks(dir, version, { head, tree, run, attempt: json(join(dir, 'source.json')).attempt });
+const { RELEASE_VERSION: version } = process.env;
+const packs = packsOfRun(process.env);
 const cwd = mkdtempSync(join(tmpdir(), 'viz-public-'));
 const runCommand = (command, args) => execFileSync(command, args, { cwd, stdio: 'inherit', env: { ...process.env, NODE_PATH: '' } });
 try {

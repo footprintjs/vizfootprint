@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -74,4 +75,10 @@ export function verifiedPacks(dir, version, origin) {
   assert.deepEqual(reports.map(r => r.name), ['vizfootprint']);
   assert.deepEqual(json(join(dir, 'npm-pack.json')), [reports[0]]);
   return checkInventory(dir, reports, source.assets, [release.packages[0]], version);
+}
+
+// For the jobs that follow the publication: the archive of this very commit and run.
+export function packsOfRun({ VIZ_ARCHIVES: dir, RELEASE_VERSION: version, GITHUB_SHA: head, CHECK_RUN: run }) {
+  const tree = execFileSync('git', ['rev-parse', 'HEAD^{tree}'], { encoding: 'utf8' }).trim();
+  return verifiedPacks(dir, version, { head, tree, run, attempt: json(join(dir, 'source.json')).attempt });
 }
