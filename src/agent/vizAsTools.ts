@@ -29,6 +29,7 @@ import { parseAgentCall } from '../log/agentCall.js';
 import { orderedActsPart } from './orderedActs.js';
 import type { VizPortRefusal, VizPrepare, VizPrepared, VizToolCallContext, VizToolResult, VizToolsOptions, VizToolsPort } from './port.js';
 import { heldCopy } from './heldCopy.js';
+import { judged, landingCall } from './judged.js';
 import { analysisAt, askedActs, heldAt, landPrepared, pathAt, readyCall, refusedCall, type Held } from './prepared.js';
 import { positionMoved, positionOf } from './gestures/position.js';
 import { selectionHistoryDoor, type SelectionHistoryTool } from './selectionChanges.js';
@@ -131,8 +132,8 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
    * prepared at: the SESSION judges it, at the door and again just before the commit, and a moved one is answered
    * as the gesture tools answer it (`POSITION_MOVED`, `./gestures/position.ts`).
    */
-  async function landDispatch(action: DispatchAction, agentCall: AgentCallIdentity | undefined, approval: Approval | undefined, at: string, isReplaced?: IsReplaced): Promise<VizToolResult> {
-    const result = await session.dispatch(action, {
+  async function landDispatch(on: InteractionSession, action: DispatchAction, agentCall: AgentCallIdentity | undefined, approval: Approval | undefined, at: string, isReplaced?: IsReplaced): Promise<VizToolResult> {
+    const result = await on.dispatch(action, {
       as: source,
       ...(agentCall !== undefined ? { agentCall } : {}),
       ...approvedAt(approval, at, isReplaced),
@@ -177,8 +178,8 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
   }
 
   /** Land a `paths` call as it was held. */
-  async function landPaths(held: Held, args: Record<string, unknown>, agentCall: AgentCallIdentity | undefined, correlationId: string | undefined, approval: Approval | undefined): Promise<VizToolResult> {
-    const answer = await callPaths(session, source, args, agentCall, correlationId, approvedAt(approval, held.at, held.changed));
+  async function landPaths(on: InteractionSession, held: Held, args: Record<string, unknown>, agentCall: AgentCallIdentity | undefined, correlationId: string | undefined, approval: Approval | undefined): Promise<VizToolResult> {
+    const answer = await callPaths(on, source, args, agentCall, correlationId, approvedAt(approval, held.at, held.changed));
     return movedUnder(approval, held.at, answer['ok'] === false ? answer['gap'] as { code: string } | undefined : undefined) ?? answer;
   }
 
@@ -188,19 +189,17 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
     if ('ok' in act) return refusedCall(act);
     // the one act a host may land with an approval, or decline: who asked it, and in which call
     const held = { ...heldAt(session, askedActs(source, agentCall, [act])), ...analysisAt(session, act) };
-    return readyCall(tool, (approval) => landDispatch(act, agentCall, approval, held.at, held.changed), held, act);
+    return landingCall({ tool, held, act, asks: (on, approval) => landDispatch(on, act, agentCall, approval, held.at, held.changed) });
   }
-
-  const callProposeChart = proposeChartCall(session, source);
 
   /** A chart proposal prepared: it lands two commits or none, so a host may land it with an approval, on both, or decline it. */
   function proposeCall(args: Record<string, unknown>, agentCall: AgentCallIdentity | undefined, correlationId: string | undefined): VizPrepared {
     const id = args['id'];
     const held = heldAt(session, { asked: { by: source, ...(agentCall !== undefined ? { agentCall } : {}), op: 'proposeChart', ...(typeof id === 'string' ? { target: id } : {}) } });
-    return readyCall('propose_chart', async (approval) => {
-      const answer = await callProposeChart(args, agentCall, correlationId, approvedAt(approval, held.at));
+    return landingCall({ tool: 'propose_chart', held, asks: async (on, approval) => {
+      const answer = await proposeChartCall(on, source)(args, agentCall, correlationId, approvedAt(approval, held.at));
       return movedUnder(approval, held.at, 'gap' in answer ? answer.gap : undefined) ?? answer;
-    }, held);
+    } });
   }
   const gesture = gestureRoute(session, source, opts?.gestures);
   // a note is one describe, landed as `dispatch` lands an act: with the approval and the position it was prepared at
@@ -254,7 +253,7 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
   /**
    * Read a call; land nothing, and record nothing. Everything a call does is in the `land` it returns; a refusal
    * that files a gap (a malformed execution identity) is `ready`, and its land files the gap and answers the
-   * refusal. What is read is held, on every route, so a later change to the arguments or the context changes
+   * refusal. The session is not asked here: `prepare` asks it next (`judged`), and `call` lands at once. What is read is held, on every route, so a later change to the arguments or the context changes
    * nothing that lands: the selection history parses its request here; every other route reads one copy of the
    * arguments and the context taken here (`heldCopy`), the page checks and the grant-first reads included.
    */
@@ -291,7 +290,7 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
       // at the land, as before; here only the plain `action` and `name` are looked at (no getter is run), to say
       // whether the call lands commits
       const held = pathsHeld({ action: plainValue(sent, 'action'), name: plainValue(sent, 'name') }, agentCall);
-      return readyCall(route, (approval) => pathPaging.pageIfRequested(sent) ?? admittedThen(name, heldArgs, (args) => landPaths(held, args, agentCall, context?.correlationId, approval)), held);
+      return landingCall({ tool: route, held, asks: (on, approval) => pathPaging.pageIfRequested(sent) ?? admittedThen(name, heldArgs, (args) => landPaths(on, held, args, agentCall, context?.correlationId, approval)) });
     }
     const admitted = admitArguments(name, heldArgs);
     if ('refusal' in admitted) return refusedCall(admitted.refusal);
@@ -334,7 +333,7 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
       case 'paths': {
         // a path's own changes (switch, rename, archive …) are no dispatch act, so this call hands no `act`
         const held = pathsHeld(args, agentCall);
-        return readyCall(route, (approval) => landPaths(held, args, agentCall, correlationId, approval), held);
+        return landingCall({ tool: route, held, asks: (on, approval) => landPaths(on, held, args, agentCall, correlationId, approval) });
       }
       case 'compare': {
         const [a, b] = [args['a'], args['b']];
@@ -364,7 +363,7 @@ export function vizAsTools(session: InteractionSession, opts?: VizToolsOptions):
     ...(pathPaging && { pathEventPaging: { dispose: pathPaging.dispose } }),
     tools: () => structuredClone(servedTools),
     async prepare(name: string, rawArgs?: unknown, context?: VizToolCallContext): Promise<VizPrepared> {
-      return prepareNow(name, rawArgs, context);
+      return judged(await prepareNow(name, rawArgs, context));
     },
     // ONE route: prepare, then land. No await between them, so an act reaches the session within `call`, as it always did
     async call(name: string, rawArgs?: unknown, context?: VizToolCallContext): Promise<VizToolResult> {

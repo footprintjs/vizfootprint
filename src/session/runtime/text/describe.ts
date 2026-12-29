@@ -102,7 +102,8 @@ export async function doDescribe(session: LiveSession,
     const table = tableFor(session, viewId); // a layer's words are judged against the columns it reads
     const cols = await effectiveColumnsOf(session, table);
     if ('rejected' in cols) return reject(session, 'describe', intent, session.gapLedger.file('needs-backend-data', 'describe', cols.rejected, viewId), as);
-    if (record !== null && record.author.kind === 'humanEdited' && record.basis !== undefined) {
+    if (record !== null && record.author?.kind === 'humanEdited' && record.basis !== undefined) {
+      // (words sent with no author are refused below, in the validator's sentence)
       // a person edited an agent's words looking at THIS screen: the basis keeps the keys the agent stated,
       // re-stamped to what is on screen now — so the edit is judged fresh, and goes stale on its own terms
       const effective = proseEncodingsNow(session, viewId, session.runtime.encoding.facetsOf(table, cols));

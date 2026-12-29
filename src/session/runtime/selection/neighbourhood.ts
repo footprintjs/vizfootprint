@@ -117,6 +117,7 @@ export async function doNeighbourhoodProbe(session: LiveSession,
         }
       }
     }
+    publication.judged();
     // 5. the WALK — once, now, at the cursor. A clear reads no rows: there is no
     //    question to answer, and asking would be an engine call for a null.
     let value: NeighbourhoodValue = null;

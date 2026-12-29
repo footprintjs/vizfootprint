@@ -14,6 +14,7 @@ import { holdsView, metaFor } from '../read/views.js';
 /** Land one prose-lane commit (a slot's words, or its proposal lane) and fold it live. */
 export function landProse(session: LiveSession, publication: PublicationScope, viewId: string, field: string, value: unknown, cause: Cause, as: Actor | undefined, correlationId: string | undefined, agentCall?: AgentCallIdentity, approved?: Approved): CommitRecord {
   const stamped = stampCause(cause, 'describe', as);
+  publication.judged();
   // A rename is harmless. Forgetting a bookmark while viewing the past can
   // free its id for another act, so keep the original targets of this slot.
   const targets = session.recordNoteCitations && isNoteSubject(viewId) && (field === 'title' || field === 'caption')

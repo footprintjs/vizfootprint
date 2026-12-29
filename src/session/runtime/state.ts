@@ -19,6 +19,8 @@ import type { ReadRefusal, ViewReach, ViewReachRefused } from '../viewReadTypes.
 import { BranchRefs } from '../../branches/index.js';
 import type { ChartView, ColumnFacet, SessionOptions, ViewAdapter, EffectiveEncoding } from '../types.js';
 import type { InteractionSession } from '../contract.js';
+import type { side } from '../orderedHistory/recording.js';
+import type { SideAct } from '../orderedHistory/types.js';
 import type { WhyProvenance } from './analysis/record.js';
 import type { NotMadeName } from './read/derived.js';
 import type { TravelRecord, TravelledSets } from './relations/facts.js';
@@ -193,6 +195,10 @@ export abstract class SessionState {
 
 /** Internal boundaries for reading providers, publishing commits and folding projections. */
 export type LiveSession = SessionState & InteractionSession & {
+  /** The scope one act lands in. A session that only judges hands one that stops the act (`./changes/refusalNow.ts`). */
+  openPublication(): PublicationScope;
+  /** Notes something not done in the ordered journal, when one is open: its row, or nothing. */
+  journal(actor: Actor | undefined, act: SideAct): ReturnType<typeof side>;
   landed(record: CommitRecord): void;
   rebuildFold(cursorId: string | null): void;
   sourceVersion(table: string): string | null;

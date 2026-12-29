@@ -17,13 +17,16 @@ import { extentHere } from './extent.js';
 import { derivedAt, physicalTableOf, derivedSlotsOf } from './derived.js';
 import { providerOf } from './providers.js';
 
+/** What a read of a table that nobody provides answers. No engine refused it: there was none to ask. */
+export const noProviderFor = (table: string): ReadRefusal => ({ rejected: `no provider for table "${table}"` });
+
 // ── data reads ───────────────────────────────────────────────────────────────
 // Both readers surface a provider REJECTION as a typed `{ rejected }` (never a
 // misleading empty array) so a REQUEST-boundary caller (doProbe / declareAnalysis)
 // can file a `needs-backend-data` gap rather than silently dropping (R14).
 export async function allRows(session: LiveSession, table: string, clauses: readonly PredicateClause[] = [], requireComplete = false): Promise<readonly Row[] | ReadRefusal> {
   const provider = providerOf(session, table);
-  if (!provider) return { rejected: `no provider for table "${table}"` };
+  if (!provider) return noProviderFor(table);
   // the whole live selection is ONE query to the engine — the session never folds rows in JS after the answer
   const res = await session.ask(table, provider, clauses, { mode: 'rows' });
   // THE ENGINE'S OWN REJECTION rides along, not just the sentence: a read that

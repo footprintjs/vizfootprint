@@ -16,6 +16,7 @@ import { LeftBehind } from './leftBehind.js';
 import { hereInWhole, yesEndsAfter, type Landing } from './yesEnds.js';
 import { refuseCarried } from '../analysis/carriedStep.js';
 import { noteRefused } from '../changes/refusal.js';
+import { WouldLand } from '../changes/refusalNow.js';
 
 export async function adoptPath(session: LiveSession, name: string, opts: { as?: Actor; agentCall?: AgentCallIdentity; correlationId?: string; approval?: StatedApproval } = {}): Promise<AdoptPathResult> {
   const identity = parseAgentCall(opts.agentCall, { optional: true });
@@ -114,6 +115,7 @@ export async function adoptPath(session: LiveSession, name: string, opts: { as?:
         ...(approved !== undefined ? { approval: { ...approved.approval, ...(expected !== undefined ? { asOf: expected } : {}) } } : {}),
       });
     } catch (error) {
+      if (error instanceof WouldLand) throw error; // no failure of the step: this adopt is only judged
       const id = landedBefore(session.gapLedger.rows().slice(filedBefore), error).at(-1);
       if (id === undefined) {
         const detail = `replaying this step threw: ${messageOf(error)}`; // ONE spelling of "what did it say" — see messageOf

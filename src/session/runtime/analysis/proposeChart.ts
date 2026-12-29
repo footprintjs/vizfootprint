@@ -136,6 +136,7 @@ export async function proposeChart(session: LiveSession, input: ProposeChartInpu
     const movedSinceDoor = elsewhere() ?? movedUnder();
     if (movedSinceDoor !== undefined) return movedSinceDoor;
 
+    publication.judged();
     // (a) the ledgered hypothesis — an UNTESTED visual claim entered at p = 1.0:
     //     it COSTS multiplicity budget (an agent cannot fish charts for free) but
     //     can never be a discovery (reject is always false at p=1). Landed as a

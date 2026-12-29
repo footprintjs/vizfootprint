@@ -2,7 +2,8 @@
 import { watchChanges } from '../def/changeSignal.js';
 import type { Actor, Cause } from '../cause/index.js';
 import type { AgentCallIdentity, CommitRecord } from '../log/index.js';
-import { hydrateNavigation, bookmarkCounter, commitCounter, restoreCommitCounter, savedCounter } from './orderedHistory/recording.js';
+import { hydrateNavigation, bookmarkCounter, commitCounter, restoreCommitCounter, savedCounter, side } from './orderedHistory/recording.js';
+import type { SideAct } from './orderedHistory/types.js';
 import { registerCitationSource } from './noteCitation/read.js';
 import { pathEventOverview } from './pathEventOverview.js';
 import { viewActsNow, type ViewActsNow } from './viewActs.js';
@@ -11,6 +12,7 @@ import { directionDeclared } from './declaredDirection.js';
 import { levelsDeclared } from './declaredLevels.js';
 import { showAnalysis, type ShownAnalysisOwner } from './shownAnalysis.js';
 import { showPath, type ShownPathOwner } from './shownPath.js';
+import { registerJudgedSession } from './refusalNow.js';
 import type { BuiltinAnalysisName } from '../def/builtin/names.js';
 import { declaresDirection } from '../def/relations.js';
 import { declineAct, type Approved, type DeclinedAct } from './approvedAct.js';
@@ -58,6 +60,7 @@ import { savedRows, rowsAt, rowPlaces } from './runtime/saved/rows.js';
 import { applySaved } from './runtime/saved/apply.js';
 import { mountView, dispatch } from './runtime/actions/dispatch.js';
 import { handleDeclineAct } from './runtime/changes/refusal.js';
+import { functionsOf, refusalNowOf } from './runtime/changes/refusalNow.js';
 import { landEncoding } from './runtime/actions/encoding.js';
 import { proposalsOf } from './runtime/text/fold.js';
 import { proseOf } from './runtime/text/describe.js';
@@ -112,6 +115,7 @@ class InteractionSessionImpl extends SessionState implements LiveSession {
       landedParentOf: (table) => derivedTablesAt(this).get(table)?.of ?? filledTablesAt(this).get(table)?.of,
     });
     registerMarkSession(this);
+    registerJudgedSession(this, (asks) => refusalNowOf(this, WRITTEN, asks));
     registerWalkSession(this, log, viewId => this.activeFilters.get(viewId)?.kind === 'neighbourhood' ? this.activeFilterCommits.get(viewId) : undefined);
     registerCitationSource(this, {
       bookmarkStore: runtime.bookmarks,
@@ -244,6 +248,8 @@ class InteractionSessionImpl extends SessionState implements LiveSession {
   [levelsDeclared](): boolean { return Object.values(this.runtime.def.data).some((table) => table.levels !== undefined); }
 
   // Provider, publication and projection boundaries used by the operations.
+  openPublication(): PublicationScope { return new PublicationScope(this.log, this._cursor); }
+  journal(actor: Actor | undefined, act: SideAct) { return side(this, actor, act); }
   landed(record: CommitRecord): void { return landed(this, record); }
   rebuildFold(cursorId: string | null): void { return rebuildFold(this, cursorId); }
   sourceVersion(table: string): string | null { return sourceVersion(this, table); }
@@ -261,6 +267,9 @@ class InteractionSessionImpl extends SessionState implements LiveSession {
   analysis(id: string): RegisteredAnalysis | undefined { return analysis(this, id); }
   noteColumnProvenance(slots: ReadonlyMap<string, string>, prov: WhyProvenance): void { return noteColumnProvenance(this, slots, prov); }
 }
+
+/** The functions of a session, read before any page has one (`./runtime/changes/refusalNow.ts`). */
+const WRITTEN = functionsOf(InteractionSessionImpl);
 
 /** Construct a live session over a resolved dashboard runtime. Called by `buildDashboard`. */
 export function createInteractionSession(runtime: DashboardRuntime, opts?: SessionOptions): InteractionSession {

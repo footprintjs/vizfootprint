@@ -111,8 +111,10 @@ export type VizHeldRefusal =
  * What a call would do, before anything lands. More statuses may be added in a
  * minor release: treat one you do not know as "not landed".
  *
- * `ready` means the port could read the call, not that the session will accept
- * it: the session judges the act when it lands, and its refusal is the result.
+ * `refused` is the port's refusal, or the session's: a call that a person may
+ * be asked about is put to the session's rules first, so that nobody is asked
+ * in vain. `ready` is still no promise: the session judges the act again when it
+ * lands, and what changed since, or what only a run shows, is refused there.
  */
 export type VizPrepared =
   | { readonly status: 'refused'; readonly result: VizToolResult }
@@ -198,8 +200,10 @@ export interface VizToolsPort {
  */
 export interface VizPrepare {
   /**
-   * Read a call; land nothing. A refusal that records nothing comes back
+   * Read a call; land nothing. A call that is refused as things stand comes back
    * `refused`; anything else is `ready`, and its `land` does all the call does.
+   * The session's refusal of an act is on record then, as the one of a land is
+   * (`gaps()`); a refusal of the port's own is not.
    * What was read is held here: a later change to `args`, to `context` or to the
    * handed-out `act` changes nothing that lands, on every route.
    */

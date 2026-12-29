@@ -24,6 +24,8 @@ export class PublicationScope {
   readonly #records: CommitRecord[] = [];
   readonly #effects: (() => void)[] = [];
   #closed = false;
+  /** Whether nothing of this act may land: a session is only asked what it would refuse (`./runtime/changes/refusalNow.ts`). */
+  readonly onlyJudges: boolean = false;
 
   /**
    * @param readAt the position (the cursor's commit id, `null` before any) the session stood at when this
@@ -35,6 +37,13 @@ export class PublicationScope {
   get hasRecords(): boolean { return this.#records.length > 0; }
   get lastRecord(): CommitRecord | undefined { return this.#records.at(-1); }
   get recordIds(): readonly string[] { return this.#records.map((record) => record.id); }
+
+  /**
+   * Every judge that asks for no row has spoken, and nothing is written yet. A door says this once, before anything
+   * it does to land. Where an act may land, nothing happens here; a session that only judges stops the act here
+   * (`./runtime/changes/refusalNow.ts`).
+   */
+  judged(): void {}
 
   commit(input: CommitInput, afterPublication?: (landed: Landed) => void): Landed {
     if (this.#closed) throw new Error('vizfootprint: a closed publication scope cannot land another record');

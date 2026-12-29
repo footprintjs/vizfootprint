@@ -199,14 +199,24 @@ describe('a yes', () => {
     expect(result).toMatchObject({ ok: true, shown: { status: 'shown' } });
   });
 
-  it('a yes the port then refuses (the view does not exist) is the port\'s answer, with what was shown', async () => {
+  it('an act the session\'s rules refuse now (the view does not exist) is refused before anyone is asked', async () => {
     const r = rig();
     const ghost = { verb: 'select', viewId: 'ghost', field: 'category', value: 'B' };
     const lookup = (id: string): ViewOnScreen | undefined => (id === 'ghost' ? VIEWS['bar'] : VIEWS[id]);
-    const port = onScreen(r.inner, { pointer: r.pointer, views: lookup, ask: async () => YES });
+    const ask = vi.fn(async () => YES);
+    const port = onScreen(r.inner, { pointer: r.pointer, views: lookup, ask });
     const result = await port.call('viz.dispatch', ghost);
-    expect(result['ok']).toBe(false);
-    expect(result['shown']).toMatchObject({ status: 'shown' });
+    expect(result).toMatchObject({ ok: false, gap: { code: 'needs-view' } });
+    expect(ask).not.toHaveBeenCalled();
+    expect(r.log).toEqual([]);
+    expect(commits(r.session)).toHaveLength(0);
+  });
+
+  it('a yes the session then refuses is the session\'s answer, with what was shown', async () => {
+    const r = rig();
+    vi.spyOn(r.session, 'dispatch').mockResolvedValueOnce({ ok: false, verb: 'select', rejection: { code: 'needs-backend-data', op: 'select', detail: 'the engine went away' } } as never);
+    const result = await onScreen(r.inner, { pointer: r.pointer, views: (id) => VIEWS[id], ask: async () => YES }).call('viz.dispatch', PICK);
+    expect(result).toMatchObject({ ok: false, shown: { status: 'shown' } });
     expect(commits(r.session)).toHaveLength(0);
   });
 });
@@ -529,11 +539,11 @@ describe('S3 — no press for an act that will not land', () => {
   it('another analysis was registered while the person was asked: nothing lands, and nothing says that the session moved', async () => {
     const r = rig({
       answer: async (_, session) => {
-        session.registerAnalysis('late', { builtin: 'formula', table: 'dresses', name: 'late', expression: 'price * 200' } as never);
+        session.registerAnalysis('late', { builtin: 'formula', table: 'data', name: 'late', expression: 'price * 200' } as never);
         return YES;
       },
     });
-    r.session.registerAnalysis('late', { builtin: 'formula', table: 'dresses', name: 'late', expression: 'price * 2' } as never);
+    r.session.registerAnalysis('late', { builtin: 'formula', table: 'data', name: 'late', expression: 'price * 2' } as never);
     const result = await r.port.call('viz.dispatch', { verb: 'analyze', analysisId: 'late' });
     expect(result).toMatchObject({ ok: false, reason: 'NOT_LANDED', detail: ASKED_DETAIL.sessionMoved, shown: { status: 'moved' } });
     expect(JSON.stringify(result)).toContain('The session changed before the act was performed');

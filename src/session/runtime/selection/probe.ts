@@ -111,6 +111,7 @@ export async function doProbe(session: LiveSession,
     //     (`readStoredRange`). After 3c, so an end of the wrong kind for its column keeps that sentence.
     const unruly = kind === 'interval' && value !== null ? newRangeIssue(value, RANGE_END_NAMES) : null;
     if (unruly !== null) return reject(session, verb, intent, session.gapLedger.file('guard-failed', verb, `${verb} on "${field}": ${unruly}`, field), as);
+    publication.judged();
     // 3b. the clause TRAVELS the relations its edges carry, BEFORE the commit is written (`travelFor`): an engine
     //     read, like step 3's, that cannot fail the act — a refusal is filed beside it. Nothing to travel for a clear.
     const landing = isClearedSelection({ kind, value }) ? null : await travelFor(session, viewId, probeClause(kind, field, value), verb);

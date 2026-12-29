@@ -63,6 +63,7 @@ export function clearAllFrom(session: LiveSession,
   }
   // what is in force was read above, and nothing is awaited between that read and this commit: it lands where it read
   return withPublication(session, 'select', (publication) => {
+    publication.judged();
     const { record } = publication.commit(bindPointAppend(session, action.cause, {
       ...(agentCall !== undefined ? { agentCall } : {}),
       ...approvalOf(approved),

@@ -45,7 +45,8 @@ import { nameProblem } from '../../name/visible.js';
 import { NOTE_PROSE_PREFIX, isNoteSubject, type MentionWorld, type ProseRecord } from '../../prose/index.js';
 import type { DispatchAction, InteractionSession } from '../../session/index.js';
 import type { VizPrepared, VizToolResult } from '../port.js';
-import { askedActs, readyCall, refusedCall } from '../prepared.js';
+import { landingCall } from '../judged.js';
+import { askedActs, refusedCall } from '../prepared.js';
 import { positionOf } from '../gestures/position.js';
 import { statedIntent } from '../toolCall/action.js';
 import { noteWords } from './words.js';
@@ -65,7 +66,7 @@ export type VizNoteRefusal =
   | { readonly ok: false; readonly reason: 'POSITION_MOVED'; readonly detail: string; readonly note: string; readonly left: number };
 
 /** Lands one act as `viz.dispatch` does, the approval and the position it was prepared at beside it. */
-export type LandAct = (act: DispatchAction, agentCall: AgentCallIdentity | undefined, approval: Approval | undefined, at: string) => Promise<VizToolResult>;
+export type LandAct = (on: InteractionSession, act: DispatchAction, agentCall: AgentCallIdentity | undefined, approval: Approval | undefined, at: string) => Promise<VizToolResult>;
 
 /** The host's `notes` option, read once when the port is made: `undefined` when the tool is not on the menu. */
 export function readNoteOptions(raw: unknown): VizNoteOptions | undefined {
@@ -141,9 +142,10 @@ export function noteRoute(session: InteractionSession, source: Actor, options: V
       ...(correlationId !== undefined ? { correlationId } : {}),
     };
     const held = { session, at, ...askedActs(source, agentCall, [act]) };
-    return readyCall('note', async (approval) => {
-      const stopped = judgedAtLand(session, source, note, id !== undefined, approval, at);
-      return stopped ?? { ...(await land(act, agentCall, approval, at)), note };
-    }, held, act);
+    return landingCall({
+      tool: 'note', held, act,
+      first: (approval) => judgedAtLand(session, source, note, id !== undefined, approval, at),
+      asks: async (on, approval) => ({ ...(await land(on, act, agentCall, approval, at)), note }),
+    });
   };
 }

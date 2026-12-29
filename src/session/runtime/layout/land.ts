@@ -79,6 +79,7 @@ export function landLayoutNote(session: LiveSession,
   approved?: Approved,
 ): Extract<DispatchResult, { ok: true }> {
   const stamped = stampCause(cause, 'navigate', as);
+  publication.judged();
   const { record } = publication.commit({
     ...(agentCall !== undefined ? { agentCall } : {}),
     ...approvalOf(approved),

@@ -24,6 +24,7 @@ export function doAnnotate(session: LiveSession,
     // Its `field` names WHAT it annotates (a commit id, a view, a column) — so a
     // note on a selection commit is a SAVED SELECTION the log can find again.
     const stamped = stampCause(cause, 'annotate', as);
+    publication.judged();
     const viewId = `${ANNOTATION_VIEW_PREFIX}${stamped.requestedBy}`; // single-sourced wire prefix (BR-1)
     const { record } = publication.commit({
       ...(agentCall !== undefined ? { agentCall } : {}),

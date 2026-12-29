@@ -13,6 +13,7 @@ import { buildDashboard, vizAsTools } from './index.js';
 import type { DispatchAction, InteractionSession } from '../session/index.js';
 import { makeDashboardDef } from '../session/dashboard.fixture.js';
 import type { VizToolCallContext } from './index.js';
+import { landPrepared } from './prepared.js';
 
 const fresh = (): InteractionSession => buildDashboard(makeDashboardDef()).createSession();
 
@@ -140,10 +141,9 @@ describe('P4 — what prepare read is held', () => {
     const asCalled = fresh();
     const args = { verb: 'select', viewId: 'scatter', field: 'category', value: () => 1 };
     const prepared = await vizAsTools(asPrepared).prepare('viz.dispatch', args);
-    if (prepared.status !== 'ready') throw new Error('expected a ready call');
-    const landed = await prepared.land();
-    expect(landed).toMatchObject({ ok: false, verb: 'select', gap: { code: 'guard-failed' } });
-    expect(text(landed)).toBe(text(await vizAsTools(asCalled).call('viz.dispatch', args)));
+    if (prepared.status !== 'refused') throw new Error('expected a refused call');
+    expect(prepared.result).toMatchObject({ ok: false, verb: 'select', gap: { code: 'guard-failed' } });
+    expect(text(prepared.result)).toBe(text(await vizAsTools(asCalled).call('viz.dispatch', args)));
     expect(logOf(asPrepared)).toBe(logOf(asCalled));
   });
 
@@ -163,8 +163,7 @@ describe('P4 — what prepare read is held', () => {
       const context: Record<string, unknown> = { toolCallId: `call-${round}`, runId: 'run-1', correlationId: 'turn' };
       const asSent = structuredClone(sent);
       const prepared = await port.prepare('viz.dispatch', sent, context as unknown as VizToolCallContext);
-      if (prepared.status !== 'ready') throw new Error('expected a ready call');
-      const act = structuredClone(prepared.act);
+      const act = prepared.status === 'ready' ? structuredClone(prepared.act) : undefined;
       const seen = vi.spyOn(session, 'dispatch');
       const edits: (() => void)[] = [
         () => { sent['viewId'] = 'bar'; sent['target'] = 'bar'; },
@@ -173,15 +172,20 @@ describe('P4 — what prepare read is held', () => {
         () => { delete sent['verb']; sent['note'] = 'changed'; },
         () => { context['toolCallId'] = 'changed'; context['correlationId'] = 'changed'; },
         () => {
-          for (const key of Object.keys(prepared.act as object)) {
-            try { (prepared.act as Record<string, unknown>)[key] = 'changed'; } catch { /* frozen */ }
+          const handed = prepared.status === 'ready' ? prepared.act as unknown as Record<string, unknown> : {};
+          for (const key of Object.keys(handed)) {
+            try { handed[key] = 'changed'; } catch { /* frozen */ }
           }
         },
       ];
       for (const edit of edits) if (random() < 0.6) edit();
-      const result = await prepared.land();
-      expect(seen.mock.calls[0]?.[0]).toEqual(act);
-      expect(seen.mock.calls[0]?.[1]).toEqual({ as: 'agent', agentCall: { toolCallId: `call-${round}`, runId: 'run-1' } });
+      // a nested value is no plain value: that call was refused at `prepare`, and its answer is held like any other
+      expect(prepared.status).toBe(round % 4 === 2 ? 'refused' : 'ready');
+      const result = await landPrepared(prepared);
+      if (prepared.status === 'ready') {
+        expect(seen.mock.calls[0]?.[0]).toEqual(act);
+        expect(seen.mock.calls[0]?.[1]).toEqual({ as: 'agent', agentCall: { toolCallId: `call-${round}`, runId: 'run-1' } });
+      } else expect(seen).not.toHaveBeenCalled();
       const expected = await vizAsTools(plain).call('viz.dispatch', asSent, { toolCallId: `call-${round}`, runId: 'run-1', correlationId: 'turn' });
       expect(text(result)).toBe(text(expected));
       expect(logOf(session)).toBe(logOf(plain));

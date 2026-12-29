@@ -18,6 +18,8 @@ import { flowChart } from 'footprintjs';
 import { makeRng } from '../fdr/rng.js';
 import { analysisActOf } from './namespaces.js';
 import { noSqlConnection } from './dashboard.fixture.js';
+import type { InteractionSession } from './index.js';
+import { refusalNow } from './refusalNow.js';
 
 const cause: Cause = { requestedBy: 'user', computedBy: 'user', intent: 'a test' };
 
@@ -311,6 +313,15 @@ describe('rows a caller HANDS the act are placed by identity too', () => {
     expect(made.commit).toBeUndefined();
     expect(made.gap?.detail).toContain('analysis "ratio" was handed 1 row for table "fields" and lands its columns on table "plots"');
     expect(made.gap?.detail).toContain('table "fields" declares no key');
+  });
+
+  it('…and a session that only judges says it in the same words, and has nothing to say where both tables have a key', async () => {
+    const [judged, called, keyed] = [defOf({ fieldsKey: null }), defOf({ fieldsKey: null }), defOf()].map((def) => buildDashboard(def, { analyses: allCalculations }).createSession()) as [Session, Session, Session];
+    const act = { input: copies(FIELDS), table: 'fields', cause };
+    const asks = async (on: InteractionSession) => { const { gap } = await on.declareAnalysis('ratio', act); return gap === undefined ? {} : { ok: false, gap }; };
+    const refusal = await refusalNow(judged, asks) as Awaited<ReturnType<Session['declareAnalysis']>> | undefined;
+    expect(refusal?.gap?.detail).toBe((await called.declareAnalysis('ratio', act)).gap!.detail);
+    expect([await refusalNow(keyed, asks), keyed.gaps(), keyed.log.records]).toEqual([undefined, [], []]);
   });
 
   it('on a keyed table, its own rows shuffled land each value on its own row', async () => {

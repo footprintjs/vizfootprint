@@ -136,6 +136,7 @@ export async function doReencode(session: LiveSession,
     //    coercer may take the binding instead; the coercion rides the result.
     const judged = judgeBindings(session, viewId, { ...session.viewEncodings(viewId), [channel]: field }, [channel], guarded.cols);
     if (refuses(judged)) return reject(session, 'reencode', intent, refusalGap(session, judged, field), as);
+    publication.judged();
     // 6. land ONE cause-tagged commit (commit-on-intent). An approval's position is judged again here, with
     //    nothing awaited before the commit: the reads above may have let another act land.
     const moved = heldGuard(session, 'reencode', viewId, approved?.asOf, publication.readAt, intent, as);
@@ -170,6 +171,7 @@ export async function doReencodeSet(session: LiveSession,
     if ('gap' in guarded) return reject(session, 'reencode', intent, guarded.gap, as);
     const judged = judgeBindings(session, viewId, { ...session.viewEncodings(viewId), ...bindings }, Object.keys(bindings), guarded.cols);
     if (refuses(judged)) return reject(session, 'reencode', intent, refusalGap(session, judged, viewId), as);
+    publication.judged();
     // an approval's position, judged again just before the commit (`doReencode`, step 6)
     const moved = heldGuard(session, 'reencode', viewId, approved?.asOf, publication.readAt, intent, as);
     if (moved !== null) return moved;
