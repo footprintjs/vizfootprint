@@ -131,9 +131,14 @@ export function noColumnLands(session: LiveSession, landing: ColumnsLanding, own
   return refusals.length === names.length ? refusals : [];
 }
 
-/** The twin of {@link noColumnLands} before a value is computed: of the table alone, and of `names`, the ones known by then. */
+/**
+ * The twin of {@link noColumnLands} before a value is computed: of the table alone, and of `names`, the ones known by
+ * then. An engine that does not answer now says nothing: it may answer by the time that the act lands.
+ */
 export function noNameLands(session: LiveSession, landing: NamesLanding, names: readonly string[], own: ReadonlySet<string> | { readonly rejected: string }): readonly LandingRefusal[] {
-  const onto = landsOnto(session, landing, providerOf(session, landing.out.table), own);
+  const provider = providerOf(session, landing.out.table);
+  if (provider !== undefined && 'rejected' in own) return [];
+  const onto = landsOnto(session, landing, provider, own);
   if ('refusal' in onto) return [onto.refusal];
   const refusals = names.flatMap((name) => nameRefusal(session, landing, name, onto.own) ?? []);
   return refusals.length === names.length ? refusals : [];

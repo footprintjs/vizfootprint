@@ -31,8 +31,8 @@ export const WORLDS: Readonly<Record<string, AnyWorld>> = {
     values: ['Casual', 'Formal', 'nope', 60, -1, true, null], analyses: ['correlation', 'clustering', 'groupby', 'ghost'],
   },
   'two tables, two layers': {
-    fresh: () => buildDashboard(makeNetworkDef([nodesLayer, edgesLayer], { relations: [...NETWORK_RELATIONS] }), { analyses: allCalculations }).createSession(),
-    views: ['net', 'net/nodes', 'net/edges', 'ghost'], tables: ['nodes', 'edges', 'ghost'],
+    fresh: () => buildDashboard(makeNetworkDef([nodesLayer, edgesLayer], { relations: [...NETWORK_RELATIONS], capabilities: [{ viewId: 'net', canProbe: true, encodings: ['point', 'interval', 'neighbourhood'] }] }), { analyses: allCalculations }).createSession(),
+    views: ['net', 'net~nodes', 'net~edges', 'ghost'], tables: ['nodes', 'edges', 'ghost'],
     columns: ['id', 'size', 'group', 'source', 'target', 'weight', 'nope'], numbers: ['size', 'weight', 'nope'],
     values: ['flu', 'viral', 'nope', 5, true, null], analyses: ['ghost'],
   },
@@ -56,6 +56,7 @@ export function anyCall(random: () => number, session: InteractionSession, world
     () => ({ builtin: 'formula', ...maybe({ table: table() }), name: name(), expression: one([`${amount()} + 1`, `${amount()} +`]) }),
     () => ({ builtin: 'derive', table: table(), name: name(), column: { ops: 1, kind: 'row', expr: { op: 'add', args: [{ col: amount() }, { lit: 1 }] } } }),
     () => ({ builtin: 'aggregate', table: table(), name: one([`cut${number()}`, table()]), ops: 1, groupBy: [column()], measures: [sum()] }),
+    () => ({ builtin: 'layout', table: table(), edges: table(), algo: one(['layered', 'force', 'odd']), ...maybe({ xColumn: name() }), ...maybe({ yColumn: name() }) }),
     () => ({ builtin: 'clustering', table: table(), column: amount(), k: one([1, 2, 'two']), ...maybe({ outColumn: name() }) }),
     () => ({ builtin: 'keyedColumn', table: table(), name: name(), values: [[value(), 'yes']] }),
     () => ({ builtin: 'bringOver', table: table(), from: table(), columns: [column()] }),

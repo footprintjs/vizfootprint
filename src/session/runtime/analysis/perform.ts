@@ -152,11 +152,6 @@ export async function performGated(session: LiveSession,
       if (ended !== undefined) return ended;
     }
   }
-  // …and what its record already says of where it lands: nothing is computed for nowhere (`./landing.ts`).
-  // A step that is carried here from another path is judged as it was made: after its run, below
-  const told = columns === undefined ? nowhereToLand(session, { analysisId: id, analysis, reads: table, takenAsAgent: gate.agent, given }) : [];
-  const nowhere = told instanceof Promise ? await told : told;
-  if (nowhere.length > 0) return landsNothing(nowhere);
   // Resolve input (R11 / the demo's own split: columns-channel over the full
   // table, everything else over the selection). A backend rejection is filed
   // as a typed gap and short-circuits — never silently masked as empty (R14).
@@ -167,7 +162,13 @@ export async function performGated(session: LiveSession,
   if (given !== undefined && analysis.def.requiresCompleteInput) {
     return refused(session.gapLedger.file('guard-failed', 'declareAnalysis', 'This analysis requires the complete native selection; explicit input cannot vouch for it', id));
   }
-  // what follows reads the rows, and then runs code that the library may not have written
+  // What follows reads the rows, and then runs code that the library may not have written. A session that only judges
+  // stops here, so it asks now what the record says of where the act lands. An act that may land is judged after its
+  // run, and so is a step that is carried here from another path.
+  if (publication.onlyJudges && columns === undefined) {
+    const nowhere = await nowhereToLand(session, { analysisId: id, analysis, reads: table, takenAsAgent: gate.agent, given, admit: gate.admit });
+    if (nowhere.length > 0) return landsNothing(nowhere);
+  }
   publication.judged();
   if (given !== undefined) {
     input = given;

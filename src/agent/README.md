@@ -1199,22 +1199,28 @@ call comes back `refused`, with the refusal that `call` would answer, and that
 refusal is on record: one `gap`, and one `refused` act in an ordered history.
 So a host asks only about a call that can land as things stand.
 
-- What is judged there is what is known without running anything: the views,
-  the columns, the position, the names, the links, a chart's spec, and where a
-  calculation says it will leave its answer. No row is read for it.
+- What is judged there is what is known without reading a row: the views, the
+  columns, the position, the names, the links, a chart's spec, the table that a
+  calculation reads and where it leaves its answer. A calculation does not run
+  for it, but what it has to load is loaded, its `judgeTable` and `judgeRelated`
+  are asked, and an engine may be asked for its columns; for a call that is
+  refused, twice.
 - What only a run shows is judged at the land, as before: what a calculation
-  makes of the rows, a column name that its record leaves to its kind (a
-  `clustering` with no `outColumn`), a column that `bringOver` does not find in
-  the other table. `clear_all` and `open` are made from what the session holds
-  at `prepare`, so they are not judged there either.
+  makes of the rows, and a column that `bringOver` does not find in the other
+  table. `clear_all` and `open` are made from what the session holds at
+  `prepare`, so they are not judged there either. An act that changes nothing
+  (a sort that is in force already) and a path of which no step can come over
+  are `ready` too.
 - `ready` is still no promise. The session can change before the land, and it
   judges every act again when it lands. Its refusal is then the result of `land`.
 - Prepare a call when it is its turn. A call that needs an earlier one to have
   landed (a pick on a column that a calculation is still to make) is refused at
   `prepare`, although it would work by then.
-- A page that puts its own `dispatch` before the session's is not called at
-  `prepare`: the library's own rules are asked, beneath it. A session that the
-  library did not build is not asked at all, so its calls are judged at the land.
+- Only a session that stands as the library built it is asked. Where a page put
+  a function of its own in the place of one of the session's (`dispatch`), wraps
+  the session or puts a Proxy before it, only the page knows what its door would
+  answer. So a call is `ready` there, as it was before, and is judged at the
+  land, through that door.
 
 The approval port (`openPointApproval`) prepares the same way: its `dispatch`
 makes the ask at the land and hands no `act`, because what lands is a request

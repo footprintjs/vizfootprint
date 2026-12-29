@@ -77,9 +77,8 @@ dropped in silence: the caller is told its argument had no effect.
   serves a name it hides, behaves as the plain copy of its own data.
 - **Names, not values: the known limit.** A value under a listed name is
   handed on as it was received where the schema lists no names for it. A
-  getter inside `target` or `spec`, or a `record` of a shape `describe` does
-  not expect, still makes its tool throw out of `call`.
-  `knownLimit.test.mjs` pins two such calls for the task that fixes them.
+  getter inside `target` or `spec` still makes its tool throw out of `call`.
+  `knownLimit.test.mjs` pins such a call for the task that fixes it.
 - **Never throws.** A Proxy whose traps throw and a revoked Proxy are refused
   in words.
 - **A list of row ids is read the same way, by `admitIds`.** `admit` hands

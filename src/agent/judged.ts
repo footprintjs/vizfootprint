@@ -9,7 +9,7 @@
  */
 import type { Approval } from '../log/approval.js';
 import type { DispatchAction, InteractionSession } from '../session/index.js';
-import { refusalNow, type RefusalNowOwner } from '../session/refusalNow.js';
+import { refusalNow } from '../session/refusalNow.js';
 import type { VizPrepared, VizToolResult } from './port.js';
 import { readyCall, refusedCall, type Held } from './prepared.js';
 
@@ -33,7 +33,7 @@ const A_YES: Approval = Object.freeze({ by: 'user' });
 export function landingCall(call: LandingCall): VizPrepared {
   const { tool, held, asks, act, first } = call;
   const ready = readyCall(tool, (approval) => first?.(approval) ?? asks(held.session, approval), held, act);
-  if (held.asked !== undefined && refusalNow in held.session) landing.set(ready, call);
+  if (held.asked !== undefined) landing.set(ready, call);
   return ready;
 }
 
@@ -41,6 +41,6 @@ export function landingCall(call: LandingCall): VizPrepared {
 export async function judged(prepared: VizPrepared): Promise<VizPrepared> {
   const call = landing.get(prepared);
   if (call === undefined) return prepared;
-  const refusal = await (call.held.session as InteractionSession & RefusalNowOwner)[refusalNow](async (session, withYes) => call.asks(session, withYes ? A_YES : undefined));
+  const refusal = await refusalNow(call.held.session, async (session, withYes) => call.asks(session, withYes ? A_YES : undefined));
   return refusal === undefined ? prepared : refusedCall(refusal);
 }

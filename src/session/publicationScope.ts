@@ -24,6 +24,8 @@ export class PublicationScope {
   readonly #records: CommitRecord[] = [];
   readonly #effects: (() => void)[] = [];
   #closed = false;
+  /** Whether nothing of this act may land: a session is only asked what it would refuse (`./runtime/changes/refusalNow.ts`). */
+  readonly onlyJudges: boolean = false;
 
   /**
    * @param readAt the position (the cursor's commit id, `null` before any) the session stood at when this
