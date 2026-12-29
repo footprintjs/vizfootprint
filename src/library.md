@@ -16,6 +16,7 @@ The package includes the runnable examples and selected guides. Other guides and
 | [Record session history](session/README.md) | `vizfootprint/session` | [src/session/index.ts](session/index.ts) | [`openOrderedHistory`](../skills/vizfootprint/examples/history.mjs) |
 | [Load a definition](def/README.md) | `vizfootprint/def` | [src/def/index.ts](def/index.ts) | `parseDashboardDef` |
 | [Lay out a network](analysis/README.md) | `vizfootprint/analysis` | [src/analysis/index.ts](analysis/index.ts) | `layered` |
+| [Share one list of actions with the rest of the page](actionList/README.md) | `vizfootprint/action-list` | [src/actionList/index.ts](actionList/index.ts) | [`joinActionList`](../examples/action-list.mjs) |
 | [Calculate, with the library's calculations or your own](calculations/README.md) | `vizfootprint/calculations` | [src/calculations/index.ts](calculations/index.ts) | [`formula`](../examples/bring-calculations.mjs) |
 | [Read over HTTP](source/README.md) | `vizfootprint/source` | [src/source/index.ts](source/index.ts) | `httpSource` |
 | [Read a file in Node](source/README.md) | `vizfootprint/source/file` | [src/source/file.ts](source/file.ts) | `fileSource` |

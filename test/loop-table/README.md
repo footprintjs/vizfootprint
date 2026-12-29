@@ -629,7 +629,7 @@ Gaps by card: L2 0, L3 16, L4 0, new 31.
 | emission: the kinds of selection a renderer can emit | `ui/src/contract/protocol/capabilities.ts · type EmissionKind` | 5 | 5 | 0 | 0 |
 | prop: the handler props of every component | `ui/src/**/*.{ts,tsx} · every `on…` prop of every component, and of every interface declared in a .tsx or props.ts file, read by the TypeScript checker` | 142 | 104 | 30 | 8 |
 | tool: the agent's tools | `vizfootprint/agent · vizToolDescriptors({ selectionHistory: true }) and openRecentActs(...).descriptor()` | 11 | 6 | 5 | 0 |
-| enum: every closed list in a tool's input schema (the verbs, the path actions, the link kinds and responses, ...) | `the same descriptors · every `enum` of every tool's inputSchema` | 43 | 33 | 3 | 7 |
+| enum: every closed list in a tool's input schema (the verbs, the path actions, the link kinds and responses, ...) | `the same descriptors · every `enum` of every tool's inputSchema` | 44 | 34 | 3 | 7 |
 | act: the kinds of act the ordered journal names | `vizfootprint/session · ORDERED_ACT_KINDS` | 20 | 19 | 1 | 0 |
 
 Rows with no registry member filed under them (see "Parts with no registry"): `vertical-drag`, `legend-click`, `reencode-after-many`, `link-words`, `uncheck-number`, `go-back-replaced`, `approve-agent-act`, `decline-agent-act`.

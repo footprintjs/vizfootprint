@@ -50,7 +50,7 @@ export const DOORS: Readonly<Record<string, readonly string[]>> = {
   'linked-navigate': ['viz.dispatch.response.navigate'],
   'linked-mirror': ['viz.dispatch.response.mirror'],
   'linked-none': ['viz.dispatch.response.none'],
-  'linked-follow': ['viz.dispatch.kind.encoding'],
+  'linked-follow': ['viz.dispatch.kind.encoding', 'viz.dispatch.response.follow'],
   'reencode': [
     'store.reencode', 'act.reencode', 'viz.dispatch.verb.reencode', 'callback.reencodeRequest',
     ...charts('onReencode'), ...charts('onReencodeRequest'), 'prop.EncodingPickerProps.onReencode', 'prop.ChartEditorProps.onReencode',

@@ -28,6 +28,15 @@ describe('guide boundaries', () => {
     expect(notYet).toContain('Both take foottrace from `src/calculations/engine`, which loads it with the first calculation.');
   });
 
+  it('requires FootTrail for the list of actions, takes only its shapes, and loads nothing of it', () => {
+    const { peerDependencies, peerDependenciesMeta } = JSON.parse(read('./package.json'));
+    expect(peerDependencies.foottrailjs).toBe('^0.3.0');
+    expect(peerDependenciesMeta.foottrailjs).toBeUndefined();
+    const lines = ['./src', './ui/src', './studio/src', './bridges'].flatMap(sources).flatMap(({ path, text }) => text.split('\n').filter((line) => /['"]foottrailjs/.test(line)).map((line) => [path, line]));
+    expect(new Set(lines.map(([path]) => path))).toEqual(new Set(['src/actionList/types.ts']));
+    for (const [, line] of lines) expect(line).toMatch(/^(import|export) type \{/);
+  });
+
   it('ships one public package and keeps the build workspaces, agent demo and docs site private', () => {
     const install = section('Install');
     expect(install).toContain('The agent demo and docs site are private applications.');

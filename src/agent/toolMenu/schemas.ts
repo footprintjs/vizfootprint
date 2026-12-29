@@ -102,14 +102,11 @@ export const WHATS_HERE_SCHEMA = {
     since: {
       type: 'string',
       description:
-        'Optional: an `asOf` from an earlier whats_here — the answer then carries only the parts that MOVED ' +
-        'since that position, and lists the rest on `omitted` with reason "unchanged-since". `views` and ' +
-        'links.edges come back narrowed to the entries that changed, as { delta: "by-id", by, order, changed }: ' +
-        'take what you hold, replace the entries in `changed` by their id, and emit them in `order`. If this ' +
-        'port serves no delta from that position it never guesses one: `since.served` is then "full" or ' +
-        '"partial", not "delta". On a port with a reply budget that reply carries the parts the same call ' +
-        'without `since` gets, so it may be partial (`overviewCoverage: "partial"`, read it as it is), and when ' +
-        'there is no room to repeat `since` beside them it carries no `since` at all.',
+        'Optional: an `asOf` from an earlier whats_here. The answer then has only the parts that MOVED since, and ' +
+        'lists the rest on `omitted` ("unchanged-since"). `views` and links.edges hold only the entries that changed, ' +
+        'as { delta: "by-id", by, order, changed }: replace these by their id in what you hold, and emit all in ' +
+        '`order`. `since.served` is "full" or "partial" when this port has no delta from there. An answer without ' +
+        '`since` had no room for it: read `overviewCoverage`.',
     },
   },
   additionalProperties: false,

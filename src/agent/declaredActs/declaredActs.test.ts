@@ -18,7 +18,7 @@ import { withDeclared } from './answer.js';
 import { allCalculations } from '../../calculations/index.js';
 
 type Answer = Record<string, unknown>;
-const MENU_DIGEST = '1ecc947637501b369f367fab5139188289c530163e0a9fe3a2da25d6d3136781';
+const MENU_DIGEST = '57ce3a499d3b367f1742200cd8c35b9ca8ddb5626201872815d824dd3f344560';
 const digest = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const fresh = (): InteractionSession => buildDashboard(makeDashboardDef(), { analyses: allCalculations }).createSession({ as: 'agent' });
 const network = (): InteractionSession => buildDashboard(makeNetworkDef(undefined, {

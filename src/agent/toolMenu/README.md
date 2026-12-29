@@ -8,10 +8,11 @@ input schema, and the catalogue that names them. Nothing here reads a session.
 | `descriptions.ts` | The authored description of each base tool, one constant per tool. |
 | `schemas.ts` | The input schema of each base tool except `dispatch`, and `OPTIONAL_INTENT`, the `intent` property several schemas share. |
 | `dispatchSchema.ts` | The input schema of `dispatch`. |
+| `withoutFork.ts` | `dispatch` without its fork, for [the list of actions](../../actionList/README.md), which takes a fork by its own name only. |
 | `catalog.ts` | The base descriptors and optional tools, `catalog`, and the two public doors `vizToolDescriptors` and `vizToolNames`. |
 
 `../vizAsTools.ts` re-exports `vizToolDescriptors`, `vizToolNames` and
-`VizDescriptorOptions`. The other names are for this folder and the facade.
+`VizDescriptorOptions`. The other names are for this folder, the facade and the list of actions.
 
 ```ts
 import { catalog } from './toolMenu/catalog.js';

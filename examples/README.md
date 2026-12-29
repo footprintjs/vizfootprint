@@ -9,6 +9,7 @@ These calculate, so they also need `npm install footprintjs` in your app: `bring
 
 | Program | What to look for |
 | --- | --- |
+| [action-list.mjs](action-list.mjs) | Put the charts into the one list of actions that a page has for its buttons and its assistant. |
 | [bring-calculations.mjs](bring-calculations.mjs) | Bring the calculations that a page uses along by name, and see what a page without them says of a saved session. |
 | [conversation.mjs](conversation.mjs) | Build a temporary dashboard, refresh a panel and reopen a saved finding |
 | [dense.mjs](dense.mjs) | Query a dense line in Node and keep a gap between runs. |
