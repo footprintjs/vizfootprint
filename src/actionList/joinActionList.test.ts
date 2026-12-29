@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { vizAsTools } from '../agent/index.js';
+import { withoutFork } from '../agent/toolMenu/withoutFork.js';
 import { joinActionList, type JoinActionListOptions } from './joinActionList.js';
 import { click, dashboard, joined, KIM, madeUpList, pick, TWICE } from './madeUpList.coverage.helpers.js';
+import { ACTIONS, LOOKS } from './tools.js';
 
 describe('what stands in the list', () => {
   it('holds every tool: those that do something first, and then those that only look', () => {
@@ -11,11 +13,19 @@ describe('what stands in the list', () => {
     expect(port.tools().map(({ name }) => name).filter((name) => !names.includes(name))).toEqual(looks);
   });
 
+  it('has a line of its own for each tool of the longest menu', () => {
+    const session = dashboard().createSession();
+    const selectionHistory = () => ({ session, revision: 'v1', reader: 'agent', allows: () => true }) as const;
+    const { actions } = joined({ gestures: ['clear_all', 'hover', 'open', 'rows', 'step'], notes: true, chartKinds: true, selectionHistory }, session);
+    const lines = Object.fromEntries([...actions].map(([name, { does }]) => [name.slice('viz.'.length), does]));
+    expect(lines).toStrictEqual(Object.fromEntries([...ACTIONS, ...LOOKS]));
+  });
+
   it('has a short line for the list, the shape of its input, and the place that it uses', () => {
     const { actions, port } = joined({ namespace: 'left' });
     const { does, takes, reads, writes, anyTime } = actions.get('left.dispatch')!;
     expect(does.length).toBeLessThan(200);
-    const { description, inputSchema } = port.tools().find(({ name }) => name === 'left.dispatch')!;
+    const { description, inputSchema } = withoutFork(port.tools().find(({ name }) => name === 'left.dispatch')!);
     expect(takes).toEqual({ description, ...inputSchema }); // so long that a list shows it only when it is asked for by name
     expect([reads, writes, anyTime]).toEqual([['left:commit'], ['left:commit'], true]);
   });

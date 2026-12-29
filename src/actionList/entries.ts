@@ -6,7 +6,7 @@ import { brokeOff, type OnFault } from './brokeOff.js';
 import type { HeldCalls } from './held.js';
 import { namesIn } from './names.js';
 import { toldOf } from './told.js';
-import { ACTIONS, LOOKS, SWEEPING, takesOf } from './tools.js';
+import { ACTIONS, elsewhere, LOOKS, SWEEPING, takesOf } from './tools.js';
 import type { News } from './news.js';
 import type { Action } from './types.js';
 
@@ -24,20 +24,21 @@ interface Parts {
 
 export function createEntries({ ask, held, port, news, onFault, place, bare }: Parts) {
   const uses = [place];
+  const namesOf = (tool: string, input: unknown) => held.of(tool, input)?.names ?? namesIn(bare(tool), input);
   const actionOf = (tool: VizTool): Action => ({
     does: ACTIONS.get(bare(tool.name))!,
     takes: takesOf(bare(tool.name), tool),
     reads: uses,
     writes: uses,
     anyTime: !SWEEPING.has(bare(tool.name)),
-    check: ({ input, by }) => (held.whyNot(tool.name, input, by)?.['detail'] as string | undefined) ?? false,
-    noted: (input) => held.of(tool.name, input)?.names ?? namesIn(bare(tool.name), input),
+    check: ({ input, by }) => (held.whyNot(tool.name, input, by)?.['detail'] as string | undefined) ?? elsewhere(tool.name, namesOf(tool.name, input)),
+    noted: (input) => namesOf(tool.name, input),
     run: (input, step) => ask(tool.name, input, step),
     declined: (input, who) => held.decline(tool.name, input, approvalOf(who)),
     tells: (answer) => toldOf(answer as VizToolResult, news.isOver()),
   });
   const lookOf = (tool: VizTool): Action => ({
-    does: LOOKS.get(bare(tool.name)) ?? 'Only looks something up.',
+    does: LOOKS.get(bare(tool.name))!,
     takes: tool.inputSchema,
     anyTime: true,
     looks: (input) => port.call(tool.name, input).catch((cause: unknown) => Promise.reject(brokeOff(cause, onFault))),

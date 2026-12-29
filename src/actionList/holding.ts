@@ -2,6 +2,7 @@
  * AN ASSISTANT WHOSE CALLS ARE HELD BEFORE THE LIST SEES THEM. A rule of the page cannot wait, and reading a call takes a
  * moment. So each call is held when its turn comes, and not all of them at the start: a yes is for what was shown, and what
  * was done before may have changed that. After a call that was not done, the list tries none of the rest, so none is held.
+ * After a yes it mostly tries none either. Nothing says so here, so the next one is still held.
  */
 import type { VizPrepared, VizToolCallContext } from '../agent/index.js';
 import type { OnFault } from './brokeOff.js';

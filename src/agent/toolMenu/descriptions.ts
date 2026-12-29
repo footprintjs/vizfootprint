@@ -26,6 +26,10 @@ export const WHATS_HERE_DESCRIPTION =
   'the definition\'s revision, each source\'s data version, the session) and `parts` says which parts you may ' +
   'keep and for how long. With no arguments the answer is the whole thing, exactly as before.';
 
+/** Apart from the rest, so that `withoutFork` can leave it out. */
+export const DISPATCH_FORK_WORDS =
+  'fork (travel the cursor back to a prior commit so your NEXT act branches off it — a sibling, no history rewritten), ';
+
 /** What `dispatch` does. `directedWalks` names the two walks that follow the edges, for a dashboard that declares their direction. */
 export const dispatchDescription = (directedWalks: boolean): string =>
   'Perform ONE semantic interaction. verb is one of: select (a point value on a field, or value: null to ' +
@@ -48,8 +52,7 @@ export const dispatchDescription = (directedWalks: boolean): string =>
   'the order the view is asked to show its rows in (first key first; [] for the table\'s own order), filtering nothing; OR the "layout:<scope>" identity, ' +
   'e.g. "layout:dashboard", rearranges the cockpit — field names the arrangement prop (preset|order|' +
   'focus) and value is its new plain-string value, and this lands a real commit), ' +
-  'analyze (run a declared analysis over the current selection), fork (travel the cursor back to a ' +
-  'prior commit so your NEXT act branches off it — a sibling, no history rewritten), bookmark (give the ' +
+  `analyze (run a declared analysis over the current selection), ${DISPATCH_FORK_WORDS}bookmark (give the ` +
   'current position a name to come back to — kept beside the log: no commit, no branch, no state saved), reencode (rebind a view\'s visual channel, e.g. x, to a ' +
   'different data field — must be a channel valid for that view and a column that FITS it: read ' +
   'whats_here.views[].accepts first; a misfit is refused with the sentence that says why; pass ' +

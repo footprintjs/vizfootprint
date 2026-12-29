@@ -21,6 +21,12 @@ it('keeps the order of the log when a click and what a call landed are found in 
   expect(entries.map(({ action, changes }) => [action, changes['viz:commit']])).toEqual([['viz.dispatch', 's1'], ['own', 's2'], ['viz.dispatch', 's3']]);
 });
 
+it('says of a commit that one computed and another asked for who did what', async () => {
+  const { session, entries } = joined();
+  await session.dispatch({ ...pick('Mon'), cause: { requestedBy: 'user', computedBy: 'agent', intent: 'Show Monday.' } });
+  expect(entries.map(({ by }) => by)).toEqual([{ kind: 'agent', for: { kind: 'user' } }]);
+});
+
 it('gives up when the list does not look', async () => {
   const session = dashboard().createSession();
   let asked = 0;

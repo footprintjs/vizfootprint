@@ -24,7 +24,7 @@ const confirm = ({ input }) => {
 // 2. What leaves no commit, such as a way back to an older pick, nobody can be asked about. So only a person does that.
 const onlyForward = ({ input }) => {
   const held = charts.held(input);
-  return held?.status === 'ready' && held.approvable === false && 'Only a person goes back.';
+  return held?.status === 'ready' && held.approvable === false && 'Only a person does this.';
 };
 const charts = joinActionList(session, {
   ...list,
@@ -54,7 +54,7 @@ assert.deepEqual([value, approval], ['Mon', { by: 'user' }]);
 // Nor does it get back to Tuesday by going back in time.
 agent.look('viz.fork');
 const [back] = await agent.turn([{ ask: 'viz.fork', input: { fromCommitId: session.commits('anywhere')[0].id } }]);
-assert.deepEqual(back.why, ['Only a person goes back.']);
+assert.deepEqual(back.why, ['Only a person does this.']);
 
 // One trail has it all. It holds names and no values.
 const picked = { verb: 'select', viewId: 'bars' };

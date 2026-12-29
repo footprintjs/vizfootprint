@@ -2,12 +2,12 @@
 
 ## Unreleased
 
-- **Breaking.** VizFootprint requires FootTrail (`foottrailjs`, `^0.3.0`). `npm install vizfootprint` brings it along, and nothing in your code changes. Another package manager may ask you to add it. A page that does not use the list of actions below loads nothing of it.
+- **Breaking.** VizFootprint requires FootTrail (`foottrailjs`, `^0.3.0`). `npm install vizfootprint` brings it along, and nothing in your code changes. Another package manager may ask you to add it. If your app has `@modelcontextprotocol/sdk` itself, it needs 1.11 or newer, or `npm` refuses the update. A page that does not use the list of actions below loads nothing of it.
 
 - **One list of actions for the whole page. Experimental.** `joinActionList(session, list)`, from the new entry `vizfootprint/action-list`, puts the charts into the list that your page has made with FootTrail for its buttons and its assistant.
   - An assistant finds what the charts can do and what they show in that one list, and asks there. The session judges each call as before. A person's click goes straight to the session, as before, and the trail hears of both.
   - Hold a call with `holding` or `hold`, and your page can show a person what will happen before they say yes. The yes counts once, and only while the dashboard stands where it stood. A no ends the call.
-  - An assistant that clears all picks, or goes back, has to know first how the dashboard stands now.
+  - An assistant that clears every chart at once, or goes back, has to know first how the dashboard stands now. It goes back by `viz.fork`, and not by a `fork` through `viz.dispatch`.
   - It keeps no column from an assistant. What `redact` of the trail keeps out of the list is still in the answers of the charts. [What this does not do](src/actionList/README.md#what-this-does-not-do).
   - What the list may write down is names and commit ids, and no values. [What the list hears](src/actionList/README.md), and [one small program](examples/action-list.mjs).
 

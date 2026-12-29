@@ -38,7 +38,7 @@ The list and the trail are [FootTrail](https://www.npmjs.com/package/foottrailjs
 - **To go back in time is told too.** The list cannot see who does that. It hears that nobody knows, unless an assistant did it with a call of its own. Several moves at one moment are one line, for the place where they end.
 - **New rows are told too,** when `refresh()` has brought them. The list hears which tables have them, and the version that the source gave them. It does not hear the rows, nor who brought them. Rows that stand in the definition never change.
 - **The first line is `joined`,** with the place where the dashboard stands, all that stands there, and the version of its rows. A saved session that you open later (`session.replay`) is one line too, for the place where it ends. The list hears that nobody knows who did it.
-- **The last line is `left`,** when you call `charts.leave()`. It says that all of this is gone. So the next dashboard in this place begins with nothing.
+- **The last line is `left`,** when you call `charts.leave()`. It says that all of this is gone. So the next dashboard in this place begins with nothing. Give no action of your page the name `left`, as its lines would look the same.
 - **The session saves what it always saved.** Two things differ. A call without a name gets one, and its commits carry it. And of two calls with one name, the second is refused while the first is at work.
 
 ## A person says yes first
@@ -65,24 +65,25 @@ const charts = joinActionList(session, mine);
 
 The list keeps the question as plain data. A held call writes itself down as the names in it, without a value. To hold one yourself: `await charts.hold('viz.dispatch', input)`.
 
-- The yes is good for this held call only, once, and only while the dashboard stands where it stood when the call was held. A yes for anything else is refused.
+- The yes is good for this held call only, once, and only while the dashboard stands where it stood when the call was held. A yes for anything else is refused. A held call that needs no yes goes by the same rule, though Viz itself would still land some of these.
 - When your page puts another calculation under the same name meanwhile (`session.registerAnalysis`), the yes is refused. [What counts as the same one](../agent/README.md#a-persons-yes-or-no-on-a-held-call).
 - When a path that a held call brings over (`viz.paths` with `adopt`) has other steps by then, or another path got its name, the yes is refused. [How to show the steps, and where such a yes ends](../agent/README.md#a-persons-yes-or-no-on-a-held-call).
 - An assistant can want several things at once. Hold each one when its turn comes, and not all of them before the first: that one moves the dashboard, so the yes for a call that was held before it is refused.
+- **After a yes the rest of that turn is mostly `not done`.** A person can take a long time, so the assistant gets a new look first, and asks for the rest in its next turn. The call after the yes was held by then, as `holding` cannot know that the list stops there. If Viz refused it, that refusal stands in `gaps()`.
 - New rows do not end a yes: it would count for what the call gives with them. So put into your question what stands on them, such as how many rows it is about, or `viz:data:sales` from the state of your list. The list asks again when the yes comes, and sees another question then. Otherwise hold the call again when you bring new rows.
 - A no ends the held call, whoever tries it later. The session keeps it in `gaps()`, where a person said it and the call could have landed a commit.
 - An assistant cannot make a held call. It is known by the object itself, or by a name that is new for each one and counts only beside the words it was written down with, in the run it was held for.
 - Nobody is asked about a call that cannot land any more, or that Viz refuses as things stand.
 - `approvable` is `false` for a call that lands no commit. There is nothing to say yes to. Hand it in without one.
-- **So nobody is asked about a way back to an older pick.** `viz.step`, `viz.fork`, another path, and a `fork` through `viz.dispatch` land no commit. Where that matters, forbid them with a `check` beside your `confirm`:
+- **So nobody is asked about a way back to an older pick.** `viz.step`, `viz.fork` and another path land no commit. Where that matters, forbid them with a `check` beside your `confirm`:
 
   ```js
   const goesBack = (held) => held?.status === 'ready' && held.approvable === false;
-  const onlyForward = (action) => ({ ...action, check: (question) => action.check(question) || (goesBack(charts.held(question.input)) && 'Only a person goes back.') });
+  const onlyForward = (action) => ({ ...action, check: (question) => action.check?.(question) || (goesBack(charts.held(question.input)) && 'Only a person does this.') });
   ```
 
-  This also stops a bookmark, and a list of the paths. `viz.whats_here` names the paths too.
-- After a call that was not done, the list tries none of the rest of that turn. So `holding` holds none of them, and your rule is not asked.
+  This stops all that lands no commit, so also a bookmark, a list of the paths (`viz.whats_here` names them too), a `navigate` to a view, and `viz.clear_all` where nothing is picked.
+- After a call that was not done, the list tries none of the rest of that turn. Where that was a call to these charts, `holding` holds none of the rest either, and your rule is not asked.
 - Has the call a name? `holding` hands it on. With `hold`, say it in both places: `{ toolCallId }` there, and `call` where you ask.
 - Land it through the list alone. One that the page landed by itself was told already, and the list can write it a second time.
 
@@ -104,7 +105,14 @@ So the list points at the log, and the log holds the values. `viz:commit` is the
 
 **It keeps no column from an assistant.** With `createTrail({ redact: ['pay'] })` a row reads `pay: 'REDACTED'`, and that looks safe. But the answers of Viz name a picked value in another way, `{ field: 'pay', value: 918 }`, and the assistant hears that one, in `viz.whats_here` and in `viz.rows`. Do not give a column that no assistant may read to a dashboard that one uses.
 
-**It does not clear a trail that you open from a file** (`openTrail`). Open the session of that visit with it (`session.replay`), before you join. With another session, the picks of that visit still stand in the trail.
+**It does not clear a trail that you open from a file** (`openTrail`). Open the session of that visit with it (`session.replay`), before you join. A page that begins anew says so itself, before anything joins. Else the picks of that visit still stand in the trail:
+
+```js
+const trail = openTrail(saved);
+const list = createActions(trail);
+const gone = Object.fromEntries(Object.keys(trail.state()).map((name) => [name, undefined]));
+list.begin('new-visit', { by: 'system' }).done(gone);
+```
 
 ## Good to know
 
@@ -116,7 +124,7 @@ So the list points at the log, and the log holds the values. `viz:commit` is the
   ```
 
 - **The session is the judge of a call,** and not the list. So an action that names what it changes says `anyTime`: an assistant can pick a day on one chart whatever has happened since it looked.
-- **What takes away the picks of others waits for a look.** `viz.clear_all`, `viz.step`, `viz.fork` and `viz.paths` do not say `anyTime`. When a person has picked something since the assistant looked, it hears `gone on` with a new look, and nothing is done.
+- **What clears every chart at once, or goes back, waits for a look.** `viz.clear_all`, `viz.step`, `viz.fork` and `viz.paths` do not say `anyTime`. A `fork` through `viz.dispatch` is refused here, and the answer names `viz.fork`. When a person has picked something since the assistant looked, it hears `gone on` with a new look, and nothing is done.
 - Each action says that it uses `viz:commit`, the place where the dashboard stands, and that it can change it. So another action of your page that uses this name can wait for it.
 - Join a session once. For two dashboards in one list, give each a `namespace`. The list hears both. Then `holding` goes around the assistant once for each: `second.holding(first.holding(agent, run), run)`.
 - `leave()` takes everything out again. The session stays as it is. Call it before the next dashboard joins in this place. A call that is still at work then goes on, and its line says that what it changed is `not known`. To join the same session again, wait until no call is at work: what such a call lands could be told by both.

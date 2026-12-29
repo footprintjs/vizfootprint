@@ -36,6 +36,15 @@ function page({ redact = [], ...options }: JoinActionListOptions & { readonly re
 const lines = (trail: ReturnType<typeof createTrail>) => trail.steps().filter(({ action }) => action !== 'joined' && action !== 'left').map(({ action, by, approved }) => [action, by.kind, approved?.kind]);
 
 describe('with FootTrail', () => {
+  it('begins anew in a trail from an earlier visit, where the page says so as in the guide', async () => {
+    const { session, trail } = page();
+    await session.dispatch(click('Tue'));
+    const saved = openTrail(trail.save()), list = createActions(saved);
+    list.begin('new-visit', { by: 'system' }).done(Object.fromEntries(Object.keys(saved.state()).map((name) => [name, undefined])));
+    joinActionList(dashboard().createSession(), list);
+    expect(list.agent({ kind: 'agent', run: 'run-2' }).look().state).toEqual({});
+  });
+
   it('writes a line for a click of a person, and one for what an assistant did with a yes', async () => {
     const { session, trail, turn } = page();
     await session.dispatch(click('Mon'));
@@ -134,6 +143,20 @@ describe('with FootTrail', () => {
     expect([await agent.turn([{ ask: 'viz.clear_all' }, { ask: 'viz.step', input: { to: 'back' } }, { ask: 'viz.step', input: { to: 'back' } }]), at()]).toMatchObject([[{ ended: 'done' }, { ended: 'done' }, { ended: 'done' }], 4]);
   });
 
+  it('takes a way back by its own name only, held and not held, so that it cannot go past the look', async () => {
+    const actions = createActions(createTrail()), session = dashboard().createSession();
+    const charts = joinActionList(session, actions, { names: 'api-safe' });
+    const plain = actions.agent({ kind: 'agent', run: 'run-1' });
+    await session.dispatch(click('Mon'));
+    plain.look('dispatch');
+    await session.dispatch(click('Tue', 'dots'));
+    for (const agent of [plain, charts.holding(plain, 'run-1')]) {
+      expect(await agent.turn([{ ask: 'dispatch', input: { verb: 'fork', fromCommitId: 's1' } }])).toMatchObject([{ refused: 'does not fit', why: [expect.stringContaining('ask for "fork"')] }]);
+      agent.look('dispatch');
+    }
+    expect(session.cursor()).toBe('s2');
+  });
+
   it('has two dashboards in one list: one assistant with held calls on both, and one that leaves takes only its own along', async () => {
     const actions = createActions(createTrail()), [east, west] = [dashboard().createSession(), dashboard().createSession()];
     const [first, second] = [joinActionList(east, actions, { namespace: 'east' }), joinActionList(west, actions, { namespace: 'west' })];
@@ -160,15 +183,15 @@ describe('with FootTrail', () => {
     };
     const mine: ActionList = {
       ...actions,
-      add: (name, action) => actions.add(name, { ...action, check: (question) => action.check?.(question) || (goesBack(question.input) && 'Only a person goes back.') }),
+      add: (name, action) => actions.add(name, { ...action, check: (question) => action.check?.(question) || (goesBack(question.input) && 'Only a person does this.') }),
     };
     const charts: JoinedActionList = joinActionList(session, mine, { gestures: ['step'] });
     const agent = charts.holding(actions.agent({ kind: 'agent', run: 'run-1' }), 'run-1');
     await session.dispatch(click('Mon'));
     await session.dispatch(click('Tue'));
-    for (const [ask, input] of [['viz.step', { to: 's1' }], ['viz.fork', { fromCommitId: 's1' }], ['viz.dispatch', { verb: 'fork', fromCommitId: 's1' }], ['viz.paths', { action: 'new', commitId: 's1' }]] as const) {
+    for (const [ask, input] of [['viz.step', { to: 's1' }], ['viz.fork', { fromCommitId: 's1' }], ['viz.paths', { action: 'new', commitId: 's1' }]] as const) {
       agent.look(ask);
-      expect(await agent.turn([{ ask, input }])).toMatchObject([{ refused: 'does not fit', why: ['Only a person goes back.'] }]);
+      expect(await agent.turn([{ ask, input }])).toMatchObject([{ refused: 'does not fit', why: ['Only a person does this.'] }]);
     }
     agent.look('viz.dispatch');
     expect(await agent.turn([{ ask: 'viz.dispatch', input: pick('Mon') }])).toMatchObject([{ ended: 'done' }]);
