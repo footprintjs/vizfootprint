@@ -3,12 +3,13 @@
  *
  *  P1 one path: `call` is `prepare` then `land` (or the refusal). Every case of the table runs on two fresh
  *     sessions, one through `call` and one through `prepare` + `land`: the results and the sessions are equal.
- *  P2 prepare lands nothing: the log, cursor, head, bookmarks, paths, ledger and gap ledger are what they were, and
- *     no host reader (the acts reader, the selection history, the read-position grant) is asked. The one refusal
- *     that files a gap (a malformed execution identity) is `ready` with no `act`: its land files the gap.
+ *  P2 prepare lands nothing: the log, cursor, head, bookmarks, paths and ledger are what they were, and no host
+ *     reader (the acts reader, the selection history, the read-position grant) is asked. The gap ledger gains one row
+ *     only for a call the session's rules refuse now: `refused`, with the gap in its answer. A malformed execution
+ *     identity is `ready` with no `act`: its land files the gap.
  *  P3 land once: a second `land()` answers the first one's promise.
  *  P4 `act` is the truth: present when landing hands the session one `DispatchAction`, equal to what it receives.
- *  P5 no promise: `ready` is not the session's yes; its refusal is the result of the land.
+ *  P5 no promise: what the session's rules refuse now is `refused`; what only the land can find out is its result.
  *
  * The approval port's `prepare` is pinned beside it, in `pointApproval/prepare.test.mjs`.
  */
@@ -17,6 +18,7 @@ import { buildDashboard, vizAsTools, vizToolNames } from './index.js';
 import type { InteractionSession } from '../session/index.js';
 import { openHistoryReader, openOrderedHistory, type ReaderState, type ReaderStore } from '../session/index.js';
 import { makeDashboardDef } from '../session/dashboard.fixture.js';
+import { heldDashboard } from '../session/heldAct.coverage.helpers.js';
 import type { VizPrepare, VizPrepared, VizToolCallContext, VizToolResult, VizToolsPort } from './index.js';
 import { landPrepared } from './prepared.js';
 
@@ -194,6 +196,9 @@ describe('P1 — `call` is `prepare` then `land`: one path, the same results and
   }
 });
 
+/** The gaps in the answers of calls the session refused at `prepare`: each is the ledger's own row. */
+const gapsOf = (prepared: readonly VizPrepared[]) => prepared.flatMap((one) => (one.status === 'refused' && one.result['gap'] !== undefined ? [one.result['gap']] : []));
+
 describe('P2 — `prepare` lands nothing', () => {
   for (const [name, calls] of Object.entries(CASES)) {
     it(`${name}: after each prepare the session is what it was, and no host reader was asked`, async () => {
@@ -204,7 +209,7 @@ describe('P2 — `prepare` lands nothing', () => {
         const prepared = await host.port.prepare(call[0], call[1], contextOf(host, call));
         const after = stateOf(host.session);
         expect(host.asked()).toBe(asked);
-        expect(after).toEqual(before);
+        expect(after).toEqual({ ...before, gaps: [...before.gaps, ...gapsOf([prepared])] });
         await landPrepared(prepared);
       }
     });
@@ -240,8 +245,10 @@ describe('P2 — `prepare` lands nothing', () => {
     const session = fresh();
     const port = vizAsTools(session);
     const before = stateOf(session);
-    for (const call of CASES['plain']!) await port.prepare(call[0], call[1], call[2]);
-    expect(stateOf(session)).toEqual(before);
+    const prepared: VizPrepared[] = [];
+    for (const call of CASES['plain']!) prepared.push(await port.prepare(call[0], call[1], call[2]));
+    expect(stateOf(session)).toEqual({ ...before, gaps: gapsOf(prepared) });
+    expect(gapsOf(prepared).map((gap) => (gap as { code: string }).code)).toEqual(['needs-view', 'chart-transforms-not-owned']);
   });
 });
 
@@ -279,7 +286,7 @@ describe('P3 — a prepared call lands once', () => {
 describe('P4 — `act` is what the session receives; `tool` is the bare name', () => {
   const ACTS: readonly (readonly [string, Record<string, unknown>, VizToolCallContext?])[] = [
     ['dispatch', pick],
-    ['dispatch', { verb: 'select', viewId: 'scatter', field: 'category', value: 'A', asOf: 'offer' }, { toolCallId: 'c', correlationId: 'turn' }],
+    ['dispatch', { verb: 'select', viewId: 'scatter', field: 'category', value: 'A', asOf: 'o-s2' }, { toolCallId: 'c', correlationId: 'turn' }],
     ['dispatch', { verb: 'annotate', target: 'scatter', note: 'a note' }],
     ['declare_analysis', { analysisId: 'clustering' }],
     ['fork', { fromCommitId: 's1' }, { toolCallId: 'c', correlationId: 'turn' }],
@@ -333,14 +340,23 @@ describe('P4 — `act` is what the session receives; `tool` is the bare name', (
   });
 });
 
-describe('P5 — `ready` is not the session\'s yes', () => {
-  it('an act the port could read and the session refuses comes back as the session\'s refusal at the land', async () => {
-    const session = fresh();
-    const prepared = await vizAsTools(session).prepare('viz.dispatch', { verb: 'select', viewId: 'nowhere', field: 'price', value: 1 });
-    expect(prepared).toMatchObject({ status: 'ready', tool: 'dispatch', act: { verb: 'select', viewId: 'nowhere' } });
-    expect(session.gaps()).toEqual([]);
-    const result = await (prepared as Extract<VizPrepared, { status: 'ready' }>).land();
-    expect(result).toMatchObject({ ok: false, gap: { code: 'needs-view', detail: 'no declared view "nowhere"' } });
-    expect(session.gaps()).toHaveLength(1);
+describe('P5 — what the session\'s rules refuse now is `refused`; `ready` is still not its yes', () => {
+  const NOWHERE = { verb: 'select', viewId: 'nowhere', field: 'price', value: 1 };
+
+  it('an act the port could read and the session refuses is refused at `prepare`, with the answer and the gap of `call`', async () => {
+    const [session, called] = [fresh(), fresh()];
+    const prepared = await vizAsTools(session).prepare('viz.dispatch', NOWHERE);
+    expect(prepared).toMatchObject({ status: 'refused', result: { ok: false, gap: { code: 'needs-view', detail: 'no declared view "nowhere"' } } });
+    expect(text((prepared as { result: unknown }).result)).toBe(text(await vizAsTools(called).call('viz.dispatch', NOWHERE)));
+    expect(session.gaps()).toEqual(called.gaps());
+  });
+
+  it('an act that would land when it was prepared, and no longer does, comes back as the session\'s refusal at the land', async () => {
+    const { s, down } = heldDashboard();
+    const prepared = await vizAsTools(s).prepare('viz.dispatch', pick);
+    if (prepared.status !== 'ready') throw new Error('expected a ready call');
+    down();
+    expect(await prepared.land()).toMatchObject({ ok: false, gap: { code: 'needs-backend-data' } });
+    expect(s.gaps()).toHaveLength(1);
   });
 });

@@ -1134,7 +1134,7 @@ menu-stability row in `bench/surface`.
 that builds its own port object, or hands one to `registerVizFrontendTools`
 (`vizfootprint/browser`), still needs only `tools` and `call`.
 
-`port.prepare(name, args, context)` reads a call and has no effect at all. It
+`port.prepare(name, args, context)` reads a call and lands nothing. It
 answers `{ status: 'refused', result }`, the refusal `call` would return, or
 `{ status: 'ready', tool, approvable?, act?, shows?, looksAt?, land(options?), stale?(), decline?(options) }`. `tool` is the bare tool name
 (`dispatch`), whatever the namespace or name style. `act` is present when
@@ -1182,19 +1182,39 @@ session reached with that Proxy would throw.
 `call` is `prepare`, then `land` (or the refusal), with no wait between them,
 so an act reaches the session within `call`, and `call` answers every input as
 it did before. The optional gesture tools are the exception, said below: their
-prepare may wait on a read of the session. Nothing happens at `prepare`: the log, cursor, bookmarks, paths,
-ledger and gap ledger stay as they were, and the selection history, the acts
-reader and the read-position grant are not asked. A refusal that records
-something is `ready`, with no `act`: a malformed execution identity files its
+prepare may wait on a read of the session. Nothing lands at `prepare`: the log, cursor, bookmarks, paths and
+ledger stay as they were, and the selection history, the acts
+reader and the read-position grant are not asked. The gap ledger gains a row
+only for a call that the session refuses there, as said next. A malformed
+execution identity is `ready`, with no `act`: it files its
 `guard-failed` gap at the land, and the land answers the refusal that names it.
 The budgeted `whats_here`, an acts page and a path-event page read their grant
 before they judge anything, so all of each, refusals included, happens at the
 land.
 
-`ready` means the port could read the call, not that the session will accept
-it. The session judges the act when it lands, and its refusal (a typed `gap`)
-is the result of `land`. A call prepared now and landed later is judged against
-the session as it is then.
+**Nobody is asked in vain.** A call that a person may be asked about
+(`approvable`, below) is put to the session's own rules at `prepare`, with the
+yes that the person would give. If the session would refuse it even then, the
+call comes back `refused`, with the refusal that `call` would answer, and that
+refusal is on record: one `gap`, and one `refused` act in an ordered history.
+So a host asks only about a call that can land as things stand.
+
+- What is judged there is what is known without running anything: the views,
+  the columns, the position, the names, the links, a chart's spec, and where a
+  calculation says it will leave its answer. No row is read for it.
+- What only a run shows is judged at the land, as before: what a calculation
+  makes of the rows, a column name that its record leaves to its kind (a
+  `clustering` with no `outColumn`), a column that `bringOver` does not find in
+  the other table. `clear_all` and `open` are made from what the session holds
+  at `prepare`, so they are not judged there either.
+- `ready` is still no promise. The session can change before the land, and it
+  judges every act again when it lands. Its refusal is then the result of `land`.
+- Prepare a call when it is its turn. A call that needs an earlier one to have
+  landed (a pick on a column that a calculation is still to make) is refused at
+  `prepare`, although it would work by then.
+- A page that puts its own `dispatch` before the session's is not called at
+  `prepare`: the library's own rules are asked, beneath it. A session that the
+  library did not build is not asked at all, so its calls are judged at the land.
 
 The approval port (`openPointApproval`) prepares the same way: its `dispatch`
 makes the ask at the land and hands no `act`, because what lands is a request
@@ -1545,6 +1565,7 @@ each read by name (`toolCall/ownVerb.ts`).
 | The `propose_chart` route | `toolCall/proposeChart.ts` | `proposeChartCall`, holding `callProposeChart` |
 | Public result types | `toolCall/results.ts` | `VizDispatchOk`, `VizDispatchRefusal`, `VizDispatchResult`, `VizAnalysisResult`, `VizServedAnalysisResult`, `VizServedDispatchResult`, `VizProposeChartResult` |
 | Prepare, then land; a person's yes or no on a held call | `prepared.ts` | `refusedCall`, `readyCall`, `landPrepared`, `Held`, `heldAt`, `analysisAt` |
+| Nobody is asked in vain: the session's word on a call before it is `ready` | `judged.ts` | `landingCall`, `judged`, `AsksOf` |
 | What prepare read, held | `heldCopy.ts` | `heldCopy`: a copy of a call's containers, every one new, read once from their own data, a getter kept and run at most once, frozen on request; never throws |
 | The app's meaning table: the checks at registration and the held table | `declaredActs/table.ts` | `ViewMeaning`, `DeclaredMeaningOfAct`, `DeclaredActs`, `declaredActs` |
 | `declared` on a landed selection | `declaredActs/answer.ts` | `withDeclared` |

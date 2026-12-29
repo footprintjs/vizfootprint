@@ -20,11 +20,10 @@ export interface LandingRefusal {
   readonly target: string;
 }
 
-/** The columns an act would write and whose act it is: what the two judges below read. */
-export interface ColumnsLanding {
+/** The table an act's columns are for and whose act it is: what the judges of its table and of its names read. */
+export interface NamesLanding {
   readonly analysisId: string;
-  readonly out: ColumnsOutput;
-  readonly trace: RunTrace | undefined;
+  readonly out: Pick<ColumnsOutput, 'table'>;
   readonly analysis: RegisteredAnalysis | undefined;
   readonly takenAsAgent: boolean;
   /** The act's commit. Absent before there is one, and what depends on it is then judged only as it is written. */
@@ -33,13 +32,19 @@ export interface ColumnsLanding {
   readonly reads?: string;
 }
 
+/** …and the columns it computed: what the judge of a column reads beside them. */
+export interface ColumnsLanding extends NamesLanding {
+  readonly out: ColumnsOutput;
+  readonly trace: RunTrace | undefined;
+}
+
 /**
  * What the refusal of an act adds over a table nobody provides, where its record never named
  * that table: the columns are for its kind's own (`data` for a formula), which a dashboard
  * need not have. It says which table the act read, because the same act lands once the record
  * names that one. Empty for a record that names a table, and for a module.
  */
-function unnamedClause({ analysisId, out, analysis, reads }: ColumnsLanding): string {
+function unnamedClause({ analysisId, out, analysis, reads }: NamesLanding): string {
   const record = analysis?.record as { readonly table?: string } | undefined;
   if (reads === undefined || record === undefined || record.table !== undefined) return '';
   return ` — the record of analysis "${analysisId}" names no table, so its columns are for "${out.table}"; this act read "${reads}": name that table in the record`;
@@ -49,7 +54,7 @@ function unnamedClause({ analysisId, out, analysis, reads }: ColumnsLanding): st
  * Who answers for the table the columns land on: its engine, and the names that are
  * the table's OWN — or why NOT ONE of the columns may be written.
  */
-function landsOnto(session: LiveSession, landing: ColumnsLanding, provider: DataProvider | undefined, own: ReadonlySet<string> | { readonly rejected: string }): { readonly provider: DataProvider; readonly own: ReadonlySet<string> } | { readonly refusal: LandingRefusal } {
+function landsOnto(session: LiveSession, landing: NamesLanding, provider: DataProvider | undefined, own: ReadonlySet<string> | { readonly rejected: string }): { readonly provider: DataProvider; readonly own: ReadonlySet<string> } | { readonly refusal: LandingRefusal } {
   const { analysisId, out, analysis, commitId } = landing;
   // a source refusal in the analysis's own taxonomy: no view is involved, and a declared column's
   // agent must be able to tell a source it cannot reach from a tree it can repair
@@ -69,19 +74,9 @@ function landsOnto(session: LiveSession, landing: ColumnsLanding, provider: Data
   return { provider, own };
 }
 
-/** Why ONE of the columns may not be written, or `undefined` where it may: judged before a value moves. */
-function columnRefusal(session: LiveSession, landing: ColumnsLanding, name: string, own: ReadonlySet<string>): LandingRefusal | undefined {
-  const { analysisId, out, trace, analysis, takenAsAgent, commitId } = landing;
-  // THE ACT'S OWN DECLARATION — the vocabulary it used, and whether the def also claims this
-  // column. One owner per column and the act owns the one it lands (`../../../encoding/facets.ts` ·
-  // `meaningOf`), so two speakers is refused exactly as the collision below is: named, filed, and
-  // this column alone does not land. The def says nothing of a table with no `columns` map, nor of
-  // a derived one (there is no def entry to contradict).
-  const defColumns = session.runtime.def.data[out.table]?.columns;
-  const problems = landedColumnProblems(out.columns[name], `analysis "${analysisId}" lands column "${name}" on table "${out.table}"`, name, defColumns === undefined ? undefined : (cellOf(defColumns, name) as (typeof defColumns)[string] | undefined));
-  const invalid = (detail: string): LandingRefusal => ({ code: gapCodeFor(session, analysisId, 'invalid', analysis), detail, target: name });
-  if (problems.length > 0) return invalid(problems.join(' '));
-  if (!Array.isArray(trace?.state[name])) return { code: 'guard-failed', detail: `analysis "${analysisId}" produced no values for column "${name}"`, target: name };
+/** Why no column of this NAME may be written, or `undefined` where one may: its name and its table decide, never its values. */
+function nameRefusal(session: LiveSession, landing: NamesLanding, name: string, own: ReadonlySet<string>): LandingRefusal | undefined {
+  const { analysisId, out, analysis, takenAsAgent, commitId } = landing;
   // A DERIVED column may never take a DECLARED column's name. Source data is the map: it is not
   // the trace's to edit, and overwriting it would destroy real values for every branch and every
   // session on this dashboard, with no commit recording the destruction. A refusal, not a merge.
@@ -89,7 +84,22 @@ function columnRefusal(session: LiveSession, landing: ColumnsLanding, name: stri
   const collision = own.has(name) ? name : slot !== undefined && own.has(slot) ? slot : undefined;
   // THE SOURCE LAW, decided by the name rule's one function (`../../names/decide.ts` · `judgeSource`)
   const refused = judgeSource(analysisId, { kind: 'column', name, table: out.table }, collision, own, takenAsAgent);
-  return refused === undefined ? undefined : invalid(refused);
+  return refused === undefined ? undefined : { code: gapCodeFor(session, analysisId, 'invalid', analysis), detail: refused, target: name };
+}
+
+/** Why ONE of the columns may not be written, or `undefined` where it may: judged before a value moves. */
+function columnRefusal(session: LiveSession, landing: ColumnsLanding, name: string, own: ReadonlySet<string>): LandingRefusal | undefined {
+  const { analysisId, out, trace, analysis } = landing;
+  // THE ACT'S OWN DECLARATION — the vocabulary it used, and whether the def also claims this
+  // column. One owner per column and the act owns the one it lands (`../../../encoding/facets.ts` ·
+  // `meaningOf`), so two speakers is refused exactly as the collision below is: named, filed, and
+  // this column alone does not land. The def says nothing of a table with no `columns` map, nor of
+  // a derived one (there is no def entry to contradict).
+  const defColumns = session.runtime.def.data[out.table]?.columns;
+  const problems = landedColumnProblems(out.columns[name], `analysis "${analysisId}" lands column "${name}" on table "${out.table}"`, name, defColumns === undefined ? undefined : (cellOf(defColumns, name) as (typeof defColumns)[string] | undefined));
+  if (problems.length > 0) return { code: gapCodeFor(session, analysisId, 'invalid', analysis), detail: problems.join(' '), target: name };
+  if (!Array.isArray(trace?.state[name])) return { code: 'guard-failed', detail: `analysis "${analysisId}" produced no values for column "${name}"`, target: name };
+  return nameRefusal(session, landing, name, own);
 }
 
 const NO_NAMES: ReadonlySet<string> = new Set();
@@ -118,6 +128,14 @@ export function noColumnLands(session: LiveSession, landing: ColumnsLanding, own
   const names = Object.keys(landing.out.columns);
   if (names.length === 0) return [{ code: 'guard-failed', detail: `analysis "${landing.analysisId}" answered with no column, so there is nothing to land`, target: landing.analysisId }];
   const refusals = names.flatMap((name) => columnRefusal(session, landing, name, onto.own) ?? []);
+  return refusals.length === names.length ? refusals : [];
+}
+
+/** The twin of {@link noColumnLands} before a value is computed: of the table alone, and of `names`, the ones known by then. */
+export function noNameLands(session: LiveSession, landing: NamesLanding, names: readonly string[], own: ReadonlySet<string> | { readonly rejected: string }): readonly LandingRefusal[] {
+  const onto = landsOnto(session, landing, providerOf(session, landing.out.table), own);
+  if ('refusal' in onto) return [onto.refusal];
+  const refusals = names.flatMap((name) => nameRefusal(session, landing, name, onto.own) ?? []);
   return refusals.length === names.length ? refusals : [];
 }
 

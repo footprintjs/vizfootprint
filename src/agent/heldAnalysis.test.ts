@@ -74,11 +74,12 @@ describe('another analysis under the name', () => {
     expect(call.decline!({ by: 'user' })).toMatchObject({ reason: 'DECLINED' });
   });
 
-  it('is not what the person said yes to where nothing stood before', async () => {
+  it('is asked of nobody where nothing stood when it was prepared: the call was refused then, and runs nothing later', async () => {
     const on = session(null);
-    const call = await held(on);
+    const call = await vizAsTools(on).prepare('viz.dispatch', RUN);
     on.registerAnalysis('more', times(2));
-    expect([call.stale!(), (await call.land(KIM))['ok'], ran(on)]).toEqual([true, false, []]);
+    expect(call).toMatchObject({ status: 'refused', result: { ok: false, gap: { code: 'needs-analysis-kind' } } });
+    expect(ran(on)).toEqual([]);
   });
 
   it('runs when nobody said yes, as it always did', async () => {

@@ -25,6 +25,7 @@ import { actSentence, openHistoryReader, openOrderedHistory, type InteractionSes
 import { SURFACE_PARTS } from './surfaceParts.js';
 import { declineAct } from '../session/approvedAct.js';
 import { makeDashboardDef } from '../session/dashboard.fixture.js';
+import { heldDashboard } from '../session/heldAct.coverage.helpers.js';
 import { aside, CHART, FORMAL, GESTURES, MENU, MID, person, portOf, twoInForce, type MenuCase } from './heldMenu.coverage.helpers.js';
 
 /** A ready call as the library's own port hands it: both of the host's doors are there. */
@@ -183,18 +184,19 @@ describe('a yes covers what was shown', () => {
 
   it('the act\'s own stale offer is still the session\'s refusal, in its words', async () => {
     const s = fresh();
-    await person(s);
     const prepared = ready(await portOf(s).prepare('viz.dispatch', { ...FORMAL, asOf: 'o-root' }));
-    const answer = await prepared.land({ approval: yes });
+    await person(s);
+    const answer = await prepared.land();
     expect(answer).toMatchObject({ ok: false, gap: { code: 'stale-offer', detail: 'asOf o-root is stale — the position moved since whats_here answered; the current position is o-s1' } });
     expect(answer).not.toHaveProperty('reason', 'POSITION_MOVED');
     expect(s.log.records).toHaveLength(1);
   });
 
   it('any other refusal of an approved act is the session\'s own answer', async () => {
-    const s = fresh();
-    const prepared = ready(await portOf(s).prepare('viz.dispatch', { verb: 'select', viewId: 'nowhere', field: 'category', value: 'Formal' }));
-    expect(await prepared.land({ approval: yes })).toMatchObject({ ok: false, gap: { code: 'needs-view' } });
+    const { s, down } = heldDashboard();
+    const prepared = ready(await portOf(s).prepare('viz.dispatch', FORMAL));
+    down();
+    expect(await prepared.land({ approval: yes })).toMatchObject({ ok: false, gap: { code: 'needs-backend-data' } });
   });
 });
 
@@ -538,11 +540,12 @@ describe('a no after a yes the session refused: ALREADY_LANDED only when somethi
   });
 
   it('any refusal of the session that landed nothing leaves the call open to a decline', async () => {
-    const s = fresh();
-    const prepared = ready(await portOf(s).prepare('viz.dispatch', { verb: 'select', viewId: 'nowhere', field: 'category', value: 'Formal' }));
-    expect(await prepared.land()).toMatchObject({ ok: false, gap: { code: 'needs-view' } });
+    const { s, down } = heldDashboard();
+    const prepared = ready(await portOf(s).prepare('viz.dispatch', FORMAL));
+    down();
+    expect(await prepared.land()).toMatchObject({ ok: false, gap: { code: 'needs-backend-data' } });
     expect(prepared.decline({ by: 'user' })).toMatchObject({ reason: 'DECLINED' });
-    expect(s.gaps().map((gap) => gap.code)).toEqual(['needs-view', 'declined']);
+    expect(s.gaps().map((gap) => gap.code)).toEqual(['needs-backend-data', 'declined']);
   });
 
   it('clear_all with a person acting right after it: its one commit stands, with the approval, and it cannot be declined', async () => {
@@ -609,17 +612,30 @@ describe('a chart proposal and an adopt, held', () => {
   });
 
   it('any other refusal of an approved proposal, or of an approved adopt, is the session\'s own answer', async () => {
-    const s = fresh();
+    const { s, down } = heldDashboard();
+    await aside(s);
     const port = portOf(s);
-    expect(await ready(await port.prepare('viz.propose_chart', { id: 'p2', spec: { mark: 'point', encoding: { x: { field: 'nowhere' } } } })).land({ approval: yes })).toMatchObject({ ok: false, gap: { code: 'chart-hypothesis-rejected' } });
-    expect(await ready(await port.prepare('viz.paths', { action: 'adopt', name: 'nowhere' })).land({ approval: yes })).toMatchObject({ ok: false, gap: { code: 'guard-failed', op: 'adoptPath' } });
-    expect(s.log.records).toHaveLength(0);
+    const proposal = ready(await port.prepare('viz.propose_chart', CHART));
+    const adopt = ready(await port.prepare('viz.paths', { action: 'adopt', name: 'side' }));
+    down();
+    s.renamePath('side', 'elsewhere');
+    expect(await proposal.land({ approval: yes })).toMatchObject({ ok: false, gap: { code: 'needs-backend-data' } });
+    expect(await adopt.land({ approval: yes })).toMatchObject({ ok: false, gap: { code: 'guard-failed', op: 'adoptPath' } });
+    expect(s.log.records).toHaveLength(2);
   });
 
-  it('a proposal with no id is declined under no target', async () => {
+  it('a proposal the session cannot take, and an adopt of a path that is not there, are refused before anyone is asked', async () => {
     const s = fresh();
-    expect(ready(await portOf(s).prepare('viz.propose_chart', { spec: CHART.spec })).decline({ by: 'user' })).toMatchObject({ reason: 'DECLINED' });
-    expect(s.gaps().map(({ code, op, target }) => ({ code, op, target }))).toEqual([{ code: 'declined', op: 'proposeChart', target: undefined }]);
+    const port = portOf(s);
+    const refused = async (tool: string, args: unknown): Promise<VizToolResult> => {
+      const prepared = await port.prepare(tool, args);
+      if (prepared.status !== 'refused') throw new Error(`expected a refused call, got ${prepared.status}`);
+      return prepared.result;
+    };
+    expect(await refused('viz.propose_chart', { id: 'p2', spec: { mark: 'point', encoding: { x: { field: 'nowhere' } } } })).toMatchObject({ ok: false, gap: { code: 'chart-hypothesis-rejected' } });
+    expect(await refused('viz.propose_chart', { spec: CHART.spec })).toMatchObject({ ok: false });
+    expect(await refused('viz.paths', { action: 'adopt', name: 'nowhere' })).toMatchObject({ ok: false, gap: { code: 'guard-failed', op: 'adoptPath' } });
+    expect(s.log.records).toHaveLength(0);
   });
 
   it('an adopt the session moved under before it began: POSITION_MOVED, and no step is sent', async () => {

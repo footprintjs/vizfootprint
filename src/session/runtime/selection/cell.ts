@@ -95,6 +95,7 @@ export async function doCellProbe(session: LiveSession,
         }
       }
     }
+    publication.judged();
     // 3b. the cell TRAVELS the relations its edges carry, before the commit — the point door's step, the same law
     const landing = values === null ? null : await travelFor(session, viewId, { kind: 'cell', fields: [fields[0], fields[1]], value: values } satisfies CellClause, verb);
     // 4. land ONE cause-tagged compound commit (commit-on-intent). Parent is

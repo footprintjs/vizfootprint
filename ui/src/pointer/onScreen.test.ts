@@ -213,13 +213,22 @@ describe('what is drawn, what lands, and what the result says', () => {
     });
   }
 
-  it('the session refuses at the land: the play ran, and the result is its refusal plus `shown`', async () => {
+  it('the session\'s rules refuse the act now: nothing is played, and the result is its refusal', async () => {
     const r = rig();
     const ghost = { verb: 'select', viewId: 'ghost', field: 'price', value: 60 };
     const result = await r.port.call('viz.dispatch', ghost);
-    expect(result).toEqual({ ...(await r.plain.call('viz.dispatch', ghost)), shown: { status: 'shown', says: SHOWN(placed(ghost)) } });
-    expect(result['ok']).toBe(false);
-    expect(r.log.slice(-2)).toEqual([`highlight 30,30,20,20: ${SHOWN(placed(ghost))}`, 'land dispatch']);
+    expect(result).toMatchObject({ ok: false, gap: { code: 'needs-view' } });
+    expect(result).toEqual(await r.plain.call('viz.dispatch', ghost));
+    expect(r.log).toEqual([]);
+  });
+
+  it('the session refuses at the land: the play ran, and the result is its refusal plus `shown`', async () => {
+    const r = rig();
+    const gap = { code: 'needs-backend-data', op: 'select', detail: 'the engine went away' };
+    vi.spyOn(r.session, 'dispatch').mockResolvedValueOnce({ ok: false, verb: 'select', rejection: gap } as never);
+    const result = await r.port.call('viz.dispatch', PICK);
+    expect(result).toMatchObject({ ok: false, verb: 'select', gap, shown: { status: 'shown', says: SHOWN(placed(PICK)) } });
+    expect(r.log.slice(-2)).toEqual([`highlight 30,30,20,20: ${SHOWN(placed(PICK))}`, 'land dispatch']);
   });
 
   it('the land throws: the call rejects with that error, and the next call goes on', async () => {

@@ -30,18 +30,24 @@ export type Placed = Placing | { readonly refusal: string } | ReadRefusal | unde
  */
 export function placementFor(session: LiveSession, analysisId: string, readTable: string, rows: readonly Row[], output: AnalysisOutput, handed: boolean): Placed | Promise<Placed> {
   if (output.as !== 'columns') return undefined;
-  const sameTable = output.table === readTable;
-  if (sameTable && !handed) return undefined;
-  const tables = session.tablesAt();
-  if (!tables.includes(output.table)) return undefined;
+  if (output.table === readTable && !handed) return undefined;
+  if (!session.tablesAt().includes(output.table)) return undefined;
   // handed rows are said as handed (`RowPlacement.handed`), never as rows the act read from `readTable`
-  const from = { table: readTable, key: tables.includes(readTable) ? keyOf(session, readTable) : undefined, rows, handed };
-  const onto = { table: output.table, key: keyOf(session, output.table) };
-  if (!sameTable) {
-    const refusal = keyRefusal(analysisId, from, onto);
-    if (refusal !== undefined) return { refusal };
-  }
-  return placeOnRowsOf(session, analysisId, from, onto);
+  const from = { table: readTable, rows, handed };
+  const refusal = noKeyBetween(session, analysisId, from, output.table);
+  if (refusal !== undefined) return { refusal };
+  return placeOnRowsOf(session, analysisId, { ...from, key: keyHere(session, readTable) }, { table: output.table, key: keyOf(session, output.table) });
+}
+
+const keyHere = (session: LiveSession, table: string): string | undefined => (session.tablesAt().includes(table) ? keyOf(session, table) : undefined);
+
+/**
+ * What the declarations alone decide of {@link placementFor}: the values are for the rows of ANOTHER table that is here,
+ * and one of the two has no key to join them by. Known before a row is read (`./landing.ts` · `nowhereToLand`).
+ */
+export function noKeyBetween(session: LiveSession, analysisId: string, from: { readonly table: string; readonly rows?: readonly Row[]; readonly handed?: boolean }, landsOn: string): string | undefined {
+  if (landsOn === from.table || !session.tablesAt().includes(landsOn)) return undefined;
+  return keyRefusal(analysisId, { ...from, key: keyHere(session, from.table) }, { table: landsOn, key: keyOf(session, landsOn) });
 }
 
 /** The read half of {@link placementFor}: the target's rows at the cursor, then the join — or, on a keyless table, the handed rows checked against its own. */

@@ -95,10 +95,12 @@ describe.each(PORTS)('through %s', (_, options) => {
     expect(adopted(second.on)).toEqual(without);
   });
 
-  it('refuses the yes for a path that is there only now', async () => {
-    const { on, call } = await held('new');
+  it('is refused at prepare for a path that is not there: a path of that name later changes nothing', async () => {
+    const on = await session();
+    const call = await vizAsTools(on, options(on)).prepare('viz.paths', { action: 'adopt', name: 'new' });
     on.renamePath('side', 'new');
-    expect([call.stale!(), (await call.land(KIM))['ok'], adopted(on)]).toEqual([true, false, []]);
+    expect(call).toMatchObject({ status: 'refused', result: { ok: false, gap: { code: 'guard-failed', op: 'adoptPath' } } });
+    expect(adopted(on)).toEqual([]);
   });
 
   it.each<[string, (on: InteractionSession) => unknown]>([

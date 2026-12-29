@@ -1,6 +1,5 @@
 import type { Actor } from '../../../cause/index.js';
 import { rememberDeclinedCall } from '../../orderedHistory/moveCalls.js';
-import { side } from '../../orderedHistory/recording.js';
 import { declinedDetail, type DeclinedAct } from '../../approvedAct.js';
 import type { ResolvedColumn } from '../../../data/index.js';
 import { closestNames, withNearest } from '../../nearestNames.js';
@@ -59,7 +58,7 @@ export function reject(session: LiveSession, verb: DispatchVerb, intent: Dispatc
 
 /** The journal's record of something not done: the one writer of a `refused` side act, for a refusal and for a decline. */
 export function noteRefused(session: LiveSession, actor: Actor | undefined, gap: GapRow, declined?: Pick<DeclinedAct, 'by' | 'reason' | 'what'>) {
-  return side(session, actor, {
+  return session.journal(actor, {
     kind: 'refused', op: gap.op, code: gap.code, target: gap.target,
     ...(declined === undefined ? {} : {
       declinedBy: declined.by,

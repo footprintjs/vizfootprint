@@ -6,7 +6,7 @@ import type { CauseClause } from '../../../selection/index.js';
 import type { DispatchVerb } from '../../../def/types.js';
 import { messageOf } from '../../gapLedger.js';
 import { noteLanding } from '../../landedThrow.js';
-import { PublicationScope } from '../../publicationScope.js';
+import type { PublicationScope } from '../../publicationScope.js';
 import { BranchRefs } from '../../../branches/index.js';
 import type { GapOp } from '../../types.js';
 import type { LiveSession } from '../state.js';
@@ -44,7 +44,7 @@ export function landRecord(session: LiveSession, record: CommitRecord, operation
 /** One owner/finally rule for every semantic door, including async replay. */
 export function withPublication<T>(session: LiveSession, op: GapOp, operation: (publication: PublicationScope) => T, restoreHead = false): T {
   // the position this invocation opens at is the one its reads are of (`heldGuard`)
-  const publication = new PublicationScope(session.log, session._cursor);
+  const publication = session.openPublication();
   if (restoreHead) session._replaying = true;
   return publication.run(() => operation(publication), [
     (failure) => {

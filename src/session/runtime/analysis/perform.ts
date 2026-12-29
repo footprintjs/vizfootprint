@@ -3,7 +3,7 @@ import type { AgentCallIdentity } from '../../../log/index.js';
 import { approvalOf, type Approved } from '../../approvedAct.js';
 import { NO_RELATED_ROWS, type RelatedRows } from '../../../analysis/index.js';
 import { judgeAnalysisReads } from '../../../def/relations.js';
-import { isPValue, ledgerRowToRecord, TEST_ANALOG_FIELD, type FdrStep, type TestAct } from '../../../fdr/index.js';
+import { ledgerRowToRecord, TEST_ANALOG_FIELD, type FdrStep, type TestAct } from '../../../fdr/index.js';
 import type { Row } from '../../../data/index.js';
 import { tableFilledBy } from '../../../def/filledBy.js';
 import { deepFreeze } from '../../../detach/index.js';
@@ -29,8 +29,9 @@ import { givenRows, type RowsTold } from './givenRows.js';
 import { withColumns } from './handedRows.js';
 import { resolveAnalysisInput, resolveRelatedRows } from './rows.js';
 import { analysisOver, gapCodeFor } from './context.js';
-import { columnsToLand, writeColumns } from './columns.js';
-import { nothingLands } from './landing.js';
+import { columnsToLand, writeColumns, type LandingRefusal } from './columns.js';
+import { nothingLands, nowhereToLand } from './landing.js';
+import { testResult } from './testResult.js';
 import { writeTable, writeFilledTable, cutOf } from './tables.js';
 import { noteProvenance } from './provenance.js';
 
@@ -96,6 +97,8 @@ export async function performGated(session: LiveSession,
   // the same record; where it names no table, it keeps the absence vocabulary of the rows it is about to read
   const analysis = analysisOver(session, declared, table);
   const refused = (gap: GapRow): AnalysisCommit => notDone(analysis, gap);
+  /** …for each thing it could not leave behind, in the sentence of each. */
+  const landsNothing = (why: readonly LandingRefusal[]): AnalysisCommit => refused(why.map(({ code, detail, target }) => session.gapLedger.file(code, 'declareAnalysis', detail, target)).at(-1)!);
   /**
    * The rows could not be READ. When an ENGINE refused them the act was never
    * performed and nothing is known about the data — that is UNAVAILABLE, a
@@ -149,6 +152,11 @@ export async function performGated(session: LiveSession,
       if (ended !== undefined) return ended;
     }
   }
+  // …and what its record already says of where it lands: nothing is computed for nowhere (`./landing.ts`).
+  // A step that is carried here from another path is judged as it was made: after its run, below
+  const told = columns === undefined ? nowhereToLand(session, { analysisId: id, analysis, reads: table, takenAsAgent: gate.agent, given }) : [];
+  const nowhere = told instanceof Promise ? await told : told;
+  if (nowhere.length > 0) return landsNothing(nowhere);
   // Resolve input (R11 / the demo's own split: columns-channel over the full
   // table, everything else over the selection). A backend rejection is filed
   // as a typed gap and short-circuits — never silently masked as empty (R14).
@@ -156,8 +164,12 @@ export async function performGated(session: LiveSession,
   let related: RelatedRows = NO_RELATED_ROWS;
   /** The commits of the picks those rows were read under. Which ones shaped rows that the call brought, nobody can say (`./givenRows.ts`). */
   let picks: readonly string[];
+  if (given !== undefined && analysis.def.requiresCompleteInput) {
+    return refused(session.gapLedger.file('guard-failed', 'declareAnalysis', 'This analysis requires the complete native selection; explicit input cannot vouch for it', id));
+  }
+  // what follows reads the rows, and then runs code that the library may not have written
+  publication.judged();
   if (given !== undefined) {
-    if (analysis.def.requiresCompleteInput) return refused(session.gapLedger.file('guard-failed', 'declareAnalysis', 'This analysis requires the complete native selection; explicit input cannot vouch for it', id));
     input = given;
     // WHY the related tables are still read: `reads` is a promise about the
     // ACT, not about where the own rows came from. A caller that brings its
@@ -184,46 +196,19 @@ export async function performGated(session: LiveSession,
   const cut = cutOf(analysis);
   /** …and the DECLARED table this act fills, when the def says it fills one ({@link writeFilledTable}). */
   const fills = tableFilledBy(session.runtime.def, id);
-  let hypothesis: AnalysisCommit['hypothesis'];
+  /** The one result a test reports. The budget is spent below, once, when nothing refused the act (`./testResult.ts`). */
+  const reported = testResult(id, analysis.kind);
   let fdrStep: FdrStep | undefined;
   /** The row as the test's own commit will carry it; empty until a test has been stepped. */
   let rowOnTheCommit: { readonly ledgerRow?: FdrStep } = {};
-  // THE SINK JUDGES AND HOLDS; THE BUDGET IS SPENT AFTER THE RUN.
-  //
-  // The sink is called from inside the analysis, while code this library did
-  // not write is still running. It used to step the error budget right there,
-  // so anything that happened next was too late to matter: a module that
-  // reported a result and then threw had spent a step with no commit behind
-  // it, and one that reported twice had spent two steps for one commit.
-  //
-  // So the sink only judges what it is handed and keeps ONE result:
-  //  - a value that is not a p-value is refused (`defineAnalysis` already
-  //    refuses its own judge's; a hand-written module is not built by it,
-  //    and a `NaN` would spend budget on a number that can never reject);
-  //  - a second result is refused — one declared test, one result.
-  // A refusal is thrown from the sink and thrown again after the run, so a
-  // module that swallows it cannot land the act as an ordinary analysis. The
-  // stepper is stepped once, below, only when the run came back with a result.
-  let sinkRefusal: Error | undefined;
-  const refuse = (why: string): never => {
-    sinkRefusal ??= new Error(`vizfootprint: analysis "${id}" ${why}`);
-    throw sinkRefusal;
-  };
   /** Asked after the run, for an act whose call brought its rows: what does its commit say of them? */
   const askRows = given === undefined ? undefined : givenRows(session, { id, analysis, table, rows: given, related, leavesTable: cut !== undefined || fills !== undefined });
   const run = await analysis.run(input, {
     related,
     timestamp: ++session.testClock,
-    sink: (h) => {
-      // only a declared test lands a test commit; a result from anything else would spend a
-      // step the log has no record of, and a replay of that log would stand looser than this session
-      if (analysis.kind !== 'test') refuse(`reported a test result, but is declared as "${analysis.kind}", not as a test`);
-      if (hypothesis !== undefined) refuse('reported a second test result — one declared test has one result');
-      if (!isPValue(h.pValue)) refuse(`reported the p-value ${String(h.pValue)} — a p-value is a finite number in [0,1]`);
-      hypothesis = h;
-    },
+    sink: reported.sink,
   });
-  if (sinkRefusal !== undefined) throw sinkRefusal;
+  const hypothesis = reported.settled();
 
   // R14: a degenerate result lands NOTHING (no commit) and spends NO wealth
   // (the sink never fired) — the honest flag is the whole answer.
@@ -271,7 +256,7 @@ export async function performGated(session: LiveSession,
   const admitted = gate.admit(lands);
   if ('refusal' in admitted) return refused(session.gapLedger.file('guard-failed', 'declareAnalysis', admitted.refusal, id));
   // an act that would leave nothing behind is refused, in the sentence of each thing it could not leave: no step stands for it
-  if (barred.length > 0) return refused(barred.map(({ code, detail, target }) => session.gapLedger.file(code, 'declareAnalysis', detail, target)).at(-1)!);
+  if (barred.length > 0) return landsNothing(barred);
 
   // the test produced a result and nothing refused it: spend the budget now, exactly once
   if (hypothesis !== undefined) {

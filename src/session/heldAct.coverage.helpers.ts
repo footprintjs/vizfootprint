@@ -6,7 +6,7 @@
  */
 import { buildDashboard } from '../def/index.js';
 import type { Cause } from '../cause/index.js';
-import { memoryProvider, type DataProvider } from '../data/index.js';
+import { memoryProvider, reject, type DataProvider } from '../data/index.js';
 import type { InteractionSession } from './index.js';
 import { makeDashboardDef, SAMPLE_ROWS } from './dashboard.fixture.js';
 import { allCalculations } from '../calculations/index.js';
@@ -25,6 +25,8 @@ export interface HeldDashboard {
   releaseOne(): Promise<void>;
   /** How many reads are waiting now. */
   waiting(): number;
+  /** From now on the engine describes no table: an act that asks for its column is refused. */
+  down(): void;
 }
 
 /** Let every act that was let go run on to its end, or to its next held read. */
@@ -35,6 +37,7 @@ async function settle(): Promise<void> {
 export function heldDashboard(): HeldDashboard {
   const real = memoryProvider(SAMPLE_ROWS, { tableName: 'data' });
   let holding = false;
+  let isDown = false;
   let waiters: (() => void)[] = [];
   const gate = async (): Promise<void> => {
     if (!holding) return;
@@ -42,7 +45,7 @@ export function heldDashboard(): HeldDashboard {
   };
   const provider: DataProvider = {
     ...real,
-    columns: async (table) => { await gate(); return real.columns(table); },
+    columns: async (table) => { await gate(); return isDown ? reject('memory', 'columns', 'no-backend-connection') : real.columns(table); },
     evaluate: async (table, clause, options) => { await gate(); return real.evaluate(table, clause, options); },
   };
   const s = buildDashboard(makeDashboardDef(), { analyses: allCalculations, providers: { data: provider } }).createSession();
@@ -62,6 +65,7 @@ export function heldDashboard(): HeldDashboard {
       await settle();
     },
     waiting: () => waiters.length,
+    down: () => { isDown = true; },
   };
 }
 

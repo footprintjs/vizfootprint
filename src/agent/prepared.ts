@@ -1,6 +1,8 @@
 /**
  * PREPARE, THEN LAND. A call is read first (`prepare`: nothing lands) and
  * landed second (`land`). `call` is the two in a row, so there is one route.
+ * Between the two, `prepare` alone asks the session whether it would refuse the
+ * call as things stand (`./judged.ts`).
  *
  * A HOST THAT HOLDS A CALL has three more doors on it, and a model has none of
  * them: nothing here is read from a tool's arguments.

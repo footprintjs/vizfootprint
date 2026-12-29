@@ -36,6 +36,13 @@ export class PublicationScope {
   get lastRecord(): CommitRecord | undefined { return this.#records.at(-1); }
   get recordIds(): readonly string[] { return this.#records.map((record) => record.id); }
 
+  /**
+   * Every judge that asks for no row has spoken, and nothing is written yet. A door says this once, before anything
+   * it does to land. Where an act may land, nothing happens here; a session that only judges stops the act here
+   * (`./runtime/changes/refusalNow.ts`).
+   */
+  judged(): void {}
+
   commit(input: CommitInput, afterPublication?: (landed: Landed) => void): Landed {
     if (this.#closed) throw new Error('vizfootprint: a closed publication scope cannot land another record');
     const landed = commitForPublication(this.log, input);

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Nobody is asked in vain.** A person who says yes to an act of an assistant could be told right after that the act is not possible: a column that is not there, a name that is taken, a view that does not exist. `prepare` now asks the session's own rules first. If the session would refuse the call as things stand, even with a yes, `prepare` answers `{ status: 'refused', result }` with the refusal that `call` gives, and the refusal is on record at that moment (`gaps()`, and the ordered history when one is open). `onScreen` then shows nothing and asks nobody. [What is judged when](src/agent/README.md#prepare-then-land)
+  - What changes for a host that uses `prepare`: such a call was `ready` before, and its `land` answered the refusal. A host that hands on the `result` of a refused call needs no change. A host that prepares several calls and lands them later prepares each one when it is its turn: a call that needs an earlier one to have landed is refused now.
+  - What only a run shows is still answered at the land. `call` lands at once, as before.
+- A calculation that says where it leaves its answer is refused before it runs when nothing may land there: a column name that the table has, a table that is not here, two tables with no key to join them by. Before, it ran first. The refusal reads the same.
+- Fixed: `describe` with words that name no `author` threw a `TypeError`. It is refused in words now.
+
 ## 12.1.1 — 2026-12-28
 
 - Fixed: a person's yes to bring over a path (`viz.paths` with `adopt`, held with `prepare`) could land something else than what was there when the call was held. The call names the path, and meanwhile it could get a step, or another path could get its name. Now `stale()` is true then, and a land with the yes is refused and lands nothing.

@@ -888,14 +888,14 @@ before, byte for byte.
 
 | the call | drawn | lands | result |
 |---|---|---|---|
-| refused at prepare | nothing | no | the refusal, unchanged |
+| refused at prepare: by the port, or by the session's rules as things stand | nothing, and nobody is asked | no | the refusal, unchanged |
 | a read (no `act`) | nothing | yes | unchanged, no `shown` key |
 | an act, played to `pressed` or `shown` | the play | at the press | the tool's result plus `shown: { status, says }` |
 | an act `placementOf` cannot place | nothing | when `landOn` holds `no-place` (the default) | the result plus `shown: { status: 'no-place', reason, says }`, `says` being `placementOf`'s words |
 | an act played to `no-place`, `not-seen` or `moved`, in `landOn` | as the pointer does | yes | the result plus `shown` |
 | an act played to an end outside `landOn`, or `stopped`, or `overtaken` | as the pointer does | no | `{ ok: false, reason: 'NOT_LANDED', detail, shown: { status, says } }` |
 | an act stopped while its view is revealed | nothing | no | `NOT_LANDED`, `shown: { status: 'stopped', says }` |
-| an act the session refuses at the land | the play ran | (refused) | the session's refusal plus `shown` |
+| an act the session refuses at the land: something changed since, or only its run showed it | the play ran | (refused) | the session's refusal plus `shown` |
 
 Every `NOT_LANDED` carries `detail`, one sentence per end (`words.ts`,
 `notLandedDetail`) saying that nothing was changed: an act that moved, was not

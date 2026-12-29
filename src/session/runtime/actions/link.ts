@@ -30,6 +30,7 @@ export function doLink(session: LiveSession, action: Extract<DispatchAction, { v
     if (problems.length > 0) {
       return reject(session, 'link', intent, session.gapLedger.file('guard-failed', 'link', problems.map((p) => p.replace(/^links\[0\]/, `link ${id}`)).join('; '), id), as);
     }
+    publication.judged();
     const value: LinkDecl | null = response === null ? null : probe;
     const stamped = stampCause(cause, 'link', as);
     const { record } = publication.commit({
