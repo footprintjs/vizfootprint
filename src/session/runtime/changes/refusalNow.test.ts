@@ -49,6 +49,16 @@ describe('the refusal that a call would meet now', () => {
     expect(everythingOf(session)).toEqual(before);
   });
 
+  it('is told, and is none, on a session whose members the page made read-only', async () => {
+    const session = fresh();
+    for (const [name, value] of Object.entries({ dispatch: () => Promise.reject(new Error('the page has its own door')), onSessionChange: undefined }))
+      Object.defineProperty(session, name, { value });
+    const before = everythingOf(session);
+    expect(await judged(session, (on) => on.dispatch(pick('bar')))).toBeUndefined();
+    expect(everythingOf(session)).toEqual(before);
+    expect(await judged(session, (on) => on.dispatch(pick('ghost')))).toMatchObject({ ok: false, rejection: { code: 'needs-view' } });
+  });
+
   it('is none when the call could land by the time it is asked again, and the first refusal is on no record', async () => {
     const session = fresh();
     await landsIn(session, 'side');

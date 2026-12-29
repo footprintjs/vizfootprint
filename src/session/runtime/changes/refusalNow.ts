@@ -34,13 +34,16 @@ function ownDoors(session: LiveSession): Partial<LiveSession> {
  * where a refusal is written.
  */
 function judging(session: LiveSession, own: Partial<LiveSession>): LiveSession {
-  return Object.assign(Object.create(session) as LiveSession, ownDoors(session), {
+  const members: Partial<LiveSession> = {
+    ...ownDoors(session),
     openPublication: () => new JudgingScope(session.log, session._cursor),
     localAnalyses: new Map(session.localAnalyses),
     localDeclaredBy: new Map(session.localDeclaredBy),
     broughtBy: new Map([...session.broughtBy].map(([id, brought]) => [id, { ...brought }])), // an act marks its own as ended
     ...own,
-  });
+  };
+  // Defined and not assigned: an assignment stops at a member that the page made read-only on its session.
+  return Object.create(session, Object.getOwnPropertyDescriptors(members)) as LiveSession;
 }
 
 /** A refusal is written nowhere. */
