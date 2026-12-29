@@ -1,19 +1,27 @@
 // The last job of a publication: both public installs have passed, so this version becomes the default one.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { moveLatest } from './latest.mjs';
 import { existing } from './registry.mjs';
 import { packsOfRun, registry, repo } from './verify.mjs';
 
-const { GITHUB_EVENT_NAME, GITHUB_REF, GITHUB_REPOSITORY } = process.env;
-assert.equal(GITHUB_EVENT_NAME, 'workflow_dispatch');
-assert.equal(GITHUB_REF, 'refs/heads/main');
-assert.equal(GITHUB_REPOSITORY, repo);
-
-const move = spec => execFileSync('npm', ['dist-tag', 'add', spec, 'latest', '--workspaces=false', '--registry=' + registry],
-  { stdio: 'inherit' });
-for (const pack of packsOfRun(process.env)) {
-  assert(await existing(pack), `${pack.name}@${pack.version} is not on npm`);
-  const moved = await moveLatest(pack, { move });
-  console.log(`latest names ${pack.name}@${pack.version}` + (moved ? ' now.' : ' already.'));
+export async function promote(env, { run = execFileSync, packsOf = packsOfRun, present = existing, toLatest = moveLatest } = {}) {
+  assert.equal(env.GITHUB_EVENT_NAME, 'workflow_dispatch');
+  assert.equal(env.GITHUB_REF, 'refs/heads/main');
+  assert.equal(env.GITHUB_REPOSITORY, repo);
+  const move = spec => run('npm', ['dist-tag', 'add', spec, 'latest', '--workspaces=false', '--registry=' + registry],
+    { stdio: 'inherit' });
+  const told = [];
+  for (const pack of packsOf(env)) {
+    const spec = `${pack.name}@${pack.version}`;
+    assert(await present(pack), spec + ' is not on npm');
+    const moved = await toLatest(pack, { move }).catch(cause => {
+      throw new Error(`${spec} is on npm and stays there. ${cause.message}`, { cause });
+    });
+    told.push(`latest names ${spec} ${moved ? 'now' : 'already'}.`);
+  }
+  return told;
 }
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) console.log((await promote(process.env)).join('\n'));
