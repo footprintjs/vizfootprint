@@ -63,7 +63,7 @@ const mine = { ...list, add: (name, action) => list.add(name, action.looks ? act
 const charts = joinActionList(session, mine);
 ```
 
-The list keeps the question as plain data. A held call writes itself down as the names in it, without a value. To hold one yourself: `await charts.hold('viz.dispatch', input)`.
+The list keeps the question as plain data. A held call writes itself down as the names in it, without a value. To hold one yourself: `await charts.hold('viz.dispatch', input, { runId: 'run-1' })`, with the run of your assistant. Without it the call counts for no run, and the list refuses it from an assistant that has one.
 
 - The yes is good for this held call only, once, and only while the dashboard stands where it stood when the call was held. A yes for anything else is refused. A held call that needs no yes goes by the same rule, though Viz itself would still land some of these.
 - When your page puts another calculation under the same name meanwhile (`session.registerAnalysis`), the yes is refused. [What counts as the same one](../agent/README.md#a-persons-yes-or-no-on-a-held-call).
@@ -83,8 +83,8 @@ The list keeps the question as plain data. A held call writes itself down as the
   ```
 
   This stops all that lands no commit, so also a bookmark, a list of the paths (`viz.whats_here` names them too), a `navigate` to a view, and `viz.clear_all` where nothing is picked.
-- After a call that was not done, the list tries none of the rest of that turn. Where that was a call to these charts, `holding` holds none of the rest either, and your rule is not asked.
-- Has the call a name? `holding` hands it on. With `hold`, say it in both places: `{ toolCallId }` there, and `call` where you ask.
+- After a call that was not done, the list tries none of the rest of that turn. Where that was one of `charts.names`, `holding` holds none of the rest either, and your rule is not asked.
+- Has the call a name? `holding` hands it on. With `hold`, say it in both places: `{ toolCallId, runId }` there, and `call` where you ask.
 - Land it through the list alone. One that the page landed by itself was told already, and the list can write it a second time.
 
 ## What the list hears
@@ -124,7 +124,7 @@ list.begin('new-visit', { by: 'system' }).done(gone);
   ```
 
 - **The session is the judge of a call,** and not the list. So an action that names what it changes says `anyTime`: an assistant can pick a day on one chart whatever has happened since it looked.
-- **What clears every chart at once, or goes back, waits for a look.** `viz.clear_all`, `viz.step`, `viz.fork` and `viz.paths` do not say `anyTime`. A `fork` through `viz.dispatch` is refused here, and the answer names `viz.fork`. When a person has picked something since the assistant looked, it hears `gone on` with a new look, and nothing is done.
+- **What clears every chart at once, or goes back, waits for a look.** `viz.clear_all`, `viz.step`, `viz.fork` and `viz.paths` do not say `anyTime`. A `fork` through `viz.dispatch` is refused here, and the answer names `viz.fork`. When a person has picked something since the assistant looked, it hears `gone on`, and nothing is done. In a `turn` a new look comes with that. After a single `ask` it looks by itself.
 - Each action says that it uses `viz:commit`, the place where the dashboard stands, and that it can change it. So another action of your page that uses this name can wait for it.
 - Join a session once. For two dashboards in one list, give each a `namespace`. The list hears both. Then `holding` goes around the assistant once for each: `second.holding(first.holding(agent, run), run)`.
 - `leave()` takes everything out again. The session stays as it is. Call it before the next dashboard joins in this place. A call that is still at work then goes on, and its line says that what it changed is `not known`. To join the same session again, wait until no call is at work: what such a call lands could be told by both.

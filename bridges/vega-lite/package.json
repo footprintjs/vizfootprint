@@ -1,6 +1,6 @@
 {
   "name": "vizfootprint-vega-lite",
-  "version": "12.2.0",
+  "version": "13.0.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/footprintjs/vizfootprint.git",
@@ -40,7 +40,7 @@
     "vega-lite": "6.4.3"
   },
   "peerDependencies": {
-    "vizfootprint": "^12.2.0"
+    "vizfootprint": "^13.0.0"
   },
   "devDependencies": {
     "@testing-library/dom": "^10.4.0",

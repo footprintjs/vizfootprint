@@ -30,7 +30,7 @@ export const LOOKS: ReadonlyMap<string, string> = new Map([
   ['compare', 'Compares two paths or steps: what differs, and how many rows each keeps.'],
   ['chart_kinds', 'Lists the kinds of charts, and what each takes.'],
   ['rows', 'Reads the rows of a chart or a table under the picks of now, in the order you say.'],
-  ['selection_changes', 'Reads the picks of single values that came since you last asked.'],
+  ['selection_changes', 'Reads the picks of single values that came after the marker of an earlier answer, or all of them without one.'],
   ['hover', 'Points at a mark, a column or a chart, and counts its rows. It picks nothing.'],
 ]);
 
