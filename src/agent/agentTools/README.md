@@ -22,7 +22,7 @@ export async function serve(session) {
 }
 ```
 
-It needs `npm install @modelcontextprotocol/sdk`. Make one server for each client. If you serve over HTTP, some limits are yours to set: FootTrail [says which](https://github.com/footprintjs/foottrailjs/blob/main/docs/guide.md#over-mcp). `putInPage` of `foottrailjs/page` takes the same tools, for an assistant that the browser brings.
+It needs `npm install @modelcontextprotocol/sdk`. Make one server for each client. If you serve over HTTP, some limits are yours to set: FootTrail [says which](https://github.com/footprintjs/foottrailjs/blob/main/docs/guide.md#over-mcp). `putInPage` of `foottrailjs/page` takes the same tools, for an assistant that the browser brings. The page hands on neither `system` nor `isError` nor an `outputSchema`, so an assistant there knows only what each tool says of itself.
 
 ## In a loop of your own
 
