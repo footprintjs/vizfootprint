@@ -28,7 +28,7 @@ describe('a session that was opened from a log with picks and clears that no ses
     ['has the same record from the saved text and after it was opened', isTheSameSaved, 1000],
     ['has only sentences that are so', saysWhatIsSo, 300],
   ] as const)('%s', async (_, check, atLeast) => {
-    const { looked, wrong } = await across(900, 960, check, { openedAt: 15, uncounted: true });
+    const { looked, wrong } = await across(900, 975, check, { openedAt: 15, uncounted: true });
     expect(wrong).toEqual([]);
     expect(looked).toBeGreaterThan(atLeast);
   });

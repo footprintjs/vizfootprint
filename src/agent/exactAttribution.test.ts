@@ -113,8 +113,8 @@ describe('exact native call attribution, not turn guessing', () => {
     { verb: 'navigate', viewId: 'layout:dashboard', field: 'preset', value: 'grid' },
     { verb: 'annotate', target: 'bar', note: 'native host note' },
     { verb: 'link', source: 'bar', kind: 'point', target: 'scatter', response: 'highlight' },
-    { verb: 'describe', viewId: 'scatter', slot: 'caption', record: { text: 'Native words', author: { kind: 'human' } } },
-    { verb: 'describe', viewId: 'scatter', slot: 'caption', proposal: true, record: { text: 'Proposed words', author: { kind: 'human' } } },
+    { verb: 'describe', viewId: 'scatter', slot: 'caption', record: { text: 'Native words', author: { kind: 'agent' }, basis: { filters: {} } } },
+    { verb: 'describe', viewId: 'scatter', slot: 'caption', proposal: true, record: { text: 'Proposed words', author: { kind: 'agent' }, basis: { filters: {} } } },
   ])('dispatch $verb records trusted identity on every commit-producing path', async (args) => {
     const base = makeDashboardDef();
     const s = buildDashboard({ ...base, capabilities: [...base.capabilities!, { viewId: 'scatter', canProbe: true, encodings: ['point', 'interval', 'cell'] }] }).createSession();
@@ -130,7 +130,7 @@ describe('exact native call attribution, not turn guessing', () => {
     expect(s.log.records[0]!.agentCall).toEqual({ toolCallId: 'call-a', runId: 'run-1' });
     const prose = buildDashboard(makeDashboardDef()).createSession();
     const port = vizAsTools(prose);
-    const offer = { verb: 'describe', viewId: 'scatter', slot: 'caption', proposal: true, record: { text: 'words', author: { kind: 'human' } } };
+    const offer = { verb: 'describe', viewId: 'scatter', slot: 'caption', proposal: true, record: { text: 'words', author: { kind: 'agent' }, basis: { filters: {} } } };
     // A describe with no record goes back to the definition's own words. This test used to send `accept` and
     // `decline` beside it: the agent's dispatch lists neither (accepting is a person's act, through the session),
     // the port never read them, and what landed was this same return to the definition's words.

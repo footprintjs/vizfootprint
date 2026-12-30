@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- **An empty cell is nothing, and no longer 0.** Four calculations read an empty cell as the number 0, or as a group of its own, so their answers were wrong for a column with empty cells:
+  - `correlation` and `regression` use the rows that have both numbers. `minPoints` of a `regression` counts these rows only.
+  - `clustering` leaves the new cell of such a row empty.
+  - `groupBy` puts a row in no group when the cell that names the group is empty; there are no more groups named "null" or "undefined". A mean is of the numbers that are there, and `null` when there are none.
+  - A line through points that all have the same `x` does not exist, and a column that never varies has no correlation: both answer `degenerate-fit`. A `regression` gave a line without a slope, or with one made of rounding, and a `correlation` could spend a test on such a column.
+  - `numbers(field)` of `vizfootprint/data` gives `NaN` for an empty cell, where it gave 0.
+
+  Columns with a number in every row keep their answers, but for that last case. [What counts as empty, and what each calculation does with it](src/calculations/README.md#an-empty-cell).
+
+  In a session that you saved over a column with empty cells, `clustering` is made again when you open it. Rows that have a number can change group too, so a saved selection of a group can hold other rows. A saved `correlation` keeps the answer and the p-value that it had. Run it again to have the right one.
+
+- **An assistant signs as an assistant.** What an assistant writes about a chart needs a basis and may never claim a cause. It could sign as a person, and both rules were gone. A tool call that signs as a person, or that says a person accepted the words, is refused in words now. A page that acts for a person (`vizAsTools(session, { as: 'user' })`) signs as before.
+
+- **`bringOver` of a column that does not exist is refused in words.** It threw an error through the call of a tool. The refusal names the column, comes before anything runs, and `prepare` gives it too. A table has the columns of its first row, here as everywhere, so a column that only a later row has is refused, also when the definition names it under `columns`.
+
+- **`viz.dispatch` says the same in fewer words.** An assistant reads the description and the schema of this tool before every call. What a parameter may hold is said once now, at the parameter, and together they are a quarter shorter. A host that pins the bytes of the tool menu has to pin them again. A link's text no longer starts in the middle of a sentence, and `record` now says how a `ref` marks its words, `span: [start, end]`.
+
 ## 13.0.0 — 2026-12-29
 
 - **Breaking.** VizFootprint requires FootTrail (`foottrailjs`, `^0.3.0`). `npm install vizfootprint` brings it along, and nothing in your code changes. Another package manager may ask you to add it. If your app has `@modelcontextprotocol/sdk` itself, it needs `^1.11.0` of it, as FootTrail does, or `npm` refuses the update. A page that does not use the list of actions below loads nothing of it.

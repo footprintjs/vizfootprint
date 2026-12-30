@@ -21,6 +21,8 @@ import {
 } from './index.js';
 import type { ColumnInfo, Row } from '../../data/types.js';
 import type { RelatedRows } from '../../analysis/types.js';
+import { buildDashboard } from '../../def/index.js';
+import { allCalculations } from '../all.js';
 
 /** `edges.source → nodes.id` and `edges.target → nodes.id` — the two ties the demo declares. */
 const ENDS: readonly BringOverJoin[] = [
@@ -217,6 +219,19 @@ describe('the analysis', () => {
     await expect(mod.run(EDGES as never, { related: { nodes: [{ id: 'flu', x: 1 }] } })).rejects.toThrow(
       new BringOverError('analysis "bring:edges:nodes" brings y over from "nodes", which has no such column — compute it there first'),
     );
+  });
+
+  it('a session refuses it in words before anything runs: the act lands nothing, throws nothing, and the first row says which columns there are, as for any table', async () => {
+    const nodes = [{ id: 'flu', x: null }, { id: 'cold', x: 3, y: 4 }];
+    const session = buildDashboard(
+      { data: { nodes: { rows: nodes, key: 'id' }, edges: { rows: [{ id: 1, source: 'flu' }, { id: 2, source: 'cold' }], key: 'id' } },
+        relations: [{ from: { table: 'edges', column: 'source' }, to: { table: 'nodes', column: 'id' } }], defaultTable: 'edges', actors: { net: { actor: 'user' } } },
+      { analyses: allCalculations }).createSession();
+    const bring = (...columns: string[]) => session.declareAnalysis(columns.join('-'), { def: { builtin: 'bringOver', table: 'edges', from: 'nodes', columns }, cause: { requestedBy: 'agent', computedBy: 'agent' } });
+    const refused = await bring('x', 'y', 'z');
+    expect(refused.gap).toMatchObject({ code: 'guard-failed', detail: 'analysis "x-y-z" brings y, z over from "nodes", which has no such column — compute it there first' });
+    expect([refused.materialized, session.log.records.length, session.gaps().length]).toEqual([undefined, 0, 1]);
+    expect((await bring('x')).materialized).toEqual(['source_x']);
   });
 
   it('an EMPTY related table is not that refusal: it is every row skipped', async () => {

@@ -1,5 +1,5 @@
 import { type BringOverJoin, keyOf, BringOverError } from './columns.js';
-import type { ColumnInfo, Row } from '../../data/types.js';
+import type { ColumnInfo, NamedColumn, Row } from '../../data/types.js';
 import { cellOf } from '../../data/rowRecord.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -34,13 +34,13 @@ export const noJoinColumnProblem = (id: string, column: string, table: string, h
  *    empty, which is the def layer saying it found none);
  *  · a join column is not one this table holds.
  *
- * TWO THINGS ARE DELIBERATELY NOT JUDGED HERE. A produced name landing on a
+ * ONE THING IS DELIBERATELY NOT JUDGED HERE. A produced name landing on a
  * DECLARED source column is the session's own law and the session's own
  * sentence (`writeColumns`, "a computed column may not take a source column's
  * name") — and it is the only judge that can tell a declared column from one an
  * earlier act derived, which is what lets this analysis be re-run over its own
- * output. And the related table's columns are not visible to any hook this
- * library has, so "that table has no `x`" is judged at run time, below.
+ * output. The columns of the RELATED table have a judge of their own
+ * ({@link missingColumnProblems}, asked through `judgeRelated`).
  */
 export function bringOverProblems(
   id: string,
@@ -97,8 +97,7 @@ function repeatedIn(related: readonly Row[], key: string): { readonly value: str
  * it; here it is refused, in a sentence quoting the value that names two rows.
  *
  * It is refused HERE and not at declaration because the related table's rows
- * are what say it, and nothing between the def and this point can see them —
- * the same reason {@link refuseMissingColumns} lives beside it. It is still
+ * are what say it, and nothing between the def and this point can see them. It is still
  * before the chart runs and therefore before the commit, so the act does not
  * happen.
  *
@@ -118,23 +117,37 @@ export function refuseNotUnique(id: string, from: string, joins: readonly BringO
   }
 }
 
+/** The columns to fetch that the related table does not have, in one sentence; none when it has them all. */
+function missingColumns(id: string, from: string, columns: readonly string[], has: (column: string) => boolean): string[] {
+  const absent = columns.filter((column) => !has(column));
+  return absent.length === 0 ? [] : [`analysis "${id}" brings ${listOf(absent)} over from "${from}", which has no such column — compute it there first`];
+}
+
+/**
+ * Judge the columns to fetch against the related table's own, before a row moves. A table that shows no column at all is
+ * not judged: it may be one without rows, and that is honest emptiness.
+ */
+export function missingColumnProblems(id: string, from: string, columns: readonly string[], related: readonly NamedColumn[]): string[] {
+  const held = new Set(related.map((column) => column.name));
+  return held.size === 0 ? [] : missingColumns(id, from, columns, (column) => held.has(column));
+}
+
 /**
  * The run-time refusal: the related table has rows, and not one of them carries
- * a column this was told to fetch.
+ * a column this was told to fetch. A session has asked {@link missingColumnProblems}
+ * before; this is for a caller that runs the calculation by itself, and for a
+ * replay, which performs again without judging.
  *
- * WHY a throw and not a gap: nothing between the door and here can see the
- * related table's columns, and the two honest alternatives are worse. Landing a
- * column of nulls would say "every endpoint missed" about a column that was
- * never there — the silent lie the counters exist to prevent. It is raised
- * before the chart runs and therefore before the commit, so the act does not
- * happen (law 1), exactly like the layout's own cap.
+ * WHY a throw: landing a column of nulls would say "every endpoint missed"
+ * about a column that was never there — the silent lie the counters exist to
+ * prevent. It is raised before the chart runs and therefore before the commit,
+ * so the act does not happen (law 1), exactly like the layout's own cap.
  *
  * An EMPTY related table is not this: it is honest emptiness, and the counters
  * report it as every row skipped.
  */
 export function refuseMissingColumns(id: string, from: string, columns: readonly string[], related: readonly Row[]): void {
   if (related.length === 0) return;
-  const absent = columns.filter((column) => !related.some((row) => Object.hasOwn(row, column)));
-  if (absent.length === 0) return;
-  throw new BringOverError(`analysis "${id}" brings ${listOf(absent)} over from "${from}", which has no such column — compute it there first`);
+  const [problem] = missingColumns(id, from, columns, (column) => related.some((row) => Object.hasOwn(row, column)));
+  if (problem !== undefined) throw new BringOverError(problem);
 }

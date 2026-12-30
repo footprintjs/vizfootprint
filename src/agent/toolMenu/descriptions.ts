@@ -28,44 +28,28 @@ export const WHATS_HERE_DESCRIPTION =
 
 /** Apart from the rest, so that `withoutFork` can leave it out. */
 export const DISPATCH_FORK_WORDS =
-  'fork (travel the cursor back to a prior commit so your NEXT act branches off it — a sibling, no history rewritten), ';
+  '- fork (fromCommitId): move the cursor back to a prior commit, so that your NEXT act branches off it: a sibling, no history rewritten.\n';
 
-/** What `dispatch` does. `directedWalks` names the two walks that follow the edges, for a dashboard that declares their direction. */
-export const dispatchDescription = (directedWalks: boolean): string =>
-  'Perform ONE semantic interaction. verb is one of: select (a point value on a field, or value: null to ' +
-  'clear that view\'s selection — OR MANY values: pass ' +
-  'field + values (an array) to keep exactly those, add exclude: true to keep everything BUT them; ' +
-  'values: null clears — OR a CELL: ' +
-  'pass fields + values instead of field/value to select on TWO fields with one gesture, e.g. a ' +
-  'heatmap cell "price 100-150 AND category Formal"; the two constraints land as ONE commit whose ' +
-  'predicate is the AND of both sides, and values: null clears the cell — OR a NEIGHBOURHOOD: pass ' +
-  'field + seed to walk out from a node, e.g. field "source" and seed "Salmonellosis" on the edges ' +
-  'view keeps every edge BETWEEN that disease and its neighbours (the ties inside the walked set; a ' +
-  'neighbour\'s tie to a node outside it is one hop further out); the ' +
-  'walk runs once, over the rows as they are now, and the commit records the ids it found; ' +
-  `add walk to say WHICH walk — two hops, a path to another node, a whole component${directedWalks ? ', everything upstream or everything downstream' : ''}; ` +
-  'seed: null clears), filter (an ' +
-  'interval [lo, hi] on a field, or null to clear — see the range parameter for the full shape, ' +
-  'including open-ended, left-out ("more than 150") and date ranges), annotate (an inert note), navigate (move view state — a ' +
-  'declared viewId focuses/pans it, field and value are ignored; with window {x?, y?: [lo, hi] or null} it sets the range ' +
-  'the view is asked to show — a view that cannot draw a channel\'s range says so — and filters nothing; with sort [{field, dir, absent?}] it sets ' +
-  'the order the view is asked to show its rows in (first key first; [] for the table\'s own order), filtering nothing; OR the "layout:<scope>" identity, ' +
-  'e.g. "layout:dashboard", rearranges the cockpit — field names the arrangement prop (preset|order|' +
-  'focus) and value is its new plain-string value, and this lands a real commit), ' +
-  `analyze (run a declared analysis over the current selection), ${DISPATCH_FORK_WORDS}bookmark (give the ` +
-  'current position a name to come back to — kept beside the log: no commit, no branch, no state saved), reencode (rebind a view\'s visual channel, e.g. x, to a ' +
-  'different data field — must be a channel valid for that view and a column that FITS it: read ' +
-  'whats_here.views[].accepts first; a misfit is refused with the sentence that says why; pass ' +
-  '`bindings` to rebind several channels in ONE act — a swap of the axes is one commit, never two), describe (the prose plane: ' +
-  'set one of a view\'s words — title, caption, altShort, altLong, howToRead — as a record with you as author and a basis, or ' +
-  'PROPOSE it with proposal: true for a person to accept; read views[].prose for every slot and its staleness (in a record whose refs carry ' +
-  'a claim, every ref carries check: holds or differs as read from the record at the cited position, cites, not-held, off-branch, ' +
-  'or not-checked with its reason), views[].proposals ' +
-  'for what is on the table — and dashboard.prose / dashboard.proposals for the cockpit\'s own words, set with viewId "dashboard"). This is ' +
-  'link (layer 4: edit ONE edge of the link graph — what target does with source\'s kind emission: response ' +
-  'filter | highlight | navigate | mirror | none, or null to fall back to the def\'s rule; with kind "encoding" the target ' +
-  'FOLLOWS the source\'s channel bindings (response follow | none) — read views[].effective to see what a view shows and which edge it follows; read the graph in ' +
-  'whats_here.links first). This is the ONLY way to change state — there is no raw-event path. ' +
+/**
+ * What `dispatch` does: a line for each verb with every parameter that the verb reads. What a parameter may hold is said ONCE, at the
+ * parameter itself (`./dispatchSchema.ts`).
+ */
+export const DISPATCH_DESCRIPTION =
+  'Perform ONE act on the dashboard; there is no raw-event path. The verbs, each with its parameters (? = optional):\n' +
+  '- select (viewId, asOf?): keep some rows, in ONE of four forms: a point (field, value); MANY values (field, values, exclude?); a CELL, two fields in ' +
+  'one gesture, e.g. "price 100-150 AND category Formal" (fields, values); a NEIGHBOURHOOD, a walk out from a node (field, seed, walk?).\n' +
+  '- filter (viewId, field, range, asOf?): keep an interval of numbers or dates.\n' +
+  '- annotate (target, note): an inert note.\n' +
+  '- navigate (viewId, window? or sort?, or field and value): focus or pan a declared view, which lands no commit; with window or sort, set the range or ' +
+  'the row order the view is asked to show, filtering nothing; with field and value, on "layout:<scope>", e.g. "layout:dashboard", rearrange the cockpit.\n' +
+  `- analyze (analysisId): run a declared analysis over the current selection.\n${DISPATCH_FORK_WORDS}` +
+  '- bookmark (label): name the current position, to come back to it; kept beside the log: no commit, no branch, no state saved.\n' +
+  '- reencode (viewId, and either channel and field, or bindings): show another column on a visual channel. It must be a channel of that view and a ' +
+  'column that FITS it: read whats_here.views[].accepts first. A misfit is refused with the sentence that says why.\n' +
+  '- describe (viewId, slot, record, proposal?): set the words of a view or of the dashboard, or PROPOSE them. views[].prose has every slot and its ' +
+  'staleness, views[].proposals what is on the table; dashboard.prose and dashboard.proposals the same for the cockpit.\n' +
+  '- link (source, kind, target, response, channels?, mapping?, onClear?, fold?): edit ONE edge of the link graph: what target does with what source ' +
+  'emits. Read whats_here.links first; views[].effective says what a view shows and which edge it follows.\n' +
   'A refusal for a view or a column that does not exist lists the closest real names on `gap.nearest` (at most 5, closest first).';
 
 /** Appended to `dispatch` where a table declares `levels`: how to open a box, and how to go up. */

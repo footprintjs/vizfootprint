@@ -51,6 +51,23 @@ A record stays the data that it is, `{ builtin: 'formula', … }`. Definitions a
 
 Beside them, and at no other entry, are the names that a page uses to make or read a calculation itself: `defineAnalysis`, `traceOf`, `buildBuiltinAnalysis`, `correlationAnalysis` and the others like it, `parseFormula`, `BUILTIN_ANALYSES`, and the types of every record. The layouts that a network is drawn with (`layered`, `grid`, `networkMap`) are for charts, and stay in `vizfootprint/analysis`.
 
+## An empty cell
+
+An empty cell is nothing. It is not 0, and it is not a group.
+
+- Where a **number** is asked for, a cell without one is empty: no value, a blank text, a text that is no number, an invalid date, a number that is not finite.
+- Where a **group** is named, a cell without a value is empty: no value, an invalid date, a number that is not finite, an object. A blank text is a text, so it names a group, as it does in `aggregate`.
+
+| Calculation | A row with an empty cell |
+| --- | --- |
+| `correlation`, `regression` | counts only when both of its numbers are there. `minPoints` of a `regression` counts these rows too, and no others. |
+| `clustering` | gets no group: its new cell is empty |
+| `groupBy` | is in no group when the cell that names the group is empty. When only the measure is empty, the row still counts in `count`, and the mean is of the numbers that are there. A group without any number has the mean `null`. |
+
+The run record of a `correlation`, a `regression` and a `groupBy` says under `leftOut` how many rows did not count. A line through points that all have the same `x` does not exist, and a column that never varies has no correlation: both answer `degenerate-fit`.
+
+`viz.whats_here` says `ready` of an analysis when its columns are there and enough rows are selected. It counts the rows and does not read their cells, so a `regression` that is ready can still answer `degenerate-fit`, with the number of points it found as `n`.
+
 ## A calculation of your own
 
 It does not go in this list, which takes the library's own and refuses anything else. [Make it with `defineAnalysis`](../analysis/README.md) and put it in the definition, under `analyses`, as always. A definition of an analysis that was not made into one is refused there.

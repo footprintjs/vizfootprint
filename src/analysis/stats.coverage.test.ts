@@ -67,10 +67,17 @@ describe('pearson', () => {
     expect(pearson([1], [2, 3]).n).toBe(1);
   });
 
-  it('a zero-variance x (denom === 0) returns {r: NaN, n} rather than NaN-propagating silently uncaught', () => {
-    const { r, n } = pearson([5, 5, 5], [1, 2, 3]);
-    expect(Number.isNaN(r)).toBe(true);
-    expect(n).toBe(3);
+  it('a column that never varies has no correlation, also where rounding leaves a hair of variance', () => {
+    const steps = Array.from({ length: 12 }, (_, at) => at);
+    for (const value of [5, 0.1, 19.99]) {
+      const same = steps.map(() => value);
+      expect(pearson(same, steps)).toEqual({ r: Number.NaN, n: 12 });
+      expect(pearson(steps, same)).toEqual({ r: Number.NaN, n: 12 });
+    }
+  });
+
+  it('numbers so near to 0 that their squares are 0 have none either', () => {
+    expect(pearson([1e-200, 2e-200, 3e-200], [1, 2, 3])).toEqual({ r: Number.NaN, n: 3 });
   });
 
   it('perfectly correlated data gives r = 1', () => {
@@ -85,11 +92,15 @@ describe('pearson', () => {
 });
 
 describe('ols', () => {
-  it('a zero-variance x (sxx === 0) yields slope NaN, not a divide-by-zero Infinity', () => {
-    const { slope, intercept, domain } = ols([5, 5, 5], [1, 2, 3]);
-    expect(Number.isNaN(slope)).toBe(true);
-    expect(Number.isNaN(intercept)).toBe(true); // my - NaN*mx propagates NaN, honestly
-    expect(domain).toEqual([5, 5]);
+  it('points at one x yield slope NaN, not a divide-by-zero Infinity and not a slope of rounding', () => {
+    const steps = Array.from({ length: 12 }, (_, at) => at);
+    for (const x of [5, 0.1, 19.99]) {
+      expect(ols(steps.map(() => x), steps)).toEqual({ slope: Number.NaN, intercept: Number.NaN, domain: [x, x] }); // my - NaN*mx propagates NaN, honestly
+    }
+  });
+
+  it('the domain is that of the points, where one array is longer', () => {
+    expect(ols([0, 1, 50], [1, 3]).domain).toEqual([0, 1]);
   });
 
   it('fits an exact line for noiseless linear data', () => {

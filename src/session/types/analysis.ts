@@ -50,6 +50,10 @@ export interface AnalysisReadiness {
   readonly id: string;
   readonly kind: AnalysisKind;
   readonly produces: AnalysisOutput['as'];
+  /**
+   * The columns are there, and the selection has at least `minPoints` rows. It counts the rows and does not read their cells: a `regression`
+   * over a column with many empty cells can be ready, and still answer `degenerate-fit` with the number of points it found.
+   */
   readonly ready: boolean;
   /** The taxonomy code that blocks it, if not ready. */
   readonly blockedBy?: GapCode;

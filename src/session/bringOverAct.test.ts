@@ -162,13 +162,28 @@ describe('the refusals — a bringOver that cannot be honest does not happen', (
     expect(s.log.records).toHaveLength(0);
   });
 
-  it('the related table has no such column: the act throws rather than landing a column of nulls', async () => {
+  it('the related table has no such column: the act is refused in words rather than landing a column of nulls', async () => {
     const s = sessionOn(wired());
     // no layout act has run, so `nodes` has no `x` yet
-    await expect(s.declareAnalysis('ends', { table: 'edges' })).rejects.toThrow(
-      'analysis "ends" brings x, y over from "nodes", which has no such column — compute it there first',
-    );
+    const { gap } = await s.declareAnalysis('ends', { table: 'edges' });
+    expect(gap).toMatchObject({ code: 'guard-failed', detail: 'analysis "ends" brings x, y over from "nodes", which has no such column — compute it there first' });
     expect(s.log.records).toHaveLength(0);
+  });
+
+  it('a related table without rows shows no column, so it is not judged by them: every row is skipped, and nothing is invented', async () => {
+    const s = sessionOn({
+      meta: { title: 'nobody there yet' },
+      data: { nodes: { rows: [], key: 'id' }, edges: { rows: [{ source: 'a' }], columns: { source: { role: 'dimension' } } } },
+      actors: { net: { actor: 'user', label: 'nobody there yet' } },
+      defaultTable: 'edges',
+      relations: [RELATIONS[0]!],
+      analyses: { ends: { builtin: 'bringOver', table: 'edges', from: 'nodes', columns: ['x'] } },
+    });
+    const { gap, materialized } = await s.declareAnalysis('ends', { table: 'edges' });
+    expect(gap).toBeUndefined();
+    expect(materialized).toEqual(['source_x']);
+    const read = await s.viewQuery({ table: 'edges' });
+    expect(read.ok && read.rows).toEqual([{ source: 'a', source_x: null }]);
   });
 
   it('a name that would land on a DECLARED source column is refused by the session\u2019s own law', async () => {

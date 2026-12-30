@@ -5,7 +5,7 @@ import type { ColumnsOutput, RelatedRows } from '../../analysis/types.js';
 import type { DefinedAnalysis, ReadContext } from '../making/index.js';
 import type { DataRow } from '../statistics/index.js';
 import { defineAnalysis } from '../making/index.js';
-import { bringOverProblems, refuseMissingColumns, refuseNotUnique } from '../../analysis/bringOver/validate.js';
+import { bringOverProblems, missingColumnProblems, refuseMissingColumns, refuseNotUnique } from '../../analysis/bringOver/validate.js';
 import { rowFromEntries, cellOf } from '../../data/rowRecord.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -118,6 +118,7 @@ export function bringOverAnalysis(opts: BringOverOptions = {}): DefinedAnalysis<
     inputs: joins.map((join) => ({ column: join.column, role: 'identifier' as const })),
     reads: [from],
     judgeTable: (readTable, tableColumns) => bringOverProblems(id, table, from, joins, columns, readTable, tableColumns),
+    judgeRelated: (_from, related) => missingColumnProblems(id, from, columns, related),
     build: () => buildBringOverChart(produced),
     toRunInput: (rows, related: RelatedRows) => {
       // WHY `?? []`: the key is here — `run` refuses an invocation that brought

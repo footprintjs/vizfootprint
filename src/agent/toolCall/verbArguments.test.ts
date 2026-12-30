@@ -4,15 +4,16 @@
  *
  * `dispatch` has one schema over all ten verbs, and nothing in it says as data
  * which argument belongs to which verb. This table is that data, pinned to the
- * code, so the table in `../toolArguments/README.md` cannot go stale in
- * silence and the job "an argument its verb does not read is refused" starts
- * from a true list.
+ * code, so the table in `../toolArguments/README.md` and the words an assistant
+ * reads (`../toolMenu/descriptions.ts`) cannot go stale in silence, and the job
+ * "an argument its verb does not read is refused" starts from a true list.
  *
  * `asOf` is not in the table: the port reads it after `buildAction`, for
  * `select` and `filter` only (`../vizAsTools.ts · dispatchAct`).
  */
 import { describe, expect, it } from 'vitest';
 import { DISPATCH_VERBS } from '../../def/index.js';
+import { DISPATCH_DESCRIPTION } from '../toolMenu/descriptions.js';
 import { dispatchSchema } from '../toolMenu/dispatchSchema.js';
 import { buildDashboard } from '../../def/index.js';
 import { makeDashboardDef } from '../../session/dashboard.fixture.js';
@@ -23,6 +24,9 @@ type Arguments = Record<string, unknown>;
 
 /** The arguments `dispatch` lists. The names are the same with and without the directed walks. */
 const LISTED = dispatchSchema(false).properties;
+
+/** The two verbs whose `asOf` the port reads. */
+const TAKES_AS_OF: ReadonlySet<string> = new Set(['select', 'filter']);
 
 /** Every verb reads these two. */
 const EVERY_VERB = ['verb', 'intent'];
@@ -79,6 +83,14 @@ describe('the arguments each dispatch verb reads', () => {
     const row = TABLE[verb];
     const read = new Set(row.forms.flatMap((form) => namesRead({ verb, ...form })));
     expect([...read].sort()).toEqual([...EVERY_VERB, ...row.reads].sort());
+  });
+
+  it.each(DISPATCH_VERBS.map((verb) => ({ verb })))('the line on $verb in the words of the tool names what $verb reads, and no other parameter', ({ verb }) => {
+    const lines = DISPATCH_DESCRIPTION.split('\n').filter((line) => line.startsWith(`- ${verb} (`));
+    expect(lines).toHaveLength(1);
+    const inBrackets = lines[0]!.match(/\([^()]*\)/g)!.join(' ');
+    const said = Object.keys(LISTED).filter((name) => new RegExp(`\\b${name}\\b`).test(inBrackets));
+    expect(said.sort()).toEqual([...TABLE[verb].reads, ...(TAKES_AS_OF.has(verb) ? ['asOf'] : [])].sort());
   });
 
   it('every name a verb reads is a name the dispatch schema lists', () => {
