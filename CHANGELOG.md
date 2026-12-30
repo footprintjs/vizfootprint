@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-- **Breaking.** VizFootprint requires FootTrail (`foottrailjs`, `^0.3.0`). `npm install vizfootprint` brings it along, and nothing in your code changes. Another package manager may ask you to add it. If your app has `@modelcontextprotocol/sdk` itself, it needs 1.11 or newer, or `npm` refuses the update. A page that does not use the list of actions below loads nothing of it.
+## 13.0.0 — 2026-12-29
+
+- **Breaking.** VizFootprint requires FootTrail (`foottrailjs`, `^0.3.0`). `npm install vizfootprint` brings it along, and nothing in your code changes. Another package manager may ask you to add it. If your app has `@modelcontextprotocol/sdk` itself, it needs `^1.11.0` of it, as FootTrail does, or `npm` refuses the update. A page that does not use the list of actions below loads nothing of it.
 
 - **One list of actions for the whole page. Experimental.** `joinActionList(session, list)`, from the new entry `vizfootprint/action-list`, puts the charts into the list that your page has made with FootTrail for its buttons and its assistant.
   - An assistant finds what the charts can do and what they show in that one list, and asks there. The session judges each call as before. A person's click goes straight to the session, as before, and the trail hears of both.

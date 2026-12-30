@@ -143,6 +143,15 @@ describe('with FootTrail', () => {
     expect([await agent.turn([{ ask: 'viz.clear_all' }, { ask: 'viz.step', input: { to: 'back' } }, { ask: 'viz.step', input: { to: 'back' } }]), at()]).toMatchObject([[{ ended: 'done' }, { ended: 'done' }, { ended: 'done' }], 4]);
   });
 
+  it('takes a call that the page held by itself for the run of the assistant, as the guide says, and none that was held for no run', async () => {
+    const { session, charts, plain } = page();
+    plain.look('viz.dispatch');
+    const [forNoRun, forThisRun] = [await charts.hold('viz.dispatch', pick('Mon')), await charts.hold('viz.dispatch', pick('Mon'), { runId: 'run-1' })];
+    expect(await plain.turn([{ ask: 'viz.dispatch', input: forNoRun }], () => KIM)).toMatchObject([{ refused: 'does not fit' }]);
+    expect(await plain.turn([{ ask: 'viz.dispatch', input: forThisRun }], () => KIM)).toMatchObject([{ ended: 'done' }]);
+    expect(session.commits('anywhere')).toMatchObject([{ approval: { by: 'user' } }]);
+  });
+
   it('takes a way back by its own name only, held and not held, so that it cannot go past the look', async () => {
     const actions = createActions(createTrail()), session = dashboard().createSession();
     const charts = joinActionList(session, actions, { names: 'api-safe' });
