@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import library from '../../../package.json' with { type: 'json' };
 import { promote } from './promote.mjs';
 import { packsOfRun } from './verify.mjs';
@@ -38,6 +39,22 @@ test('only a run by hand from main of this repository gets that far', async () =
     await assert.rejects(promote({ ...env, ...change }, npm), /strictly equal/);
     assert.deepEqual(npm.asked, []);
   }
+});
+
+test('started by its address, or through a linked folder, it does its work and never ends green for nothing', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'viz-promote-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const real = fileURLToPath(new URL('.', import.meta.url));
+  symlinkSync(real, join(dir, 'linked'));
+  const start = (...args) => spawnSync(process.execPath, args, { encoding: 'utf8', env: { GITHUB_EVENT_NAME: 'push' } });
+  for (const args of [[join(real, 'promote.mjs')], [join(dir, 'linked', 'promote.mjs')], ['--preserve-symlinks-main', join(dir, 'linked', 'promote.mjs')]]) {
+    const { status, stderr } = start(...args);
+    assert.equal(status, 1, args.join(' '));
+    assert.match(stderr, /workflow_dispatch/);
+  }
+  // Only looked at by another program, it does nothing.
+  const looked = start('--input-type=module', '-e', `await import(${JSON.stringify(new URL('promote.mjs', import.meta.url).href)})`, 'a-word');
+  assert.deepEqual([looked.status, looked.stdout, looked.stderr], [0, '', '']);
 });
 
 test('a version that npm does not serve stays without the label, and every later failure says that it is public', async () => {

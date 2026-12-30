@@ -19,10 +19,6 @@ export const ACTIONS: ReadonlyMap<string, string> = new Map([
 /** These take away what others have picked, and do not name it. So an assistant has to know first how the dashboard stands now. */
 export const SWEEPING: ReadonlySet<string> = new Set(['clear_all', 'step', 'fork', 'paths']);
 
-/** The act with many verbs has a fork too, which would go past that. So a list takes a fork by its own name only. */
-export const elsewhere = (tool: string, { verb }: Readonly<Record<string, string>>): string | false =>
-  verb === 'fork' && `To go back to an earlier step, ask for "${tool.replace(/dispatch$/, 'fork')}". Nothing was done.`;
-
 /** The same for those that only look something up. */
 export const LOOKS: ReadonlyMap<string, string> = new Map([
   ['whats_here', 'Says what the dashboard shows now: charts, columns, picks, calculations, notes, paths. Read it before you act.'],

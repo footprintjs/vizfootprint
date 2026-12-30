@@ -164,7 +164,7 @@ export async function performGated(session: LiveSession,
   }
   // What follows reads the rows, and then runs code that the library may not have written. A session that only judges
   // stops here, so it asks now what the record says of where the act lands. An act that may land is judged after its
-  // run, and so is a step that is carried here from another path.
+  // run, and so is a step from another path that is carried here over the columns its rows had then (`columns`).
   if (publication.onlyJudges && columns === undefined) {
     const nowhere = await nowhereToLand(session, { analysisId: id, analysis, reads: table, takenAsAgent: gate.agent, given, admit: gate.admit });
     if (nowhere.length > 0) return landsNothing(nowhere);

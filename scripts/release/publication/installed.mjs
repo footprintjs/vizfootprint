@@ -26,7 +26,7 @@ try {
   runCommand('npm', ['audit', 'signatures', '--registry=' + registry]);
   noExtras({ packages });
   runCommand(process.execPath, ['--input-type=module', '-e',
-    "import 'vizfootprint'; import 'vizfootprint/session'"]);
+    "import 'vizfootprint'; import 'vizfootprint/session'; import 'vizfootprint/action-list'"]);
   runCommand('npm', ['install', '--strict-peer-deps', '--ignore-scripts', '--no-fund', '--no-audit',
     '--registry=' + registry, 'footprintjs@15.1.0', 'foottrace@3.4.0', 'react@19.3.1', 'react-dom@19.3.1']);
   noExtras(json(join(cwd, 'package-lock.json')), { react: true });

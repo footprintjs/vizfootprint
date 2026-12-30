@@ -40,12 +40,25 @@ test('inspect all packages before a write and resume only absent packages in ord
   assert.deepEqual(calls, ['preview studio', 'preview bridge', 'studio', 'bridge']);
 });
 
+test('a look that fails after the publication says that the version is out', async () => {
+  const out = { name: 'vizfootprint', version: '1.0.0' };
+  let published = 0;
+  const present = async () => { if (published === 0) return false; throw Error('HTTP 503'); };
+  await assert.rejects(reconcile([out], { dryRun: () => {}, publish: () => published++, present }),
+    /^Error: vizfootprint@1\.0\.0 was published\. The look at npm after it failed: HTTP 503$/);
+  assert.equal(published, 1);
+});
+
 test('wait for post-publish visibility only, without weakening conflict checks', async () => {
   const lag = async url => url === dist.tarball ? new Response('', { status: 404 }) : Response.json(metadata);
   for (const request of [host({ attestations: {} }), lag]) {
     assert.equal(await existing(pack, request, true), false);
     await assert.rejects(existing(pack, request));
   }
+  // A second run that starts too early says what it waits for.
+  await assert.rejects(existing(pack, lag), /does not serve its archive yet\. Wait until https:\S+\/vizfootprint-1\.0\.0\.tgz answers/);
+  const down = async url => url === dist.tarball ? new Response('', { status: 503 }) : Response.json(metadata);
+  for (const propagating of [false, true]) await assert.rejects(existing(pack, down, propagating), /HTTP 503 for the archive/);
   await assert.rejects(existing(pack, host({ attestations: {}, integrity: 'conflict' }), true));
   await assert.rejects(existing(pack, host({ attestations: { provenance: { predicateType: 'invalid' } } }), true));
   await assert.rejects(existing(pack, host({}, 'different'), true));

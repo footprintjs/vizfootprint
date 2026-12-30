@@ -7,7 +7,7 @@
 
 New, and experimental: [one list of actions for the whole page](../../src/actionList/README.md), for the charts, your own buttons and the assistant. The menu that an assistant gets has changed a little: the schema of `viz.dispatch` says all that it takes, and `viz.note` and `viz.whats_here` have shorter words. So pin the new digest if you pin one.
 
-**12.2.0 · Moving from 12.1** — Most apps change nothing. If your app holds a call before it runs (`prepare`, also through `onScreen`), a call that is known to be impossible, even with a person's yes, now comes back at once as `{ status: 'refused', result }`, and nobody has to be asked. `result` is the answer that `call` gives, so an app that hands it on to the assistant needs no change. The refusal is in `gaps()` from that moment. Three things to look at:
+**12.2.0 · Moving from 12.1** — Most apps change nothing. If your app holds a call before it runs (`prepare`, also through `onScreen`), a call that is known to be impossible, even with a person's yes, now comes back at once as `{ status: 'refused', result }`, and nobody has to be asked. `result` is the answer that `call` gives, so an app that hands it on to the assistant needs no change. A refusal of the session is in `gaps()` from that moment. A refusal that comes from the tool itself, for example of a chart proposal in the wrong form, leaves nothing there, as before. Three things to look at:
 
 - **Keep handling a refusal from `land`.** What only a run shows, and what changed since, is still answered there.
 - **Prepare each call when it is its turn.** If your app prepares several calls first and lands them later, a call that needs an earlier one to have landed is refused now.

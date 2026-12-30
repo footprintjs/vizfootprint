@@ -56,7 +56,7 @@ Beside them, and at no other entry, are the names that a page uses to make or re
 An empty cell is nothing. It is not 0, and it is not a group.
 
 - Where a **number** is asked for, a cell without one is empty: no value, a blank text, a text that is no number, an invalid date, a number that is not finite.
-- Where a **group** is named, a cell without a value is empty: no value, an invalid date, a number that is not finite, an object. A blank text is a text, so it names a group, as it does in `aggregate`.
+- Where a **group** is named, a cell without a value is empty: no value, an invalid date, a number that is not finite, and whatever is no text, number, date, `true` or `false`. A blank text is a text, so it names a group, as it does in `aggregate`.
 
 | Calculation | A row with an empty cell |
 | --- | --- |

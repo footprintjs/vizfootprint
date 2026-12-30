@@ -8,8 +8,8 @@
  * It is asked of what is known without reading a row: the views, the columns, the position, the names. What only
  * a run can show (the rows that a calculation reads, how far a walk goes) is judged at the land, as it always was.
  *
- * Asked only of a session that stands as the library built it. A page can put its own door before one: a function in
- * the place of the session's, an object made from it, a Proxy. What that door would answer, only the page knows. It
+ * Asked only of a session whose functions are the ones that the library gave it. A page can put its own door before one:
+ * a function in the place of the session's, an object made from it, a Proxy. What that door would answer, only the page knows. It
  * may hand on another act, or allow none. So nothing is said for it, and its land is judged as it always was.
  *
  * Every session names its judge here as it is built, as `./walkSelection/source.ts` has it. The agent port is the one

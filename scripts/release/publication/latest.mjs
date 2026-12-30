@@ -16,7 +16,7 @@ function isOlder(one, other) {
 export function mustMove(latest, version) {
   assert.match(version, stable);
   // Every package on npm has this label. Without it nobody knows whether the move goes forward.
-  assert.match(String(latest), /^\d+\.\d+\.\d+(-[\w.-]+)?$/, 'npm did not say which version latest names.');
+  assert(typeof latest === 'string' && /^\d+\.\d+\.\d+(-[\w.-]+)?$/.test(latest), 'npm did not say which version latest names.');
   if (latest === version) return false;
   assert(isOlder(latest, version), `latest names ${latest}. It does not go back to ${version}.`);
   return true;
@@ -25,7 +25,9 @@ export function mustMove(latest, version) {
 export async function labels(name, request = fetch) {
   const response = await request(registry + '-/package/' + name + '/dist-tags', { signal: AbortSignal.timeout(20000) });
   assert.equal(response.status, 200, `npm did not say what the labels of ${name} are (HTTP ${response.status}). Run this job again.`);
-  return response.json();
+  const named = await response.json().catch(() => null); // a page in the place of an answer
+  assert(typeof named === 'object' && named !== null, `npm answered with no labels of ${name}. Run this job again.`);
+  return named;
 }
 
 /** Moves the label unless it is there, and waits until npm shows it. */

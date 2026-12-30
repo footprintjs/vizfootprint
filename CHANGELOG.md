@@ -9,15 +9,17 @@
   - A line through points that all have the same `x` does not exist, and a column that never varies has no correlation: both answer `degenerate-fit`. A `regression` gave a line without a slope, or with one made of rounding, and a `correlation` could spend a test on such a column.
   - `numbers(field)` of `vizfootprint/data` gives `NaN` for an empty cell, where it gave 0.
 
-  Columns with a number in every row keep their answers, but for that last case. [What counts as empty, and what each calculation does with it](src/calculations/README.md#an-empty-cell).
+  Columns with a number in every row keep their answers, unless a column never varies. [What counts as empty, and what each calculation does with it](src/calculations/README.md#an-empty-cell).
 
-  In a session that you saved over a column with empty cells, `clustering` is made again when you open it. Rows that have a number can change group too, so a saved selection of a group can hold other rows. A saved `correlation` keeps the answer and the p-value that it had. Run it again to have the right one.
+  In a session that you saved over a column with empty cells, `clustering` is made again when you open it, and so is a `groupBy` that fills a table (`filledBy`). Rows that have a number can change group too, so a saved selection of a group can hold other rows. A saved `correlation` keeps the p-value and the verdict that it had. Run it again to have the right ones.
 
 - **An assistant signs as an assistant.** What an assistant writes about a chart needs a basis and may never claim a cause. It could sign as a person, and both rules were gone. A tool call that signs as a person, or that says a person accepted the words, is refused in words now. A page that acts for a person (`vizAsTools(session, { as: 'user' })`) signs as before.
 
 - **`bringOver` of a column that does not exist is refused in words.** It threw an error through the call of a tool. The refusal names the column, comes before anything runs, and `prepare` gives it too. A table has the columns of its first row, here as everywhere, so a column that only a later row has is refused, also when the definition names it under `columns`.
 
 - **`viz.dispatch` says the same in fewer words.** An assistant reads the description and the schema of this tool before every call. What a parameter may hold is said once now, at the parameter, and together they are a quarter shorter. A host that pins the bytes of the tool menu has to pin them again. A link's text no longer starts in the middle of a sentence, and `record` now says how a `ref` marks its words, `span: [start, end]`.
+
+- **The optional package `@modelcontextprotocol/sdk` is asked for as `^1.11.0`.** FootTrail, which this package requires since 13.0.0, asks for the same. The range here said `>=1.0.0`, so `npm` could refuse a version that this package said it takes.
 
 ## 13.0.0 — 2026-12-29
 
