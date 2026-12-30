@@ -1,6 +1,6 @@
 {
   "name": "vizfootprint",
-  "version": "13.1.0",
+  "version": "14.0.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/footprintjs/vizfootprint.git"

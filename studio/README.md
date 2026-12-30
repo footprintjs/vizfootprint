@@ -3,7 +3,7 @@
 Add independent dashboards, slides and reports to a React 18 or 19 app. Import the Studio entry you need.
 
 ```sh
-npm install vizfootprint@13
+npm install vizfootprint@14
 ```
 
 ```tsx
