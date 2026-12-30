@@ -178,12 +178,12 @@ other one, except `vizfootprint/studio/make`, which brings all twelve calculatio
 
 ### The peer that is not optional
 
-`foottrailjs` (`^0.3.0`) is required, so `npm install vizfootprint` brings it along. It
+`foottrailjs` (`^0.3.2`) is required, so `npm install vizfootprint` brings it along. It
 has the list of actions that a page shares between its buttons, its libraries and its
 assistant, and `vizfootprint/action-list` puts the charts into that list. It is a peer and
 not a dependency, as the page makes the list: page and library have to mean the same copy.
-Only `src/actionList/types.ts` names it, for its types alone. So a page that does not use the
-list loads nothing of it. A test holds both.
+Only `src/actionList/types.ts` and `src/agent/agentTools/types.ts` name it, for its types alone. So a
+page that uses neither the list nor its server loads nothing of it. A test holds both.
 
 ### The optional peer that needs no subpath at all
 
@@ -197,9 +197,9 @@ table never loads a byte of it, and one who does pays for the bundle on the
 first read that needs an answer — not at import, and not at build.
 
 That is why this peer got a rule instead of a door: a subpath would buy nothing
-a dynamic import has not already bought. The mosaic and MCP peers are static
+a dynamic import has not already bought. The mosaic peers are static
 imports in their modules, so their COST is the module — hence a folder and a
-door for each.
+door for them.
 
 What a bundler needs from you: **leave the dynamic import dynamic.** Mark
 `@duckdb/duckdb-wasm` external (Vite: `build.rollupOptions.external`; esbuild:

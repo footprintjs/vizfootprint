@@ -162,9 +162,22 @@ describe('the tools of a live session behind a real MCP server', () => {
     expect(here['layouts']).toEqual({ dashboard: { preset: 'focus' } });
   });
 
-  it('a tool that is not there is answered, with the names of those that are', async () => {
+  it('a tool that is not there is an error for the client, with the names of those that are', async () => {
     const client = await overMcp(freshSession());
-    expect(text(await client.callTool({ name: 'viz.push_dom_event', arguments: {} }))).toMatchObject({ ok: false, reason: 'UNKNOWN_TOOL', tools: expect.arrayContaining(['viz.dispatch']) });
+    const result = await client.callTool({ name: 'viz.push_dom_event', arguments: {} });
+    expect(result.isError).toBe(true);
+    expect(text(result)).toMatchObject({ ok: false, reason: 'UNKNOWN_TOOL', tools: expect.arrayContaining(['viz.dispatch']) });
+  });
+
+  it('a call that breaks off is an error for the client, and only the app hears of what', async () => {
+    const session = freshSession();
+    const heard: unknown[] = [];
+    const client = await overMcp(session, { context: () => { throw new Error('the word of a store'); }, onFault: (fault) => { heard.push(fault); } });
+    const result = await client.callTool({ name: 'viz.whats_here', arguments: {} });
+    expect(result.isError).toBe(true);
+    expect(text(result)).toMatchObject({ ok: false, reason: 'BROKE_OFF' });
+    expect(JSON.stringify(result)).not.toContain('the word of a store');
+    expect(heard).toEqual([new Error('the word of a store')]);
   });
 
   it('routes propose_chart (RP-3) — a valid chart is ledgered; a transform spec comes back as a NORMAL gap, not isError', async () => {

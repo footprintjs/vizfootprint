@@ -5,7 +5,7 @@ import { bareToolName } from '../toolNames.js';
 import { vizAsTools } from '../vizAsTools.js';
 import { answering } from './answer.js';
 import { oneByOne } from './oneByOne.js';
-import type { ToolCall, VizAgentTools, VizAgentToolsOptions } from './types.js';
+import type { Tool, ToolCall, VizAgentTools, VizAgentToolsOptions } from './types.js';
 import { systemFor } from './words.js';
 import { isError, NOT_DONE } from './wentWrong.js';
 
@@ -26,8 +26,8 @@ export function vizAgentTools(session: InteractionSession, { context, outputSche
     system: systemFor({ nameOf: (tool) => nameOf.get(tool)!, has: (tool) => nameOf.has(tool) }),
     tools: menu.map((tool) => ({
       ...tool,
-      inputSchema: tool.inputSchema as VizAgentTools['tools'][number]['inputSchema'],
-      ...(tool.name === checked && { outputSchema: structuredClone(VIZ_TOOL_OUTPUT_SCHEMAS.compare) as Record<string, unknown> }),
+      inputSchema: tool.inputSchema as Tool['inputSchema'],
+      ...(tool.name === checked && { outputSchema: structuredClone(VIZ_TOOL_OUTPUT_SCHEMAS.compare) as unknown as Tool['outputSchema'] }),
       annotations: { readOnlyHint: ONLY_LOOKS.has(bareToolName(tool.name)) },
     })),
     turn: (calls: readonly ToolCall[], until?: AbortSignal) => oneByOne(calls, answer, NOT_DONE, until),

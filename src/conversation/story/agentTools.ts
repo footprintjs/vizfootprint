@@ -1,13 +1,11 @@
 import { oneByOne } from '../../agent/agentTools/oneByOne.js';
-import type { Tool, ToolCall } from '../../agent/agentTools/types.js';
+import type { ServedTools, ToolCall } from '../../agent/agentTools/types.js';
 import { createStoryTool, type StoryQuestion, type StoryReader } from './tool.js';
 
 type StoryAnswer = Awaited<ReturnType<ReturnType<typeof createStoryTool>['execute']>>;
 
 /** The story tool for an assistant: how to work with it, the tool, and an answer for each call. */
-export interface StoryAgentTools {
-  readonly system: string;
-  readonly tools: readonly Tool[];
+export interface StoryAgentTools extends ServedTools {
   /** The calls of one turn, done one after the other, and an answer for each. It never rejects. When `until` has ended, no further call begins. */
   turn(calls: readonly ToolCall[], until?: AbortSignal): Promise<readonly StoryAnswer[]>;
   /** Whether a call brought no story. */

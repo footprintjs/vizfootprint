@@ -23,7 +23,7 @@ export async function serve(readAuthorizedResult, answerAuthorizedQuestion) {
 }
 ```
 
-Create a separate server for each permission scope. Only the host may supply evidence. The single tool is `create_story`. Pass `{ ref }` or, when enabled, `{ question }` to it. A successful call carries the linked article as JSON text. For an unavailable, invalid or crossed result it is `{"status":"unknown"}`. A normal dashboard session keeps its existing tools. Over HTTP, [set these limits](../../agent/agentTools/README.md#over-http).
+Create a separate server for each permission scope. Only the host may supply evidence. The single tool is `create_story`. Pass `{ ref }` or, when enabled, `{ question }` to it. A successful call carries the linked article as JSON text. For an unavailable, invalid or crossed result it is `{"status":"unknown"}`. A normal dashboard session keeps its existing tools. Over HTTP, [set these limits](https://github.com/footprintjs/foottrailjs/blob/main/docs/guide.md#over-mcp).
 
 ## Before you show a saved one
 

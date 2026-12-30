@@ -21,7 +21,7 @@ export type { PointApprovalAsk, PointAppendReceipt, PointWriteGrant, PointAuditG
 export type { VizDescriptorOptions } from './vizAsTools.js';
 export { vizAsTools, vizToolDescriptors, vizToolNames, HIDDEN_NOT_ERASED } from './vizAsTools.js';
 export { vizAgentTools } from './agentTools/index.js';
-export type { VizAgentTool, VizAgentTools, VizAgentToolsOptions } from './agentTools/index.js';
+export type { VizAgentTools, VizAgentToolsOptions } from './agentTools/index.js';
 export { checkVizResult, VIZ_TOOL_OUTPUT_SCHEMAS } from './compareResult.js';
 export type { VizCompareToolResult, VizResultCheck, VizResultLimits } from './compareResult.js';
 export type {

@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { makeDashboardDef } from '../../session/dashboard.fixture.js';
 import { buildDashboard, checkVizResult, VIZ_TOOL_OUTPUT_SCHEMAS, vizAsTools, vizToolNames } from '../index.js';
 import { vizAgentTools } from './index.js';
+import { answerOf, overMcp } from './overMcp.fixture.js';
 
 const CHECKED = { outputSchemas: ['compare'] } as const;
 const BROKE = { ok: false, reason: 'BROKE_OFF', detail: 'The call broke off. Look how the dashboard stands before you repeat it.' };
@@ -68,5 +69,33 @@ describe('the answer', () => {
     const result = structuredClone(await port.call('viz.compare', input)) as { onlyA: { value: { clause: { fields: unknown } } }[] };
     result.onlyA[0]!.value.clause.fields = fields;
     expect(checkVizResult('compare', result as never)).toEqual({ ok: false, problems: ['RESULT_INVALID'] });
+  });
+});
+
+describe('behind a real server, whose client checks each answer against the shape', () => {
+  it.each(['dotted', 'api-safe'] as const)('gives a comparison and a refusal as data, too: %s names', async (names) => {
+    const { session, input } = await twoSteps();
+    const client = await overMcp(session, { names, ...CHECKED });
+    const name = vizToolNames({ style: names }).encode('viz.compare');
+    expect((await client.listTools()).tools.filter((tool) => tool.outputSchema).map((tool) => tool.name)).toEqual([name]);
+    for (const [ask, answer] of [[input, { ok: true }], [{ a: 'ghost', b: 'main' }, { ok: false, gap: { op: 'compare' } }], [{ a: 'main' }, { ok: false, reason: 'PAYLOAD_INVALID' }]] as const) {
+      const result = await client.callTool({ name, arguments: ask });
+      expect(result.isError).toBeUndefined();
+      expect(result.structuredContent).toMatchObject(answer);
+      expect(result.structuredContent).toEqual(answerOf(result));
+    }
+    expect(await client.callTool({ name: vizToolNames({ style: names }).encode('viz.whats_here'), arguments: {} })).not.toHaveProperty('structuredContent');
+  });
+
+  it('gives no data where the answer has another shape: that is an error', async () => {
+    const { session, input } = await twoSteps();
+    const real = await session.compare(input.a, input.b);
+    vi.spyOn(session, 'compare').mockResolvedValue({ ...real, extra: 'inert fixture' } as never);
+    const client = await overMcp(session, CHECKED);
+    await client.listTools();
+    const result = await client.callTool({ name: 'viz.compare', arguments: input });
+    expect(result).toMatchObject({ isError: true });
+    expect(result).not.toHaveProperty('structuredContent');
+    expect(answerOf(result)).toStrictEqual(BROKE);
   });
 });

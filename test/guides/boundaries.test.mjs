@@ -30,7 +30,7 @@ describe('guide boundaries', () => {
 
   it('requires FootTrail for the list of actions and the server, takes only its shapes, and loads nothing of it', () => {
     const { peerDependencies, peerDependenciesMeta } = JSON.parse(read('./package.json'));
-    expect(peerDependencies.foottrailjs).toBe('^0.3.0');
+    expect(peerDependencies.foottrailjs).toBe('^0.3.2');
     expect(peerDependenciesMeta.foottrailjs).toBeUndefined();
     expect(peerDependencies['@modelcontextprotocol/sdk']).toBeUndefined(); // FootTrail has the server, so it says which version it takes
     const lines = ['./src', './ui/src', './studio/src', './bridges'].flatMap(sources).flatMap(({ path, text }) => text.split('\n').filter((line) => /['"]foottrailjs/.test(line)).map((line) => [path, line]));

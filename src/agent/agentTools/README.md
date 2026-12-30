@@ -5,7 +5,7 @@
 - `system`: how to work with these tools, in a few lines. Give it to the model before the first question.
 - `tools`: the menu. `annotations.readOnlyHint` says which ones only look.
 - `turn(calls, until?)`: the calls of one turn, done one after the other, and an answer for each.
-- `isError(answer)`: whether a call went wrong as a call. A refusal of the dashboard is an answer like any other.
+- `isError(answer)`: whether a call went wrong as a call. A refusal of the dashboard is an answer like any other. The server hands this on to the client.
 
 ## Serve them over MCP
 
@@ -22,7 +22,7 @@ export async function serve(session) {
 }
 ```
 
-It needs `npm install @modelcontextprotocol/sdk`. Make one server for each client. `putInPage` of `foottrailjs/page` takes the same tools, for an assistant that the browser brings.
+It needs `npm install @modelcontextprotocol/sdk`. Make one server for each client. If you serve over HTTP, some limits are yours to set: FootTrail [says which](https://github.com/footprintjs/foottrailjs/blob/main/docs/guide.md#over-mcp). `putInPage` of `foottrailjs/page` takes the same tools, for an assistant that the browser brings.
 
 ## In a loop of your own
 
@@ -41,16 +41,9 @@ const answers = await turn(calls); // [{ name, input, id }, …], as the model s
 - **A call that breaks off says only that it did** (`BROKE_OFF`). A fault can say anything, a password too, so only your app hears it, through `onFault`. When a step had landed by then, the answer names it in `landed`: told only that a call broke, an assistant does the act a second time.
 - **When `until` has ended, no further call begins** (`NOT_DONE`). One that is at work goes on to its end.
 - **Only your app says which run a call belongs to**, through `context`. A model cannot, and the number of a request over MCP is no name of a run. Without `context` the steps are kept all the same, linked to no run.
-- **`outputSchemas: ['compare']`** puts the shape of its answer on that tool, and an answer that has another shape breaks off.
+- **`outputSchemas: ['compare']`** puts the shape of its answer on that tool, and an answer that has another shape breaks off. The server then gives the answer as data, too (`structuredContent`).
 
 Nobody asks a person here. A page where a person says yes first holds the call with [`prepare`](../README.md#prepare-then-land), or shares [one list of actions](../../actionList/README.md).
-
-## Over HTTP
-
-You choose the transport, so its limits are yours to set. A server over stdio needs none of this.
-
-- **Limit the size of a request**, to what your largest call needs: `maxRequestBodySize` of the transport, or the limit of the body parser that reads before it. The older `SSEServerTransport` has no such option, so there it is the body parser. The default lets 4 MB in, and one such request can use up the memory of the server ([the notice](https://github.com/advisories/GHSA-46jr-4wx8-v453)). The other setting that it names, `maxToolInputElements`, is one of `McpServer`. `mcpServer` of FootTrail answers with a plain `Server`, which does not have it.
-- **Check for which server a token was made**, if you use `requireBearerAuth` of the package. Without that check a token for another service can be good here, too. It takes both: `expectedResource`, and a `verifyAccessToken()` that gives back for whom the token was made, as `resource`. With the first alone every request gets 401 ([the notice](https://github.com/advisories/GHSA-rvq5-wwqv-78pq)).
 
 ## The files
 

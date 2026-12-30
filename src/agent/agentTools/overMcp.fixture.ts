@@ -4,10 +4,9 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { mcpServer } from 'foottrailjs/mcp';
 import type { InteractionSession } from '../../session/index.js';
 import { vizAgentTools, type VizAgentToolsOptions } from './index.js';
+import type { ServedTools } from './types.js';
 
-type Served = Parameters<typeof mcpServer>[0];
-
-export async function clientOf(tools: Served): Promise<Client> {
+export async function clientOf(tools: ServedTools): Promise<Client> {
   const [host, tool] = InMemoryTransport.createLinkedPair();
   await mcpServer(tools, { name: 'a-dashboard', version: '1.2.3' }).connect(tool);
   const client = new Client({ name: 'a-host', version: '0.0.0' });
@@ -15,7 +14,7 @@ export async function clientOf(tools: Served): Promise<Client> {
   return client;
 }
 
-export const overMcp = (session: InteractionSession, options?: VizAgentToolsOptions): Promise<Client> => clientOf(vizAgentTools(session, options) as unknown as Served);
+export const overMcp = (session: InteractionSession, options?: VizAgentToolsOptions): Promise<Client> => clientOf(vizAgentTools(session, options));
 
 /** What the server wrote for a call, read back. */
 export const answerOf = (result: unknown): Record<string, unknown> =>

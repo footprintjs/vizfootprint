@@ -16,12 +16,16 @@ const clients: Client[] = [];
 afterEach(() => Promise.all(clients.splice(0).map((client) => client.close())));
 
 it('a real server lists the one tool and answers as the tool itself does', async () => {
-  const client = await clientOf(storyAgentTools(read) as unknown as Parameters<typeof clientOf>[0]);
+  const client = await clientOf(storyAgentTools(read));
   clients.push(client);
   const { execute, ...spec } = createStoryTool(read);
   expect((await client.listTools()).tools).toEqual([{ ...spec, annotations: { readOnlyHint: true } }]);
   expect(client.getInstructions()).toContain('Never fill in a number from memory.');
-  expect(answerOf(await client.callTool({ name: spec.name, arguments: TELL.input }))).toEqual(JSON.parse(JSON.stringify(await execute(TELL.input))));
+  const story = await client.callTool({ name: spec.name, arguments: TELL.input });
+  expect(answerOf(story)).toEqual(JSON.parse(JSON.stringify(await execute(TELL.input))));
+  const none = await client.callTool({ name: spec.name, arguments: { ref: 'other' } });
+  expect(answerOf(none)).toEqual({ status: 'unknown' });
+  expect([story.isError, none.isError]).toEqual([undefined, true]);
 });
 
 it.each<[string, unknown]>([
