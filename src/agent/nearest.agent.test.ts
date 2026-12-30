@@ -1,24 +1,17 @@
 /**
- * The port and the MCP server serve a refusal for a view or a column that does not exist with the
+ * The port, and an MCP server in front of it, serve a refusal for a view or a column that does not exist with the
  * closest real names on it as data (`gap.nearest`, and `nearest` on a `why` miss), the sentence
  * unchanged. Every tool that takes a view or a column reaches the session's one refusal, so the
- * port projects nothing of its own: this file is the proof, and pins the MCP server's bytes.
+ * port projects nothing of its own: this file is the proof, and pins what the server writes.
  */
-import { afterEach, describe, expect, it } from 'vitest';
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { describe, expect, it } from 'vitest';
 import { buildDashboard, vizAsTools } from './index.js';
-import { mcpServer } from '../mcp/index.js';
+import { answerOf, overMcp } from './agentTools/overMcp.fixture.js';
 import { makeDashboardDef } from '../session/dashboard.fixture.js';
 
 const fresh = () => buildDashboard(makeDashboardDef()).createSession({ as: 'agent' });
 const MISSPELT_VIEW = { verb: 'select', viewId: 'scater', field: 'price', value: 60 };
 const MISSPELT_COLUMN = { verb: 'filter', viewId: 'scatter', field: 'prise', range: [60, 80] };
-
-const clients: Client[] = [];
-afterEach(async () => {
-  await Promise.all(clients.splice(0).map((client) => client.close()));
-});
 
 describe('the port serves `nearest` on the refusal', () => {
   it('dispatch: a misspelt view and a misspelt column', async () => {
@@ -52,17 +45,11 @@ describe('the port serves `nearest` on the refusal', () => {
   });
 });
 
-describe('the MCP server serves the same refusal', () => {
+describe('an MCP server serves the same refusal', () => {
   it('the text it returns is the port\'s answer, `nearest` included', async () => {
-    const session = fresh();
-    const [host, tool] = InMemoryTransport.createLinkedPair();
-    await mcpServer(session).connect(tool);
-    const client = new Client({ name: 'viz-consumer', version: '1.0.0' });
-    await client.connect(host);
-    clients.push(client);
-    const served = await client.callTool({ name: 'viz.dispatch', arguments: MISSPELT_COLUMN }) as { content: { type: string; text: string }[] };
+    const served = answerOf(await (await overMcp(fresh())).callTool({ name: 'viz.dispatch', arguments: MISSPELT_COLUMN }));
     const port = await vizAsTools(buildDashboard(makeDashboardDef()).createSession({ as: 'agent' })).call('viz.dispatch', MISSPELT_COLUMN);
-    expect(JSON.parse(served.content[0]!.text)).toEqual(port);
-    expect(JSON.parse(served.content[0]!.text).gap.nearest).toEqual([{ field: 'price' }]);
+    expect(served).toEqual(port);
+    expect(served).toMatchObject({ gap: { nearest: [{ field: 'price' }] } });
   });
 });

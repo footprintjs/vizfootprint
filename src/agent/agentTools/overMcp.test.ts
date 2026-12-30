@@ -1,68 +1,51 @@
 /**
- * The dogfood proof: vizfootprint/mcp really is an MCP server. A genuine MCP
- * Client (from @modelcontextprotocol/sdk) connects over an in-memory transport
- * and drives the live session — tools/list + tools/call — with zero
- * framework-specific glue, exposing the SAME verb set as `vizAsTools` (family
- * dual-surface parity).
+ * A real client of the Model Context Protocol, in front of the real server of FootTrail, drives a live session with the
+ * tools of `vizAgentTools`: the same tools and the same answers as `vizAsTools`, and nothing made for one framework.
  */
 import { describe, expect, it } from 'vitest';
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import { buildDashboard, vizAsTools } from '../agent/index.js';
-import { mcpServer } from './index.js';
-import type { McpServerOptions } from './index.js';
-import { makeDashboardDef } from '../session/dashboard.fixture.js';
-import type { InteractionSession } from '../session/index.js';
+import { buildDashboard, vizAsTools } from '../index.js';
+import { makeDashboardDef } from '../../session/dashboard.fixture.js';
+import type { InteractionSession } from '../../session/index.js';
+import { answerOf as text, overMcp } from './overMcp.fixture.js';
 
 function freshSession(): InteractionSession {
   return buildDashboard(makeDashboardDef()).createSession();
 }
 
-async function connectClient(session: InteractionSession, opts?: McpServerOptions, sessionId?: string) {
-  const [clientT, serverT] = InMemoryTransport.createLinkedPair();
-  if (sessionId !== undefined) serverT.sessionId = sessionId;
-  const server = mcpServer(session, opts);
-  await server.connect(serverT);
-  const client = new Client({ name: 'test-host', version: '0.0.0' });
-  await client.connect(clientT);
-  return client;
-}
+describe('the tools of a live session behind a real MCP server', () => {
+  it('the server has the name of the app, and tells how to work', async () => {
+    const client = await overMcp(freshSession());
+    expect(client.getServerVersion()).toMatchObject({ name: 'a-dashboard', version: '1.2.3' });
+    expect(client.getInstructions()).toContain('Call viz.whats_here first');
+  });
 
-// The SDK's CallToolResult is a union; narrow to the text-content arm.
-const text = (res: unknown) =>
-  JSON.parse(((res as { content: { type: string; text: string }[] }).content[0]!).text) as Record<string, unknown>;
-
-describe('mcpServer — a real MCP server backed by a live session', () => {
-  it('only a trusted host bridge, never transport or model ids, supplies exact agent identity', async () => {
+  it('only the app says which run a call belongs to, and never the number of a request or the model', async () => {
     const session = freshSession();
     const frame = { toolCallId: 'native-call', runId: 'native-run', runtimeStageId: 'tool-calls#22' };
-    const requests: unknown[] = [];
-    const client = await connectClient(session, {
-      agentEventLog: () => [frame],
-      executionContext: (request) => { requests.push(request); return frame; },
-    }, 'transport-session');
+    const calls: unknown[] = [];
+    const client = await overMcp(session, { agentEventLog: () => [frame], context: (call) => { calls.push(call); return frame; } });
     const args = { verb: 'select', viewId: 'bar', field: 'category', value: 'Formal' };
     // an identity among the model's arguments is not an argument the tool lists: the call is refused and lands nothing
     const spoofed = text(await client.callTool({ name: 'viz.dispatch', arguments: { ...args, agentCall: { toolCallId: 'spoof', runId: 'spoof' } } }));
     expect(spoofed).toMatchObject({ ok: false, reason: 'PAYLOAD_INVALID' });
     expect(session.log.records).toEqual([]);
-    requests.length = 0;
+    calls.length = 0;
     await client.callTool({ name: 'viz.dispatch', arguments: args });
     expect(session.log.records[0]!.agentCall).toEqual({ toolCallId: 'native-call', runId: 'native-run' });
     expect(text(await client.callTool({ name: 'viz.why', arguments: { target: { kind: 'selection', viewId: 'bar' } } }))).toMatchObject({ threaded: true, agent: frame });
-    expect(requests[0]).toMatchObject({ name: 'viz.dispatch', sessionId: 'transport-session' });
-    const unlinked = freshSession();
-    const ordinary = await connectClient(unlinked);
-    await ordinary.callTool({ name: 'viz.dispatch', arguments: args });
-    expect(unlinked.log.records[0]!.agentCall).toBeUndefined();
-    const absent = freshSession();
-    const noEvidence = await connectClient(absent, { executionContext: () => undefined });
-    await noEvidence.callTool({ name: 'viz.dispatch', arguments: args });
-    expect(absent.log.records[0]!.agentCall).toBeUndefined();
+    expect(calls[0]).toEqual({ name: 'viz.dispatch', input: args, id: expect.stringMatching(/^mcp-/) });
+  });
+
+  it.each([['no word of the app', {}], ['an app that knows of no run', { context: () => undefined }]])('a call is linked to no run: %s', async (_why, options) => {
+    const session = freshSession();
+    const client = await overMcp(session, options);
+    await client.callTool({ name: 'viz.dispatch', arguments: { verb: 'select', viewId: 'bar', field: 'category', value: 'Formal' } });
+    expect(session.log.records).toHaveLength(1);
+    expect(session.log.records[0]!.agentCall).toBeUndefined();
   });
 
   it('tools/list returns the FIXED nine semantic tools', async () => {
-    const client = await connectClient(freshSession());
+    const client = await overMcp(freshSession());
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name)).toEqual([
       'viz.whats_here',
@@ -77,16 +60,16 @@ describe('mcpServer — a real MCP server backed by a live session', () => {
     ]);
   });
 
-  it('MCP tool set is IDENTICAL to vizAsTools (family dual-surface parity)', async () => {
+  it('the set of tools is the one of vizAsTools', async () => {
     const session = freshSession();
     const portNames = vizAsTools(session).tools().map((t) => t.name);
-    const client = await connectClient(freshSession());
+    const client = await overMcp(freshSession());
     const mcpNames = (await client.listTools()).tools.map((t) => t.name);
     expect(mcpNames).toEqual(portNames);
   });
 
   it('tools/call routes to the session — dispatch a select, get the commit back as data', async () => {
-    const client = await connectClient(freshSession());
+    const client = await overMcp(freshSession());
     const res = await client.callTool({
       name: 'viz.dispatch',
       arguments: { verb: 'select', viewId: 'bar', field: 'category', value: 'Formal' },
@@ -97,7 +80,7 @@ describe('mcpServer — a real MCP server backed by a live session', () => {
   });
 
   it('drives the full R4 task over MCP — cluster + correlation, ledger read back', async () => {
-    const client = await connectClient(freshSession());
+    const client = await overMcp(freshSession());
     await client.callTool({ name: 'viz.declare_analysis', arguments: { analysisId: 'clustering' } });
     await client.callTool({ name: 'viz.dispatch', arguments: { verb: 'select', viewId: 'cluster', field: 'cluster_id', value: 2 } });
     await client.callTool({ name: 'viz.declare_analysis', arguments: { analysisId: 'correlation' } });
@@ -107,7 +90,7 @@ describe('mcpServer — a real MCP server backed by a live session', () => {
 
   it('the tool array is byte-identical across calls (cache-stable, no list_changed)', async () => {
     const session = freshSession();
-    const client = await connectClient(session);
+    const client = await overMcp(session);
     const before = JSON.stringify((await client.listTools()).tools);
     await client.callTool({ name: 'viz.dispatch', arguments: { verb: 'select', viewId: 'bar', field: 'category', value: 'Work' } });
     const after = JSON.stringify((await client.listTools()).tools);
@@ -115,7 +98,7 @@ describe('mcpServer — a real MCP server backed by a live session', () => {
   });
 
   it('why over MCP comes back as a machine-shaped cross-tier result (not isError)', async () => {
-    const client = await connectClient(freshSession());
+    const client = await overMcp(freshSession());
     // An unknown column on a fresh session is a TYPED miss — a normal result the
     // model reads, never an isError crash, and never a fabricated slice.
     const res = await client.callTool({ name: 'viz.why', arguments: { target: 'rowCount' } });
@@ -124,7 +107,7 @@ describe('mcpServer — a real MCP server backed by a live session', () => {
   });
 
   it('why over MCP returns a threaded slice once an analysis has materialized the column', async () => {
-    const client = await connectClient(freshSession());
+    const client = await overMcp(freshSession());
     await client.callTool({ name: 'viz.declare_analysis', arguments: { analysisId: 'clustering' } });
     const res = await client.callTool({ name: 'viz.why', arguments: { target: 'cluster_id' } });
     expect(res.isError).toBeFalsy();
@@ -136,7 +119,7 @@ describe('mcpServer — a real MCP server backed by a live session', () => {
   });
 
   it('routes paths + compare (BR-1) — branch by name over MCP, then read the structured diff', async () => {
-    const client = await connectClient(freshSession());
+    const client = await overMcp(freshSession());
     const a = text(await client.callTool({ name: 'viz.dispatch', arguments: { verb: 'select', viewId: 'bar', field: 'category', value: 'Formal' } }));
     const aId = (a['commit'] as { id: string }).id;
     await client.callTool({ name: 'viz.dispatch', arguments: { verb: 'filter', viewId: 'scatter', field: 'price', range: [60, 130] } });
@@ -163,7 +146,7 @@ describe('mcpServer — a real MCP server backed by a live session', () => {
   });
 
   it('LY-2 root fix, MCP parity: a "layout:<scope>" navigate lands a real fold-carried commit over the wire, then reads back through whats_here', async () => {
-    const client = await connectClient(freshSession());
+    const client = await overMcp(freshSession());
     const res = await client.callTool({
       name: 'viz.dispatch',
       arguments: { verb: 'navigate', viewId: 'layout:dashboard', field: 'preset', value: 'focus', intent: 'layout = focus' },
@@ -179,14 +162,13 @@ describe('mcpServer — a real MCP server backed by a live session', () => {
     expect(here['layouts']).toEqual({ dashboard: { preset: 'focus' } });
   });
 
-  it('an unknown tool comes back as isError, never a crash', async () => {
-    const client = await connectClient(freshSession());
-    const res = await client.callTool({ name: 'viz.push_dom_event', arguments: {} });
-    expect(res.isError).toBe(true);
+  it('a tool that is not there is answered, with the names of those that are', async () => {
+    const client = await overMcp(freshSession());
+    expect(text(await client.callTool({ name: 'viz.push_dom_event', arguments: {} }))).toMatchObject({ ok: false, reason: 'UNKNOWN_TOOL', tools: expect.arrayContaining(['viz.dispatch']) });
   });
 
   it('routes propose_chart (RP-3) — a valid chart is ledgered; a transform spec comes back as a NORMAL gap, not isError', async () => {
-    const client = await connectClient(freshSession());
+    const client = await overMcp(freshSession());
     const spec = {
       mark: { type: 'circle' },
       params: [{ name: 'b', select: { type: 'interval', encodings: ['x'] } }],
@@ -223,7 +205,7 @@ describe('D30 — cell-select MCP parity (the compound cell rides the same wire)
       actors: { ...base.actors, heatmap: { actor: 'user', label: 'Price × category heatmap' } },
       capabilities: [...(base.capabilities ?? []), { viewId: 'heatmap', canProbe: true, encodings: ['cell'] }],
     }).createSession();
-    const client = await connectClient(session);
+    const client = await overMcp(session);
 
     // the schema the MCP host sees carries the cell form (schema parity with vizAsTools)
     const { tools } = await client.listTools();
@@ -250,27 +232,15 @@ describe('D30 — cell-select MCP parity (the compound cell rides the same wire)
     expect(selections[0]!.fields).toEqual(['price', 'category']);
   });
 
-  it('serves the exact admitted history text and keeps a failed host lookup bounded', async () => {
+  it('serves the picks that the app grants, and stops when the grant ends', async () => {
     const session = freshSession();
     const grant = { session, reader: 'agent' as const, revision: '1', allows: () => true };
-    let fail = false;
-    const client = await connectClient(session, { as: 'agent', selectionHistory: () => grant,
-      executionContext() { if (fail) throw Error('private host detail'); return { toolCallId:'history-read' }; },
-    });
-    try {
-      expect((await client.listTools()).tools.at(-1)?.name).toBe('viz.selection_changes');
-      const call = () => client.callTool({name:'viz.selection_changes'});
-      const response = await call();
-      const content = response.content as {type:string; text:string}[];
-      const body = content[0]!.text;
-      expect(JSON.parse(body)).toMatchObject({status:'ready',entries:[]});
-      expect(body).toBe(JSON.stringify(JSON.parse(body),null,1));
-      fail = true;
-      const refused = await call();
-      expect(refused.isError).toBe(true);
-      expect(refused.content).toEqual([{type:'text',text:'Selection history is unavailable.'}]);
-    } finally {
-      await client.close();
-    }
+    let open = true;
+    const client = await overMcp(session, { as: 'agent', selectionHistory: () => (open ? grant : undefined) });
+    expect((await client.listTools()).tools.at(-1)?.name).toBe('viz.selection_changes');
+    const read = async () => text(await client.callTool({ name: 'viz.selection_changes' }));
+    expect(await read()).toMatchObject({ status: 'ready', entries: [] });
+    open = false;
+    expect(await read()).toMatchObject({ status: 'unavailable', reason: 'history-not-authorized' });
   });
 });

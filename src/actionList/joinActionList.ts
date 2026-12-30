@@ -1,4 +1,6 @@
 import { vizAsTools, type VizPrepare, type VizPrepared, type VizToolCallContext, type VizToolsOptions, type VizToolsPort } from '../agent/index.js';
+import { quietly } from '../agent/quietly.js';
+import { bareToolName as bare } from '../agent/toolNames.js';
 import type { InteractionSession } from '../session/index.js';
 import { createAsk } from './ask.js';
 import { OpenCalls } from './calls.js';
@@ -7,7 +9,6 @@ import { createEntries } from './entries.js';
 import { HeldCalls } from './held.js';
 import { holding, type HoldingAgent } from './holding.js';
 import { followLog } from './news.js';
-import { quietly } from './quietly.js';
 import { takePlace } from './taken.js';
 import { ACTIONS } from './tools.js';
 import type { ActionList } from './types.js';
@@ -44,9 +45,6 @@ export interface JoinedActionList {
   /** Takes the actions out of the list again, says there that all of it is gone, and stops listening. The session stays as it is. */
   leave(): void;
 }
-
-/** The name of a tool as Viz knows it, without what the page put before it. */
-const bare = (tool: string): string => tool.slice(tool.search(/[^.-]*$/));
 
 /**
  * Puts what a dashboard can do into an action list, and tells the list what people do on the charts. Join a session once.

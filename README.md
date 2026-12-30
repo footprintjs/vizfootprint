@@ -99,7 +99,7 @@ Your app chooses the model, permissions and conversation history. Rendering make
 | Inspect records | `VizTable` | `vizfootprint/ui/table` |
 | Draw a map | `VizMap` | `vizfootprint/ui/map` |
 | Expose session tools | `vizAsTools` | `vizfootprint/agent` |
-| Serve tools over MCP | `mcpServer` | `vizfootprint/mcp` |
+| Serve tools over MCP | `vizAgentTools`, with `mcpServer` from `foottrailjs/mcp` | `vizfootprint/agent` |
 
 Use `vizfootprint/ui/binding` without React or a session. Keep the previous context only for a conversation that has already received it. [All supported entries](src/library.md) remain available in the same package.
 

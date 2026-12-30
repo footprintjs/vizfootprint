@@ -6,7 +6,7 @@
  */
 import type { VizPrepared, VizToolCallContext } from '../agent/index.js';
 import type { OnFault } from './brokeOff.js';
-import { quietly } from './quietly.js';
+import { quietly } from '../agent/quietly.js';
 import type { Agent, Call, Calls } from './types.js';
 
 type Asked = Extract<Call, { readonly ask: string }>;

@@ -11,7 +11,7 @@ import { listChangesOf, placeName } from './changes.js';
 import { Data, type Versions } from './data.js';
 import { namesOf } from './names.js';
 import { Place } from './place.js';
-import { quietly } from './quietly.js';
+import { quietly } from '../agent/quietly.js';
 import type { ActionList, BeginOptions, Changes, OwnStep } from './types.js';
 
 interface Parts {

@@ -29,11 +29,9 @@
  */
 import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { buildDashboard, NOTE_REFS_LIMIT, vizAsTools, vizToolDescriptors } from '../index.js';
 import type { VizPrepared, VizToolsOptions } from '../index.js';
-import { mcpServer } from '../../mcp/index.js';
+import { answerOf, overMcp } from '../agentTools/overMcp.fixture.js';
 import { makeDashboardDef } from '../../session/dashboard.fixture.js';
 import type { InteractionSession } from '../../session/index.js';
 import { NOTE_DESCRIPTION } from './menu.js';
@@ -412,15 +410,11 @@ describe('prepare, then land', () => {
 describe('an MCP server serves it like the others', () => {
   it('lists `viz.note` when the host asks for notes, and a call writes the note', async () => {
     const session = await held();
-    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
-    await mcpServer(session, { notes: { model: 'model-a' } }).connect(serverSide);
-    const client = new Client({ name: 'note-test', version: '0.0.0' });
-    await client.connect(clientSide);
+    const client = await overMcp(session, { notes: { model: 'model-a' } });
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name)).toEqual(vizAsTools(fresh(), { notes: true }).tools().map((t) => t.name));
-    const answer = JSON.parse(((await client.callTool({ name: 'viz.note', arguments: { text: '[Formal](#s1) sells.' } })).content as { text: string }[])[0]!.text) as Record<string, unknown>;
+    const answer = answerOf(await client.callTool({ name: 'viz.note', arguments: { text: '[Formal](#s1) sells.' } }));
     expect(answer).toMatchObject({ ok: true, note: 'n1' });
     expect(session.log.records.at(-1)).toMatchObject({ viewId: 'prose:note:n1', value: { author: { kind: 'agent', model: 'model-a' } } });
-    await client.close();
   });
 });

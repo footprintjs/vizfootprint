@@ -7,7 +7,7 @@ import { archivesFor } from './archives.mjs';
 import { readerDependencies, verifyReaderGraph } from './reader-cohort.mjs';
 import { installGuide } from '../../guides/release-links.mjs';
 
-const optional = ['vizfootprint/mosaic', 'vizfootprint/mcp'];
+const optional = ['vizfootprint/mosaic'];
 const json = path => JSON.parse(readFileSync(path, 'utf8'));
 
 function dependencies(lock, packs, context) {

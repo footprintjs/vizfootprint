@@ -6,9 +6,10 @@
  *     .createSession(opts?)      → InteractionSession  // connect (one live session)
  *   vizAsTools(session)          → VizToolsPort         // serve (fixed Mode B tools)
  *
- * The MCP server (`mcpServer`) lives behind the `vizfootprint/mcp` subpath
- * (`../mcp`) — the ONLY place the optional `@modelcontextprotocol/sdk` peer is
- * imported — so this entry stays SDK-free.
+ *   vizAgentTools(session)       → VizAgentTools        // the same tools, ready for a model or a server
+ *
+ * Nothing here serves a protocol. `foottrailjs/mcp` puts what `vizAgentTools`
+ * gives behind an MCP server, and `foottrailjs/page` puts it into the page.
  */
 
 export type { VizToolNameStyle } from './toolNames.js';
@@ -19,6 +20,8 @@ export { openPointApproval } from './pointApproval/owner.js';
 export type { PointApprovalAsk, PointAppendReceipt, PointWriteGrant, PointAuditGrant } from './pointApproval/owner.js';
 export type { VizDescriptorOptions } from './vizAsTools.js';
 export { vizAsTools, vizToolDescriptors, vizToolNames, HIDDEN_NOT_ERASED } from './vizAsTools.js';
+export { vizAgentTools } from './agentTools/index.js';
+export type { VizAgentTool, VizAgentTools, VizAgentToolsOptions } from './agentTools/index.js';
 export { checkVizResult, VIZ_TOOL_OUTPUT_SCHEMAS } from './compareResult.js';
 export type { VizCompareToolResult, VizResultCheck, VizResultLimits } from './compareResult.js';
 export type {

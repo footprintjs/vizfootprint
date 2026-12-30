@@ -58,6 +58,20 @@ test('a model gets nine tools with names every provider accepts', async () => {
   assert.equal(JSON.parse(await runTool('whats_here', {})).ok, true);
 });
 
+test('the server has the same nine tools, and tells how to work with them', async () => {
+  const [{ server }, { Client }, { InMemoryTransport }] = await Promise.all([snippet('mcp.ts'), import('@modelcontextprotocol/sdk/client/index.js'), import('@modelcontextprotocol/sdk/inMemory.js')]);
+  const [here, there] = InMemoryTransport.createLinkedPair();
+  await server.connect(there);
+  const client = new Client({ name: 'a-client', version: '0.0.0' });
+  await client.connect(here);
+  assert.equal(client.getServerVersion().name, 'flight-delays');
+  assert.match(client.getInstructions(), /Call viz\.whats_here first/);
+  assert.equal((await client.listTools()).tools.length, 9);
+  const { content } = await client.callTool({ name: 'viz.whats_here', arguments: {} });
+  assert.equal(JSON.parse(content[0].text).ok, true);
+  await client.close();
+});
+
 test('a call that names no chart is refused, with the closest real one', async () => {
   const before = steps();
   const { answer } = await snippet('refused.ts');

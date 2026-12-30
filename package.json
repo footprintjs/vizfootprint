@@ -132,10 +132,6 @@
       "types": "./dist/renderer/index.d.ts",
       "default": "./dist/renderer/index.js"
     },
-    "./mcp": {
-      "types": "./dist/mcp/index.d.ts",
-      "default": "./dist/mcp/index.js"
-    },
     "./package.json": "./package.json",
     "./conversation": {
       "types": "./dist/conversation/index.d.ts",
@@ -554,7 +550,6 @@
   },
   "peerDependencies": {
     "@duckdb/duckdb-wasm": ">=1.29.0 || >=1.33.1-dev",
-    "@modelcontextprotocol/sdk": "^1.32.0",
     "@uwdata/mosaic-core": ">=0.28.0",
     "@uwdata/mosaic-sql": ">=0.28.0",
     "footprintjs": "^14.0.0 || ^15.0.0 || ^16.0.0 || ^17.0.0",
@@ -567,9 +562,6 @@
   },
   "peerDependenciesMeta": {
     "@duckdb/duckdb-wasm": {
-      "optional": true
-    },
-    "@modelcontextprotocol/sdk": {
       "optional": true
     },
     "@uwdata/mosaic-core": {

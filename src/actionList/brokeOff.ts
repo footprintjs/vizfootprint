@@ -1,5 +1,5 @@
 /** A CALL BROKE OFF. The page hears the fault, and everybody else only that it did: a list keeps the words, and those of a fault can hold anything. */
-import { quietly } from './quietly.js';
+import { quietly } from '../agent/quietly.js';
 
 export type OnFault = ((fault: unknown) => void) | undefined;
 

@@ -16,7 +16,6 @@ export const ENTRIES: readonly Entry[] = [
   { from: 'vizfootprint/session', what: 'The session itself, its paths and saved pictures.' },
   { from: 'vizfootprint/record', what: 'One path of a session as a Foottrace record, to walk back from an answer. Experimental.' },
   { from: 'vizfootprint/agent', what: 'Same tools as vizfootprint. For chart context alone use vizfootprint/ui/binding.' },
-  { from: 'vizfootprint/mcp', what: 'The same tools over the Model Context Protocol.' },
   { from: 'vizfootprint/action-list', what: 'The charts in the one list of actions of your page. Experimental.' },
   { from: 'vizfootprint/data', what: 'Filters, groups and exact measures, in memory or in DuckDB.' },
   { from: 'vizfootprint/analysis', what: 'The layouts of a network, and what an analysis answers.' },

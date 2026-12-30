@@ -24,11 +24,12 @@ The same identity reaches annotations, analyses, both proposal records and
 new commits made by `paths adopt`; `cause.replayedFrom` separately names the
 old source. Read-only calls do not create a new attribution.
 
-An MCP host can supply `mcpServer(session, { executionContext(request) { … } })`
-to resolve this real context. The resolver receives transport request/session
-ids only as lookup inputs; they are never automatically called agent ids.
-Without that bridge, records remain honestly unlinked. Tool descriptors stay
-fixed and contain no execution-identity properties.
+`vizAgentTools(session, { context(call) { … } })` ([its guide](agentTools/README.md))
+resolves this real context where a server or a loop hands the calls on. It
+receives the `id` that the server gave a call only as a lookup input; that is
+never automatically called an agent id. Without that bridge, records remain
+honestly unlinked. Tool descriptors stay fixed and contain no execution-identity
+properties.
 
 A supplied malformed identity is refused before registration, provider work,
 id minting, FDR spending or commit changes. The port returns the existing
@@ -117,10 +118,10 @@ script that look the same (a Cyrillic `о` for a Latin `o`) are not caught
 (`../name/visible.ts`). A record the agent brings may carry only the id it is
 declared under.
 
-**The port is an agent's door.** Every act `vizAsTools` and `mcpServer` make is
+**The port is an agent's door.** Every act `vizAsTools` and `vizAgentTools` make is
 an agent's (`requestedBy: 'agent'`) unless the host states another principal
 on the port itself (`vizAsTools(session, { as })`, the same option on
-`mcpServer`). The port never takes the session's default actor, and no tool
+`vizAgentTools`). The port never takes the session's default actor, and no tool
 argument can name an actor: `cause` and `as` are refused by name.
 
 **An agent runs an analysis as declared, or not at all.** A call without

@@ -17,9 +17,9 @@
 import { MessageChannel, receiveMessageOnPort } from 'node:worker_threads';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import { buildDashboard, openPointApproval, openRecentActs, openWalkSelectionReader, vizAsTools } from 'vizfootprint/agent';
+import { buildDashboard, openPointApproval, openRecentActs, openWalkSelectionReader, vizAgentTools, vizAsTools } from 'vizfootprint/agent';
 import { registerVizFrontendTools } from 'vizfootprint/browser';
-import { mcpServer } from 'vizfootprint/mcp';
+import { mcpServer } from 'foottrailjs/mcp';
 import { openHistoryReader, openOrderedHistory } from 'vizfootprint/session';
 import { makeDashboardDef } from '../../session/dashboard.fixture.js';
 import { definition as pointDefinition } from '../../../test/column-history.consumer.mjs';
@@ -102,7 +102,7 @@ const overviewGrant = (session, extra = {}) => Object.freeze({ session, reader: 
 async function mcpDoor() {
   const { session } = await dresses();
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
-  await mcpServer(session).connect(serverSide);
+  await mcpServer(vizAgentTools(session), { name: 'a-dashboard', version: '1.0.0' }).connect(serverSide);
   const client = new Client({ name: 'tool-arguments-test', version: '0.0.0' });
   await client.connect(clientSide);
   const { tools } = await client.listTools();
