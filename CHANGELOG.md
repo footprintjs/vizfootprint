@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **The optional package `@modelcontextprotocol/sdk` has to be 1.32.0 or a later 1.x.** Four public security notices about it need at least that version: GHSA-46jr-4wx8-v453, GHSA-rvq5-wwqv-78pq, GHSA-22jm-h49p-29qw and GHSA-6prh-2h8m-c8cw. For the first two the version alone changes nothing: your server needs a setting, too. If you serve the tools over HTTP, read [what to set](src/mcp/README.md#over-http). VizFootprint itself uses no HTTP, no sign-in, no client and no tasks of that package. If your app pins an older version of it, `npm` refuses the update until you let 1.32.0 in. The range here said `^1.11.0` in 13.1.0, and `>=1.0.0` before.
+
 ## 13.1.0 — 2026-12-30
 
 - Generate linked annual stories from approved observations through `vizfootprint/conversation`. Attach the same tool to an agent or create a dedicated story server through `vizfootprint/mcp`. Missing endpoints leave the overall ranking unknown.

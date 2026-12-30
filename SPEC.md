@@ -100,14 +100,13 @@ buildDashboard(def)            →  Dashboard          // L5 · declarative, off
     .dispatch(action)          →  DispatchResult     // L5 · R4 semantic dispatch, zero synthetic input
     .declareAnalysis(id, def)  →  AnalysisHandle      // L3 · R6 declared, R7 online-FDR gated
     .why(target)               →  CorrelationEnvelope | CrossTierMiss   // L6
-vizAsTools(session)            →  ToolPort           // L5 · fixed tool surface (follows the serveToAgent pattern)
+vizAsTools(session)            →  ToolPort           // L5 · fixed tool surface
 mcpServer(session)             →  Server             // L5/mcp · @modelcontextprotocol/sdk Server
 ```
 
-HCIFootprint follows the same **declare → connect → serve** pattern. Use
-`buildNavigationGraph(...)` and `graph.createSession()`, then call
-`serveToAgent(session)` for `tools()` and `call()`. For MCP, use
-`mcpServer(session)` from `hcifootprint/mcp`.
+The pattern is **declare → connect → serve**. HCIFootprint does the same job for
+the buttons and forms of a page. A page that has both puts them on one list of
+actions: [`src/actionList/README.md`](src/actionList/README.md).
 
 ---
 
@@ -583,15 +582,13 @@ const TEST_ANALOG_FIELD = 'pValue';  // fromLog.ts:43 — the L1-native "this IS
 
 ## 7. L5 — agent (`vizfootprint/agent`, `vizfootprint/mcp`) · SHIPPED (P3-L5)
 
-The agent-driving surface. Mirrors hcifootprint's grammar exactly: a declarative def →
+The agent-driving surface. A declarative def →
 `createSession()` → `vizAsTools` / `mcpServer`. The agent drives **every** interaction through
 **semantic dispatch** (R4) over declarative data (R12); it never synthesizes raw input events.
 
 > **SHIPPED (P3-L5).** `src/def/**` (`buildDashboard` + `DashboardDef` schema), `src/session/**`
 > (`InteractionSession`), `src/agent/**` (`vizAsTools`), `src/mcp/**` (`mcpServer`, the ONLY place
-> `@modelcontextprotocol/sdk` — an optional peer — is imported, subpath-isolated exactly like
-> `hcifootprint/src/serve/mcp-server.ts`). Grammar fixed by family symmetry
-> (`hcifootprint/README.md:108,133,250`). 38 tests; tsc clean.
+> `@modelcontextprotocol/sdk` — an optional peer — is imported, isolated behind its own subpath). 38 tests; tsc clean.
 >
 > **Frozen signatures (as built):**
 > ```ts

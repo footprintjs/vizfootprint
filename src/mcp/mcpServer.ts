@@ -9,10 +9,9 @@
  * the tool set never changes, a plain MCP server works with no
  * `tools/list_changed` churn — the whole point of the fixed-tool design.
  *
- * This module lives behind the `vizfootprint/mcp` subpath and is the ONLY place
+ * This module lives behind the `vizfootprint/mcp` subpath, which is the ONLY place
  * `@modelcontextprotocol/sdk` (an OPTIONAL peer dependency) is imported — the
- * core `vizfootprint/agent` entry stays SDK-free, mirroring hcifootprint
- * (`hcifootprint/src/serve/mcp-server.ts`). You pick the transport (stdio, SSE,
+ * core `vizfootprint/agent` entry stays SDK-free. You pick the transport (stdio, SSE,
  * streamable HTTP) and connect it yourself.
  *
  * @example

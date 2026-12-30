@@ -1,7 +1,6 @@
 /**
- * vizfootprint/agent (L5) — the agent-driving surface. The three-beat grammar,
- * shared with hcifootprint (`buildNavigationGraph → createSession →
- * serveToAgent`): **declare → connect → serve**.
+ * vizfootprint/agent (L5) — the agent-driving surface. Three beats:
+ * **declare → connect → serve**.
  *
  *   buildDashboard(def)          → Dashboard          // declare (offline, no API key)
  *     .createSession(opts?)      → InteractionSession  // connect (one live session)
