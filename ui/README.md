@@ -3,7 +3,7 @@
 Draw interactive charts in a React 18 or 19 app. Import the stylesheet once and render `<FirstChart />`.
 
 ```sh
-npm install https://github.com/footprintjs/vizfootprint/releases/download/v13.1.0/vizfootprint-13.0.0.tgz
+npm install https://github.com/footprintjs/vizfootprint/releases/download/v13.1.0/vizfootprint-13.1.0.tgz
 ```
 
 ```tsx

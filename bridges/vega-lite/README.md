@@ -3,7 +3,7 @@
 Check a single-view Vega-Lite spec before drawing it inside a VizFootprint dashboard. In an app with React and React DOM 18 or 19, install VizFootprint and the two optional rendering engines.
 
 ```sh
-npm install https://github.com/footprintjs/vizfootprint/releases/download/v13.1.0/vizfootprint-13.0.0.tgz vega@^6.2.0 vega-lite@^6.4.3
+npm install https://github.com/footprintjs/vizfootprint/releases/download/v13.1.0/vizfootprint-13.1.0.tgz vega@^6.2.0 vega-lite@^6.4.3
 ```
 
 ```js

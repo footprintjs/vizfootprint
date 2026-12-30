@@ -1,5 +1,7 @@
 # Release notes and upgrades
 
+**13.1.0 · Moving from 13.0** — Check your [calculations with empty cells](../../src/calculations/README.md#an-empty-cell). Some totals, groups and fits can change when you run them again. To turn approved annual figures into a linked article, see [annual stories](../../src/conversation/story/README.md). The story tool is optional.
+
 **13.0.0 · Moving from 12.2** — Your code changes nothing. VizFootprint requires [FootTrail](https://www.npmjs.com/package/foottrailjs) now (`foottrailjs`, `^0.3.0`), and `npm install vizfootprint@13` brings it along. A page that does not use the new list of actions loads nothing of it. Look here for two cases:
 
 - **Your app has `@modelcontextprotocol/sdk` itself.** It needs `^1.11.0` of it, as FootTrail does. With an older one `npm` refuses the update, so bring that package up to date first.

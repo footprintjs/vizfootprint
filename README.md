@@ -38,7 +38,7 @@ npm install vizfootprint@13
 The same package is on GitHub too, [with checksums](docs/guide/install.md#install-from-github) if you want to check it:
 
 ```sh
-npm install https://github.com/footprintjs/vizfootprint/releases/download/v13.1.0/vizfootprint-13.0.0.tgz
+npm install https://github.com/footprintjs/vizfootprint/releases/download/v13.1.0/vizfootprint-13.1.0.tgz
 ```
 
 Render `<FirstChart />`. You should see Tea at four and Coffee at seven. The stylesheet applies inside `VizTheme`.
