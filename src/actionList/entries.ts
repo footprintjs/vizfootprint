@@ -6,7 +6,8 @@ import { brokeOff, type OnFault } from './brokeOff.js';
 import type { HeldCalls } from './held.js';
 import { namesIn } from './names.js';
 import { toldOf } from './told.js';
-import { ACTIONS, elsewhere, LOOKS, SWEEPING, takesOf } from './tools.js';
+import { underItsOwnName } from './refusals.js';
+import { ACTIONS, LOOKS, SWEEPING, takesOf } from './tools.js';
 import type { News } from './news.js';
 import type { Action } from './types.js';
 
@@ -24,15 +25,15 @@ interface Parts {
 
 export function createEntries({ ask, held, port, news, onFault, place, bare }: Parts) {
   const uses = [place];
-  const namesOf = (tool: string, input: unknown) => held.of(tool, input)?.names ?? namesIn(bare(tool), input);
+  const namesToTell = (tool: string, input: unknown) => held.of(tool, input)?.names ?? namesIn(bare(tool), input);
   const actionOf = (tool: VizTool): Action => ({
     does: ACTIONS.get(bare(tool.name))!,
     takes: takesOf(bare(tool.name), tool),
     reads: uses,
     writes: uses,
     anyTime: !SWEEPING.has(bare(tool.name)),
-    check: ({ input, by }) => (held.whyNot(tool.name, input, by)?.['detail'] as string | undefined) ?? elsewhere(tool.name, namesOf(tool.name, input)),
-    noted: (input) => namesOf(tool.name, input),
+    check: ({ input, by }) => (held.whyNot(tool.name, input, by)?.['detail'] as string | undefined) ?? underItsOwnName(tool.name, namesToTell(tool.name, input)),
+    noted: (input) => namesToTell(tool.name, input),
     run: (input, step) => ask(tool.name, input, step),
     declined: (input, who) => held.decline(tool.name, input, approvalOf(who)),
     tells: (answer) => toldOf(answer as VizToolResult, news.isOver()),

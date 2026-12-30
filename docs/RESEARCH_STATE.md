@@ -226,6 +226,8 @@ the D27 renderer-conformance-badge verdict — no 2nd non-author implementer, no
 package only when a second real consumer exists, not when it merely could be reused. Candidate second consumers
 named (neither built): hcifootprint branchable sessions, gameFootprint replay trees. DOCS-ONLY packet — no src/
 or ui/ touched; README.md got a short "The foottrail core" section pointing at the doc.
+**Since 2026-12-30** the name FootTrail belongs to another package (`foottrailjs`: one list of actions for a page, and its
+trail). The record here is called the interaction trail, and the page is `docs/interaction-trail.md`.
 
 ## D30 [SHIPPED HM-1] the compound `cell` commit + VizHeatmap — one gesture, two fields, ONE commit (the C3 ruling)
 A heatmap cell click selects on TWO fields with one gesture ("price 100–150 AND category Formal"). **Ruling: one

@@ -123,8 +123,8 @@ structural test). footprintjs records a run of a pre-drawn plan, so its log
 is a straight line; this records an exploration with no pre-drawn plan, so
 its log is a tree — a branching record of everywhere you went, not just
 where you ended up. Read
-[`docs/foottrail.md`](https://github.com/footprintjs/vizfootprint/blob/v13.0.0/docs/foottrail.md) for the full pattern and what it
-deliberately leaves out.
+[`docs/interaction-trail.md`](https://github.com/footprintjs/vizfootprint/blob/v13.0.0/docs/interaction-trail.md) for what it promises and what it
+is not.
 
 ## The interaction grammar — four planes, one shape
 

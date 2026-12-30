@@ -1,0 +1,33 @@
+---
+title: One list for the whole page
+description: Put the charts beside your own buttons, in one list that people and an assistant share.
+---
+
+import Snippet from '../../docs/Snippet.astro';
+import list from '../../snippets/list.ts?raw';
+
+Most pages have more than charts: a button that prints, a form, a menu. An assistant should find all of it in one place. [FootTrail](https://www.npmjs.com/package/foottrailjs) keeps one list of what can be done on a page, and a trail of what was done. `joinActionList` puts the charts into that list.
+
+This part is **experimental**. Its names may still change in a minor release.
+
+## Join the charts
+
+<Snippet file={list} />
+
+`npm install vizfootprint` brings FootTrail along. A page without such a list loads nothing of it.
+
+## Who goes which way
+
+- **A person clicks on a chart as before.** Nothing stands between the click and the chart. The trail hears of it a moment later.
+- **An assistant asks through the list.** It has to look before it asks. Then the dashboard judges the call as before, and its answer is the answer.
+- **The trail has a line for both.** A line says who did what on which chart. It holds names and no values.
+
+## Ask a person first
+
+Which steps need a yes is a rule of your page. Hold the call, show what will happen, and hand it on after the yes. A yes counts once, and only while the dashboard stands where it stood. [How to hold a call](https://github.com/footprintjs/vizfootprint/blob/main/src/actionList/README.md#a-person-says-yes-first)
+
+## Take them out again
+
+`charts.leave()` takes the charts out of the list. The dashboard goes on without it.
+
+[One small program](https://github.com/footprintjs/vizfootprint/blob/main/examples/action-list.mjs) has all of this: a button, a click, an assistant, a no, a yes and the way out. The guide also says [what the list does not do](https://github.com/footprintjs/vizfootprint/blob/main/src/actionList/README.md#what-this-does-not-do).
