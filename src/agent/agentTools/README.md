@@ -29,7 +29,7 @@ It needs `npm install @modelcontextprotocol/sdk`. Make one server for each clien
 ```js
 const { system, tools, turn } = vizAgentTools(session, {
   names: 'api-safe', // some providers take no dot in the name of a tool
-  context: ({ id }) => ({ toolCallId: id, runId }),
+  context: ({ id }) => (id === undefined ? undefined : { toolCallId: id, runId }),
   onFault: console.error,
 });
 const answers = await turn(calls); // [{ name, input, id }, …], as the model sent them
@@ -38,10 +38,12 @@ const answers = await turn(calls); // [{ name, input, id }, …], as the model s
 ## What holds for each call
 
 - **There is an answer for every call, and `turn` never rejects.** Each answer is what JSON writes of it, so an assistant in the page and one behind a server read the same.
-- **A call that breaks off says only that it did** (`BROKE_OFF`). A fault can say anything, a password too, so only your app hears it, through `onFault`. When a step had landed by then, the answer names it in `landed`: told only that a call broke, an assistant does the act a second time.
+- **A call that breaks off says only that it did** (`BROKE_OFF`). A fault can say anything, a password too, so only your app hears it, through `onFault`. The answer names in `landed` the steps that are known to have landed: told only that a call broke, an assistant does the act a second time. Without `landed` it says to look first.
+- **Where the dashboard goes on after a fault, the answer can hold its words.** A step that `viz.paths` could not bring over says why, and so does a calculation whose column could not be written. So keep secrets out of the errors of a data source.
 - **When `until` has ended, no further call begins** (`NOT_DONE`). One that is at work goes on to its end.
-- **Only your app says which run a call belongs to**, through `context`. A model cannot, and the number of a request over MCP is no name of a run. Without `context` the steps are kept all the same, linked to no run.
-- **`outputSchemas: ['compare']`** puts the shape of its answer on that tool, and an answer that has another shape breaks off. The server then gives the answer as data, too (`structuredContent`).
+- **The calls of one `turn` are done one after the other.** A server and a page make a `turn` of each call, so there two calls can be at work together.
+- **Only your app says which run a call belongs to**, through `context`. A model cannot, and the number of a request over MCP is no name of a run. In the page a call has no `id`. Without `context`, or where it gives nothing, the steps are kept all the same, linked to no run.
+- **`outputSchemas: ['compare']`** puts the shape of its answer on that tool, and an answer that has another shape, or is too large to check, breaks off. The server then gives the answer as data, too (`structuredContent`).
 
 Nobody asks a person here. A page where a person says yes first holds the call with [`prepare`](../README.md#prepare-then-land), or shares [one list of actions](../../actionList/README.md).
 

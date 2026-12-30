@@ -15,10 +15,10 @@
   const server = mcpServer(vizAgentTools(session, { notes: true }), { name: 'sales', version: '1.0.0' });
   ```
 
-  - The tools have the same names, and an answer is the same, but for a call that breaks off.
+  - The tools have the same names, and an answer has the same data, but for a call that breaks off. The text of `viz.selection_changes` has no line breaks any more.
   - An assistant is told how to work with the tools (`instructions` of the server), and which ones only look (`readOnlyHint`).
   - `executionContext(request)` is `context(call)` now. It gets the name, the input and the `id` of the call. It gets no session of the transport: make one server for each client, and your app knows whose it is.
-  - A call that breaks off no longer shows the assistant the text of the fault, as a fault can hold anything. The answer is `{ ok: false, reason: 'BROKE_OFF', detail }`, with `landed` when a step had landed by then. Your app hears the fault through `onFault`.
+  - A call that breaks off no longer shows the assistant the text of the fault, as a fault can hold anything. The answer is `{ ok: false, reason: 'BROKE_OFF', detail }`, with `landed` for the steps that are known to have landed. Your app hears the fault through `onFault`.
   - The history of picks (`selectionHistory`) no longer ends by itself when a client leaves. End its grant, as for any other host.
   - The same tools fit a loop of your own (`turn`), and `putInPage` of `foottrailjs/page`. [How to use them](src/agent/agentTools/README.md).
 

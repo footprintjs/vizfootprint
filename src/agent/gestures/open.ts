@@ -17,6 +17,8 @@ import type { AgentCallIdentity, Approval } from '../../log/index.js';
 import type { DispatchAction, InteractionSession } from '../../session/index.js';
 import type { VizPrepared, VizToolResult } from '../port.js';
 import { DASHBOARD_LAYOUT } from '../../def/index.js';
+import { messageOf } from '../../session/gapLedger.js';
+import { noteLanding } from '../../session/landedThrow.js';
 import { askedActs, readyCall, refusedCall } from '../prepared.js';
 import { statedIntent } from '../toolCall/action.js';
 import { gestureRefusal, named, nearestViews } from './names.js';
@@ -51,7 +53,13 @@ async function landNotes(session: InteractionSession, source: Actor, viewId: str
   // where this call expects the session to stand: where prepare read it, then where its own last note left it
   let expected = at;
   for (const [i, act] of acts.entries()) {
-    const r = await session.dispatch({ ...act, asOf: expected } as DispatchAction, { as: source, ...(agentCall !== undefined ? { agentCall } : {}), ...(approval !== undefined ? { approval } : {}) });
+    let r: Awaited<ReturnType<InteractionSession['dispatch']>>;
+    try {
+      r = await session.dispatch({ ...act, asOf: expected } as DispatchAction, { as: source, ...(agentCall !== undefined ? { agentCall } : {}), ...(approval !== undefined ? { approval } : {}) });
+    } catch (fault) {
+      noteEarlier(session, landed, fault);
+      throw fault;
+    }
     if (!r.ok) {
       // the session moved under this call: nothing more is sent, and only this call's own notes are claimed
       const now = positionOf(session);
@@ -67,4 +75,10 @@ async function landNotes(session: InteractionSession, source: Actor, viewId: str
     expected = positionAfter(r.commit.id);
   }
   return { ok: true, front: viewId, landed };
+}
+
+/** Each note is an act of its own, so the session knows of the one that broke and not of those before it. They stay landed, and whoever is told that the call broke is told of them, too. */
+function noteEarlier(session: InteractionSession, landed: readonly string[], fault: unknown): void {
+  if (landed.length === 0) return;
+  noteLanding(session.gapLedger.file('effect-failed', 'navigate', `commit ${landed.join(', ')} landed, but the rest of the opening threw: ${messageOf(fault)}`, landed.at(-1)), fault, landed);
 }

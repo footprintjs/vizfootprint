@@ -78,6 +78,46 @@ describe('a call that throws after its step landed', () => {
   });
 });
 
+describe('`viz.open` lands two steps, each an act of its own', () => {
+  const OPEN = { viewId: 'bar' };
+
+  /** An assistant that may open a view, over a session whose step number `at` breaks, before it lands or after. */
+  function opening(at: number, when: 'before' | 'after') {
+    const { session } = serve();
+    const door = session as InteractionSession & { landed(record: CommitRecord): void };
+    const name = when === 'before' ? 'stampData' : 'landed';
+    const owner = (when === 'before' ? session.log : door) as unknown as Record<string, (...args: unknown[]) => unknown>;
+    const real = owner[name]!.bind(owner);
+    let times = 0;
+    owner[name] = (...args) => {
+      const breaks = ++times === at;
+      if (breaks && when === 'before') throw new Error('socket hang up');
+      const result = real(...args);
+      if (breaks) throw new Error('socket hang up');
+      return result;
+    };
+    const tools = vizAgentTools(session, { gestures: ['open'] });
+    return { session, open: async () => (await tools.turn([{ name: 'viz.open', input: OPEN }]))[0] };
+  }
+
+  it.each<[string, number, 'before' | 'after', string[]]>([
+    ['the first broke before it landed', 1, 'before', []],
+    ['the first broke after it landed', 1, 'after', ['s1']],
+    ['the second broke before it landed', 2, 'before', ['s1']],
+    ['the second broke after it landed', 2, 'after', ['s1', 's2']],
+  ])('%s: the answer names just what is on the log', async (_what, at, when, landed) => {
+    const { session, open } = opening(at, when);
+    expect(await open()).toStrictEqual(landed.length === 0 ? BROKE : brokeAfter(...landed));
+    expect(session.log.records.map(({ id }) => id)).toEqual(landed);
+  });
+
+  it('the session files that the first stands and the rest does not', async () => {
+    const { session, open } = opening(2, 'before');
+    await open();
+    expect(session.gaps()).toMatchObject([{ code: 'effect-failed', op: 'navigate', target: 's1', detail: 'commit s1 landed, but the rest of the opening threw: socket hang up' }]);
+  });
+});
+
 describe('a call that landed nothing never claims that something did', () => {
   it('it threw before any commit', async () => {
     const { session, failWith } = serve();

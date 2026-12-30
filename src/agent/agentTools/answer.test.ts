@@ -26,13 +26,25 @@ describe('the calls of one turn', () => {
     expect(await tools.turn([])).toStrictEqual([]);
   });
 
-  it('are not begun when nobody waits any more', async () => {
+  const NOT_BEGUN = { ok: false, reason: 'NOT_DONE', detail: 'Nobody waited for this call any more, so it was not begun.' };
+
+  it('are not begun when nobody waits any more, and one that is at work goes on to its end', async () => {
     const waits = new AbortController();
-    const { session, tools } = open({ context: () => { waits.abort(); return undefined; } }); // it ends while the first is at work
+    const { session, tools } = open({}, (its) => {
+      const dispatch = its.dispatch.bind(its);
+      its.dispatch = async (...args) => { waits.abort(); return dispatch(...args); };
+    });
     const [first, second] = await tools.turn([PICK, PICK], waits.signal);
     expect(first).toMatchObject({ ok: true });
-    expect(second).toStrictEqual({ ok: false, reason: 'NOT_DONE', detail: 'Nobody waited for this call any more, so it was not begun.' });
+    expect(second).toStrictEqual(NOT_BEGUN);
     expect(session.log.records).toHaveLength(1);
+  });
+
+  it('are not begun either when that happens while the app looks for the run', async () => {
+    const waits = new AbortController();
+    const { session, tools } = open({ context: async () => { waits.abort(); return undefined; } });
+    expect(await tools.turn([PICK, PICK], waits.signal)).toStrictEqual([NOT_BEGUN, NOT_BEGUN]);
+    expect(session.log.records).toEqual([]);
   });
 
   it.each<[string, unknown]>([['nothing', undefined], ['null', null], ['no name', { input: {} }], ['a number for a name', { name: 7 }], ['a text', 'viz.dispatch']])('%s in place of a call is answered, and nothing lands', async (_what, sent) => {

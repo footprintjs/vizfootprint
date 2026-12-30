@@ -33,6 +33,8 @@ it.each<[string, unknown]>([
   ['a result that this person may not see', { name: 'create_story', input: { ref: 'other' } }],
   ['rows that the caller made up', { name: 'create_story', input: { ref: HOURS.ref, rows: [] } }],
   ['no input', { name: 'create_story' }],
+  ['no call at all', null],
+  ['a call that breaks when it is read', { name: 'create_story', get input() { throw new Error('its own trouble'); } }],
 ])('%s: no story, and one after it comes all the same', async (_what, call) => {
   const tools = storyAgentTools(read);
   const [none, story] = await tools.turn([call as ToolCall, TELL]);

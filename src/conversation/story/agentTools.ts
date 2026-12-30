@@ -21,7 +21,13 @@ const UNKNOWN: StoryAnswer = Object.freeze({ status: 'unknown' });
 /** The tool of `createStoryTool`, in the shape that `mcpServer` of `foottrailjs/mcp` serves. Make one for each person, as the reader decides what they may see. */
 export function storyAgentTools(resolve: StoryReader, ask?: StoryQuestion): StoryAgentTools {
   const { name, description, inputSchema, execute } = createStoryTool(resolve, ask);
-  const answer = async (call: ToolCall): Promise<StoryAnswer> => (call.name === name ? execute(call.input) : UNKNOWN);
+  const answer = async (call: ToolCall): Promise<StoryAnswer> => {
+    try {
+      return call.name === name ? await execute(call.input) : UNKNOWN;
+    } catch {
+      return UNKNOWN; // a loop of the app can hand on anything, also what is no call
+    }
+  };
   return Object.freeze({
     system: SYSTEM,
     tools: [{ name, description, inputSchema: structuredClone(inputSchema), annotations: { readOnlyHint: true } }],
