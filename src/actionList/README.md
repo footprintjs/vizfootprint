@@ -16,7 +16,7 @@ agent.look('viz.dispatch');                // how things are, and all that this 
 await agent.ask('viz.dispatch', { verb: 'select', viewId: 'bars', field: 'day', value: 'Tue' });
 ```
 
-An assistant has to look before it asks. A plain `look()` tells what can be done here, the charts too, and leaves out what has a very long form: `viz.dispatch` and `viz.declare_analysis`. So it looks for such an action by its name once, or the list says no.
+An assistant has to look before it asks. A plain `look()` tells what can be done here, the charts too, and leaves out a form that is very long: the one of `viz.dispatch`, and the one of `viz.declare_analysis` on a page that brings many calculations. So it looks for such an action by its name once, or the list says no.
 
 A line can then say:
 

@@ -17,6 +17,13 @@ test('a version is published, tried, and only then the default one', () => {
   assert.deepEqual(Object.keys(jobs).filter(name => /^ {4}if:/m.test(jobs[name])), ['preview', 'publish']);
 });
 
+test('each line is one plain word with its value, so the tests below read what GitHub reads', () => {
+  // YAML can also go on in the next line, put a step in braces, quote a word, or have a tab. None of that is needed here.
+  const plain = /^(?: {2})*(?:- )?[A-Za-z_][\w-]*:(?: \S.*)?$/;
+  assert.deepEqual(workflow.split('\n').filter(line => !/^\s*(#.*)?$/.test(line) && !plain.test(line)), []);
+  assert.doesNotMatch(workflow, /\t|: [|>][-+\d]*$/m);
+});
+
 test('a job and a step hold what is named here and nothing else, so none is skipped or fails unseen', () => {
   // `if`, `shell`, `continue-on-error` and a step's own time are not among them. One that needs such a word argues for it here first.
   const keysAt = (text, start) => [...new Set([...text.matchAll(start)].map(([, key]) => key))].sort();
@@ -30,10 +37,13 @@ test('a job and a step hold what is named here and nothing else, so none is skip
 });
 
 test('each job runs one program of this folder, after npm itself, and nothing hides how it ends', () => {
-  const runs = job => [...job.matchAll(/^ {6}(?:- | {2})run: (.*)$/gm)].map(([, line]) => line);
+  const all = (job, key) => [...job.matchAll(new RegExp(`^ {6}(?:- | {2})${key}: (.*)$`, 'gm'))].map(([, value]) => value);
   const program = { preview: 'release.mjs preview', publish: 'release.mjs publish', install: 'installed.mjs', latest: 'promote.mjs' };
   for (const [name, job] of Object.entries(jobs)) {
-    const [npm, own, ...more] = runs(job);
+    // Code of others: these three actions, each at one commit.
+    assert.deepEqual(all(job, 'uses').map(action => action.replace(/@[0-9a-f]{40}$/, '')),
+      ['actions/checkout', 'actions/setup-node', 'actions/download-artifact'], name);
+    const [npm, own, ...more] = all(job, 'run');
     assert.match(npm, /^npm install --global npm@11\.\d+\.\d+ --ignore-scripts --no-audit --no-fund$/, name);
     assert.deepEqual([own, more], ['node scripts/release/publication/' + program[name], []], name);
   }
