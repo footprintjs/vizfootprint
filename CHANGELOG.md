@@ -3,6 +3,11 @@
 ## Unreleased
 
 - Fixed: a saved session in which an agent's act brought code that wrote a column, and another analysis then took that column over, opens again. `replay` refused the whole log, and `restoreOrderedHistory` the whole history, because no commit says who brought code. What a log cannot show is no contradiction now; a log that does contradict itself is refused as before. Sessions that were saved by an earlier version open too: nothing in them changes.
+- **What an AI agent reads about the tools is clearer**, where agents went wrong most often. No tool takes or does anything new.
+  - `viz.declare_analysis` shows how a formula is written, on a page that brought `formula`.
+  - A calculation that is refused for an option it does not take says which options it needs and which it can take, and the words of an option that takes only those: `type ("int" | "float")`.
+  - `viz.whats_here` gives the names of its parts as it lists them: `views`, `activeSelections`, `analyses`.
+  - `viz.hover` says first that it counts, and `viz.rows` sends an agent that only wants a number there, where the page offers both.
 
 ## 14.0.0 — 2026-12-30
 

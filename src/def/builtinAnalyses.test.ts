@@ -52,14 +52,28 @@ describe('the builtin analysis record — what it refuses', () => {
 
   it('refuses an option the analysis does not take, and lists the ones it does', () => {
     expect(problemsOf({ builtin: 'correlation', x: 'cases', y: 'ytd', pValue: 'my-judge' })).toEqual([
-      'analyses["a"].pValue is not an option of the "correlation" analysis — it takes x, y, id, branchId',
+      'analyses["a"].pValue is not an option of the "correlation" analysis — it takes x, y, and optionally id, branchId',
     ]);
+  });
+
+  it('says of each what it needs and what it can take, and the words of an option that takes only those', () => {
+    expect(problemsOf({ builtin: 'formula', expression: 'cases / ytd', name: 'share', column: 'x' })).toEqual([
+      'analyses["a"].column is not an option of the "formula" analysis — it takes expression, name, and optionally table, type ("int" | "float"), id',
+    ]);
+    for (const builtin of BUILTIN_ANALYSES) {
+      const told = problemsOf({ builtin, nobodyTakesThis: 1 }).find((problem) => problem.includes('nobodyTakesThis'));
+      const { required, optional } = kindOf({ builtin }).takes;
+      expect(told, builtin).toMatch(/ — it takes \w.*, and optionally \w/);
+      const [needs, can] = told!.split(' — it takes ')[1]!.split(', and optionally ');
+      expect(Object.keys(required).every((name) => needs!.includes(name)), builtin).toBe(true);
+      expect(Object.keys(optional).every((name) => can!.includes(name)), builtin).toBe(true);
+    }
   });
 
   it('refuses one whose name every object has', () => {
     const names = ['toString', 'constructor', '__proto__'];
     const record = JSON.parse(`{"builtin":"correlation","x":"cases","y":"ytd",${names.map((name) => `"${name}":1`).join()}}`) as unknown;
-    expect(problemsOf(record)).toEqual(names.map((name) => `analyses["a"].${name} is not an option of the "correlation" analysis — it takes x, y, id, branchId`));
+    expect(problemsOf(record)).toEqual(names.map((name) => `analyses["a"].${name} is not an option of the "correlation" analysis — it takes x, y, and optionally id, branchId`));
   });
 
   it('refuses a missing required option, naming the analysis that needs it', () => {
@@ -140,7 +154,7 @@ describe('the builtin analysis record — what it refuses', () => {
       'analyses["a"].seed, if present, must be a non-negative finite number',
     ]);
     expect(problemsOf({ builtin: 'layout', algo: 'stress', nodes: 'net' })).toEqual([
-      'analyses["a"].nodes is not an option of the "layout" analysis — it takes algo, table, edges, key, from, to, seed, iterations, width, height, row, column, xColumn, yColumn, id',
+      'analyses["a"].nodes is not an option of the "layout" analysis — it takes algo ("stress" | "layered" | "grid"), and optionally table, edges, key, from, to, seed, iterations, width, height, row, column, xColumn, yColumn, id',
     ]);
     expect(
       problemsOf({ builtin: 'layout', algo: 'stress', table: 'nodes', edges: 'edges', key: 'id', from: 'source', to: 'target', seed: 7, iterations: 4, xColumn: 'px', yColumn: 'py', id: 'map' }),
@@ -270,7 +284,7 @@ describe('a builtin record resolves to its factory', () => {
       'analyses["a"].from must be a non-empty string (the "bringOver" analysis needs it)',
     ]);
     expect(problemsOf({ builtin: 'bringOver', table: 'edges', from: 'nodes', columns: ['x'], joins: [] })).toEqual([
-      'analyses["a"].joins is not an option of the "bringOver" analysis — it takes table, from, columns, id',
+      'analyses["a"].joins is not an option of the "bringOver" analysis — it takes table, from, columns, and optionally id',
     ]);
   });
 
@@ -378,7 +392,7 @@ describe('the aggregate record — a derived table, named as data', () => {
 
   it('takes its options and nothing else, and says which it takes', () => {
     expect(problemsOf({ ...plain, table: 'cells', where: { op: 'eq', args: [{ col: 'kind' }, { lit: 'state' }] }, id: 'agg' })).toEqual([]);
-    expect(problemsOf({ ...plain, absence: { field: 'state' } })).toEqual(['analyses["a"].absence is not an option of the "aggregate" analysis — it takes name, ops, groupBy, measures, table, where, id']);
+    expect(problemsOf({ ...plain, absence: { field: 'state' } })).toEqual(['analyses["a"].absence is not an option of the "aggregate" analysis — it takes name, ops, groupBy, measures, and optionally table, where, id']);
   });
 
   it('refuses a record missing what an aggregate needs, in one sentence each', () => {

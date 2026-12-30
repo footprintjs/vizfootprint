@@ -15,6 +15,8 @@ await port.call('viz.rows', { viewId: 'scatter', sort: { field: 'price', order: 
 The names come after the base tools (and after `chart_kinds`), always in the
 order `GESTURE_TOOLS` lists them, whatever order the host wrote. An unknown
 name, a name given twice, or a value that is not a list, throws a `TypeError`.
+One tool says one sentence more beside another: `rows` sends an agent that only
+wants a number to `hover`, where `hover` is on the menu too.
 
 | Tool | Arguments | What lands | What it shows (`shows`) |
 |---|---|---|---|

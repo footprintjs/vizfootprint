@@ -23,6 +23,16 @@ describe('what stands in the list', () => {
     expect(new Set(LOOKS.keys())).toStrictEqual(ONLY_LOOKS); // and the menu for a model says the same of each
   });
 
+  it('has no line that a list would cut (it keeps 300 letters), and the first look says how to look', async () => {
+    for (const [name, does] of [...ACTIONS, ...LOOKS]) expect(does.length, name).toBeLessThanOrEqual(300);
+    const { actions } = joined();
+    const { does, looks } = actions.get('viz.whats_here')!;
+    const parts = [...does.matchAll(/\((\w+)\)/g)].map(([, part]) => part!);
+    expect(parts).toEqual(['views', 'activeSelections', 'analyses']);
+    const seen = await looks!({});
+    for (const part of parts) expect(seen).toHaveProperty(part);
+  });
+
   it('has a short line for the list, the shape of its input, and the place that it uses', () => {
     const { actions, port } = joined({ namespace: 'left' });
     const { does, takes, reads, writes, anyTime } = actions.get('left.dispatch')!;

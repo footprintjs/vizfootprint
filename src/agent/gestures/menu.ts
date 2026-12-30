@@ -86,9 +86,9 @@ const OPEN: VizTool = {
 const HOVER: VizTool = {
   name: 'hover',
   description:
-    'Point at something on a view without selecting it, so the person sees what you are looking at: one mark (field ' +
-    'and value), a whole column (field, no value) or the whole view (viewId alone). Use it while you read or answer ' +
-    'about a column or a chart. A read: nothing lands and nothing is filtered. The answer counts the view\'s rows ' +
+    'Count the rows of one mark (field and value), of a whole column (field, no value) or of the whole view (viewId ' +
+    'alone), and point at it, so the person sees what you are looking at. Use it to count, and while you read or answer ' +
+    'about a column or a chart. A read: nothing lands, is selected or is filtered. The answer counts the view\'s rows ' +
     'under the selections that reach it (of) and the rows the look holds (rows): the rows of that mark, the rows that ' +
     'hold a value in that column, or all of them for the view. viewId null ends the pointing.',
   inputSchema: {
@@ -105,6 +105,9 @@ const HOVER: VizTool = {
 
 const DESCRIPTORS: Readonly<Record<VizGestureTool, VizTool>> = { step: STEP, clear_all: CLEAR_ALL, rows: ROWS, open: OPEN, hover: HOVER };
 
+/** `rows` where `hover` is on the menu too: an agent that wants a number need not read every row for it. */
+const ROWS_BESIDE_HOVER: VizTool = { ...ROWS, description: `${ROWS.description} To count the rows of one mark, call hover: one call, and no rows to read.` };
+
 /** The descriptors of the gesture tools a host asked for, in the menu's order; a name that is not one is refused. */
 export function gestureDescriptors(asked: readonly VizGestureTool[] | undefined): readonly VizTool[] {
   if (asked === undefined) return [];
@@ -115,5 +118,6 @@ export function gestureDescriptors(asked: readonly VizGestureTool[] | undefined)
       throw new TypeError(`gestures names ${JSON.stringify(String(name))}, which is not a gesture tool — the gesture tools are ${GESTURE_TOOLS.join(', ')}`);
     }
   }
-  return GESTURE_TOOLS.filter((name) => asked.includes(name)).map((name) => DESCRIPTORS[name]);
+  const tools = asked.includes('hover') ? { ...DESCRIPTORS, rows: ROWS_BESIDE_HOVER } : DESCRIPTORS;
+  return GESTURE_TOOLS.filter((name) => asked.includes(name)).map((name) => tools[name]);
 }

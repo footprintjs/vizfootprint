@@ -95,7 +95,7 @@ export const WHATS_HERE_SCHEMA = {
       type: 'array',
       items: { type: 'string' },
       description:
-        'Optional: the top-level parts you want, e.g. ["views", "columns"] — read `parts` for every name. ' +
+        'Optional: the top-level parts you want, e.g. ["views", "columns", "activeSelections"] for the charts, the columns and the picks — read `parts` for every name. ' +
         'Everything else is left out and listed on `omitted` with reason "not-asked". A name that is not a ' +
         'part is refused in a sentence naming the ones that are. Omit for the whole answer.',
     },

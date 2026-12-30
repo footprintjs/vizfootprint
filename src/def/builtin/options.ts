@@ -114,9 +114,17 @@ export function mustBe(type: OptionType): string {
   }
 }
 
-/** The options a builtin takes, listed for its refusal sentence. */
-export function optionNamesOf(spec: BuiltinSpec): string {
-  return [...Object.keys(spec.required), ...Object.keys(spec.optional)].join(', ');
+/** The options that take one of a few words and nothing else, and which words. */
+const WORDS: Partial<Record<OptionType, ReadonlySet<string>>> = { columnType: COLUMN_TYPES, algorithm: ALGORITHMS };
+
+const listed = (options: Readonly<Record<string, OptionType>>): string =>
+  Object.entries(options)
+    .map(([name, type]) => (WORDS[type] === undefined ? name : `${name} (${[...WORDS[type]].map((word) => `"${word}"`).join(' | ')})`))
+    .join(', ');
+
+/** The options a builtin takes, for its refusal sentence: the ones it needs, then the others. */
+export function optionNamesOf({ required, optional }: BuiltinSpec): string {
+  return `${listed(required)}, and optionally ${listed(optional)}`;
 }
 
 /**
