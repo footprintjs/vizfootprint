@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 13.1.0 — 2026-12-30
+
 - Generate linked annual stories from approved observations through `vizfootprint/conversation`. Attach the same tool to an agent or create a dedicated story server through `vizfootprint/mcp`. Missing endpoints leave the overall ranking unknown.
 
 - **An empty cell is nothing, and no longer 0.** Four calculations read an empty cell as the number 0, or as a group of its own, so their answers were wrong for a column with empty cells:
