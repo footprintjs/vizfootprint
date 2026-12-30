@@ -14,3 +14,5 @@
  */
 export { mcpServer } from './mcpServer.js';
 export type { McpServerOptions } from './mcpServer.js';
+
+export { storyMcpServer } from './storyMcpServer.js';

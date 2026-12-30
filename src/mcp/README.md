@@ -12,3 +12,22 @@ You choose the transport, so its limits are yours to set. A server over stdio ne
 - **Check for which server a token was made**, if you use `requireBearerAuth` of the package. Without `expectedResource` a token for another service is good here, too ([GHSA-rvq5-wwqv-78pq](https://github.com/advisories/GHSA-rvq5-wwqv-78pq)).
 
 [index](index.ts) · [mcpServer](mcpServer.ts)
+
+## A dedicated story server
+
+```js
+import { storyMcpServer } from 'vizfootprint/mcp';
+import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+
+// Supply a result reader and, optionally, a question resolver from your application.
+export async function serve(readAuthorizedResult, answerAuthorizedQuestion) {
+  const server = storyMcpServer(readAuthorizedResult, answerAuthorizedQuestion);
+  await server.connect(new StdioServerTransport());
+}
+```
+
+Create a separate server for each permission scope. Only the host may supply evidence.
+The single tool is `create_story`. Pass `{ref}` or, when enabled, `{question}` to it.
+A successful call carries the [linked article](../conversation/README.md) as JSON text.
+An unavailable, invalid or crossed result returns `isError` and an unknown status.
+A normal dashboard session keeps its existing tools.

@@ -155,3 +155,35 @@ independent of measurement identity.
 Format 2 rejects older dashboard documents. Rebuild them from authorized
 original results, in delivery order. Recreate a pin only from its exact
 original evidence. Apply a size limit in the host before parsing user storage.
+
+## Turn annual results into a linked article
+
+```js
+import { createStory, validateStory, createStoryTool } from 'vizfootprint/conversation';
+const result = {
+  ref: 'public/counts/edition-7', scope: 'Sample library',
+  from: 2022, to: 2023, mode: 'totals', order: 'highest',
+  series: [{
+    id: 'visits', title: 'Visits', unit: 'visits',
+    source: { title: 'Fictional annual report', url: 'https://example.org/counts' },
+    rows: [
+      { year: 2022, value: 40, ids: ['visits/2022'] },
+      { year: 2023, value: 50, ids: ['visits/2023'] },
+    ],
+  }],
+};
+const story = createStory(result);
+if (validateStory(story, result)) console.log(story.sections[0].paragraphs);
+const read = ref => ref === result.ref ? result : undefined;
+const tool = createStoryTool(read);
+await tool.execute({ ref: result.ref });
+```
+
+Pass the tool to an existing agent builder with `builder.tool(defineTool(tool))`.
+A second argument to `createStoryTool` can resolve an ordinary question to an approved result. Supply one argument per call, either `{question}` or `{ref}`.
+Choose a resolver with the reader's current permissions. Every field it returns should be safe for this reader.
+Use a phrase's `keys` to highlight the matching marks on its adjacent chart.
+Compare `ids` to find shared source observations on other charts.
+Missing values have no source IDs. They leave a break in a line.
+A missing endpoint or zero starting value prevents a complete ranking.
+The renderer supplies layout and styling. The tool creates the text, chart data and links.
