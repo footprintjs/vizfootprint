@@ -43,7 +43,7 @@ describe('docs/guide/examples.md: "What you can do today" keeps one example and 
     expect(added).toEqual(['viz.note']);
     expect(capabilities[3]).toContain('One more tool is off by default. With `vizAsTools(session, { notes: true })` the host adds `viz.note`.');
     expect(capabilities[3]).toContain(`A host that turns it on serves ${word(vizToolDescriptors({ notes: true }).length)} tools.`);
-    expect(capabilities[3]).toContain('`mcpServer(session, { notes: true })` serves `viz.note` too.');
+    expect(capabilities[3]).toContain('`vizAgentTools(session, { notes: true })` has `viz.note` too.');
   });
 
   it('"Twelve kinds of analysis" is the count the definition door knows, and the four it names are among them', () => {

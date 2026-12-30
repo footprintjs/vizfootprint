@@ -16,10 +16,8 @@
  *   5. MCP parity — the same actions over a real MCP client, same results.
  */
 import { describe, it, expect } from 'vitest';
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { buildDashboard, vizAsTools, HIDDEN_NOT_ERASED } from './index.js';
-import { mcpServer } from '../mcp/index.js';
+import { answerOf, overMcp } from './agentTools/overMcp.fixture.js';
 import { makeDashboardDef } from '../session/dashboard.fixture.js';
 import type { InteractionSession } from '../session/index.js';
 import type { VizToolResult, VizToolsPort } from './index.js';
@@ -175,14 +173,8 @@ describe('TL-1 agent surface — the paths tool tidies dead ends without erasing
 describe('TL-1 MCP parity — the same lifecycle over a real MCP client', () => {
   it('archive / list(includeArchived) / discard / adopt behave identically through tools/call', async () => {
     const session = freshSession();
-    const [clientT, serverT] = InMemoryTransport.createLinkedPair();
-    await mcpServer(session).connect(serverT);
-    const client = new Client({ name: 'test-host', version: '0.0.0' });
-    await client.connect(clientT);
-    const call = async (args: Record<string, unknown>): Promise<Record<string, unknown>> => {
-      const res = await client.callTool({ name: 'viz.paths', arguments: args });
-      return JSON.parse(((res as { content: { text: string }[] }).content[0]!).text) as Record<string, unknown>;
-    };
+    const client = await overMcp(session);
+    const call = async (args: Record<string, unknown>) => answerOf(await client.callTool({ name: 'viz.paths', arguments: args }));
 
     // the same two-path setup, driven over MCP
     const a = await client.callTool({ name: 'viz.dispatch', arguments: { verb: 'select', viewId: 'bar', field: 'category', value: 'Formal' } });

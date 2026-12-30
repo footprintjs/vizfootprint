@@ -24,11 +24,12 @@ The same identity reaches annotations, analyses, both proposal records and
 new commits made by `paths adopt`; `cause.replayedFrom` separately names the
 old source. Read-only calls do not create a new attribution.
 
-An MCP host can supply `mcpServer(session, { executionContext(request) { … } })`
-to resolve this real context. The resolver receives transport request/session
-ids only as lookup inputs; they are never automatically called agent ids.
-Without that bridge, records remain honestly unlinked. Tool descriptors stay
-fixed and contain no execution-identity properties.
+`vizAgentTools(session, { context(call) { … } })` ([its guide](agentTools/README.md))
+resolves this real context where a server or a loop hands the calls on. It
+receives the `id` that the server gave a call only as a lookup input; that is
+never automatically called an agent id. Without that bridge, records remain
+honestly unlinked. Tool descriptors stay fixed and contain no execution-identity
+properties.
 
 A supplied malformed identity is refused before registration, provider work,
 id minting, FDR spending or commit changes. The port returns the existing
@@ -117,10 +118,10 @@ script that look the same (a Cyrillic `о` for a Latin `o`) are not caught
 (`../name/visible.ts`). A record the agent brings may carry only the id it is
 declared under.
 
-**The port is an agent's door.** Every act `vizAsTools` and `mcpServer` make is
+**The port is an agent's door.** Every act `vizAsTools` and `vizAgentTools` make is
 an agent's (`requestedBy: 'agent'`) unless the host states another principal
 on the port itself (`vizAsTools(session, { as })`, the same option on
-`mcpServer`). The port never takes the session's default actor, and no tool
+`vizAgentTools`). The port never takes the session's default actor, and no tool
 argument can name an actor: `cause` and `as` are refused by name.
 
 **An agent runs an analysis as declared, or not at all.** A call without
@@ -1442,7 +1443,7 @@ const baseline = JSON.parse(history.read({ mode: 'rebaseline' })).baseline;
 const body = history.read({ after: baseline });
 ```
 
-Forward `body` unchanged as the tool-result text. The MCP adapter forwards the same admitted representation. A host that needs structured data can call `await port.call(history.name, args)`. Registering this option adds one fixed descriptor, normally `viz.selection_changes`. To expose only the read to a remote caller, register just that descriptor and forward calls to `history.read`. The ordinary port also exposes mutating tools.
+Forward `body` unchanged as the tool-result text. [Behind a server](./agentTools/README.md) the same data goes out, written in one line. A host that needs structured data can call `await port.call(history.name, args)`. Registering this option adds one fixed descriptor, normally `viz.selection_changes`. To expose only the read to a remote caller, register just that descriptor and forward calls to `history.read`. The ordinary port also exposes mutating tools.
 
 Every reply, whatever its status, opens with `"schema": "viz.selection-changes"` and `"version": 1`. The name is plain and the version is a number in its own field. A ready reply returns the complete granted interval of supported point selections, including repeated values, in commit order. `changedByOthers` lists commits requested by actor classes other than the host's reader class. The complete body is bounded at 8,192 UTF-8 bytes and 20 entries, with a 256-record lookup bound. A refusal reports availability of an explicit reset. A successful reset acknowledges that past history was skipped. An unavailable interval supplies no partial rows.
 

@@ -19,7 +19,7 @@ export function noteLanding(row: GapRow, error: unknown, commitIds: readonly str
 /**
  * The commits that landed before `error` was thrown, as `filed` proves it: the rows filed while the caller waited.
  * The error alone is no proof, because a source may throw one error twice; nor are the rows, because an act beside
- * the caller files its own.
+ * the caller files its own. Two callers at the same time who get the very same error object cannot be told apart.
  */
 export function landedBefore(filed: readonly GapRow[], error: unknown): readonly string[] {
   return filed.flatMap((row) => {

@@ -6,6 +6,7 @@ description: The tools an agent gets, what it can read, and what is refused.
 import Snippet from '../../docs/Snippet.astro';
 import model from '../../snippets/model.ts?raw';
 import look from '../../snippets/look.ts?raw';
+import mcp from '../../snippets/mcp.ts?raw';
 import refused from '../../snippets/refused.ts?raw';
 import note from '../../snippets/note.ts?raw';
 
@@ -59,7 +60,11 @@ A note that cites a step the session does not hold is refused.
 
 ## Over MCP
 
-`mcpServer(session)` from `vizfootprint/mcp` serves the same tools to any client that speaks the Model Context Protocol. It needs the optional package `@modelcontextprotocol/sdk`, and you choose the transport.
+`vizAgentTools` hands the same tools to the server of [FootTrail](https://www.npmjs.com/package/foottrailjs), and any client that speaks the Model Context Protocol can use them. It needs the package `@modelcontextprotocol/sdk`, and you choose the transport.
+
+<Snippet file={mcp} />
+
+Make one server for each client. It also tells the assistant how to work with the tools.
 
 ## Your app stays in charge
 

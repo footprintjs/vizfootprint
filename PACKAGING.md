@@ -42,14 +42,14 @@ The table lists the core module entries and the manifest. The [package guide](sr
 | `vizfootprint/record` | one path of a session as a Foottrace record, made from the definition and the log (`sessionRecord`). Experimental. It brings Foottrace and no engine, see Law 3 |
 | `vizfootprint/renderer` | the runtime-free chart-spec shape gate |
 | `vizfootprint/browser` | register the two read-only routes on a host-owned Viz port |
-| `vizfootprint/mcp` | the MCP server — the ONLY place the optional SDK peer is imported |
 | `vizfootprint/package.json` | the convention |
 
-`vizfootprint/mcp` is the one door nothing imports yet. It is open anyway, and
-on purpose: it is where the optional `@modelcontextprotocol/sdk` peer lives, and
-keeping it a door is what keeps that peer out of every other entry.
+There is no door for the Model Context Protocol. `vizAgentTools` of
+`vizfootprint/agent` gives the tools in the shape that `foottrailjs/mcp` serves, so
+one server is enough for both packages, and only that one imports
+`@modelcontextprotocol/sdk`. Here the package is a `devDependency`, for the tests.
 
-`vizfootprint/mosaic` is the same rule for the second pair of optional peers.
+`vizfootprint/mosaic` is a door of its own because of its optional peers.
 `@uwdata/mosaic-core` and `@uwdata/mosaic-sql` were once the package's one
 runtime dependency; since the selection port landed they are optional
 `peerDependencies` (`>=0.28.0`, `peerDependenciesMeta.optional`), kept in
@@ -167,9 +167,8 @@ preference. So the barrel stays browser-clean and the node carrier gets
 The rule generalizes: **a subpath is for a symbol whose PRESENCE on the barrel
 would change what the barrel costs to load.** Not for a symbol that feels
 internal, not for one that feels heavy — for one that pulls a runtime, a peer,
-or a dependency the barrel promises not to need. `vizfootprint/mcp` is the same
-rule at folder scale (the optional MCP SDK), and so is `vizfootprint/mosaic`
-(the optional Mosaic peers). `vizfootprint/record` is too: it needs Foottrace as
+or a dependency the barrel promises not to need. `vizfootprint/mosaic` is the same
+rule at folder scale (the optional Mosaic peers). `vizfootprint/record` is too: it needs Foottrace as
 soon as it loads, and a page that only opens a session loads Foottrace
 [with its first calculation](src/calculations/engine/README.md) and not before.
 `vizfootprint/calculations` is there so that a page which calculates nothing asks
@@ -179,12 +178,12 @@ other one, except `vizfootprint/studio/make`, which brings all twelve calculatio
 
 ### The peer that is not optional
 
-`foottrailjs` (`^0.3.0`) is required, so `npm install vizfootprint` brings it along. It
+`foottrailjs` (`^0.3.2`) is required, so `npm install vizfootprint` brings it along. It
 has the list of actions that a page shares between its buttons, its libraries and its
 assistant, and `vizfootprint/action-list` puts the charts into that list. It is a peer and
 not a dependency, as the page makes the list: page and library have to mean the same copy.
-Only `src/actionList/types.ts` names it, for its types alone. So a page that does not use the
-list loads nothing of it. A test holds both.
+Only `src/actionList/types.ts` and `src/agent/agentTools/types.ts` name it, for its types alone. So a
+page that uses neither the list nor its server loads nothing of it. A test holds both.
 
 ### The optional peer that needs no subpath at all
 
@@ -198,9 +197,9 @@ table never loads a byte of it, and one who does pays for the bundle on the
 first read that needs an answer — not at import, and not at build.
 
 That is why this peer got a rule instead of a door: a subpath would buy nothing
-a dynamic import has not already bought. The mosaic and MCP peers are static
+a dynamic import has not already bought. The mosaic peers are static
 imports in their modules, so their COST is the module — hence a folder and a
-door for each.
+door for them.
 
 What a bundler needs from you: **leave the dynamic import dynamic.** Mark
 `@duckdb/duckdb-wasm` external (Vite: `build.rollupOptions.external`; esbuild:

@@ -1,6 +1,6 @@
 import { MessageChannel, receiveMessageOnPort } from 'node:worker_threads';
 import { afterEach, expect, it, vi } from 'vitest';
-import { mcpServer } from 'vizfootprint/mcp';
+import { vizAgentTools } from 'vizfootprint/agent';
 import { BranchRefs } from 'vizfootprint/branches';
 import { hydrateNavigation } from '../../session/orderedHistory/recording.js';
 import { fixture, nativeCounters, notHeld, overview, page, readAll, refused, staleCut, unavailable } from './public.coverage.helpers.mjs';
@@ -111,9 +111,9 @@ it('uses the original recipient and grant at an actual host enqueue', async () =
   }
 });
 
-it('guards MCP until it has a host enqueue bridge and supports an empty native cut in process', async () => {
+it('guards the tools of an assistant until there is a host enqueue bridge and supports an empty native cut in process', async () => {
   const f = await fixture(0);
-  expect(() => mcpServer(f.session, { pathEventPaging: true, overviewMaxBytes: 16000, readPosition: f.current }))
+  expect(() => vizAgentTools(f.session, { pathEventPaging: true, overviewMaxBytes: 16000, readPosition: f.current }))
     .toThrow('host-authorized delivery port');
   const reply = await overview(f.port);
   expect(reply.pathEventsPage).toMatchObject({ eventsTotal: 0, tailFrom: 0, after: null });

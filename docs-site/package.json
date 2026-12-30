@@ -18,7 +18,7 @@
     "astro": "^7.5.2",
     "footprintjs": "^15.0.0",
     "foottrace": "^3.1.0",
-    "foottrailjs": "^0.3.0",
+    "foottrailjs": "^0.3.2",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "three": "^0.187.0",
@@ -26,6 +26,7 @@
   },
   "devDependencies": {
     "@langchain/core": "^1.5.5",
+    "@modelcontextprotocol/sdk": "^1.32.0",
     "@strands-agents/sdk": "^1.29.0",
     "@types/d3-geo": "^3.1.1",
     "@types/react": "^18.3.0",

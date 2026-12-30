@@ -164,9 +164,9 @@ onScreen.selections[1].value; // → 'South'
 onScreen.commits.at(-1).actor; // → 'agent'
 ```
 
-The same nine tools can be served over MCP with `mcpServer(session)` from `vizfootprint/mcp`. `mcpServer(session, { notes: true })` serves `viz.note` too. MCP is the Model Context Protocol, a common way to hand tools to an agent; this entry needs the optional `@modelcontextprotocol/sdk` package. A host can also grant an agent a bounded read of the point selections made since a marker (a place in the history that an earlier read handed back). That read names the ones another actor made.
+The same nine tools can be served over MCP: `vizAgentTools(session)` hands them to `mcpServer` from `foottrailjs/mcp`. `vizAgentTools(session, { notes: true })` has `viz.note` too. MCP is the Model Context Protocol, a common way to hand tools to an agent; serving it needs the package `@modelcontextprotocol/sdk`. A host can also grant an agent a bounded read of the point selections made since a marker (a place in the history that an earlier read handed back). That read names the ones another actor made.
 
-Details: [`src/agent/README.md`](../../src/agent/README.md), [`src/mcp/mcpServer.ts`](../../src/mcp/mcpServer.ts), [`src/browser/README.md`](../../src/browser/README.md) (two read-only tools for a browser host) and [`ui/README.md`](https://github.com/footprintjs/vizfootprint/blob/v13.1.0/ui/README.md) (the components).
+Details: [`src/agent/README.md`](../../src/agent/README.md), [`src/agent/agentTools/README.md`](../../src/agent/agentTools/README.md), [`src/browser/README.md`](../../src/browser/README.md) (two read-only tools for a browser host) and [`ui/README.md`](https://github.com/footprintjs/vizfootprint/blob/v13.1.0/ui/README.md) (the components).
 
 ## Analyses and new columns without writing code
 

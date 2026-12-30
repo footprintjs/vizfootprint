@@ -141,4 +141,4 @@ list.begin('new-visit', { by: 'system' }).done(gone);
 | [ask.ts](ask.ts), [callName.ts](callName.ts), [calls.ts](calls.ts), [told.ts](told.ts), [refusals.ts](refusals.ts), [brokeOff.ts](brokeOff.ts) | one call of an assistant, from its beginning to its end |
 | [held.ts](held.ts), [holding.ts](holding.ts) | a call that waits for a yes, and an assistant whose calls all do |
 | [news.ts](news.ts), [place.ts](place.ts), [data.ts](data.ts), [changes.ts](changes.ts) | what happened without the list, in its own order |
-| [taken.ts](taken.ts), [quietly.ts](quietly.ts) | two joins that would mix, and a list that breaks |
+| [taken.ts](taken.ts) | two joins that would mix |

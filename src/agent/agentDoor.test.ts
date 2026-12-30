@@ -1,16 +1,14 @@
 /**
  * The tool port is an agent's door. Its acts are an agent's unless the HOST
  * states another principal on the port itself (`vizAsTools(session, { as })`,
- * the same option on `mcpServer`); it never takes the session's default actor,
+ * the same option on `vizAgentTools`); it never takes the session's default actor,
  * and no tool argument can name one. Pinned through `vizAsTools` and through a
  * real MCP client, on a session opened for a person.
  */
 import { describe, expect, it } from 'vitest';
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { buildDashboard, type DashboardDef } from '../def/index.js';
 import { allCalculations, type DataRow } from '../calculations/index.js';
-import { mcpServer } from '../mcp/index.js';
+import { answerOf, overMcp } from './agentTools/overMcp.fixture.js';
 import type { InteractionSession } from '../session/index.js';
 import { vizAsTools } from './vizAsTools.js';
 
@@ -46,19 +44,13 @@ const throughPort = (session: InteractionSession, as?: 'user' | 'system'): Call 
 };
 
 async function throughMcp(session: InteractionSession, as?: 'user' | 'system'): Promise<Call> {
-  const [clientT, serverT] = InMemoryTransport.createLinkedPair();
-  await mcpServer(session, as === undefined ? undefined : { as }).connect(serverT);
-  const client = new Client({ name: 'test-host', version: '0.0.0' });
-  await client.connect(clientT);
-  return async (tool, args) => {
-    const res = (await client.callTool({ name: tool, arguments: args })) as { content: { text: string }[] };
-    return JSON.parse(res.content[0]!.text) as Record<string, unknown>;
-  };
+  const client = await overMcp(session, as === undefined ? undefined : { as });
+  return async (tool, args) => answerOf(await client.callTool({ name: tool, arguments: args }));
 }
 
 const DOORS: readonly [string, (s: InteractionSession, as?: 'user' | 'system') => Call | Promise<Call>][] = [
   ['vizAsTools', throughPort],
-  ['mcpServer', throughMcp],
+  ['vizAgentTools over MCP', throughMcp],
 ];
 
 describe.each(DOORS)('%s — an agent\'s door on a session opened for a person', (_door, open) => {

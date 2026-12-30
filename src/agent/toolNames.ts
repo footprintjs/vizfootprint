@@ -36,3 +36,6 @@ export function createToolNameMap(namespace: string, style: VizToolNameStyle, de
     },
   };
 }
+
+/** The name of a tool as the menu knows it, whatever the namespace or the style put before it. */
+export const bareToolName = (name: string): string => name.slice(name.search(/[^.-]*$/));

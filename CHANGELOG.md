@@ -2,7 +2,31 @@
 
 ## Unreleased
 
-- **The optional package `@modelcontextprotocol/sdk` has to be 1.32.0 or a later 1.x.** Four public security notices about it need at least that version: GHSA-46jr-4wx8-v453, GHSA-rvq5-wwqv-78pq, GHSA-22jm-h49p-29qw and GHSA-6prh-2h8m-c8cw. For the first two the version alone changes nothing: your server needs a setting, too. If you serve the tools over HTTP, read [what to set](src/mcp/README.md#over-http). VizFootprint itself uses no HTTP, no sign-in, no client and no tasks of that package. If your app pins an older version of it, `npm` refuses the update until you let 1.32.0 in. The range here said `^1.11.0` in 13.1.0, and `>=1.0.0` before.
+- **Breaking. VizFootprint has no MCP server of its own any more.** The entry `vizfootprint/mcp` is gone, with `mcpServer` and `storyMcpServer`. FootTrail, which this package requires, has a server, and one is enough for a page with buttons, with charts or with both. Two functions give it the tools: `vizAgentTools(session, options)` from `vizfootprint/agent`, and `storyAgentTools(resolve, ask)` from `vizfootprint/conversation`.
+
+  ```js
+  // before
+  import { mcpServer } from 'vizfootprint/mcp';
+  const server = mcpServer(session, { name: 'sales', version: '1.0.0', notes: true });
+
+  // now
+  import { mcpServer } from 'foottrailjs/mcp';
+  import { vizAgentTools } from 'vizfootprint/agent';
+  const server = mcpServer(vizAgentTools(session, { notes: true }), { name: 'sales', version: '1.0.0' });
+  ```
+
+  - The tools have the same names, and an answer has the same data, but for a call that breaks off. The text of `viz.selection_changes` has no line breaks any more.
+  - An assistant is told how to work with the tools (`instructions` of the server), and which ones only look (`readOnlyHint`).
+  - `executionContext(request)` is `context(call)` now. It gets the name, the input and the `id` of the call. It gets no session of the transport: make one server for each client, and your app knows whose it is.
+  - A call that breaks off no longer shows the assistant the text of the fault, as a fault can hold anything. The answer is `{ ok: false, reason: 'BROKE_OFF', detail }`, with `landed` for the steps that are known to have landed. Your app hears the fault through `onFault`.
+  - The history of picks (`selectionHistory`) no longer ends by itself when a client leaves. End its grant, as for any other host.
+  - The same tools fit a loop of your own (`turn`), and `putInPage` of `foottrailjs/page`. [How to use them](src/agent/agentTools/README.md).
+
+- **When `viz.open` breaks at the second of its two steps, `gaps()` says that the first stands.** It said nothing of it. A fault that cannot be turned into text no longer takes the place of the first one.
+
+- **VizFootprint requires `foottrailjs` `^0.3.2`**, for the server that also serves `outputSchemas` and says when a call went wrong. `npm install vizfootprint` brings it along.
+
+- **VizFootprint no longer asks for `@modelcontextprotocol/sdk`.** FootTrail has the server now, so its range counts. To serve tools you need 1.32.0 or a later 1.x: four public security notices ask for at least that, GHSA-46jr-4wx8-v453, GHSA-rvq5-wwqv-78pq, GHSA-22jm-h49p-29qw and GHSA-6prh-2h8m-c8cw. For the first two the version alone changes nothing: your server needs a setting, too. If you serve the tools over HTTP, read [what to set](https://github.com/footprintjs/foottrailjs/blob/main/docs/guide.md#over-mcp). The range here said `^1.11.0` in 13.1.0.
 
 ## 13.1.0 — 2026-12-30
 

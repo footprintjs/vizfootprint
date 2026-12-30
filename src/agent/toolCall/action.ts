@@ -204,7 +204,7 @@ export function actionBuilder(source: Actor, directedWalks = false) {
       /* v8 ignore next 2 -- defensive exhaustiveness fallback: `verb` was already checked against
          (DISPATCH_VERBS as readonly string[]).includes(verb) above, and the switch enumerates all
          8 DISPATCH_VERBS members as cases, so `verb` can never reach `default` through any public
-         call path (vizAsTools.call / mcpServer's tools/call route only ever construct `args` from
+         call path (vizAsTools.call, also behind a server, only ever constructs `args` from
          JSON-typed tool arguments, never bypass buildAction). Kept as a type-narrowing belt, not a
          reachable branch. */
       default:

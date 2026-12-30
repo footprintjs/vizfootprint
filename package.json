@@ -132,10 +132,6 @@
       "types": "./dist/renderer/index.d.ts",
       "default": "./dist/renderer/index.js"
     },
-    "./mcp": {
-      "types": "./dist/mcp/index.d.ts",
-      "default": "./dist/mcp/index.js"
-    },
     "./package.json": "./package.json",
     "./conversation": {
       "types": "./dist/conversation/index.d.ts",
@@ -541,7 +537,7 @@
     "d3-selection": "^3.0.0",
     "esbuild": "^0.28.1",
     "footprintjs": "14.11.0",
-    "foottrailjs": "^0.3.0",
+    "foottrailjs": "^0.3.2",
     "playwright-core": "^1.58.2",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
@@ -554,11 +550,10 @@
   },
   "peerDependencies": {
     "@duckdb/duckdb-wasm": ">=1.29.0 || >=1.33.1-dev",
-    "@modelcontextprotocol/sdk": "^1.32.0",
     "@uwdata/mosaic-core": ">=0.28.0",
     "@uwdata/mosaic-sql": ">=0.28.0",
     "footprintjs": "^14.0.0 || ^15.0.0 || ^16.0.0 || ^17.0.0",
-    "foottrailjs": "^0.3.0",
+    "foottrailjs": "^0.3.2",
     "react": ">=18",
     "react-dom": ">=18",
     "storydeck": "^0.14.1 || ^0.43.0 || ^0.44.0 || ^0.45.0",
@@ -567,9 +562,6 @@
   },
   "peerDependenciesMeta": {
     "@duckdb/duckdb-wasm": {
-      "optional": true
-    },
-    "@modelcontextprotocol/sdk": {
       "optional": true
     },
     "@uwdata/mosaic-core": {

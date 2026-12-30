@@ -9,7 +9,7 @@ const missing = name => ({ code: 'ERR_MODULE_NOT_FOUND', message: new RegExp("Ca
 await assert.rejects(import('footprintjs'), missing('footprintjs'));
 
 // Only the door with the calculations asks for the engine. These others ask for an add-on of their own.
-const addOns = ['./mcp', './mosaic', './ui', './studio', './vega-lite'];
+const addOns = ['./mosaic', './ui', './studio', './vega-lite'];
 const doors = Object.keys(manifest.exports).filter(door => !/\.(css|json)$/.test(door) && !addOns.some(name => door === name || door.startsWith(name + '/')));
 assert(doors.length > 20, 'Few doors were tried: ' + doors.length);
 for (const door of doors) {

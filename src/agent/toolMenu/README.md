@@ -9,6 +9,7 @@ input schema, and the catalogue that names them. Nothing here reads a session.
 | `schemas.ts` | The input schema of each base tool except `dispatch`, and `OPTIONAL_INTENT`, the `intent` property several schemas share. |
 | `dispatchSchema.ts` | The input schema of `dispatch`. |
 | `withoutFork.ts` | `dispatch` without its fork, for [the list of actions](../../actionList/README.md), which takes a fork by its own name only. |
+| `onlyLooks.ts` | Which tools only look. [The tools for a model](../agentTools/README.md) say it of each one. |
 | `catalog.ts` | The base descriptors and optional tools, `catalog`, and the two public doors `vizToolDescriptors` and `vizToolNames`. |
 
 ## How the words of `dispatch` are laid out

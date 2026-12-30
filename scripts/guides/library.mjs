@@ -25,7 +25,6 @@ const tasks = {
   'vizfootprint/execution/dense': ['Project numeric observations', 'runDense'],
   'vizfootprint/execution/points': ['Prepare a spatial index', 'preparePointIndex', 'examples/execution.mjs'],
   'vizfootprint/log': ['Serialize a session log', 'serializeLog'],
-  'vizfootprint/mcp': ['Serve tools over MCP', 'mcpServer'],
   'vizfootprint/meaning': ['Explain an interaction', 'readMeanings'],
   'vizfootprint/mosaic': ['Connect Mosaic', 'mosaicSelection'],
   'vizfootprint/prose': ['Resolve citations', 'mentionsToRefs'],
@@ -93,7 +92,6 @@ const tasks = {
 // Some façades share a guide with the feature that owns their behaviour.
 const shared = {
   'vizfootprint/cause': 'src/log',
-  'vizfootprint/mcp': 'src/agent',
   'vizfootprint/renderer': 'src/session',
   'vizfootprint/ui/phrases': 'ui/src/linkedPhrases',
 };

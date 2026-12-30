@@ -88,7 +88,7 @@ Mosaic's 60 Hz interaction hot path. x4 proves it — a real headless-Chromium 3
 | `vizfootprint/mosaic` | **L2** | `SourceRegistry` (identity), `causeClause`, `CauseMetadata` | **shipped** (`src/mosaic/`) |
 | `vizfootprint/analysis` | **L3** | `kind:'test'` analyses as footprintjs flowcharts; outputs extend the data space | **greenfield** (pattern in `spikes/x3-why-join/kernel.ts`) |
 | `vizfootprint/fdr` | **L4** | online FDR (LORD++ / alpha-investing) over declared analyses | **shipped** (`src/fdr/`) |
-| `vizfootprint/agent` (+ `/mcp`) | **L5** | dispatch verbs, def schema, `vizAsTools` / `mcpServer`, gap ledger | **greenfield** (grammar mirrors hcifootprint) |
+| `vizfootprint/agent` | **L5** | dispatch verbs, def schema, `vizAsTools` / `vizAgentTools`, gap ledger | **greenfield** (grammar mirrors hcifootprint) |
 | `vizfootprint/why` | **L6** | `CorrelationEnvelope` join over `sliceForKey` + agent frames + viz log | **spike** (`spikes/x3-why-join/`) → promote |
 
 ### API grammar (family-symmetric with hcifootprint)
@@ -101,7 +101,7 @@ buildDashboard(def)            →  Dashboard          // L5 · declarative, off
     .declareAnalysis(id, def)  →  AnalysisHandle      // L3 · R6 declared, R7 online-FDR gated
     .why(target)               →  CorrelationEnvelope | CrossTierMiss   // L6
 vizAsTools(session)            →  ToolPort           // L5 · fixed tool surface
-mcpServer(session)             →  Server             // L5/mcp · @modelcontextprotocol/sdk Server
+vizAgentTools(session)         →  VizAgentTools      // L5 · the same tools, as `foottrailjs/mcp` serves them
 ```
 
 The pattern is **declare → connect → serve**. HCIFootprint does the same job for
@@ -580,15 +580,15 @@ const TEST_ANALOG_FIELD = 'pValue';  // fromLog.ts:43 — the L1-native "this IS
 
 ---
 
-## 7. L5 — agent (`vizfootprint/agent`, `vizfootprint/mcp`) · SHIPPED (P3-L5)
+## 7. L5 — agent (`vizfootprint/agent`) · SHIPPED (P3-L5)
 
 The agent-driving surface. A declarative def →
-`createSession()` → `vizAsTools` / `mcpServer`. The agent drives **every** interaction through
+`createSession()` → `vizAsTools` / `vizAgentTools`. The agent drives **every** interaction through
 **semantic dispatch** (R4) over declarative data (R12); it never synthesizes raw input events.
 
 > **SHIPPED (P3-L5).** `src/def/**` (`buildDashboard` + `DashboardDef` schema), `src/session/**`
-> (`InteractionSession`), `src/agent/**` (`vizAsTools`), `src/mcp/**` (`mcpServer`, the ONLY place
-> `@modelcontextprotocol/sdk` — an optional peer — is imported, isolated behind its own subpath). 38 tests; tsc clean.
+> (`InteractionSession`), `src/agent/**` (`vizAsTools`, `vizAgentTools`). The server of the Model Context Protocol
+> is FootTrail's (`foottrailjs/mcp`); this package had one of its own until 14.0.0.
 >
 > **Frozen signatures (as built):**
 > ```ts
@@ -605,7 +605,7 @@ The agent-driving surface. A declarative def →
 >   ledger(): readonly FdrStep[]; checkpoints(); selectedRows(table?); overview(): Promise<Overview>;
 > }
 > function vizAsTools(session, opts?): VizToolsPort;   // fixed 6-tool Mode B port (async .call)
-> function mcpServer(session, opts?): Server;          // vizfootprint/mcp
+> function vizAgentTools(session, opts?): VizAgentTools; // the same tools, for a loop or for `foottrailjs/mcp`
 > ```
 > **§7-vs-built refinements (flagged, additive — same discipline as L3's freeze notes):**
 > 1. `declareAnalysis(id, def)` in the sketch below was a REGISTER call; as built it is the RUN+LAND method
@@ -638,7 +638,7 @@ interface InteractionSession {
 }
 
 function vizAsTools(session: InteractionSession): ToolPort;   // fixed tool surface in the original sketch
-function mcpServer(session: InteractionSession): Server;      // vizfootprint/mcp · @modelcontextprotocol/sdk
+function mcpServer(session: InteractionSession): Server;      // gone in 14.0.0: `foottrailjs/mcp` serves `vizAgentTools(session)`
 ```
 
 ### Dispatch action vocabulary (flag **Q6**: completeness)
@@ -693,8 +693,8 @@ silently dropped:
   after clustering materializes it. **R14 honesty**: a degenerate correlation lands no commit and
   spends no FDR wealth.
 - **Tool-surface parity with MCP** (family): a real `@modelcontextprotocol/sdk` `Client` over an
-  in-memory transport drives the session; `mcpServer(session)` exposes the same nine default tools as
-  `vizAsTools(session)` (`src/mcp/mcpServer.test.ts`).
+  in-memory transport drives the session through FootTrail's server; `vizAgentTools(session)` exposes the same nine
+  default tools as `vizAsTools(session)` (`src/agent/agentTools/overMcp.test.ts`).
 
 ### The def schema outline — a **mosaic-spec superset** (+ VL encodings)
 
@@ -1005,7 +1005,7 @@ last (joins all tiers). Each packet is **write-tests-first** (Convention 2/3 fam
 | **P3.2** | **L2 mosaic** | resolve **Q9** cast; finalize `causeClause`/`SourceRegistry` public surface | R1, R3(inbound+echo), R12 | keep `SourceRegistry.test`/`causeClause.test`; add cross-filter + `causeOf` round-trip; a `MosaicClient`-shape conformance test | `src/mosaic/**` | **S** |
 | **P3.3** | **L4 fdr** | **DONE this packet (P3-L4)** — **decided Q10 default** (`0.0722`, `onlineFDR`'s `0.07720838` opt-in); wired the streaming `create*` steppers to consume L1 records via `hypothesisRecordsFromLog`/`branchIdFromLog` (`fromLog.ts`); retired `commit-log-stub.ts` | R6, R7, R8 | kept A1–A4 (numbers reproduce verbatim); added `fromLog.test.ts` + `gamma.q10.test.ts`; A1–A3 now drive a real L1 log ("L1 stream → stepper" integration, one commit → one `FdrStep`) | `src/fdr/**`, `spikes/x2-fdr/**` (+ read-only L1 import) | **S** (decision + glue) — shipped |
 | **P3.4** | **L3 analysis** | **build** `defineAnalysis`, `AnalysisOutput` (columns/geometry/scalar/table), footprintjs-flowchart execution (port `kernel.ts` pattern), honesty decls | R6, R9, R11, R14 | declared-only (brush 100× → 0 test commits); minimal slice w/ decoy; **cluster_id re-enters as ordinary predicate** (Q13, was misnumbered Q11); degenerate-fit typed rejection | `src/analysis/**`; consumes L0/L1/L2/L4 + `footprintjs` | **L** (greenfield, highest risk) |
-| **P3.5** | **L5 agent** | **build** `buildDashboard`/`createSession`/`dispatch`; `DashboardDef` (mosaic-spec superset); dispatch verbs; gap ledger; `vizAsTools` + `mcpServer` | R4, R11(dual-intent), R12, R14 | zero-synthetic-input; every unmet request → typed gap; injection corpus inert; `vizAsTools`≡`mcpServer` verb parity; **Q6** DashboardQA coverage harness | `src/agent/**`, `src/mcp/**`; consumes L0–L4 + `agentfootprint`, `hcifootprint` grammar | **L** |
+| **P3.5** | **L5 agent** | **build** `buildDashboard`/`createSession`/`dispatch`; `DashboardDef` (mosaic-spec superset); dispatch verbs; gap ledger; `vizAsTools` + `vizAgentTools` | R4, R11(dual-intent), R12, R14 | zero-synthetic-input; every unmet request → typed gap; injection corpus inert; `vizAsTools`≡`vizAgentTools` verb parity; **Q6** DashboardQA coverage harness | `src/agent/**`; consumes L0–L4 + `agentfootprint`, `hcifootprint` grammar | **L** |
 | **P3.6** | **L6 why** | promote `whyJoin.ts`/`chain.ts` → `src/why/`; rename `JoinRecord`→`CorrelationEnvelope` (**C1**); generalize `whyRowCount`→`why(target)` (**C2**); adopt `AgentRunOptions.correlationId` path (**C4**), retire tool-args workaround | R9, R10 | port A1/A2/A3 (`x3.test.ts`); add a non-`rowCount` slice; add an envelope built via `AgentRunOptions.correlationId` (no tool-args) | `src/why/**`; consumes L1/L5 + `footprintjs/trace`, `agentfootprint` | **M** |
 
 **Cross-cutting (fold into P3.1 or a P3.0 chore):** promote `bench/x4` into a repeatable perf gate
