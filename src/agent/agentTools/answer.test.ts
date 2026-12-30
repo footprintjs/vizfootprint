@@ -123,6 +123,7 @@ describe('isError', () => {
     const { tools } = open();
     const [refused] = await tools.turn([{ name: 'viz.dispatch', input: { ...PICK.input, viewId: 'nowhere' } }]);
     expect(refused).toMatchObject({ ok: false });
-    expect([BROKE, { ok: false, reason: 'UNKNOWN_TOOL' }, refused, { ok: true }, undefined, null].map(tools.isError)).toStrictEqual([true, true, false, false, false, false]);
+    const [notBegun] = await tools.turn([PICK], AbortSignal.abort());
+    expect([BROKE, { ok: false, reason: 'UNKNOWN_TOOL' }, notBegun, refused, { ok: true }, undefined, null].map(tools.isError)).toStrictEqual([true, true, true, false, false, false, false]);
   });
 });

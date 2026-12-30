@@ -2,7 +2,8 @@
 import type { VizToolResult } from '../port.js';
 
 const BROKE_OFF = 'BROKE_OFF';
-const WRONG: ReadonlySet<unknown> = new Set([BROKE_OFF, 'UNKNOWN_TOOL']);
+const NOT_BEGUN = 'NOT_DONE';
+const WRONG: ReadonlySet<unknown> = new Set([BROKE_OFF, NOT_BEGUN, 'UNKNOWN_TOOL']);
 
 /** One that broke after a step had landed did do something. Told only that it broke, an assistant does it a second time. */
 export function brokeOff(landed: readonly string[]): VizToolResult {
@@ -13,6 +14,6 @@ export function brokeOff(landed: readonly string[]): VizToolResult {
   };
 }
 
-export const NOT_DONE: VizToolResult = Object.freeze({ ok: false, reason: 'NOT_DONE', detail: 'Nobody waited for this call any more, so it was not begun.' });
+export const NOT_DONE: VizToolResult = Object.freeze({ ok: false, reason: NOT_BEGUN, detail: 'Nobody waited for this call any more, so it was not begun.' });
 
 export const isError = (answer: unknown): boolean => WRONG.has((answer as VizToolResult | null | undefined)?.['reason']);

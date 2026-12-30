@@ -21,6 +21,6 @@ export interface VizAgentToolsOptions extends Omit<VizToolsOptions, 'pathEventPa
 export interface VizAgentTools extends ServedTools {
   /** The calls of one turn, done one after the other, and an answer for each: something that JSON can write. It never rejects. When `until` has ended, nobody waits any more, and no further call begins. */
   turn(calls: readonly ToolCall[], until?: AbortSignal): Promise<readonly VizToolResult[]>;
-  /** Whether a call went wrong as a call: there is no such tool, or it broke off. A refusal of the dashboard is an answer like any other. */
+  /** Whether a call went wrong as a call: there is no such tool, it broke off, or it was not begun. A refusal of the dashboard is an answer like any other. */
   isError(answer: unknown): boolean;
 }

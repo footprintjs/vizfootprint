@@ -53,6 +53,15 @@ describe('the answer', () => {
     for (const answer of answers) expect(checkVizResult('compare', answer).ok).toBe(true);
   });
 
+  it('has the shape, or is an error: also when nobody waits any more, and when there is no such tool', async () => {
+    const { session, input } = await twoSteps();
+    const { turn, isError } = vizAgentTools(session, CHECKED);
+    const answers = [...await turn([{ name: 'viz.compare', input }], AbortSignal.abort()), ...await turn([{ name: 'viz.compare', input: null }, { name: 'compare', input }])];
+    expect(answers).toMatchObject([{ reason: 'NOT_DONE' }, { reason: 'PAYLOAD_INVALID' }, { reason: 'UNKNOWN_TOOL' }]);
+    for (const answer of answers) expect(isError(answer) || checkVizResult('compare', answer).ok).toBe(true);
+    expect(answers.map(isError)).toStrictEqual([true, false, true]);
+  });
+
   it('is not given when it has another shape, and the app hears why', async () => {
     const { session, input } = await twoSteps();
     const real = await session.compare(input.a, input.b);
