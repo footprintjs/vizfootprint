@@ -77,7 +77,7 @@ async function walk(p: VizToolsPort, positionOf = (answer: Record<string, unknow
   await landed('a re-encode', { verb: 'reencode', viewId: 'scatter', channel: 'color', field: 'category', ...user('colour by category') });
   await landed('a link edit', { verb: 'link', source: 'bar', kind: 'point', target: 'scatter', response: 'none', ...user('mute bar → scatter') });
   await landed('an analysis', { verb: 'analyze', analysisId: 'correlation', ...user('is price related to rating?') });
-  await landed('prose', { verb: 'describe', viewId: 'scatter', slot: 'title', record: { text: 'Rating by price', author: { kind: 'human', by: 'sanjay' } }, ...user('retitle') });
+  await landed('prose', { verb: 'describe', viewId: 'scatter', slot: 'title', record: { text: 'Rating by price', author: { kind: 'agent', by: 'the assistant' }, basis: { filters: {} } }, ...user('retitle') });
   await landed('a layout move', { verb: 'navigate', viewId: LAYOUT, field: 'preset', value: 'grid', ...user('layout = grid') });
   // a fork back to the first act, then a sibling on the new lineage — a branching history, not a line
   expect(((await p.call('viz.fork', { fromCommitId: first, ...user('try another reading') })) as { ok: boolean }).ok).toBe(true);

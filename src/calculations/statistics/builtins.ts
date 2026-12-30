@@ -14,14 +14,15 @@
  * (`node_modules/footprintjs/dist/esm/lib/scope/protection/readonlyInput.js:23`).
  */
 
-import { foldOnce, numbers } from '../../data/fold.js';
+import { asNumber, foldOnce, numbers } from '../../data/fold.js';
 import { cellOf } from '../../data/rowRecord.js';
 import type { FlowChart } from 'footprintjs';
 import { flowChart } from '../engine/index.js';
 import { defineAnalysis } from '../making/index.js';
 import { CLUSTER_COLUMN } from '../../analysis/landedNames.js';
 import { readRecordedScalar } from '../scalarProvenance/index.js';
-import { mean, ols, pearson, quantileBins } from '../../analysis/stats.js';
+import { ols, pearson } from '../../analysis/stats.js';
+import { binsOf, numberPairs } from './present.js';
 import { correlationPValue } from './tdist.js';
 import type { ColumnsOutput, GeometryOutput, ScalarOutput, TableOutput } from '../../analysis/types.js';
 import type { DefinedAnalysis } from '../making/index.js';
@@ -53,7 +54,7 @@ function clusteringChart(outColumn: string, arg: string): FlowChart {
       (scope) => {
         const values = scope.$getValue('amountVals') as number[];
         const k = scope.$getValue('binCount') as number;
-        scope.$setValue(outColumn, quantileBins(values, k));
+        scope.$setValue(outColumn, binsOf(values, k));
       },
       'cluster',
     )
@@ -97,9 +98,10 @@ function buildCorrelationChart(): FlowChart {
   return flowChart<Record<string, unknown>>(
     'load pairs',
     (scope) => {
-      const args = scope.$getArgs<{ xs: number[]; ys: number[] }>();
+      const args = scope.$getArgs<{ xs: number[]; ys: number[]; unread: number }>();
       scope.$setValue('xv', args.xs);
       scope.$setValue('yv', args.ys);
+      scope.$setValue('leftOut', args.unread);
     },
     'load',
   )
@@ -147,8 +149,8 @@ export function correlationAnalysis(opts: {
     ],
     build: buildCorrelationChart,
     toRunInput: (rows) => {
-      const f = foldOnce(rows, { x: numbers(opts.x), y: numbers(opts.y) }); // one walk, both columns
-      return { xs: f.x.values, ys: f.y.values };
+      const { xs, ys, leftOut } = numberPairs(rows, opts.x, opts.y);
+      return { xs, ys, unread: leftOut };
     },
     readOutput: ({ snapshot }) => {
       const n = snapshot.sharedState.n as number;
@@ -181,9 +183,10 @@ function buildRegressionChart(): FlowChart {
   return flowChart<Record<string, unknown>>(
     'load pairs',
     (scope) => {
-      const args = scope.$getArgs<{ xs: number[]; ys: number[] }>();
+      const args = scope.$getArgs<{ xs: number[]; ys: number[]; unread: number }>();
       scope.$setValue('xv', args.xs);
       scope.$setValue('yv', args.ys);
+      scope.$setValue('leftOut', args.unread);
     },
     'load',
   )
@@ -220,28 +223,22 @@ export function regressionAnalysis(opts: {
       { column: opts.y, role: 'y' },
     ],
     honesty: { minPoints, notes: 'linear fit + p-value untrusted below the floor' },
-    // R14 pre-run gate: never even fits a line on too few points.
-    precheck: (rows) =>
-      rows.length < minPoints
-        ? { ok: false, reason: 'degenerate-fit', n: rows.length, fitDegenerate: true }
-        : undefined,
+    // R14 pre-run gate: never even fits a line on too few points, and a row without both numbers is no point.
+    precheck: (rows) => {
+      const n = numberPairs(rows, opts.x, opts.y).xs.length;
+      return n < minPoints ? { ok: false, reason: 'degenerate-fit', n, fitDegenerate: true } : undefined;
+    },
     build: buildRegressionChart,
     toRunInput: (rows) => {
-      const f = foldOnce(rows, { x: numbers(opts.x), y: numbers(opts.y) }); // one walk, both columns
-      return { xs: f.x.values, ys: f.y.values };
+      const { xs, ys, leftOut } = numberPairs(rows, opts.x, opts.y);
+      return { xs, ys, unread: leftOut };
     },
-    readOutput: ({ snapshot }) => ({
-      ok: true,
-      output: {
-        as: 'geometry',
-        layer,
-        features: {
-          slope: snapshot.sharedState.slope as number,
-          intercept: snapshot.sharedState.intercept as number,
-          domain: snapshot.sharedState.domain as [number, number],
-        },
-      },
-    }),
+    readOutput: ({ snapshot }) => {
+      const { slope, intercept, domain, xv } = snapshot.sharedState as { slope: number; intercept: number; domain: [number, number]; xv: number[] };
+      // every point at one x: no line runs through them
+      if (!Number.isFinite(slope)) return { ok: false, reason: 'degenerate-fit', n: xv.length, fitDegenerate: true, missing: 'fit' };
+      return { ok: true, output: { as: 'geometry', layer, features: { slope, intercept, domain } } };
+    },
   });
 }
 
@@ -266,12 +263,16 @@ function buildGroupByChart(): FlowChart {
         const rows = scope.$getValue('src') as Array<Record<string, unknown>>;
         const by = scope.$getValue('groupField') as string;
         const measure = scope.$getValue('measureField') as string;
-        const groups = new Map<string, { count: number; sum: number }>();
+        const groups = new Map<string, { count: number; measured: number; sum: number }>();
+        let leftOut = 0;
         for (const row of rows) {
-          const key = String(cellOf(row, by));
-          const g = groups.get(key) ?? { count: 0, sum: 0 };
+          const named = cellOf(row, by);
+          if (named === null || named === undefined) { leftOut += 1; continue; } // a row whose group is empty is in no group
+          const key = String(named);
+          const g = groups.get(key) ?? { count: 0, measured: 0, sum: 0 };
+          const value = asNumber(cellOf(row, measure));
           g.count += 1;
-          g.sum += Number(cellOf(row, measure));
+          if (Number.isFinite(value)) { g.measured += 1; g.sum += value; } // …and the mean is of the numbers that are there
           groups.set(key, g);
         }
         /* v8 ignore next -- the `: 0` (equal-keys) arm is structurally unreachable: a/b are entries
@@ -281,8 +282,9 @@ function buildGroupByChart(): FlowChart {
           a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0;
         const summary = [...groups.entries()]
           .sort(compareByKey)
-          .map(([key, g]) => ({ [by]: key, count: g.count, [`${measure}_mean`]: g.sum / g.count }));
+          .map(([key, g]) => ({ [by]: key, count: g.count, [`${measure}_mean`]: g.measured === 0 ? null : g.sum / g.measured }));
         scope.$setValue('summary', summary);
+        scope.$setValue('leftOut', leftOut);
       },
       'groupby',
     )

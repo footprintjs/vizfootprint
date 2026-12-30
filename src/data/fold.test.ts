@@ -37,8 +37,8 @@ describe('foldOnce', () => {
     expect(out.d).toEqual({ values: ['Casual', 'Formal', null], count: 3 });
     expect([...out.g.entries()]).toEqual([['Casual', 1], ['Formal', 2], ['null', 1]]);
     expect(out.p).toEqual({ values: [40, 160, Number.NaN, 220], notNumbers: 1 });
-    // the coercion is kept (the analyses' contract) and COUNTED: a null, a boolean, an empty string and a Date all become numbers, none of them was one
-    expect(foldOnce([{ v: 5 }, { v: null }, { v: true }, { v: '' }, { v: 'abc' }, { v: new Date(0) }, {}], { n: numbers('v') }).n).toEqual({ values: [5, 0, 1, 0, Number.NaN, 0, Number.NaN], notNumbers: 6 });
+    // an empty cell (a null, a missing one, a text of nothing) is no number and never 0; a boolean and a Date are read as numbers; none of them was one
+    expect(foldOnce([{ v: 5 }, { v: null }, { v: true }, { v: '' }, { v: 'abc' }, { v: new Date(0) }, {}], { n: numbers('v') }).n).toEqual({ values: [5, Number.NaN, 1, Number.NaN, Number.NaN, 0, Number.NaN], notNumbers: 6 });
   });
   it('columnar builds every named column in walk order (a name given twice is one column; an absent name is a column of undefined); columnTypes answers the names given and only those, or discovers every column when given none', () => {
     const out = foldOnce(rows, { c: columnar(['id', 'price', 'id', 'nope']), t: columnTypes(['id', 'price', 'category', 'ok', 'when', 'ghost']) });

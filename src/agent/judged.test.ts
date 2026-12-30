@@ -50,9 +50,6 @@ describe('any call, prepared on one session and called on its twin', () => {
   type History = ReturnType<typeof opened>;
   const journal = (history: History) => Array.from({ length: history.length }, (_, at) => history.at(at));
   const stateOf = (history: History) => text([everythingOf(history.session), journal(history)]).replaceAll(/sess\d+|\d{13}-\d{10}/g, '<run>');
-  /** All that this version finds out only by running the analysis (`./README.md`): a column that the other table has not. */
-  const ONLY_A_RUN_SHOWS = [/^BringOverError: .*, which has no such column/];
-  const isShownByARun = ({ gap, said }: { readonly gap?: { readonly detail: string }; readonly said?: string }): boolean => ONLY_A_RUN_SHOWS.some((words) => words.test(gap?.detail ?? said ?? ''));
 
   for (const [name, world] of Object.entries(WORLDS)) {
     it.each([1, 2, 3, 4])(`${name}, seed %i: refused at prepare exactly as the call is refused, and a ready call is not refused after a yes`, async (seed) => {
@@ -81,7 +78,7 @@ describe('any call, prepared on one session and called on its twin', () => {
         } else {
           expect(after, where).toBe(before);
           if (called['ok'] === true) sum.landed += 1;
-          else if (prepared.approvable && !isShownByARun(called)) vain.push(`${where} => ${text(called)}`);
+          else if (prepared.approvable) vain.push(`${where} => ${text(called)}`);
           expect(text(await settled(() => prepared.land())), where).toBe(text(called));
         }
         expect(stateOf(one), where).toBe(stateOf(other));

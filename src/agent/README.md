@@ -1207,8 +1207,7 @@ So a host asks only about a call that can land as things stand.
   are asked, and an engine may be asked for its columns; for a call that is
   refused, twice.
 - What only a run shows is judged at the land, as before: what a calculation
-  makes of the rows, and a column that `bringOver` does not find in the other
-  table. So is a calculation that leaves its answer in a table whose engine does
+  makes of the rows. So is a calculation that leaves its answer in a table whose engine does
   not say its columns at `prepare`: it may say them by the land. `clear_all` and `open` are made from what the session holds at
   `prepare`, so they are not judged there either. An act that changes nothing
   (a sort that is in force already) and a path of which no step can come over

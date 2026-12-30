@@ -124,12 +124,21 @@ export function groupCount(field: string): RowRecorder<ReadonlyMap<string, numbe
 }
 
 /**
- * A column as numbers, one per row in walk order (`Number(value)`; a non-number
- * becomes NaN, never dropped — the analyses' input contract) — and
- * `notNumbers`: how many rows' cells were NOT already a finite number before
- * the coercion (null → 0, true → 1, '' → 0 count too), so a null-heavy column
- * is not mistaken for a clean one. A caller passing un-typed numeric strings
- * sees every row counted here; the engine's own rows are typed on the way in.
+ * A cell as a number. An empty one (`null`, `undefined`, a text of nothing but spaces) is no number, so it is NaN and never
+ * the 0 that `Number` makes of it. Everything else is as `Number` reads it: a text of digits, `true` as 1, a `Date`.
+ */
+export function asNumber(cell: unknown): number {
+  return cell === null || cell === undefined || (typeof cell === 'string' && cell.trim() === '') ? Number.NaN : Number(cell);
+}
+
+/**
+ * A column as numbers, one per row in walk order ({@link asNumber}; what is no
+ * number becomes NaN, never dropped and never 0, so two columns keep their rows
+ * side by side) — and `notNumbers`: how many rows' cells were NOT already a
+ * finite number before the reading (null, true and '' count too), so a
+ * null-heavy column is not mistaken for a clean one. A caller passing un-typed
+ * numeric strings sees every row counted here; the engine's own rows are typed
+ * on the way in.
  */
 export function numbers(field: string): RowRecorder<{ readonly values: readonly number[]; readonly notNumbers: number }> {
   const read = cellReader(field);
@@ -139,7 +148,7 @@ export function numbers(field: string): RowRecorder<{ readonly values: readonly 
     step: (row) => {
       const raw = read(row);
       if (!finite(raw)) notNumbers++;
-      out.push(Number(raw));
+      out.push(asNumber(raw));
     },
     result: () => ({ values: out, notNumbers }),
   };
