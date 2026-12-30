@@ -1,15 +1,14 @@
-import { createActions, createTrail } from 'foottrailjs';
-import { joinActionList } from 'vizfootprint/action-list';
 import { session } from './connect.ts';
 
-const print = () => 'printed';
-
 // show
+import { createActions, createTrail } from 'foottrailjs';
+import { joinActionList } from 'vizfootprint/action-list';
+
 const trail = createTrail();
 const list = createActions(trail);
 
 // A button of your own page, and the charts beside it.
-list.add('page.print', { does: 'Prints the page.', run: print });
+list.add('page.print', { does: 'Prints the page.', run: () => window.print() });
 export const charts = joinActionList(session, list);
 
 // An assistant looks first. Then it asks.
