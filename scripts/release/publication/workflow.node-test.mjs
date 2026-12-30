@@ -16,6 +16,21 @@ test('a version is published, tried, and only then the default one', () => {
   // A condition such as always() would let the label move after a failed install.
   assert.deepEqual(Object.keys(jobs).filter(name => /^ {4}if:/m.test(jobs[name])), ['preview', 'publish']);
   assert.doesNotMatch(workflow, /continue-on-error/);
+  // Nor may a step be skipped, or fail unseen.
+  assert.doesNotMatch(workflow, /^ {6,}(- )?if:/m);
+  assert.doesNotMatch(workflow, /\|\||set \+e|exit 0|; *true/);
+});
+
+test('both supported versions of Node install it from npm', () => {
+  assert.match(jobs.install, /^ {4}strategy:\n {6}fail-fast: false\n {6}matrix:\n {8}node: \[22, 24\]$/m);
+  assert.match(jobs.install, /^ {10}node-version: \$\{\{ matrix\.node \}\}$/m);
+  assert.match(jobs.install, /run: node scripts\/release\/publication\/installed\.mjs$/m);
+});
+
+test('the job that moves the label outlives every look of it', () => {
+  const minutes = Number(jobs.latest.match(/^ {4}timeout-minutes: (\d+)$/m)[1]);
+  // One look before the move and 25 after it, of 20 seconds each, with 24 pauses of 5 seconds between them, and room for the steps before.
+  assert(minutes * 60 > 26 * 20 + 24 * 5 + 180, `${minutes} minutes are too few`);
 });
 
 test('only the two jobs that write to npm have an identity, both in the npm environment', () => {

@@ -84,3 +84,12 @@ test('the labels come from the public registry', async () => {
   assert.deepEqual(await labels('vizfootprint', ask(200)), { latest: '12.1.0' });
   await assert.rejects(labels('vizfootprint', ask(503)), /HTTP 503/);
 });
+
+test('an answer without labels is no answer', async () => {
+  const empty = async () => Response.json(null);
+  await assert.rejects(labels('vizfootprint', empty), /npm answered with no labels of vizfootprint/);
+  let looks = 0;
+  const read = name => (looks++ === 1 ? labels(name, empty) : Promise.resolve({ latest: looks === 1 ? '12.1.0' : '12.1.1' }));
+  assert.equal(await moveLatest(pack, { read, move: () => {}, pause: async () => {} }), true);
+  assert.equal(looks, 3);
+});

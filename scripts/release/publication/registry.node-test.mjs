@@ -46,6 +46,10 @@ test('wait for post-publish visibility only, without weakening conflict checks',
     assert.equal(await existing(pack, request, true), false);
     await assert.rejects(existing(pack, request));
   }
+  // A second run that starts too early says what it waits for.
+  await assert.rejects(existing(pack, lag), /does not serve its archive yet\. Wait until https:\S+\/vizfootprint-1\.0\.0\.tgz answers/);
+  const down = async url => url === dist.tarball ? new Response('', { status: 503 }) : Response.json(metadata);
+  for (const propagating of [false, true]) await assert.rejects(existing(pack, down, propagating), /HTTP 503 for the archive/);
   await assert.rejects(existing(pack, host({ attestations: {}, integrity: 'conflict' }), true));
   await assert.rejects(existing(pack, host({ attestations: { provenance: { predicateType: 'invalid' } } }), true));
   await assert.rejects(existing(pack, host({}, 'different'), true));

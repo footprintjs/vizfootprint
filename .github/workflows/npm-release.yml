@@ -118,7 +118,8 @@ jobs:
     needs: install
     runs-on: ubuntu-24.04
     environment: npm
-    timeout-minutes: 10
+    # Longer than all looks of moveLatest together, when each of them hangs.
+    timeout-minutes: 20
     permissions:
       actions: read
       contents: read

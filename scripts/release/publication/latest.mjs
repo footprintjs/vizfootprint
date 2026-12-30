@@ -25,7 +25,9 @@ export function mustMove(latest, version) {
 export async function labels(name, request = fetch) {
   const response = await request(registry + '-/package/' + name + '/dist-tags', { signal: AbortSignal.timeout(20000) });
   assert.equal(response.status, 200, `npm did not say what the labels of ${name} are (HTTP ${response.status}). Run this job again.`);
-  return response.json();
+  const named = await response.json();
+  assert(typeof named === 'object' && named !== null, `npm answered with no labels of ${name}. Run this job again.`);
+  return named;
 }
 
 /** Moves the label unless it is there, and waits until npm shows it. */

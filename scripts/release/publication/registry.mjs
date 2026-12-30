@@ -22,7 +22,9 @@ export async function existing(pack, request = fetch, propagating = false) {
   if (!checkVersion(pack, metadata, propagating)) return false;
   const archive = await request(metadata.dist.tarball, { signal: AbortSignal.timeout(60000) });
   if (propagating && archive.status === 404) return false;
-  assert.equal(archive.status, 200);
+  assert.notEqual(archive.status, 404, `npm names ${pack.name}@${pack.version} and does not serve its archive yet. `
+    + `Wait until ${metadata.dist.tarball} answers, and run this workflow again with the same inputs. Nothing is published twice.`);
+  assert.equal(archive.status, 200, `npm answered HTTP ${archive.status} for the archive of ${pack.name}@${pack.version}`);
   assert(pack.bytes.equals(Buffer.from(await archive.arrayBuffer())), pack.name + ' archive mismatch');
   return true;
 }
