@@ -39,7 +39,10 @@ export async function reconcile(packs, { dryRun, publish, present = existing }) 
   if (!publish) return;
   for (const pack of pending) {
     publish(pack);
-    for (let n = 0; !(await present(pack, undefined, true)); n++) {
+    const isThere = () => present(pack, undefined, true).catch(cause => {
+      throw new Error(`${pack.name}@${pack.version} was published. The look at npm after it failed: ${cause.message}`, { cause });
+    });
+    for (let n = 0; !(await isThere()); n++) {
       assert(n < 24, 'Registry visibility delayed for ' + pack.name + '. Resume the same release later.');
       await wait(5000);
     }

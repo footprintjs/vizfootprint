@@ -19,7 +19,7 @@
 
 - **`viz.dispatch` says the same in fewer words.** An assistant reads the description and the schema of this tool before every call. What a parameter may hold is said once now, at the parameter, and together they are a quarter shorter. A host that pins the bytes of the tool menu has to pin them again. A link's text no longer starts in the middle of a sentence, and `record` now says how a `ref` marks its words, `span: [start, end]`.
 
-- **The optional package `@modelcontextprotocol/sdk` is asked for as `^1.11.0`,** as FootTrail does since 13.0.0. The range said `>=1.0.0`, so `npm` could refuse a version that this package said it takes.
+- **The optional package `@modelcontextprotocol/sdk` is asked for as `^1.11.0`.** FootTrail, which this package requires since 13.0.0, asks for the same. The range here said `>=1.0.0`, so `npm` could refuse a version that this package said it takes.
 
 ## 13.0.0 — 2026-12-29
 

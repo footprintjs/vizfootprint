@@ -40,6 +40,15 @@ test('inspect all packages before a write and resume only absent packages in ord
   assert.deepEqual(calls, ['preview studio', 'preview bridge', 'studio', 'bridge']);
 });
 
+test('a look that fails after the publication says that the version is out', async () => {
+  const out = { name: 'vizfootprint', version: '1.0.0' };
+  let published = 0;
+  const present = async () => { if (published === 0) return false; throw Error('HTTP 503'); };
+  await assert.rejects(reconcile([out], { dryRun: () => {}, publish: () => published++, present }),
+    /^Error: vizfootprint@1\.0\.0 was published\. The look at npm after it failed: HTTP 503$/);
+  assert.equal(published, 1);
+});
+
 test('wait for post-publish visibility only, without weakening conflict checks', async () => {
   const lag = async url => url === dist.tarball ? new Response('', { status: 404 }) : Response.json(metadata);
   for (const request of [host({ attestations: {} }), lag]) {

@@ -23,13 +23,13 @@ The two records stay apart. A step on the charts can name the call of an assista
 ## What it promises
 
 - **Steps are added, never changed.** To undo is a new step that says which one it takes back. Both stay.
-- **How things stand is worked out from the steps.** There is no second copy that could say something else.
+- **How things stand is worked out from the steps.** There is no second copy of the picks, the axes and the words that could say something else. A calculated column is made again from the rows that are there when the session opens, so over other rows it has other values.
 - **To act after going back starts a new path by itself.** It gets a name from what was done there.
 - **A replay says that it is one.** Who asked and who worked it out stay as they were written.
 - **Where a chart stands on the page is no finding.** Such a step is kept, and it never counts as a difference between two paths.
-- **What cannot be done is answered in words.** An unknown step or a path without a name is refused with the reason.
+- **What cannot be done is answered in words.** A step that is not in the record, or a name that no path has, is refused with the reason.
 
 ## What it is not
 
-- **It is not [FootTrail](https://www.npmjs.com/package/foottrailjs).** FootTrail keeps the list of what can be done on a whole page, and one line for each thing that was done. A line has names and no values. The record here has the values of each step on the charts, so that it can be opened and replayed. [The two work together](../src/actionList/README.md).
+- **It is not [FootTrail](https://www.npmjs.com/package/foottrailjs).** FootTrail keeps the list of what can be done on a whole page, and one line for each thing that was done. A line about a chart has names and no values, and a line about a button of your own holds what that button was given, unless your page says otherwise. The record here has the values of each step on the charts, so that it can be opened and replayed. [The two work together](../src/actionList/README.md).
 - **It is not the count of tests.** [`src/fdr`](../src/fdr/README.md) keeps that, on top of these steps.

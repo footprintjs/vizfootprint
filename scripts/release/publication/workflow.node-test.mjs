@@ -15,16 +15,33 @@ test('a version is published, tried, and only then the default one', () => {
   assert.match(jobs.latest, /^ {4}needs: install$/m);
   // A condition such as always() would let the label move after a failed install.
   assert.deepEqual(Object.keys(jobs).filter(name => /^ {4}if:/m.test(jobs[name])), ['preview', 'publish']);
-  assert.doesNotMatch(workflow, /continue-on-error/);
-  // Nor may a step be skipped, or fail unseen.
-  assert.doesNotMatch(workflow, /^ {6,}(- )?if:/m);
-  assert.doesNotMatch(workflow, /\|\||set \+e|exit 0|; *true/);
+});
+
+test('a job and a step hold what is named here and nothing else, so none is skipped or fails unseen', () => {
+  // `if`, `shell`, `continue-on-error` and a step's own time are not among them. One that needs such a word argues for it here first.
+  const keysAt = (text, start) => [...new Set([...text.matchAll(start)].map(([, key]) => key))].sort();
+  assert.deepEqual(keysAt(head, /^([^\s#].*?):(?: |$)/gm), ['concurrency', 'env', 'name', 'on', 'permissions']);
+  for (const [name, job] of Object.entries(jobs)) {
+    const [about, steps] = job.split('\n    steps:\n');
+    const known = ['environment', 'if', 'needs', 'permissions', 'runs-on', 'strategy', 'timeout-minutes'];
+    assert.deepEqual(keysAt(about, /^ {4}([^\s#].*?):(?: |$)/gm).filter(key => !known.includes(key)), [], name);
+    assert.deepEqual(keysAt(steps, /^ {6}(?:- | {2})([^\s#].*?):(?: |$)/gm), ['env', 'name', 'run', 'uses', 'with'], name);
+  }
+});
+
+test('each job runs one program of this folder, after npm itself, and nothing hides how it ends', () => {
+  const runs = job => [...job.matchAll(/^ {6}(?:- | {2})run: (.*)$/gm)].map(([, line]) => line);
+  const program = { preview: 'release.mjs preview', publish: 'release.mjs publish', install: 'installed.mjs', latest: 'promote.mjs' };
+  for (const [name, job] of Object.entries(jobs)) {
+    const [npm, own, ...more] = runs(job);
+    assert.match(npm, /^npm install --global npm@11\.\d+\.\d+ --ignore-scripts --no-audit --no-fund$/, name);
+    assert.deepEqual([own, more], ['node scripts/release/publication/' + program[name], []], name);
+  }
 });
 
 test('both supported versions of Node install it from npm', () => {
-  assert.match(jobs.install, /^ {4}strategy:\n {6}fail-fast: false\n {6}matrix:\n {8}node: \[22, 24\]$/m);
+  assert.match(jobs.install, /^ {4}strategy:\n {6}fail-fast: false\n {6}matrix:\n {8}node: \[22, 24\]\n {4}steps:$/m);
   assert.match(jobs.install, /^ {10}node-version: \$\{\{ matrix\.node \}\}$/m);
-  assert.match(jobs.install, /run: node scripts\/release\/publication\/installed\.mjs$/m);
 });
 
 test('the job that moves the label outlives every look of it', () => {
@@ -44,5 +61,4 @@ test('only the two jobs that write to npm have an identity, both in the npm envi
 test('the job that moves the label has an npm that can do it', () => {
   const [major, minor] = jobs.latest.match(/npm@(\d+)\.(\d+)\.\d+ /).slice(1).map(Number);
   assert(major === 11 && minor >= 21, 'npm 11.21.0 is the first one of its line');
-  assert.match(jobs.latest, /run: node scripts\/release\/publication\/promote\.mjs$/m);
 });

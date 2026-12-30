@@ -46,11 +46,15 @@ test('started by its address, or through a linked folder, it does its work and n
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const real = fileURLToPath(new URL('.', import.meta.url));
   symlinkSync(real, join(dir, 'linked'));
-  for (const folder of [real, join(dir, 'linked')]) {
-    const { status, stderr } = spawnSync(process.execPath, [join(folder, 'promote.mjs')], { encoding: 'utf8', env: { GITHUB_EVENT_NAME: 'push' } });
-    assert.equal(status, 1, folder);
+  const start = (...args) => spawnSync(process.execPath, args, { encoding: 'utf8', env: { GITHUB_EVENT_NAME: 'push' } });
+  for (const args of [[join(real, 'promote.mjs')], [join(dir, 'linked', 'promote.mjs')], ['--preserve-symlinks-main', join(dir, 'linked', 'promote.mjs')]]) {
+    const { status, stderr } = start(...args);
+    assert.equal(status, 1, args.join(' '));
     assert.match(stderr, /workflow_dispatch/);
   }
+  // Only looked at by another program, it does nothing.
+  const looked = start('--input-type=module', '-e', `await import(${JSON.stringify(new URL('promote.mjs', import.meta.url).href)})`, 'a-word');
+  assert.deepEqual([looked.status, looked.stdout, looked.stderr], [0, '', '']);
 });
 
 test('a version that npm does not serve stays without the label, and every later failure says that it is public', async () => {

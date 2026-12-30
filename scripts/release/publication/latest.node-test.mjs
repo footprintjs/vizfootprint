@@ -87,7 +87,9 @@ test('the labels come from the public registry', async () => {
 
 test('an answer without labels is no answer', async () => {
   const empty = async () => Response.json(null);
-  await assert.rejects(labels('vizfootprint', empty), /npm answered with no labels of vizfootprint/);
+  const page = async () => new Response('<html></html>');
+  for (const answer of [empty, page]) await assert.rejects(labels('vizfootprint', answer), /npm answered with no labels of vizfootprint/);
+  assert.throws(() => mustMove(['12.1.1'], '12.1.2'), /npm did not say which version latest names/);
   let looks = 0;
   const read = name => (looks++ === 1 ? labels(name, empty) : Promise.resolve({ latest: looks === 1 ? '12.1.0' : '12.1.1' }));
   assert.equal(await moveLatest(pack, { read, move: () => {}, pause: async () => {} }), true);
