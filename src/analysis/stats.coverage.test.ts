@@ -99,6 +99,10 @@ describe('ols', () => {
     }
   });
 
+  it('x so near to each other that their squares are 0 yield slope NaN too', () => {
+    expect(ols([1e-200, 2e-200, 3e-200], [1, 2, 3]).slope).toBeNaN();
+  });
+
   it('the domain is that of the points, where one array is longer', () => {
     expect(ols([0, 1, 50], [1, 3]).domain).toEqual([0, 1]);
   });

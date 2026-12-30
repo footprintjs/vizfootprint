@@ -230,7 +230,7 @@ function recordOf({ pick, int, chance }: Random): readonly [table: string, recor
     case 'aggregate': return [table, { builtin: 'aggregate', table, name: pick(['cutA', 'cutB']), ops: 1, groupBy: [table === 'nodes' ? pick(['kind', 'k1']) : 'source'], measures: [sum('total', a)] }];
     case 'groupBy': return [table, { builtin: 'groupBy', by: table === 'nodes' ? 'kind' : 'source', measure: a }];
     case 'correlation': return [table, { builtin: 'correlation', x: a, y: b }];
-    // mostly over full columns: a line through empty cells is refused, and leaves no step
+    // mostly over full columns: with too few points a line is refused, and leaves no step
     case 'regression': return [table, { builtin: 'regression', x: chance(0.7) ? pick(FULL[table]!) : a, y: chance(0.7) ? pick(FULL[table]!) : b, minPoints: 2 }];
     case 'rank': {
       const metric = pick(['size', 'slot', 'k1']);

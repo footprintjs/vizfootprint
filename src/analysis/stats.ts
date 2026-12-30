@@ -92,7 +92,7 @@ export function ols(
     sxx += (x - mx) * (x - mx);
   }
   const domain = ends(xs, n);
-  const slope = allTheSame(domain) ? NaN : sxy / sxx;
+  const slope = allTheSame(domain) || sxx === 0 ? NaN : sxy / sxx; // 0 also for x so near to each other that the squares are 0
   const intercept = my - slope * mx;
   return { slope, intercept, domain };
 }
