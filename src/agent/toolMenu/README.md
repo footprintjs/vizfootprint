@@ -11,6 +11,18 @@ input schema, and the catalogue that names them. Nothing here reads a session.
 | `withoutFork.ts` | `dispatch` without its fork, for [the list of actions](../../actionList/README.md), which takes a fork by its own name only. |
 | `catalog.ts` | The base descriptors and optional tools, `catalog`, and the two public doors `vizToolDescriptors` and `vizToolNames`. |
 
+## How the words of `dispatch` are laid out
+
+A model reads the description and the schema of `dispatch` together, before every
+call, so each rule is said once:
+
+- `DISPATCH_DESCRIPTION` has one line for each verb: what it does, and in brackets
+  every parameter that it reads. `../toolCall/verbArguments.test.ts` holds the
+  brackets against what the code really reads.
+- `dispatchSchema` says at each parameter what it may hold. A new rule goes there.
+
+`dispatchWords.test.ts` holds the two together under a fixed number of letters.
+
 `../vizAsTools.ts` re-exports `vizToolDescriptors`, `vizToolNames` and
 `VizDescriptorOptions`. The other names are for this folder, the facade and the list of actions.
 
@@ -25,7 +37,7 @@ Passing `gestures` (a list of names) adds those [gesture tools](../gestures/READ
 
 Passing `meanings: true` appends one sentence to the `whats_here` and `dispatch` descriptions, the menu a port given `meanings` serves. The sentences live in [declaredActs](../declaredActs/README.md); every other descriptor keeps its bytes, the gesture tools' included: they come after, untouched.
 
-Passing `directedWalks: true` puts the walks `upstream` and `downstream` in the `dispatch` descriptor, with which way each goes and what it needs. `vizAsTools` passes it when the dashboard's relations declare which end of an edge is the source ([law 8](../../def/README.md#relations--the-edges-between-tables)). Without it the menu keeps its bytes.
+Passing `directedWalks: true` puts the walks `upstream` and `downstream` in the words of the parameter `walk` of `dispatch`, with which way each goes and what it needs. `vizAsTools` passes it when the dashboard's relations declare which end of an edge is the source ([law 8](../../def/README.md#relations--the-edges-between-tables)). Without it the menu keeps its bytes.
 
 Passing `levels: true` appends one sentence to the `dispatch` description, before the meanings' sentence when both are asked for: how to open a box, and how to go up. `vizAsTools` passes it when a table declares [`levels`](../../def/README.md#levels-what-a-row-is-inside-of). Without it the menu keeps its bytes.
 

@@ -51,6 +51,18 @@ A record stays the data that it is, `{ builtin: 'formula', … }`. Definitions a
 
 Beside them, and at no other entry, are the names that a page uses to make or read a calculation itself: `defineAnalysis`, `traceOf`, `buildBuiltinAnalysis`, `correlationAnalysis` and the others like it, `parseFormula`, `BUILTIN_ANALYSES`, and the types of every record. The layouts that a network is drawn with (`layered`, `grid`, `networkMap`) are for charts, and stay in `vizfootprint/analysis`.
 
+## An empty cell
+
+An empty cell is nothing. It is not 0, and it is not a group.
+
+| Calculation | A row with an empty cell |
+| --- | --- |
+| `correlation`, `regression` | counts only when both of its numbers are there. `minPoints` counts these rows too, and no others. |
+| `clustering` | gets no group: its new cell is empty |
+| `groupBy` | is in no group when the cell that names the group is empty. When only the measure is empty, the row still counts in `count`, and the mean is of the numbers that are there. A group without any number has the mean `null`. |
+
+The run record of a `correlation`, a `regression` and a `groupBy` says under `leftOut` how many rows did not count. A line through points that all have the same `x` does not exist: `regression` answers `degenerate-fit`.
+
 ## A calculation of your own
 
 It does not go in this list, which takes the library's own and refuses anything else. [Make it with `defineAnalysis`](../analysis/README.md) and put it in the definition, under `analyses`, as always. A definition of an analysis that was not made into one is refused there.

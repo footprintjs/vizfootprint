@@ -35,15 +35,14 @@ describe('the menu', () => {
     const words = walkWords(tools);
     expect(words).toContain('"upstream" (everything that leads to the seed, however far)');
     expect(words).toContain('"downstream" (everything the seed leads to, however far)');
-    expect(words).toContain('"ego", "path" and "component" are UNDIRECTED');
+    expect(words).toMatch(/"ego" .+ "path" .+ "component" .+ all UNDIRECTED \(either end joins\)\. Two walks follow the edges/);
     expect(words).toContain(
       'For ONE step along the edges use no walk: a point select of the node on the target column keeps the edges that lead straight to it, and on the source column the edges that leave it. ',
     );
     expect(words).toContain('end: "source" and end: "target"');
-    expect(dispatchOf(tools).description).toContain('a whole component, everything upstream or everything downstream');
   });
 
-  it('changes the words of the one tool and nothing else, and the descriptors can be asked for without a session', () => {
+  it('changes the words of `walk` and nothing else, and the descriptors can be asked for without a session', () => {
     const plain = vizToolDescriptors();
     const tools = portOf(pointedRelations).tools();
     expect(tools.filter((tool, i) => JSON.stringify(tool) !== JSON.stringify(plain[i])).map((t) => t.name)).toEqual([dispatchOf(tools).name]);
@@ -52,6 +51,7 @@ describe('the menu', () => {
     const { walk: _plainWalk, ...restPlain } = (dispatchOf(plain).inputSchema as { properties: Record<string, unknown> }).properties;
     const { walk: _walk, ...rest } = (dispatchOf(tools).inputSchema as { properties: Record<string, unknown> }).properties;
     expect(rest).toEqual(restPlain);
+    expect(dispatchOf(tools).description).toBe(dispatchOf(plain).description);
   });
 });
 

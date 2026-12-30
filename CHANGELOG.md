@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- **An empty cell is nothing, and no longer 0.** Four calculations read an empty cell as the number 0, or as a group of its own, so their answers were wrong for a column with empty cells:
+  - `correlation` and `regression` use the rows that have both numbers. `minPoints` counts these rows only.
+  - `clustering` leaves the new cell of such a row empty.
+  - `groupBy` puts a row in no group when the cell that names the group is empty; there are no more groups named "null" or "undefined". A mean is of the numbers that are there, and `null` when there are none.
+  - `regression` answers `degenerate-fit` when all points have the same `x`. It gave a line without a slope.
+  - `numbers(field)` of `vizfootprint/data` gives `NaN` for an empty cell, where it gave 0.
+
+  A column without empty cells keeps its answers. A saved session that made groups with `clustering` over a column with empty cells shows them as empty when you open it now. [What each calculation does with an empty cell](src/calculations/README.md#an-empty-cell).
+
+- **An assistant signs as an assistant.** What an assistant writes about a chart needs a basis and may never claim a cause. It could sign as a person, and both rules were gone. A tool call that signs as a person, or that says a person accepted the words, is refused in words now. A page that acts for a person (`vizAsTools(session, { as: 'user' })`) signs as before.
+
+- **`bringOver` of a column that does not exist is refused in words.** It threw an error through the call of a tool. The refusal names the column, comes before anything runs, and `prepare` gives it too. A table has the columns of its first row, here as everywhere, so a column that only a later row has is refused.
+
+- **`viz.dispatch` says the same in fewer words.** An assistant reads the description and the schema of this tool before every call. Each rule is there once now, and together they are a quarter shorter. A host that pins the bytes of the tool menu has to pin them again. A link's text no longer starts in the middle of a sentence, and `record` now says how a `ref` marks its words, `span: [start, end]`.
+
 ## 13.0.0 — 2026-12-29
 
 - **Breaking.** VizFootprint requires FootTrail (`foottrailjs`, `^0.3.0`). `npm install vizfootprint` brings it along, and nothing in your code changes. Another package manager may ask you to add it. If your app has `@modelcontextprotocol/sdk` itself, it needs `^1.11.0` of it, as FootTrail does, or `npm` refuses the update. A page that does not use the list of actions below loads nothing of it.

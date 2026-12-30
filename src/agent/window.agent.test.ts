@@ -26,7 +26,8 @@ describe('the dispatch tool offers a window', () => {
     expect(properties['window']!.description).toContain('filters nothing');
     expect(properties['window']!.description).toContain('the view is ASKED to show');
     expect(properties['window']!.description).not.toContain('changes what is shown');
-    expect(tool.description).toContain('the view is asked to show — a view that cannot draw a channel\'s range says so — and filters nothing');
+    expect(properties['window']!.description).toContain('a view that cannot draw it says so');
+    expect(tool.description).toContain('with window or sort, set the range or the row order the view is asked to show, filtering nothing');
     const here = vizAsTools(fresh()).tools().find((t) => t.name === 'viz.whats_here')!;
     expect(here.description).toContain('its `window`');
   });

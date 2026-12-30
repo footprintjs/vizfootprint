@@ -26,7 +26,7 @@ describe('the dispatch tool offers a sort', () => {
     expect(properties['sort']!.items.required).toEqual(['field', 'dir']);
     expect(properties['sort']!.description).toContain('It filters nothing');
     expect(properties['sort']!.description).toContain('whats_here.views[].sort');
-    expect(tool.description).toContain('with sort [{field, dir, absent?}]');
+    expect(tool.description).toContain('with window or sort, set the range or the row order the view is asked to show, filtering nothing');
     const here = vizAsTools(fresh()).tools().find((t) => t.name === 'viz.whats_here')!;
     expect(here.description).toContain('its `sort`');
   });

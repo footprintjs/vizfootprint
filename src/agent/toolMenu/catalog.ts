@@ -3,7 +3,7 @@ import { chartKindsDescriptor } from '../chartKinds/catalog.js';
 import type { VizTool } from '../port.js';
 import { createToolNameMap, type VizToolNameStyle } from '../toolNames.js';
 import { selectionHistoryDescriptor } from '../selectionChanges.js';
-import { WHATS_HERE_DESCRIPTION, dispatchDescription, DISPATCH_LEVELS_SENTENCE, WHY_DESCRIPTION, FORK_DESCRIPTION, BOOKMARK_DESCRIPTION, PATHS_DESCRIPTION, COMPARE_DESCRIPTION, PROPOSE_CHART_DESCRIPTION } from './descriptions.js';
+import { WHATS_HERE_DESCRIPTION, DISPATCH_DESCRIPTION, DISPATCH_LEVELS_SENTENCE, WHY_DESCRIPTION, FORK_DESCRIPTION, BOOKMARK_DESCRIPTION, PATHS_DESCRIPTION, COMPARE_DESCRIPTION, PROPOSE_CHART_DESCRIPTION } from './descriptions.js';
 import { WHY_SCHEMA, FORK_SCHEMA, BOOKMARK_SCHEMA, PATHS_SCHEMA, COMPARE_SCHEMA, PROPOSE_CHART_SCHEMA, WHATS_HERE_SCHEMA } from './schemas.js';
 import { declareAnalysisTool } from './declareAnalysis.js';
 import { dispatchSchema } from './dispatchSchema.js';
@@ -14,7 +14,7 @@ import { NOTE_TOOL } from '../note/menu.js';
 
 const baseDescriptors = (directedWalks: boolean, levels: boolean, calculations: readonly BuiltinAnalysisName[]): readonly VizTool[] => [
   { name: 'whats_here', description: WHATS_HERE_DESCRIPTION, inputSchema: WHATS_HERE_SCHEMA },
-  { name: 'dispatch', description: dispatchDescription(directedWalks) + (levels ? DISPATCH_LEVELS_SENTENCE : ''), inputSchema: dispatchSchema(directedWalks) },
+  { name: 'dispatch', description: DISPATCH_DESCRIPTION + (levels ? DISPATCH_LEVELS_SENTENCE : ''), inputSchema: dispatchSchema(directedWalks) },
   declareAnalysisTool(calculations),
   { name: 'why', description: WHY_DESCRIPTION, inputSchema: WHY_SCHEMA },
   { name: 'fork', description: FORK_DESCRIPTION, inputSchema: FORK_SCHEMA },
