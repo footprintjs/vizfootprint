@@ -20,6 +20,7 @@ import { DASHBOARD_LAYOUT } from '../../def/index.js';
 import { messageOf } from '../../session/gapLedger.js';
 import { noteLanding } from '../../session/landedThrow.js';
 import { askedActs, readyCall, refusedCall } from '../prepared.js';
+import { quietly } from '../quietly.js';
 import { statedIntent } from '../toolCall/action.js';
 import { gestureRefusal, named, nearestViews } from './names.js';
 import { positionAfter, positionMoved, positionOf } from './position.js';
@@ -57,7 +58,7 @@ async function landNotes(session: InteractionSession, source: Actor, viewId: str
     try {
       r = await session.dispatch({ ...act, asOf: expected } as DispatchAction, { as: source, ...(agentCall !== undefined ? { agentCall } : {}), ...(approval !== undefined ? { approval } : {}) });
     } catch (fault) {
-      noteEarlier(session, landed, fault);
+      quietly(() => noteEarlier(session, landed, fault)); // the first fault is the one to hand on
       throw fault;
     }
     if (!r.ok) {

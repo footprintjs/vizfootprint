@@ -54,6 +54,7 @@ describe('a call that throws after its step landed', () => {
   it.each<[string, unknown]>([
     ['an Error', new Error('socket hang up')],
     ['a string', 'socket hang up'],
+    ['something that has no words', Object.create(null)],
   ])('names the step, for %s thrown, and only the app hears the fault', async (_what, thrown) => {
     const { session, failWith } = serve();
     const { call, faults } = agent(session);
@@ -82,7 +83,7 @@ describe('`viz.open` lands two steps, each an act of its own', () => {
   const OPEN = { viewId: 'bar' };
 
   /** An assistant that may open a view, over a session whose step number `at` breaks, before it lands or after. */
-  function opening(at: number, when: 'before' | 'after') {
+  function opening(at: number, when: 'before' | 'after', thrown: unknown = new Error('socket hang up')) {
     const { session } = serve();
     const door = session as InteractionSession & { landed(record: CommitRecord): void };
     const name = when === 'before' ? 'stampData' : 'landed';
@@ -91,13 +92,14 @@ describe('`viz.open` lands two steps, each an act of its own', () => {
     let times = 0;
     owner[name] = (...args) => {
       const breaks = ++times === at;
-      if (breaks && when === 'before') throw new Error('socket hang up');
+      if (breaks && when === 'before') throw thrown;
       const result = real(...args);
-      if (breaks) throw new Error('socket hang up');
+      if (breaks) throw thrown;
       return result;
     };
-    const tools = vizAgentTools(session, { gestures: ['open'] });
-    return { session, open: async () => (await tools.turn([{ name: 'viz.open', input: OPEN }]))[0] };
+    const faults: unknown[] = [];
+    const tools = vizAgentTools(session, { gestures: ['open'], onFault: (fault) => faults.push(fault) });
+    return { session, faults, open: async () => (await tools.turn([{ name: 'viz.open', input: OPEN }]))[0] };
   }
 
   it.each<[string, number, 'before' | 'after', string[]]>([
@@ -109,6 +111,21 @@ describe('`viz.open` lands two steps, each an act of its own', () => {
     const { session, open } = opening(at, when);
     expect(await open()).toStrictEqual(landed.length === 0 ? BROKE : brokeAfter(...landed));
     expect(session.log.records.map(({ id }) => id)).toEqual(landed);
+  });
+
+  it.each(['before', 'after'] as const)('what broke the second %s it landed is what the app hears, also when it has no words', async (when) => {
+    const wordless: unknown = Object.create(null);
+    const { faults, open } = opening(2, when, wordless);
+    expect(await open()).toStrictEqual(brokeAfter(...(when === 'before' ? ['s1'] : ['s1', 's2'])));
+    expect(faults).toHaveLength(1);
+    expect(faults[0]).toBe(wordless);
+  });
+
+  it('the first fault is handed on also when the session cannot take the note of it', async () => {
+    const { session, faults, open } = opening(2, 'before');
+    session.gapLedger.file = () => { throw new Error('its own trouble'); };
+    expect(await open()).toStrictEqual(BROKE);
+    expect(faults).toStrictEqual([new Error('socket hang up')]);
   });
 
   it('the session files that the first stands and the rest does not', async () => {

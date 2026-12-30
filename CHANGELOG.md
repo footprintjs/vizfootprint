@@ -22,6 +22,8 @@
   - The history of picks (`selectionHistory`) no longer ends by itself when a client leaves. End its grant, as for any other host.
   - The same tools fit a loop of your own (`turn`), and `putInPage` of `foottrailjs/page`. [How to use them](src/agent/agentTools/README.md).
 
+- **When `viz.open` breaks at the second of its two steps, `gaps()` says that the first stands.** It said nothing of it. A fault that cannot be turned into text no longer takes the place of the first one.
+
 - **VizFootprint requires `foottrailjs` `^0.3.2`**, for the server that also serves `outputSchemas` and says when a call went wrong. `npm install vizfootprint` brings it along.
 
 - **VizFootprint no longer asks for `@modelcontextprotocol/sdk`.** FootTrail has the server now, so its range counts. To serve tools you need 1.32.0 or a later 1.x: four public security notices ask for at least that, GHSA-46jr-4wx8-v453, GHSA-rvq5-wwqv-78pq, GHSA-22jm-h49p-29qw and GHSA-6prh-2h8m-c8cw. For the first two the version alone changes nothing: your server needs a setting, too. If you serve the tools over HTTP, read [what to set](https://github.com/footprintjs/foottrailjs/blob/main/docs/guide.md#over-mcp). The range here said `^1.11.0` in 13.1.0.
