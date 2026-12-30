@@ -9,7 +9,7 @@
  * replays it.
  *
  * Two fields the rule writes are checked, because each states a fact about
- * the log itself that the log can show or not:
+ * the log itself, and a log that contradicts one is refused:
  *
  * - `adopts` only on an act whose actor is not an agent, carrying the very
  *   record in force under its id, which an agent's act declared;
@@ -17,8 +17,10 @@
  *   that table at that point: the nearest earlier commit on the act's branch
  *   that lands the name is that analysis's, and an agent's act declared it.
  *
- * Old logs carry neither field and are not checked. A third, `declares: false`,
- * is taken at its word: what was in force may be the host's, which no log shows.
+ * What a log CANNOT show is no contradiction, and is taken at its word. No commit
+ * says who brought the code it ran, or that anybody did: an analysis that ran
+ * code may be an agent's. So may what was in force be the host's where a commit
+ * says `declares: false`. Old logs carry neither field and are not checked.
  * Read in log order, one analysis commit at a time ({@link ReplayNames.step}).
  */
 import { kindOf } from '../../def/builtin/kinds/index.js';
@@ -57,8 +59,8 @@ const isLandedName = (value: unknown): value is LandedName & { readonly heldBy: 
 export class ReplayNames {
   /** analysis id → its record in force (as JSON, `undefined` for a module) and whether an agent's act declared it. */
   private readonly inForce = new Map<string, { readonly json: string | undefined; readonly agent: boolean }>();
-  /** commit id → its parent, and what an analysis commit lands and whether an agent's declaration stood behind it. */
-  private readonly commits = new Map<string, { readonly parent: string | null; readonly analysisId?: string; readonly lands?: readonly LandedName[] | 'unknown'; readonly agent?: boolean }>();
+  /** commit id → its parent, and what an analysis commit lands and whether an agent's declaration stood behind it (`'unknown'` for code). */
+  private readonly commits = new Map<string, { readonly parent: string | null; readonly analysisId?: string; readonly lands?: readonly LandedName[] | 'unknown'; readonly agent?: boolean | 'unknown' }>();
 
   constructor(declarations: Iterable<{ readonly id: string; readonly record: BuiltinAnalysisDecl | undefined; readonly agent: boolean }>) {
     for (const { id, record, agent } of declarations) this.inForce.set(id, { json: record === undefined ? undefined : JSON.stringify(record), agent });
@@ -90,11 +92,11 @@ export class ReplayNames {
     }
     // the rule of `adoptDeclaration` (`../runtime/analysis/declaration.ts`)
     if (json !== undefined && (act.declares !== false || before === undefined) && (act.adopts === true || before?.json !== json)) this.inForce.set(act.analysisId, { json, agent: act.actor === 'agent' });
-    this.commits.set(act.commitId, { parent: act.parent, analysisId: act.analysisId, lands: landsOf(act.record), agent: this.inForce.get(act.analysisId)?.agent ?? false });
+    this.commits.set(act.commitId, { parent: act.parent, analysisId: act.analysisId, lands: landsOf(act.record), agent: json === undefined ? 'unknown' : (this.inForce.get(act.analysisId)?.agent ?? false) });
     return undefined;
   }
 
-  /** Does the log show `heldBy`, declared by an agent's act, holding the name at `from` (walking back along the branch)? */
+  /** May `heldBy`, declared by an agent's act, hold the name at `from`, by all that the log shows (walking back along the branch)? */
   private heldAt(from: string | null, name: LandedName & { readonly heldBy: string }): boolean {
     const same = (n: LandedName): boolean => n.kind === name.kind && n.name === name.name && (n.kind === 'table' || n.table === name.table);
     const seen = new Set<string>();
@@ -104,7 +106,7 @@ export class ReplayNames {
       if (commit === undefined) return false;
       if (commit.analysisId !== undefined) {
         const lands = commit.lands!;
-        if (commit.analysisId === name.heldBy && (lands === 'unknown' || lands.some(same))) return commit.agent === true;
+        if (commit.analysisId === name.heldBy && (lands === 'unknown' || lands.some(same))) return commit.agent !== false;
         if (lands !== 'unknown' && lands.some(same)) return false;
       }
       at = commit.parent;

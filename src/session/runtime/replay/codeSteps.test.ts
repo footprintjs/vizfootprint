@@ -137,16 +137,67 @@ describe('a step that ran code, in a log that declares a record under its id lat
     expect(await z(again, 'rides')).toEqual([100, 200, 300, 400]);
   });
 
-  // a known limit: no commit says that an agent's act brought code, so the log does not show whose the column was
-  it('keeps a log closed in which another analysis took over a column that an agent’s own code had written, with that code registered too', async () => {
+  // no commit says who brought code, so the log cannot show that the column was an agent's: it is taken at its word
+  describe('opens where another analysis took over a column that an agent’s own code had written', () => {
     const code = formulaAnalysis({ expression: 'm * 100', name: 'z', table: 'rides' });
-    const s = buildDashboard(defOver('rides', false), { analyses: allCalculations }).createSession();
-    await s.declareAnalysis('K', { def: code, cause: { requestedBy: 'agent', computedBy: 'agent' } });
-    expect((await s.declareAnalysis('other', { def: record('z', 'rides'), cause })).commit!.value).toMatchObject({ supersedes: [{ kind: 'column', name: 'z', table: 'rides', heldBy: 'K' }] });
-    const again = buildDashboard(defOver('rides', false), { analyses: allCalculations }).createSession();
-    again.registerAnalysis('K', code);
-    expect(await again.replay(s.log.records)).toMatchObject({ ok: false, gap: { detail: expect.stringContaining('says it displaced column "z" on table "rides" from analysis "K", which the log does not show holding it there') as unknown as string } });
-    expect(again.log.records).toHaveLength(0);
+    const agent: Cause = { requestedBy: 'agent', computedBy: 'agent' };
+    const taken = [{ kind: 'column', name: 'z', table: 'rides', heldBy: 'K' }];
+    const fresh = () => buildDashboard(defOver('rides', false), { analyses: allCalculations }).createSession();
+
+    it.each([['a person’s', cause], ['another of the agent’s', agent]])('%s: every step shows what it showed', async (_, by) => {
+      const s = fresh();
+      const step = (await s.declareAnalysis('K', { def: code, cause: agent })).commit!.id;
+      const taking = (await s.declareAnalysis('other', { def: record('z', 'rides'), cause: by })).commit!;
+      expect(taking.value).toMatchObject({ supersedes: taken });
+      const again = fresh();
+      again.registerAnalysis('K', code);
+      expect(await again.replay(JSON.stringify(s.log.records))).toMatchObject({ ok: true, landed: 2, reran: 2, filed: 0 });
+      expect(again.log.records.map(({ id, value }) => [id, value])).toEqual(s.log.records.map(({ id, value }) => [id, value]));
+      for (const session of [s, again]) {
+        expect(await z(session, 'rides')).toEqual([7, 14, 21, 28]);
+        session.seek(step);
+        expect(await z(session, 'rides')).toEqual([100, 200, 300, 400]);
+      }
+    });
+
+    it('without that code: it opens with a gap for that step alone', async () => {
+      const s = fresh();
+      const step = (await s.declareAnalysis('K', { def: code, cause: agent })).commit!.id;
+      await s.declareAnalysis('other', { def: record('z', 'rides'), cause });
+      const again = fresh();
+      expect(await again.replay(s.log.records)).toMatchObject({ ok: true, filed: 1 });
+      expect(again.gaps().map(({ code: why, target }) => [why, target])).toEqual([['needs-analysis-kind', 'K']]);
+      expect(await z(again, 'rides')).toEqual([7, 14, 21, 28]);
+      again.seek(step);
+      expect(await z(again, 'rides')).toBe('nothing');
+    });
+
+    it('on another path, where a person brought the agent’s step over and then took its column', async () => {
+      const s = fresh();
+      await s.dispatch({ verb: 'annotate', target: '', note: 'start', cause });
+      const root = s.log.records.at(-1)!.id;
+      const step = (await s.declareAnalysis('K', { def: code, cause: agent })).commit!.id;
+      s.newPathAt(root, 'side');
+      expect((await s.bringOver(step, { as: 'user' })).ok).toBe(true);
+      expect((await s.declareAnalysis('other', { def: record('z', 'rides'), cause })).commit!.value).toMatchObject({ supersedes: taken });
+      const again = fresh();
+      again.registerAnalysis('K', code);
+      expect(await again.replay(s.log.records)).toMatchObject({ ok: true, filed: 0 });
+      expect(await z(again, 'rides')).toEqual([7, 14, 21, 28]);
+    });
+
+    it('in an ordered history, which opens whole or not at all', async () => {
+      const saved = openOrderedHistory(fresh(), IDENTITY);
+      await saved.session.declareAnalysis('K', { def: code, cause: agent });
+      await saved.session.declareAnalysis('other', { def: record('z', 'rides'), cause });
+      const { body, sha256 } = await saved.checkpoint();
+      const again = await restoreOrderedHistory(() => {
+        const session = fresh();
+        session.registerAnalysis('K', code);
+        return session;
+      }, IDENTITY, body, sha256);
+      expect([again.session.gaps(), await z(again.session, 'rides')]).toEqual([[], [7, 14, 21, 28]]);
+    });
   });
 
   it('is a test still, where a record is in force under its id: `why` answers for it as in the session that was saved', async () => {

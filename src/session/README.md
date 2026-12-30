@@ -2335,10 +2335,10 @@ nearest earlier commit on the act's branch that lands the name is that
 analysis's, declared by an agent's act. A log that carries neither is not
 checked.
 
-No commit says that an agent's act brought code. So where another analysis took
-over a column that such code had written, the log does not show whose that column
-was, and it is refused, with that code registered too. (Not where an agent's act
-declared a record under the code's id before: the log then shows an agent's.)
+Only a log that contradicts itself is refused. No commit says who brought the
+code it ran. So where an analysis took over a column that code had written, and
+says that it was an agent's, the log is taken at its word and opens. Up to
+14.0.0 such a session could not be opened again.
 
 ### It judges EVERYTHING, and a refusal moves nothing at all
 

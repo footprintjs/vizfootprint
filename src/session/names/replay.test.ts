@@ -82,6 +82,23 @@ describe('supersedes', () => {
     expect(names.step(act({ commitId: 's2', parent: 's1', analysisId: 'p', supersedes: [{ ...held, name: 'faults' }] }))).toBeUndefined();
     expect(names.step(act({ commitId: 's3', parent: 's1', analysisId: 'p', supersedes: [{ ...held, name: 'at_faults' }] }))).toContain('does not show holding it');
   });
+  it('a holder that ran code is taken at the log\'s word: no commit says who brought code, so nothing here contradicts it', () => {
+    for (const actor of ['agent', 'user']) {
+      const names = new ReplayNames([]);
+      names.step(act({ commitId: 's1', analysisId: 'g', actor }));
+      names.pass('s2', 's1');
+      expect(names.step(act({ commitId: 's3', parent: 's2', analysisId: 'p', record: formula('c'), supersedes: [held] }))).toBeUndefined();
+      // p holds it now, off that branch g never ran, and nobody but g ran: these the log does contradict
+      expect(names.step(act({ commitId: 's4', parent: 's3', analysisId: 'q', record: formula('c'), supersedes: [held] }))).toContain('does not show holding it');
+      expect(names.step(act({ commitId: 's5', parent: null, analysisId: 'p', record: formula('c'), supersedes: [held] }))).toContain('does not show holding it');
+      expect(names.step(act({ commitId: 's6', parent: 's2', analysisId: 'p', record: formula('c'), supersedes: [{ ...held, heldBy: 'q' }] }))).toContain('does not show holding it');
+    }
+  });
+  it('a holder that ran a record no agent declared stays refused, also where the session itself has code under its id', () => {
+    const names = new ReplayNames([{ id: 'g', record: undefined, agent: false }]);
+    names.step(act({ commitId: 's1', analysisId: 'g', record: formula('c') }));
+    expect(names.step(act({ commitId: 's2', parent: 's1', analysisId: 'p', record: formula('c'), supersedes: [held] }))).toContain('does not show holding it');
+  });
   it('a holder whose record does not say its names may have landed it', () => {
     const names = new ReplayNames([]);
     names.step(act({ commitId: 's1', analysisId: 'g', actor: 'agent', record: { builtin: 'clustering', column: 'cases', k: 2, table: 'cells' } as never }));

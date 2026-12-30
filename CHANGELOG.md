@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fixed: a saved session in which an agent's act brought code that wrote a column, and another analysis then took that column over, opens again. `replay` refused the whole log, and `restoreOrderedHistory` the whole history, because no commit says who brought code. What a log cannot show is no contradiction now; a log that does contradict itself is refused as before. Sessions that were saved by an earlier version open too: nothing in them changes.
+
 ## 14.0.0 — 2026-12-30
 
 - **Breaking. VizFootprint has no MCP server of its own any more.** The entry `vizfootprint/mcp` is gone, with `mcpServer` and `storyMcpServer`. FootTrail, which this package requires, has a server, and one is enough for a page with buttons, with charts or with both. Two functions give it the tools: `vizAgentTools(session, options)` from `vizfootprint/agent`, and `storyAgentTools(resolve, ask)` from `vizfootprint/conversation`.
