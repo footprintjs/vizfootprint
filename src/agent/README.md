@@ -267,6 +267,13 @@ res.proposed;   // { slot: 'caption', proposal: 's1', status: 'open', by: 'agent
 res.commit.id;  // 's1' — the same moment, and the demo's act-to-commit resolver finds it
 ```
 
+An agent signs as an agent. A record that says `author: { kind: 'human' }` or
+`'humanEdited'`, or that a person accepted it (`acceptedFrom`, `acceptedBy`), is
+refused in words, and nothing lands: an agent's words need a basis and may never
+claim a cause, and a person's signature would lift both rules. Who accepts a
+proposal is written by the session. A port that stands for a person,
+`vizAsTools(session, { as: 'user' })`, may sign as one.
+
 `described` is spread on `!== undefined`, not on truthiness, for the same
 reason: a describe that goes back to the declaration's own words answers
 `described: null`, and `null` is the answer — *there are no landed words here
@@ -1207,8 +1214,7 @@ So a host asks only about a call that can land as things stand.
   are asked, and an engine may be asked for its columns; for a call that is
   refused, twice.
 - What only a run shows is judged at the land, as before: what a calculation
-  makes of the rows, and a column that `bringOver` does not find in the other
-  table. So is a calculation that leaves its answer in a table whose engine does
+  makes of the rows. So is a calculation that leaves its answer in a table whose engine does
   not say its columns at `prepare`: it may say them by the land. `clear_all` and `open` are made from what the session holds at
   `prepare`, so they are not judged there either. An act that changes nothing
   (a sort that is in force already) and a path of which no step can come over

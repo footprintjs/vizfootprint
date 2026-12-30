@@ -34,10 +34,28 @@ export function quantileBins(values: readonly number[], k: number): number[] {
   return rankOf.map((r) => Math.min(k - 1, Math.floor((r * k) / n)));
 }
 
-/** Pearson correlation r and sample size n over paired numeric arrays. */
+/** The least and the greatest of the first `n` numbers. */
+function ends(values: readonly number[], n: number): [number, number] {
+  let least = Infinity;
+  let greatest = -Infinity;
+  for (let i = 0; i < n; i++) {
+    const value = values[i]!;
+    if (value < least) least = value;
+    if (value > greatest) greatest = value;
+  }
+  return [least, greatest];
+}
+
+/**
+ * Whether the numbers are one number, over and over. Decided by the numbers themselves and never by "the squares sum to 0": the mean of
+ * twelve times 19.99 is not exactly 19.99, so the squares come to a hair above 0, and a slope or a correlation made of that hair is noise.
+ */
+const allTheSame = ([least, greatest]: readonly [number, number]): boolean => least === greatest;
+
+/** Pearson correlation r and sample size n over paired numeric arrays. A column that never varies goes along with nothing: r is NaN. */
 export function pearson(xs: readonly number[], ys: readonly number[]): { r: number; n: number } {
   const n = Math.min(xs.length, ys.length);
-  if (n < 2) return { r: NaN, n };
+  if (n < 2 || allTheSame(ends(xs, n)) || allTheSame(ends(ys, n))) return { r: NaN, n };
   const mx = mean(xs);
   const my = mean(ys);
   let sxy = 0;
@@ -51,14 +69,14 @@ export function pearson(xs: readonly number[], ys: readonly number[]): { r: numb
     syy += dy * dy;
   }
   const denom = Math.sqrt(sxx * syy);
-  if (denom === 0) return { r: NaN, n };
+  if (denom === 0) return { r: NaN, n }; // numbers so near to 0 that their squares are 0
   // A correlation is in [−1, 1] (Cauchy–Schwarz). Rounding can put a perfect
   // line a hair outside it (1.0000000000000002 for about one exact line in
   // four); that excess is not information, and an r above 1 is not a correlation.
   return { r: Math.min(1, Math.max(-1, sxy / denom)), n };
 }
 
-/** Ordinary least-squares line over paired numeric arrays. */
+/** Ordinary least-squares line over paired numeric arrays. No line runs through points that all have one x: the slope is NaN. */
 export function ols(
   xs: readonly number[],
   ys: readonly number[],
@@ -68,16 +86,13 @@ export function ols(
   const my = mean(ys);
   let sxy = 0;
   let sxx = 0;
-  let xmin = Infinity;
-  let xmax = -Infinity;
   for (let i = 0; i < n; i++) {
     const x = xs[i]!;
     sxy += (x - mx) * (ys[i]! - my);
     sxx += (x - mx) * (x - mx);
-    if (x < xmin) xmin = x;
-    if (x > xmax) xmax = x;
   }
-  const slope = sxx === 0 ? NaN : sxy / sxx;
+  const domain = ends(xs, n);
+  const slope = allTheSame(domain) ? NaN : sxy / sxx;
   const intercept = my - slope * mx;
-  return { slope, intercept, domain: [xmin, xmax] };
+  return { slope, intercept, domain };
 }

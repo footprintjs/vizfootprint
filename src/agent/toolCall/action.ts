@@ -1,6 +1,7 @@
 import type { Actor, Cause } from '../../cause/index.js';
 import { DISPATCH_VERBS } from '../../def/index.js';
 import type { CellValues, DispatchAction, FilterRange, SortAsk, WalkAsk, WindowAsk } from '../../session/index.js';
+import { signatureIssue } from './signature.js';
 import { cellValuesIssue, filterRangeIssue, isScalarValue, isValidCellFields, walkPayloadError } from './shapes.js';
 
 /** What a `filter.range` is, said to a model whose range was refused: the rule, with one example of each form. */
@@ -162,6 +163,8 @@ export function actionBuilder(source: Actor, directedWalks = false) {
         if (typeof args['viewId'] !== 'string' || typeof args['slot'] !== 'string') return { error: 'describe requires a string viewId and slot' };
         const record = args['record'];
         if (record !== undefined && record !== null && (typeof record !== 'object' || Array.isArray(record))) return { error: 'describe.record must be an object, or null to go back to the def\'s words' };
+        const unsigned = signatureIssue(source, record as Record<string, unknown> | null | undefined);
+        if (unsigned !== undefined) return { error: unsigned };
         return { verb: 'describe', viewId: args['viewId'], slot: args['slot'] as 'title', record: (record ?? null) as null, ...(args['proposal'] === true ? { proposal: true } : {}), cause };
       }
       case 'link': {
