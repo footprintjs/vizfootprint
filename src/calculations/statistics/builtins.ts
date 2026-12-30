@@ -22,6 +22,7 @@ import { defineAnalysis } from '../making/index.js';
 import { CLUSTER_COLUMN } from '../../analysis/landedNames.js';
 import { readRecordedScalar } from '../scalarProvenance/index.js';
 import { ols, pearson } from '../../analysis/stats.js';
+import { asCell } from '../../derive/walk.js';
 import { binsOf, numberPairs } from './present.js';
 import { correlationPValue } from './tdist.js';
 import type { ColumnsOutput, GeometryOutput, ScalarOutput, TableOutput } from '../../analysis/types.js';
@@ -176,7 +177,7 @@ export function correlationAnalysis(opts: {
 // Channel 3 — GEOMETRY: OLS regression line. Selects NO rows. R14 honesty floor.
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** The default honesty floor: a linear fit below this row count is not trusted. */
+/** The default honesty floor: a linear fit through fewer points than this is not trusted. A row without both numbers is no point. */
 export const REGRESSION_MIN_POINTS = 10;
 
 function buildRegressionChart(): FlowChart {
@@ -267,7 +268,7 @@ function buildGroupByChart(): FlowChart {
         let leftOut = 0;
         for (const row of rows) {
           const named = cellOf(row, by);
-          if (named === null || named === undefined) { leftOut += 1; continue; } // a row whose group is empty is in no group
+          if (asCell(named) === null) { leftOut += 1; continue; } // a row whose group is empty is in no group, by the rule of the groups
           const key = String(named);
           const g = groups.get(key) ?? { count: 0, measured: 0, sum: 0 };
           const value = asNumber(cellOf(row, measure));

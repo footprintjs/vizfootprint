@@ -146,16 +146,16 @@ export const dispatchSchema = (directedWalks: boolean) => ({
       type: ['object', 'null'],
       description:
         '{ text, author: { kind: "agent", model? }, basis: { encodings?, filters?, columns?, analysisId? }, levels?: ["construction" | "statistic" | "trend"], ' +
-        'refs? }; null or absent goes back to the def\'s own words. You sign as "agent", never as a person; you MUST give a basis (what the words were ' +
-        'written against) and may never claim a cause. basis.filters: whats_here.filters copied verbatim, an OBJECT keyed by view ({} when nothing is ' +
+        'refs? }; null or absent goes back to the def\'s own words. An agent signs as "agent", never as a person: it MUST give a basis (what the words ' +
+        'were written against) and may never claim a cause. basis.filters: whats_here.filters copied verbatim, an OBJECT keyed by view ({} when nothing is ' +
         'selected; an empty clause means no selection there). basis.encodings: whats_here.effectiveEncodings[viewId]; never for "dashboard" or a note. ' +
         'refs link words by ID, never by name: { span: [start, end] (places in text, end not included), and exactly ONE of commit (a commit id), ' +
         'bookmark (like b1: whats_here.bookmarks) or saved (a saved selection, like p1: whats_here.saved) }. A ref on a commit may carry claim: { measure: ' +
         '"rows", value, table? }, the number its words state: the rows of table (required when there is more than one) selected at that commit under every ' +
         'filter then in force, as the whole dashboard counts them; a filter on a column the table lacks is dropped. value is a whole number, and one of the ' +
-        'numbers in the span, if it has any. A bookmark takes no claim: cite its commit. Every read serves refs[].check, never stored: holds or differs (as ' +
-        'read from the record at that commit), cites, not-held, off-branch, or not-checked with its reason (relation-filter: a filter reaches the table ' +
-        'across a relation).',
+        'numbers in the span, if it has any. A bookmark takes no claim: cite its commit. When any ref carries a claim, every read serves refs[].check, never ' +
+        'stored: holds or differs (as read from the record at that commit), cites, not-held, off-branch, or not-checked with its reason (relation-filter: ' +
+        'a filter reaches the table across a relation).',
     },
     proposal: {
       type: 'boolean',

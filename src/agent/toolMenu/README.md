@@ -20,6 +20,7 @@ call, so each rule is said once:
   every parameter that it reads. `../toolCall/verbArguments.test.ts` holds the
   brackets against what the code really reads.
 - `dispatchSchema` says at each parameter what it may hold. A new rule goes there.
+  `intent`, which every verb takes, stands there only.
 
 `dispatchWords.test.ts` holds the two together under a fixed number of letters.
 

@@ -35,7 +35,7 @@ export const DISPATCH_FORK_WORDS =
  * parameter itself (`./dispatchSchema.ts`).
  */
 export const DISPATCH_DESCRIPTION =
-  'Perform ONE act. This is the ONLY way to change state. The verbs, each with its parameters (? = optional):\n' +
+  'Perform ONE act on the dashboard; there is no raw-event path. The verbs, each with its parameters (? = optional):\n' +
   '- select (viewId, asOf?): keep some rows, in ONE of four forms: a point (field, value); MANY values (field, values, exclude?); a CELL, two fields in ' +
   'one gesture, e.g. "price 100-150 AND category Formal" (fields, values); a NEIGHBOURHOOD, a walk out from a node (field, seed, walk?).\n' +
   '- filter (viewId, field, range, asOf?): keep an interval of numbers or dates.\n' +

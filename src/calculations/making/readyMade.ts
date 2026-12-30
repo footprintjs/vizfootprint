@@ -67,7 +67,7 @@ export const layoutAnalysis: typeof layout = (opts) => layout(opts);
 /** The first rows by one number column, in the order and up to the limit of the plan, as a table with its receipt (`ranking`). */
 export const rankAnalysis: typeof rank = (opts) => rank(opts);
 
-/** A straight line fitted through two number columns, for a chart to draw. With fewer than `minPoints` rows there is no line, and the result says so. */
+/** A straight line fitted through two number columns, for a chart to draw. With fewer than `minPoints` rows that have both numbers there is no line, and the result says so. */
 export const regressionAnalysis: typeof regression = (opts) => regression(opts);
 
 /** What a run of footprintjs left, as a session and its `why` read it (`RunTrace`). An analysis with a runner of its own returns it as `trace`. */

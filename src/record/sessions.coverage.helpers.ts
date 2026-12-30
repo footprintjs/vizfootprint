@@ -77,6 +77,8 @@ const ROWS: Readonly<Record<'nodes' | 'edges', readonly Row[]>> = {
   edges: ([['p', 'q', 5], ['q', 'r', 3], ['p', 'r', 1], ['r', 's', 4], ['s', 't', 8], ['t', 'u', 2]] as const).map(([source, target, weight], at) => ({ id: `e${at}`, source, target, weight, load: (at * 7) % 5, known: at === 0 ? 'unknown' : 'present' })),
 };
 const MADE = ['k1', 'k2', 'k3'] as const;
+/** The number columns that a table has from the start, in every row. */
+const FULL: Readonly<Record<string, readonly string[]>> = { nodes: ['size', 'slot', 'shelf'], edges: ['weight', 'load'] };
 const NUMBERS: Readonly<Record<string, readonly string[]>> = {
   nodes: ['size', 'slot', 'shelf', ...MADE, 'x', 'y', 'id_total'],
   edges: ['weight', 'load', ...MADE, 'source_size', 'source_k1', 'target_k1'],
@@ -228,7 +230,8 @@ function recordOf({ pick, int, chance }: Random): readonly [table: string, recor
     case 'aggregate': return [table, { builtin: 'aggregate', table, name: pick(['cutA', 'cutB']), ops: 1, groupBy: [table === 'nodes' ? pick(['kind', 'k1']) : 'source'], measures: [sum('total', a)] }];
     case 'groupBy': return [table, { builtin: 'groupBy', by: table === 'nodes' ? 'kind' : 'source', measure: a }];
     case 'correlation': return [table, { builtin: 'correlation', x: a, y: b }];
-    case 'regression': return [table, { builtin: 'regression', x: a, y: b, minPoints: 2 }];
+    // mostly over full columns: a line through empty cells is refused, and leaves no step
+    case 'regression': return [table, { builtin: 'regression', x: chance(0.7) ? pick(FULL[table]!) : a, y: chance(0.7) ? pick(FULL[table]!) : b, minPoints: 2 }];
     case 'rank': {
       const metric = pick(['size', 'slot', 'k1']);
       return ['nodes', { builtin: 'rank', schema: schemaOf(metric), plan: { kind: 'rank', version: 1, ops: 1, source: schemaOf(metric).source, selectionRef: 'selection:current', keys: ['id'], metric, direction: 'desc', limit: 2, missing: 'exclude', ties: 'keys-ascending' }, operationId: 'op:rank', resultRef: 'result:rank' }];

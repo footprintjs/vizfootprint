@@ -32,11 +32,12 @@ describe('rows with an empty cell, put anywhere among the others', () => {
       expect(mixed.hypothesis?.pValue).toBe(plain.hypothesis?.pValue);
       expect([plain, mixed].map((run) => run.snapshot!.sharedState['leftOut'])).toEqual([0, one.added]);
     }
-    const bins = await clusteringAnalysis({ column: 'x', k: 3 }).run(whole), binned = await clusteringAnalysis({ column: 'x', k: 3 }).run(one.rows);
-    const held = one.rows.flatMap((row, at) => (typeof row['x'] === 'number' ? [at] : []));
-    const ids = binned.snapshot!.sharedState['cluster_id'] as (number | null)[];
-    expect(ids.filter((_, at) => !held.includes(at)).every((id) => id === null)).toBe(true);
-    if (held.length === whole.length) expect(held.map((at) => ids[at])).toEqual(bins.snapshot!.sharedState['cluster_id']);
+    const holes = mix(random, whole, () => ({ x: pick(EMPTY), y: 40, g: 'a' })).rows;
+    const binsIn = async (rows: readonly DataRow[]): Promise<unknown[]> => (await clusteringAnalysis({ column: 'x', k: 3 }).run(rows)).snapshot!.sharedState['cluster_id'] as unknown[];
+    const [bins, binned] = [await binsIn(whole), await binsIn(holes)];
+    const holds = (at: number): boolean => typeof holes[at]!['x'] === 'number';
+    expect(binned.filter((_, at) => holds(at))).toEqual(bins);
+    expect(binned.filter((_, at) => !holds(at))).toEqual(Array.from({ length: holes.length - whole.length }, () => null));
 
     const grouped = mix(random, whole, () => (random() < 0.5 ? { g: pick([null, undefined]), y: 40 } : { g: 'a', y: pick(EMPTY) }));
     const means = async (rows: readonly DataRow[]): Promise<unknown> => {
@@ -65,13 +66,26 @@ describe('what is left when little or nothing is there', () => {
   });
 
   it('points that all stand at one x have no line, and the answer says so', async () => {
-    const wall = Array.from({ length: 10 }, (_, at) => ({ x: 7, y: at }));
-    expect((await regressionAnalysis({ x: 'x', y: 'y' }).run(wall)).result).toEqual({ ok: false, reason: 'degenerate-fit', n: 10, fitDegenerate: true, missing: 'fit' });
+    for (const x of [7, 19.99, 0.1]) { // the mean of the last two, over twelve rows, is not exactly the number itself
+      const wall = Array.from({ length: 12 }, (_, at) => ({ x, y: at }));
+      const none = { ok: false, reason: 'degenerate-fit', n: 12, fitDegenerate: true, missing: 'fit' };
+      expect((await regressionAnalysis({ x: 'x', y: 'y' }).run(wall)).result).toEqual(none);
+      const sideways = await correlationAnalysis({ x: 'y', y: 'x' }).run(wall);
+      expect(sideways.result).toEqual(none);
+      expect(sideways.hypothesis).toBeUndefined(); // …and no test is spent on it
+    }
   });
 
   it('a group whose cells are all empty keeps its rows and has no mean', async () => {
     const { result } = await groupByAnalysis({ by: 'g', measure: 'y' }).run([{ g: 'a', y: '' }, { g: 'a', y: 4 }, { g: 'b', y: '' }]);
     expect(result.ok && result.output.rows).toEqual([{ g: 'a', count: 2, y_mean: 4 }, { g: 'b', count: 1, y_mean: null }]);
+  });
+
+  it('a group is named by a value: an invalid date, a number that is none and an object name nothing, and a blank text is a text', async () => {
+    const names = [new Date(Number.NaN), Number.NaN, Number.POSITIVE_INFINITY, {}, null, undefined, '', ' ', 0, false];
+    const { result, snapshot } = await groupByAnalysis({ by: 'g', measure: 'y' }).run(names.map((g) => ({ g, y: 1 })) as unknown as DataRow[]);
+    expect(result.ok && result.output.rows.map((row) => row['g'])).toEqual(['', ' ', '0', 'false']);
+    expect(snapshot!.sharedState['leftOut']).toBe(6);
   });
 
   it('a true zero stays a number, and so do true, a text of digits and a date', () => {
