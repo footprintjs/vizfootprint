@@ -95,7 +95,7 @@ test('a step waits for a yes, and a no changes nothing', async () => {
 
 test('the charts stand in the one list of the page, and leave it again', async () => {
   const { charts, answer, list, trail } = await snippet('list.ts');
-  assert.equal(answer.done?.ok ?? answer.value?.ok ?? answer.ok, true);
+  assert.deepEqual([answer.ended, answer.say.ok], ['done', true]);
   const { session: here } = await snippet('connect.ts');
   await here.dispatch({ verb: 'select', viewId: 'flown', field: 'airport', value: 'Seattle', cause: { requestedBy: 'user', computedBy: 'user', intent: 'a click' } });
   const lines = trail.steps().filter(({ action, ended }) => action === 'viz.dispatch' && ended === 'done');
