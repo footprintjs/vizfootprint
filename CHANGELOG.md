@@ -19,7 +19,7 @@
 
 - **`viz.dispatch` says the same in fewer words.** An assistant reads the description and the schema of this tool before every call. What a parameter may hold is said once now, at the parameter, and together they are a quarter shorter. A host that pins the bytes of the tool menu has to pin them again. A link's text no longer starts in the middle of a sentence, and `record` now says how a `ref` marks its words, `span: [start, end]`.
 
-- **The optional package `@modelcontextprotocol/sdk` has to be 1.32.0 or a later 1.x.** Four public security notices about it are fixed only there. They are about serving over HTTP, signing in, its client, and its experimental tasks. VizFootprint itself uses none of these, but an app that serves the tools over HTTP can. If your app has an older version itself, `npm` refuses the update until you bring that one up to date. The range here said `>=1.0.0`.
+- **The optional package `@modelcontextprotocol/sdk` has to be 1.32.0 or a later 1.x.** Four public security notices about it need at least that version: GHSA-46jr-4wx8-v453, GHSA-rvq5-wwqv-78pq, GHSA-22jm-h49p-29qw and GHSA-6prh-2h8m-c8cw. For the first two the version alone changes nothing: your server has to set a limit, too. If you serve the tools over HTTP, read [what to set](src/mcp/README.md#over-http). VizFootprint itself uses no HTTP, no sign-in, no client and no tasks of that package. If your app pins an older version of it, `npm` refuses the update until you let 1.32.0 in. The range here said `>=1.0.0`.
 
 ## 13.0.0 — 2026-12-29
 
