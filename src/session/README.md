@@ -2353,12 +2353,11 @@ What the log cannot show is no contradiction, and is taken at its word:
   `bringOver` are called after the relations of the dashboard: with one more relation
   here, it makes one more. A step that landed only some of its columns, because its
   table had one of that name itself, lands that one too where the table has it no more.
-- One such column is not given. Where an agent declared the `bringOver`, or nobody can
-  tell who did, it gets no column that another analysis holds there and that is not an
-  agent's, unless its commit says that it took it (`supersedes`). That is a gap, and
-  what is held stays, also for the steps that read it later. Where a person had run an
-  agent's `bringOver` over such a column the log does not show it, so that step is not
-  given it either.
+- So a step of an agent on such a log takes no name from whoever is not one. It makes
+  its column, and whoever held the name before holds it too from there on: an agent is
+  refused it. That also holds where the agent had taken the name rightly, because it ran
+  what the host had declared. Only where its commit says that it took the name
+  (`supersedes`) is it the agent's.
 
 Up to 14.0.0 a log could be refused where a column was taken over from an
 agent's code, or taken from its holder after another step had failed to write

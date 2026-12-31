@@ -74,6 +74,14 @@ describe('opened by a dashboard with other relations', () => {
       expect(await agentTakes(again, 'start_size')).toBe(declared === 'agent');
     }
   });
+  it('it takes a person’s where a person ran what an agent had declared, as its commit says', async () => {
+    const s = session([START, END], { P: minutes(3) });
+    await s.declareAnalysis('B', { def: BRING, cause: by('agent') });
+    for (const id of ['P', 'B']) await s.declareAnalysis(id, { cause: by('user') });
+    expect(await column(s, 'end_size')).toEqual(FROM_END);
+    const again = await opened(s.log.records, [START, END]);
+    expect([await column(again, 'end_size'), again.gaps(), await agentTakes(again, 'end_size'), await agentTakes(s, 'end_size')]).toEqual([FROM_END, [], true, true]);
+  });
   it('with another one, a gap says why its column is not here, and it makes no other', async () => {
     const s = await besideAPersons('agent');
     const again = await opened(s.log.records, [END]);
@@ -83,41 +91,29 @@ describe('opened by a dashboard with other relations', () => {
 });
 
 describe('a step of 14.0.0 or before, whose commit does not name them', () => {
-  const NOT_GIVEN = (whose: string) => `commit s2 ran analysis "B" and does not say which columns it landed. With the relations of this dashboard it would land column "end_size" on table "legs", which analysis "P" holds, ${whose}. Its commit does not say that it did, and so what is held there stays, also for the steps that read it later`;
-
-  it('is not given a person’s where an agent declared it, and a gap says so', async () => {
+  it('makes what its record gives here, and an agent’s takes no name from a person', async () => {
     const log = older(await besideAPersons('agent'));
-    for (const relations of [[START, END], [END]]) {
+    for (const [relations, start, end] of [[[START, END], FROM_START, FROM_END], [[END], 'nothing', FROM_END], [[START], FROM_START, PERSONS]] as const) {
       const again = await opened(log, relations);
-      expect([await column(again, 'start_size'), await column(again, 'end_size')]).toEqual([relations.length === 2 ? FROM_START : 'nothing', PERSONS]);
-      expect(again.gaps()).toMatchObject([{ code: 'guard-failed', op: 'replay', target: 'B', detail: NOT_GIVEN("which the dashboard's definition declares") }]);
-      expect(await agentTakes(again, 'end_size')).toBe(false);
+      expect([await column(again, 'start_size'), await column(again, 'end_size'), again.gaps(), await agentTakes(again, 'end_size')]).toEqual([start, end, [], false]);
     }
-    expect((await opened(log, [START])).gaps()).toEqual([]);
   });
-  it('nor where nobody can tell who declared it', async () => {
-    const s = session([START], { P: minutes(3) });
-    await s.declareAnalysis('P', { cause: by('user') });
-    await s.declareAnalysis('B', { def: { builtin: 'formula', expression: 'km', name: 'far', table: 'legs' }, cause: by('user') });
-    s.registerAnalysis('B', BRING);
-    await s.declareAnalysis('B', { cause: by('agent') });
-    const again = await opened(older(s), [START, END]);
-    expect([await column(again, 'end_size'), again.gaps().length, await agentTakes(again, 'end_size')]).toEqual([PERSONS, 1, false]);
+  it('nor does its next one', async () => {
+    const again = await opened(older(await besideAPersons('agent')), [START, END]);
+    expect((await again.declareAnalysis('B', { cause: by('agent') })).gap?.detail).toContain('would land column "end_size" on table "legs", which analysis "P" holds');
+    const next = await opened([...older(again), { ...older(again)[1]!, id: 's3', parent: 's2' }], [START, END]);
+    expect(await agentTakes(next, 'end_size')).toBe(false);
   });
-  it('nor the one beside a column that its commit says it took', async () => {
-    const s = session([START], { P: minutes(3) });
-    await s.declareAnalysis('A', { def: { builtin: 'formula', expression: 'km', name: 'start_size', table: 'legs' }, cause: by('agent') });
-    await s.declareAnalysis('P', { cause: by('user') });
-    await s.declareAnalysis('B', { def: BRING, cause: by('agent') });
-    expect(actsOf(s)[2]).toMatchObject({ supersedes: [{ name: 'start_size', heldBy: 'A' }] });
-    const again = await opened(older(s), [START, END]);
-    expect([await column(again, 'start_size'), await column(again, 'end_size'), again.gaps().length]).toEqual([FROM_START, PERSONS, 1]);
+  it('a person can take it, and the commit says from whom', async () => {
+    const again = await opened(older(await besideAPersons('agent')), [START, END]);
+    const { commit } = await again.declareAnalysis('Q', { def: { builtin: 'formula', expression: 'km', name: 'end_size', table: 'legs' }, cause: by('user') });
+    expect((commit!.value as AnalysisAct).supersedes).toEqual([{ kind: 'column', name: 'end_size', table: 'legs', heldBy: 'B' }]);
   });
   it('makes what it makes here where the name is free, only declared, or an agent’s', async () => {
     const s = session([START]);
     await s.declareAnalysis('B', { def: BRING, cause: by('agent') });
-    const declares = await opened(older(s), [START, END], { D: minutes(4) });
-    expect([await column(declares, 'end_size'), declares.gaps()]).toEqual([FROM_END, []]);
+    const declares = await opened(older(s), [START, END], { D: { builtin: 'formula', expression: 'km * 4', name: 'end_size', table: 'legs' } });
+    expect([await column(declares, 'end_size'), declares.gaps(), await agentTakes(declares, 'end_size')]).toEqual([FROM_END, [], false]);
     const agents = session([START]);
     await agents.declareAnalysis('A', { def: { builtin: 'formula', expression: 'km', name: 'end_size', table: 'legs' }, cause: by('agent') });
     await agents.declareAnalysis('B', { def: BRING, cause: by('agent') });
@@ -134,20 +130,20 @@ describe('a step of 14.0.0 or before, whose commit does not name them', () => {
     s.switchPath('main', 'user');
     await s.declareAnalysis('B', { def: BRING, cause: by('agent') });
     const again = await opened(older(s), [START, END]);
-    expect([await column(again, 'end_size'), again.gaps()]).toEqual([FROM_END, []]);
+    expect([await column(again, 'end_size'), again.gaps(), await agentTakes(again, 'end_size')]).toEqual([FROM_END, [], true]);
   });
-  it('and where it is no agent’s, which the log cannot settle. The name stays out of an agent’s reach', async () => {
-    const again = await opened(older(await besideAPersons('user')), [START, END]);
+  it.each(WHO.slice(1))('and where the %s ran what the %s had declared: no agent is given the name', async (ran, declared) => {
+    const again = await opened(older(await besideAPersons(ran, declared)), [START, END]);
     expect([await column(again, 'end_size'), again.gaps(), await agentTakes(again, 'end_size')]).toEqual([FROM_END, [], false]);
   });
-  it('is asked about no column that its record names itself', async () => {
+  it('takes no name from a person either where its record says the column itself', async () => {
     const s = session([START], { P: minutes(3) });
     await s.declareAnalysis('B', { def: { builtin: 'formula', expression: 'km', name: 'end_size', table: 'legs' }, cause: by('agent') });
     await s.declareAnalysis('P', { cause: by('user') });
-    // a log from before the name rule, in which an agent could take a person's column: what it says is taken at its word
+    // a log from before the rule on names, in which an agent could take a person's column: it is read as it was saved
     const [agents, persons] = older(s) as [CommitRecord, CommitRecord];
     const again = await opened([{ ...persons, parent: null, value: { id: 'P', table: 'legs', lands: ['end_size'] } }, { ...agents, parent: persons.id }], [START, END]);
-    expect([await column(again, 'end_size'), again.gaps()]).toEqual([[5, 6, 7], []]);
+    expect([await column(again, 'end_size'), again.gaps(), await agentTakes(again, 'end_size')]).toEqual([[5, 6, 7], [], false]);
   });
 });
 
@@ -176,14 +172,17 @@ describe('a log of 14.0.0 or before, in its own dashboard', () => {
     await s.declareAnalysis('B', { def: BRING, cause: by('agent') });
     await s.declareAnalysis('R', { def: READER, cause: by('user') });
     const again = await own(s, { K: minutes(3) });
-    expect([await column(again, 'end_size'), await column(again, 'twice')]).toEqual([FROM_END, [4, 6, 6]]);
+    // the commit says that it took the name from K, which was an agent's there, though it counts as the host's here
+    expect([await column(again, 'end_size'), await column(again, 'twice'), await agentTakes(again, 'end_size')]).toEqual([FROM_END, [4, 6, 6], true]);
   });
-  it('has the columns that the same analysis had made before the host registered it anew, where nobody can tell who declared it', async () => {
+  it.each([['a person’s column', undefined], ['one, after a person’s own under that id', { builtin: 'formula', expression: 'km', name: 'far', table: 'legs' }]] as const)('has the column where an agent ran what the host had registered over %s, and no agent is given the name', async (_, before) => {
     const s = session([START, END]);
-    await s.declareAnalysis('B', { def: BRING, cause: by('user') });
-    s.registerAnalysis('B', { ...BRING, columns: ['size', 'id'] });
+    if (before !== undefined) await s.declareAnalysis('B', { def: before, cause: by('user') });
+    await s.declareAnalysis('P', { def: { builtin: 'formula', expression: 'km * 3', name: 'end_size', table: 'legs' }, cause: by('user') });
+    s.registerAnalysis('B', BRING);
     await s.declareAnalysis('B', { cause: by('agent') });
+    await s.declareAnalysis('R', { def: READER, cause: by('user') });
     const again = await own(s);
-    expect([await column(again, 'end_size'), await column(again, 'end_id'), await agentTakes(again, 'end_size')]).toEqual([FROM_END, ['b', 'c', 'c'], false]);
+    expect([await column(again, 'end_size'), await column(again, 'twice'), await agentTakes(again, 'end_size')]).toEqual([FROM_END, [4, 6, 6], false]);
   });
 });

@@ -190,10 +190,10 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
       const ran = { commitId: rec.id, analysisId };
       const recorded = analysisActOf(rec.value);
       const act = acts.get(rec.id);
-      const { holds, notGiven, ...there } = stepLanded(session, { commit: rec, analysisId, record: act?.analysis.record ?? recorded?.def, act: recorded, declarer: replayNames.declarers.get(rec.id) });
+      const { holds, shared, ...there } = stepLanded(session, { commit: rec, analysisId, record: act?.analysis.record ?? recorded?.def, act: recorded, declarer: replayNames.declarers.get(rec.id) });
       let { lands } = there;
       let refusals: readonly LandingRefusal[] = [];
-      session.names.landed(rec.id, holds); // held, whether it can be made again or not
+      session.names.landed(rec.id, holds, shared); // held, whether it can be made again or not
       /** The act stands in the log, but what it landed is not here, and this gap is why. */
       const failed = async (code: GapCode, detail: string): Promise<void> => {
         session.gapLedger.file(code, 'replay', detail, analysisId);
@@ -319,8 +319,7 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
           await failed('guard-failed', `commit ${rec.id} ran analysis "${analysisId}", but its values could not be placed again: ${'refusal' in placing ? placing.refusal : placing.rejected}`);
           continue;
         }
-        // …but none that the step did not land: the code here may not be the code that ran there, and compute more, and so may a record that follows other relations here
-        if (notGiven !== undefined) session.gapLedger.file('guard-failed', 'replay', notGiven, analysisId);
+        // …but none that the commit does not name: the code here may not be the code that ran there, and compute more, and so may a record that follows other relations here
         const written = await writeColumns(session, { analysisId, out: output, trace: run.trace, analysis: performing, takenAsAgent: false, commitId: rec.id }, 'replay', { columns: lands.map(({ name }) => name), refusals }, placing);
         slots = written.slots;
         const left = lands.filter(({ name }) => !written.materialized.includes(name));
