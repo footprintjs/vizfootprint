@@ -1,7 +1,7 @@
 /**
  * WHAT STANDS UNDER EACH ID, AND WHOSE EACH STEP IS, as a log is read in its order.
  *
- * The one rule for a commit that is read back (`../runtime/replay/restore.ts`):
+ * How each commit that is read back (`../runtime/replay/restore.ts`) changes that:
  *
  * - the record that a commit carries takes force, and its commit is who declared it. The very
  *   record that stands there already changes nothing, so a plain run of it does not either. One
