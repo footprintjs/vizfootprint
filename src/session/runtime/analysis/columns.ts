@@ -120,13 +120,13 @@ function landingOf(session: LiveSession, landing: NamesLanding, names: readonly 
 }
 
 /**
- * `judge` on the names that are the table's own. The ones on record answer at once where every column lands, so that such an
- * act is not kept waiting. They may be older than the table, so its engine is asked before a column is kept off it.
+ * `judge` on the names that are the table's own. The ones on record answer at once where they keep no column off it, so that
+ * such an act is not kept waiting. They may be older than the table, so its engine is asked before one is.
  */
 function onItsOwnNames(session: LiveSession, table: string, judge: (own: OwnNames) => Landing): Landing | Promise<Landing> {
   const known = ownColumnsOf(session, table);
   const atOnce = known === undefined ? undefined : judge(known);
-  return atOnce !== undefined && atOnce.columns.length > 0 && atOnce.refusals.length === 0 ? atOnce : declaredColumnsOf(session, table).then(judge);
+  return atOnce?.refusals.length === 0 ? atOnce : declaredColumnsOf(session, table).then(judge);
 }
 
 /**
@@ -149,8 +149,7 @@ export async function namesLanding(session: LiveSession, landing: NamesLanding, 
   const judge = (own: OwnNames): Landing => landingOf(session, landing, names, own, (name, its) => nameRefusal(session, landing, name, its));
   return onItsOwnNames(session, table, (own) => {
     if (!('rejected' in own) || providerOf(session, table) === undefined) return judge(own);
-    const { columns } = judge(ownColumnsOf(session, table) ?? new Set());
-    return { columns: columns.length === 0 ? names : columns, refusals: [] };
+    return { ...judge(ownColumnsOf(session, table) ?? new Set()), refusals: [] };
   });
 }
 

@@ -92,14 +92,16 @@ describe('a table that loses it while the act lands', () => {
 
 describe('an act that is only asked about, while the engine does not answer', () => {
   it('is judged on the names that the list on record leaves it', async () => {
-    let answers: boolean | undefined = true;
+    let answers: boolean | undefined = false;
     const s = await session(() => answers);
     await s.declareAnalysis('P', { def: formula('up'), cause: by('user') });
+    await s.declareAnalysis('Q', { def: formula('zone'), cause: by('user') });
     answers = undefined;
     expect((await askedFirst(s, 'K', { def: layout('zone', 'up'), cause: by('agent') }))?.gap?.detail).toContain('would land column "up" on table "stops", which analysis "P" holds');
     expect(await askedFirst(s, 'K', { def: layout('zone', 'free'), cause: by('agent') })).toBeUndefined();
-    // the engine may leave it room for these by the time that it lands
-    expect(await askedFirst(s, 'K', { def: layout('zone', 'size'), cause: by('agent') })).toBeUndefined();
+    // where the list leaves it none, the table may leave it these by the time that it lands. An agent's act is asked about all of them
+    expect(await askedFirst(s, 'K', { def: layout('id', 'size'), cause: by('agent') })).toBeUndefined();
+    expect((await askedFirst(s, 'K', { def: layout('zone', 'size'), cause: by('agent') }))?.gap?.detail).toContain('would land column "zone" on table "stops", which analysis "Q" holds');
   });
   it('and on all of them where there is no such list', async () => {
     const s = await session(() => undefined, false);
