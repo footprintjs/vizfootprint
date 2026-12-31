@@ -190,10 +190,10 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
       const ran = { commitId: rec.id, analysisId };
       const recorded = analysisActOf(rec.value);
       const act = acts.get(rec.id);
-      const { holds, shared, ...there } = stepLanded(session, { commit: rec, analysisId, record: act?.analysis.record ?? recorded?.def, act: recorded, declarer: replayNames.declarers.get(rec.id) });
+      const { holds, ...there } = stepLanded(session, { commit: rec, analysisId, record: act?.analysis.record ?? recorded?.def, act: recorded, declarer: replayNames.declarers.get(rec.id) });
       let { lands } = there;
       let refusals: readonly LandingRefusal[] = [];
-      session.names.landed(rec.id, holds, shared); // held, whether it can be made again or not
+      session.names.landed(rec.id, holds); // held, whether it can be made again or not
       /** The act stands in the log, but what it landed is not here, and this gap is why. */
       const failed = async (code: GapCode, detail: string): Promise<void> => {
         session.gapLedger.file(code, 'replay', detail, analysisId);

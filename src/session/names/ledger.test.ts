@@ -68,13 +68,16 @@ describe('while its values are being written', () => {
 });
 
 describe('where an older log does not show whether a step took a name', () => {
-  it('the act before holds it too, and the other names of the step are its own', () => {
+  it('those that may have kept it hold it beside the step, and the other names of the step are its own', () => {
     const ledger = new NameLedger();
     const [a, b] = [column('a'), column('b')];
     ledger.landed('s1', [a, b]);
-    ledger.landed('s2', [a, b], [a]);
-    expect(held(ledger, ['s1', 's2'])).toEqual({ a: ['s1', 's2'], b: ['s2'] });
-    ledger.landed('s3', [a, b]);
-    expect(held(ledger, ['s1', 's2', 's3'])).toEqual({ a: ['s3'], b: ['s3'] });
+    ledger.landed('s2', [a, b]);
+    ledger.landed('s3', [{ ...a, beside: ['s1'] }, b]);
+    expect(held(ledger, ['s1', 's2', 's3'])).toEqual({ a: ['s1', 's3'], b: ['s3'] });
+    ledger.landing('s4', [a, b]);
+    expect(held(ledger, ['s1', 's2', 's3', 's4'])).toEqual({ a: ['s1', 's3', 's4'], b: ['s3', 's4'] });
+    ledger.landed('s4', [a, b]);
+    expect(held(ledger, ['s1', 's2', 's3', 's4'])).toEqual({ a: ['s4'], b: ['s4'] });
   });
 });

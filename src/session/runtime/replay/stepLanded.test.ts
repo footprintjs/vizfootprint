@@ -107,10 +107,14 @@ describe('a step of 14.0.0 or before, whose commit does not name them', () => {
   it('a person can take it, and the commit says from whom: the agent’s step that made the one that stood there', async () => {
     const agents = session([START]);
     for (const [id, def] of [['A', { builtin: 'formula', expression: 'km', name: 'end_size', table: 'legs' }], ['B', BRING]] as const) await agents.declareAnalysis(id, { def, cause: by('agent') });
-    for (const s of [await besideAPersons('agent'), agents]) {
-      const again = await opened(older(s), [START, END]);
+    const [persons, two] = [await besideAPersons('agent'), await besideAPersons('agent')];
+    // two steps of agents after the person's: the second one made what stood there
+    two.registerAnalysis('A', { ...BRING, columns: ['size', 'id'] });
+    expect((await two.declareAnalysis('A', { cause: by('agent') })).commit?.id).toBe('s3');
+    for (const [log, heldBy] of [[older(persons), 'B'], [older(agents), 'B'], [older(two), 'A']] as const) {
+      const again = await opened(log, [START, END]);
       const { commit } = await again.declareAnalysis('Q', { def: { builtin: 'formula', expression: 'km', name: 'end_size', table: 'legs' }, cause: by('user') });
-      expect((commit!.value as AnalysisAct).supersedes).toEqual([{ kind: 'column', name: 'end_size', table: 'legs', heldBy: 'B' }]);
+      expect((commit!.value as AnalysisAct).supersedes).toEqual([{ kind: 'column', name: 'end_size', table: 'legs', heldBy }]);
     }
   });
   it('takes none beside the one that its commit says it took', async () => {
@@ -130,8 +134,8 @@ describe('a step of 14.0.0 or before, whose commit does not name them', () => {
     const again = await opened([...older(await besideAPersons('agent')), taking], [START, END]);
     expect([await column(again, 'end_size'), again.gaps(), await agentTakes(again, 'end_size')]).toEqual([[5, 6, 7], [], false]);
   });
+  const cut = (...names: readonly string[]): BuiltinAnalysisDecl => ({ builtin: 'aggregate', table: 'legs', name: 'total', ops: 1, groupBy: ['start'], measures: names.map((as) => ({ as, expr: { op: 'sum', args: [{ col: 'km' }] } })) });
   it('a table that it says it took is not the column of that name, which a person held on it', async () => {
-    const cut = (as: string): BuiltinAnalysisDecl => ({ builtin: 'aggregate', table: 'legs', name: 'total', ops: 1, groupBy: ['start'], measures: [{ as, expr: { op: 'sum', args: [{ col: 'km' }] } }] });
     const persons = formulaAnalysis({ expression: 'far * 2', name: 'total', table: 'total' });
     const s = session([START]);
     await s.declareAnalysis('C', { def: cut('far'), cause: by('agent') });
@@ -141,6 +145,15 @@ describe('a step of 14.0.0 or before, whose commit does not name them', () => {
     expect(actsOf(s)[2]).toMatchObject({ supersedes: [{ kind: 'table', name: 'total', heldBy: 'C' }] });
     const again = await opened(older(s), [START], { T: persons });
     expect((await again.declareAnalysis('other', { def: cut('total'), cause: by('agent') })).gap?.detail).toContain('would land column "total" on table "total", which analysis "T" holds');
+  });
+  it('nor is it the column of that name which the same analysis had cut with that table', async () => {
+    const s = session([START]);
+    for (const [id, who, ...names] of [['C', 'agent', 'total'], ['D', 'agent', 'total', 'b'], ['E', 'user', 'c']] as const) await s.declareAnalysis(id, { def: cut(...names), cause: by(who) });
+    expect(actsOf(s)[1]!.supersedes).toEqual([{ kind: 'table', name: 'total', table: 'total', heldBy: 'C' }]);
+    // the dashboard has come to define C, which is no agent's then
+    const again = await opened(older(s), [START], { C: cut('total') });
+    const { gap } = await again.declareAnalysis('other', { def: { builtin: 'formula', expression: 'c', name: 'total', table: 'total' }, cause: by('agent'), table: 'total' });
+    expect(gap?.detail).toContain('column "total" on table "total", which analysis "C" holds');
   });
   it('makes what it makes here where the name is free, only declared, or an agent’s', async () => {
     const s = session([START]);

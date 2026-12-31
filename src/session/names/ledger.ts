@@ -11,33 +11,39 @@
  * replay cannot make every act again. Whoever lands the name then takes it from that act. Which
  * columns went with a table that was cut or filled again, the ledger says (`HeldName.gone`).
  *
- * An older log does not always show whether a step took a name. The step and the act before both
- * hold it then, too (`shared`, `../runtime/replay/stepLanded.ts`).
+ * An older log does not always show whether a step took a name. Those that may have kept it hold
+ * it beside the step then (`NameLanded.beside`, `../runtime/replay/stepLanded.ts`).
  *
  * It speaks of commits only: whose analysis a commit ran is the session's to say. And it is
  * bookkeeping, not a lock: nothing waits on it.
  */
 import type { LandedName } from './rule.js';
 
+/** A name that a commit landed. */
+export interface NameLanded extends LandedName {
+  /** The commits before it on its path that hold the name still. */
+  readonly beside?: readonly string[];
+}
+
 /** A name that is held where a path ends. */
 export interface HeldName {
-  /** The commits that hold it: the last that landed it, any after that one that is still writing it, and any before that one that shares it. */
+  /** The commits that hold it: the last that landed it, those that hold it beside that one, and any after it that is still writing it. */
   readonly commitIds: readonly string[];
   /** It is a column of a table that was cut or filled again since, without it. No later step of the path has it, nor does the log make it again. */
   readonly gone: boolean;
 }
 
 export class NameLedger {
-  private readonly byCommit = new Map<string, { readonly names: readonly LandedName[]; readonly shared: readonly LandedName[]; readonly writing: boolean }>();
+  private readonly byCommit = new Map<string, { readonly names: readonly NameLanded[]; readonly writing: boolean }>();
 
   /** The commit lands these names, and writes their values from now on. */
   landing(commitId: string, names: readonly LandedName[]): void {
-    this.byCommit.set(commitId, { names, shared: names, writing: true });
+    this.byCommit.set(commitId, { names, writing: true });
   }
 
-  /** The commit landed these names: its writes are done, or it is read back from a log. `shared`: those among them that the act before holds still. */
-  landed(commitId: string, names: readonly LandedName[], shared: readonly LandedName[] = []): void {
-    this.byCommit.set(commitId, { names, shared, writing: false });
+  /** The commit landed these names: its writes are done, or it is read back from a log. */
+  landed(commitId: string, names: readonly NameLanded[]): void {
+    this.byCommit.set(commitId, { names, writing: false });
   }
 
   /**
@@ -47,12 +53,12 @@ export class NameLedger {
   held(kind: LandedName['kind'], table: string, path: Iterable<string>): ReadonlyMap<string, HeldName> {
     const held = new Map<string, HeldName>();
     for (const commitId of path) {
-      const { names, shared, writing } = this.byCommit.get(commitId) ?? NONE;
+      const { names, writing } = this.byCommit.get(commitId) ?? NONE;
       const isNewTable = kind === 'column' && !writing && names.some((name) => name.kind === 'table' && name.name === table);
       if (isNewTable) for (const [name, { commitIds }] of held) held.set(name, { commitIds, gone: true });
       for (const name of names) {
         if (name.kind !== kind || (kind === 'column' && name.table !== table)) continue;
-        const before = shared.includes(name) ? (held.get(name.name)?.commitIds ?? []) : [];
+        const before = (writing ? held.get(name.name)?.commitIds : name.beside) ?? [];
         held.set(name.name, { commitIds: [...before, commitId], gone: false });
       }
     }
@@ -60,4 +66,4 @@ export class NameLedger {
   }
 }
 
-const NONE = { names: [], shared: [], writing: false };
+const NONE = { names: [], writing: false };

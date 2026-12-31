@@ -6,6 +6,9 @@ import { branchPath } from '../navigation/lineage.js';
 import type { LiveSession } from '../state.js';
 import { declaredLast } from './registry.js';
 
+/** Whose name it is that a commit landed: its analysis, and who declared what it ran. */
+export const holderOf = (session: LiveSession, commitId: string): HeldBy => ({ analysisId: recordById(session.log, commitId)!.viewId.slice(ANALYSIS_VIEW_PREFIX.length), declarer: session.stepDeclaredBy.get(commitId) });
+
 /**
  * The WORLD the name rule reads (`../../names/decide.ts`), assembled when it is
  * asked: the analyses that are declared and who declared each, and the names held at
@@ -19,11 +22,10 @@ import { declaredLast } from './registry.js';
  * table, and that only agents made, is held for nobody.
  */
 export function nameWorld(session: LiveSession, place = session._cursor): NameWorld {
-  const holder = (commitId: string): HeldBy => ({ analysisId: recordById(session.log, commitId)!.viewId.slice(ANALYSIS_VIEW_PREFIX.length), declarer: session.stepDeclaredBy.get(commitId) });
   /** …each analysis once. Two of its commits may be writing the name: it is an agent's only where every one of them ran what an agent declared. */
   const holders = (commitIds: readonly string[]): readonly HeldBy[] => {
     const byId = new Map<string, HeldBy>();
-    for (const held of commitIds.map(holder)) {
+    for (const held of commitIds.map((id) => holderOf(session, id))) {
       const known = byId.get(held.analysisId);
       if (known === undefined || isAgentDeclarer(known.declarer)) byId.set(held.analysisId, held);
     }

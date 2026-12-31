@@ -1,19 +1,19 @@
 import type { BuiltinAnalysisDecl } from '../../../def/builtin/names.js';
 import type { CommitRecord } from '../../../log/index.js';
 import { heldWhereMade, landedWhereMade } from '../../names/landed.js';
+import type { NameLanded } from '../../names/ledger.js';
 import { isAgentDeclarer, sameName, type LandedName, type NameDeclarer } from '../../names/rule.js';
 import type { AnalysisAct } from '../../namespaces.js';
-import { nameWorld } from '../analysis/nameWorld.js';
+import { holderOf } from '../analysis/nameWorld.js';
+import { branchPath } from '../navigation/lineage.js';
 import type { LiveSession } from '../state.js';
 
 /** What a step landed where it was made, as its replay takes it. */
 export interface StepLanded {
   /** The names that it is to make again. */
   readonly lands: readonly LandedName[];
-  /** The names that it holds from its commit on, whether they can be made again or not. */
-  readonly holds: readonly LandedName[];
-  /** Those among them that whoever held them before holds still ({@link notTaken}). */
-  readonly shared: readonly LandedName[];
+  /** The names that it holds from its commit on, whether they can be made again or not, and who holds each beside it ({@link keptBeside}). */
+  readonly holds: readonly NameLanded[];
 }
 
 /** A step on the log: its commit, what it ran, and whose that was. */
@@ -35,7 +35,7 @@ export function stepLanded(session: LiveSession, step: StepOnLog): StepLanded {
   const lands = landedWhereMade(session.runtime, step.analysisId, record, act);
   // the measures of a table that this dashboard has come to declare are held for a person, and for nobody where an agent cut it
   const holds = lands.length === 0 && isAgentDeclarer(declarer) ? lands : heldWhereMade(lands, record, act);
-  return { lands, holds, shared: notTaken(session, step, holds) };
+  return { lands, holds: keptBeside(session, step, holds) };
 }
 
 /**
@@ -49,9 +49,13 @@ export function stepLanded(session: LiveSession, step: StepOnLog): StepLanded {
  * Unless the commit says that it took the name from that very analysis (`supersedes`): it was an agent's there, whoever has
  * it here.
  */
-function notTaken(session: LiveSession, { commit, act, declarer }: StepOnLog, holds: readonly LandedName[]): readonly LandedName[] {
-  if (act?.declaredBy !== undefined || !isAgentDeclarer(declarer)) return [];
-  const world = nameWorld(session, commit.parent);
+function keptBeside(session: LiveSession, { commit, act, declarer }: StepOnLog, holds: readonly LandedName[]): readonly NameLanded[] {
+  if (act?.declaredBy !== undefined || !isAgentDeclarer(declarer)) return holds;
+  const path = branchPath(session, commit.parent).map(({ id }) => id);
   const saysItTook = (name: LandedName, from: string): boolean => (act?.supersedes ?? []).some((taken) => taken.heldBy === from && sameName(taken, name));
-  return holds.filter((name) => world.held(name.kind, name.table).get(name.name)?.some((by) => !isAgentDeclarer(by.declarer) && !saysItTook(name, by.analysisId)));
+  const keeps = (name: LandedName, commitId: string): boolean => {
+    const by = holderOf(session, commitId);
+    return !isAgentDeclarer(by.declarer) && !saysItTook(name, by.analysisId);
+  };
+  return holds.map((name) => ({ ...name, beside: session.names.held(name.kind, name.table, path).get(name.name)?.commitIds.filter((id) => keeps(name, id)) }));
 }
