@@ -102,46 +102,68 @@ function columnRefusal(session: LiveSession, landing: ColumnsLanding, name: stri
   return nameRefusal(session, landing, name, own);
 }
 
-const NO_NAMES: ReadonlySet<string> = new Set();
-
-/**
- * The columns that an answer has for its table, as far as is known before they are written: the ones with values, in words
- * that this library takes, and under no name that the table is known to hold itself. None where the table takes no new
- * column at all. A commit of code says these (`../../namespaces.ts` · `AnalysisAct.lands`): any other left an older column
- * of its name in place where it was made.
- */
-export function columnsToLand(session: LiveSession, landing: ColumnsLanding): readonly string[] {
-  const { table, columns } = landing.out;
-  const onto = landsOnto(session, landing, providerOf(session, table), ownColumnsOf(session, table) ?? NO_NAMES);
-  return 'refusal' in onto ? [] : Object.keys(columns).filter((name) => columnRefusal(session, landing, name, onto.own) === undefined);
+/** What becomes of the columns of an act: the ones that land, and why each of the others does not. */
+export interface Landing {
+  readonly columns: readonly string[];
+  readonly refusals: readonly LandingRefusal[];
 }
 
-/**
- * The refusal of every column, when NOT ONE of them may be written; `[]` when one may.
- * An answer that holds no column at all is one more way to land none.
- * Asked before the act's commit (`./landing.ts`) of the judges the writer asks after it,
- * so the two can never disagree.
- */
-export function noColumnLands(session: LiveSession, landing: ColumnsLanding, own: ReadonlySet<string> | { readonly rejected: string }): readonly LandingRefusal[] {
+/** The names that are a table's own, or why its engine does not say them. */
+type OwnNames = ReadonlySet<string> | { readonly rejected: string };
+
+/** `names`, each by `judge`. Where the table takes no new column at all, that is said once and no column lands. */
+function landingOf(session: LiveSession, landing: NamesLanding, names: readonly string[], own: OwnNames, judge: (name: string, own: ReadonlySet<string>) => LandingRefusal | undefined): Landing {
   const onto = landsOnto(session, landing, providerOf(session, landing.out.table), own);
-  if ('refusal' in onto) return [onto.refusal];
-  const names = Object.keys(landing.out.columns);
-  if (names.length === 0) return [{ code: 'guard-failed', detail: `analysis "${landing.analysisId}" answered with no column, so there is nothing to land`, target: landing.analysisId }];
-  const refusals = names.flatMap((name) => columnRefusal(session, landing, name, onto.own) ?? []);
-  return refusals.length === names.length ? refusals : [];
+  if ('refusal' in onto) return { columns: [], refusals: [onto.refusal] };
+  const refused = names.map((name) => judge(name, onto.own));
+  return { columns: names.filter((_, i) => refused[i] === undefined), refusals: refused.filter((one) => one !== undefined) };
 }
 
 /**
- * The twin of {@link noColumnLands} before a value is computed: of the table alone, and of `names`, the ones known by
- * then. An engine that does not answer now says nothing: it may answer by the time that the act lands.
+ * `judge` on the names that are the table's own. The ones on record answer at once where they keep no column off it, so that
+ * such an act is not kept waiting. They may be older than the table, so its engine is asked before one is.
  */
-export function noNameLands(session: LiveSession, landing: NamesLanding, names: readonly string[], own: ReadonlySet<string> | { readonly rejected: string }): readonly LandingRefusal[] {
-  const provider = providerOf(session, landing.out.table);
-  if (provider !== undefined && 'rejected' in own) return [];
-  const onto = landsOnto(session, landing, provider, own);
-  if ('refusal' in onto) return [onto.refusal];
-  const refusals = names.flatMap((name) => nameRefusal(session, landing, name, onto.own) ?? []);
-  return refusals.length === names.length ? refusals : [];
+function onItsOwnNames(session: LiveSession, table: string, judge: (own: OwnNames) => Landing): Landing | Promise<Landing> {
+  const known = ownColumnsOf(session, table);
+  const atOnce = known === undefined ? undefined : judge(known);
+  return atOnce?.refusals.length === 0 ? atOnce : declaredColumnsOf(session, table).then(judge);
+}
+
+/**
+ * WHICH COLUMNS OF AN ANSWER LAND: the ones with values, in words that this library takes, and under no name that the table
+ * has itself. Asked before the act's commit, which names them where its record does not (`../../namespaces.ts` ·
+ * `AnalysisAct.lands`). {@link writeColumns} writes these and no others: a column that the commit does not name would be one
+ * that nobody was asked about, and that a replay does not make.
+ */
+export function columnsLanding(session: LiveSession, landing: ColumnsLanding): Landing | Promise<Landing> {
+  return onItsOwnNames(session, landing.out.table, (own) => columnsOnto(session, landing, own));
+}
+
+/**
+ * …for an act of old, whose commit should name its columns and does not: by the names on record alone. Its engine is asked
+ * once, by {@link writeColumns}, and what it refuses then is a gap. Asked here too, an engine that fails now and answers
+ * then would lose a column without a word.
+ */
+export function columnsOnRecord(session: LiveSession, landing: ColumnsLanding): Landing {
+  return columnsOnto(session, landing, ownColumnsOf(session, landing.out.table) ?? new Set());
+}
+
+/** All the columns of an answer, on a table with these names of its own. */
+function columnsOnto(session: LiveSession, landing: ColumnsLanding, own: OwnNames): Landing {
+  return landingOf(session, landing, Object.keys(landing.out.columns), own, (name, its) => columnRefusal(session, landing, name, its));
+}
+
+/**
+ * Its twin before a value is computed: of the table alone, and of `names`, the ones known by then. An engine that does not
+ * answer now says nothing, as it may answer by the time that the act lands: the names on record stand in.
+ */
+export async function namesLanding(session: LiveSession, landing: NamesLanding, names: readonly string[]): Promise<Landing> {
+  const { table } = landing.out;
+  const judge = (own: OwnNames): Landing => landingOf(session, landing, names, own, (name, its) => nameRefusal(session, landing, name, its));
+  return onItsOwnNames(session, table, (own) => {
+    if (!('rejected' in own) || providerOf(session, table) === undefined) return judge(own);
+    return { ...judge(ownColumnsOf(session, table) ?? new Set()), refusals: [] };
+  });
 }
 
 /**
@@ -160,22 +182,21 @@ export function noNameLands(session: LiveSession, landing: NamesLanding, names: 
  * `commitId` is the act, and it is the whole point: the slot is
  * `<name>@<commitId>`, so two branches computing `risk` are two arrays and a
  * replay — which keeps every id — rebuilds each into the slot it had.
+ *
+ * `takes`: what lands, as it was decided before the commit ({@link columnsLanding}), or what the commit of a replayed act
+ * says. NOTHING ELSE IS WRITTEN, also where the table has lost a column of its own since: nobody was asked about that name.
  */
 export async function writeColumns(session: LiveSession,
-  analysisId: string,
-  out: ColumnsOutput,
-  trace: RunTrace | undefined,
-  commitId: string,
+  landing: ColumnsLanding & { readonly commitId: string },
   op: 'declareAnalysis' | 'replay',
-  analysis: RegisteredAnalysis,
-  takenAsAgent = false,
+  takes: Landing,
   placing?: Placing,
 ): Promise<{ materialized: string[]; slots: ReadonlyMap<string, string>; gap?: GapRow }> {
   const materialized: string[] = [];
   const slots = new Map<string, string>();
   let gap: GapRow | undefined;
   const refuse = ({ code, detail, target }: LandingRefusal): GapRow => session.gapLedger.file(code, op, detail, target);
-  const landing: ColumnsLanding = { analysisId, out, trace, analysis, takenAsAgent, commitId };
+  const { analysisId, out, trace, commitId } = landing;
   const provider = providerOf(session, out.table);
   // JUDGE FIRST (../../../session/README.md): which names on this table are the
   // MAP's — declared source data — decides, before a single value moves,
@@ -189,6 +210,11 @@ export async function writeColumns(session: LiveSession,
       const refused = columnRefusal(session, landing, name, onto.own);
       if (refused !== undefined) {
         gap = refuse(refused);
+        continue;
+      }
+      if (!takes.columns.includes(name)) {
+        const kept = takes.refusals.find(({ target }) => target === name) ?? takes.refusals[0];
+        if (kept !== undefined) gap = refuse(kept);
         continue;
       }
       const slot = derivedColumnName(name, commitId);

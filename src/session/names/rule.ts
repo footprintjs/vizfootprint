@@ -50,6 +50,9 @@ export interface LandedName {
   readonly table: string;
 }
 
+/** Are they one name? A column is on its table, and a table may have the name of a column. */
+export const sameName = (a: LandedName, b: LandedName): boolean => a.kind === b.kind && a.name === b.name && (a.kind === 'table' || a.table === b.table);
+
 /**
  * Any name an analysis's act can put into the session: its own id, or a name it lands.
  * The README's table (`../README.md`, *Who holds a name*) has rows for each kind, and the
@@ -68,7 +71,15 @@ export type SessionName = { readonly kind: 'analysis'; readonly name: string } |
  */
 export type NameHolder =
   | { readonly by: 'source'; readonly as: string }
-  | { readonly by: 'analysis'; readonly analysisId: string; readonly declarer: NameDeclarer | undefined; readonly landed: boolean };
+  | AnalysisHolder;
+
+/** …an analysis among them ({@link NameHolder}). */
+export interface AnalysisHolder {
+  readonly by: 'analysis';
+  readonly analysisId: string;
+  readonly declarer: NameDeclarer | undefined;
+  readonly landed: boolean;
+}
 
 /** Who declared an analysis, as the name rule speaks of it: the session's own answer (`analysisDeclaredBy`). */
 export type NameDeclarer = AnalysisDeclarer;
@@ -106,6 +117,9 @@ export const isAgentDeclarer = (declarer: NameDeclarer | undefined): boolean => 
  */
 export const takesAsAgent = (taker: NameTaker): boolean => taker.actor === 'agent' && (taker.declarer === 'this act' || isAgentDeclarer(taker.declarer));
 
+/** `an agent's act`, `a user's act`. */
+export const actOf = (actor: Actor): string => `${actor === 'agent' ? 'an' : 'a'} ${actor}'s act`;
+
 /** Who declared it, as a clause: "which the dashboard's definition declares". */
 export function whose(declarer: NameDeclarer | undefined): string {
   if (declarer === undefined) return 'whose declarer this session does not know';
@@ -115,11 +129,11 @@ export function whose(declarer: NameDeclarer | undefined): string {
     case 'host':
       return 'which the host registered';
     case 'act':
-      return `which a ${declarer.actor}'s act declared (commit ${declarer.commitId})`;
+      return `which ${actOf(declarer.actor)} declared (commit ${declarer.commitId})`;
     case 'unlanded':
       return declarer.ended
-        ? `which a ${declarer.actor}'s act brought, though its commit did not land`
-        : `which a ${declarer.actor}'s act is declaring (its commit has not landed yet)`;
+        ? `which ${actOf(declarer.actor)} brought, though its commit did not land`
+        : `which ${actOf(declarer.actor)} is declaring (its commit has not landed yet)`;
   }
 }
 
@@ -131,11 +145,11 @@ function idRefusal(id: string, declarer: NameDeclarer | undefined): string {
     case 'host':
       return `analysis "${id}" is the host's own: the host registered it on this session, and an agent's act may not declare over it — choose another id`;
     case 'act':
-      return `analysis "${id}" was declared by a ${declarer.actor}'s act (commit ${declarer.commitId}), and an agent's act may not replace it — choose another id`;
+      return `analysis "${id}" was declared by ${actOf(declarer.actor)} (commit ${declarer.commitId}), and an agent's act may not replace it — choose another id`;
     case 'unlanded':
       return declarer.ended
-        ? `analysis "${id}" was brought by a ${declarer.actor}'s act whose commit did not land, and an agent's act may not replace it — choose another id`
-        : `analysis "${id}" is being declared by a ${declarer.actor}'s act whose commit has not landed yet, and an agent's act may not replace it — choose another id`;
+        ? `analysis "${id}" was brought by ${actOf(declarer.actor)} whose commit did not land, and an agent's act may not replace it — choose another id`
+        : `analysis "${id}" is being declared by ${actOf(declarer.actor)} whose commit has not landed yet, and an agent's act may not replace it — choose another id`;
     default:
       return `analysis "${id}" is declared, and this session does not know by whom, so an agent's act may not declare over it — choose another id`;
   }

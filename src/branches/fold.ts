@@ -266,8 +266,9 @@ function enc(v: unknown): string {
  * two paths is the same state, and must not be reported as a change. Nor must a
  * step beside the same step carried here. Its commit adds how it stands to what else
  * was declared and landed on this path, and the state is the same.
- * The columns that its code landed count only where both sides say them (`bothLand`):
- * a commit of version 11.7.0 or earlier does not, and is no other step for it.
+ * The columns that it landed count only where both sides say them (`bothLand`): a commit
+ * says them where its record does not, one of 14.0.0 or earlier for code alone, and one of
+ * 11.7.0 or earlier never. It is no other step for that.
  */
 function actOnly(value: unknown, bothLand: boolean): unknown {
   if (!isRecord(value)) return value;

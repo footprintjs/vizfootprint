@@ -15,6 +15,7 @@ import type { BuiltinAnalysisDecl } from '../../def/builtinAnalyses.js';
 import { escapeQuote } from '../../name/quote.js';
 import { nameProblem, readsAs } from '../../name/visible.js';
 import {
+  actOf,
   fixedTableOf,
   isAgentDeclarer,
   type NameDeclarer,
@@ -22,11 +23,12 @@ import {
   judgeName,
   namesDeclaredBy,
   namesIntroducedBy,
+  sameName,
   spoken,
   takesAsAgent,
   whose,
+  type AnalysisHolder,
   type LandedName,
-  type NameHolder,
   type NameTaker,
   type SessionName,
   type SupersededName,
@@ -126,8 +128,8 @@ function by(declarer: NameDeclarer | undefined): string {
   switch (declarer.by) {
     case 'definition': return "the dashboard's definition declares it";
     case 'host': return 'the host registered it';
-    case 'act': return `a ${declarer.actor}'s act declared it (commit ${declarer.commitId})`;
-    case 'unlanded': return declarer.ended ? `a ${declarer.actor}'s act brought it, its commit did not land` : `a ${declarer.actor}'s act is declaring it, its commit not landed yet`;
+    case 'act': return `${actOf(declarer.actor)} declared it (commit ${declarer.commitId})`;
+    case 'unlanded': return declarer.ended ? `${actOf(declarer.actor)} brought it, its commit did not land` : `${actOf(declarer.actor)} is declaring it, its commit not landed yet`;
   }
 }
 
@@ -151,11 +153,9 @@ function* reserved(world: NameWorld): Iterable<{ readonly name: LandedName; read
   }
 }
 
-const sameName = (a: LandedName, b: LandedName): boolean => a.kind === b.kind && a.name === b.name && (a.kind === 'table' || a.table === b.table);
-
 /** Who holds one name: every analysis that landed it, and every declaration in force — no agent's — that reserves it. */
-export function holdersOf(world: NameWorld, name: LandedName): NameHolder[] {
-  const holders: NameHolder[] = [];
+export function holdersOf(world: NameWorld, name: LandedName): AnalysisHolder[] {
+  const holders: AnalysisHolder[] = [];
   for (const held of world.held(name.kind, name.table).get(name.name) ?? []) holders.push({ by: 'analysis', ...held, landed: true });
   for (const r of reserved(world)) if (sameName(r.name, name)) holders.push({ by: 'analysis', analysisId: r.id, declarer: r.declarer, landed: false });
   return holders;
@@ -243,10 +243,9 @@ function decide(world: NameWorld, taking: Taking, landed: readonly LandedName[])
     for (const holder of holdersOf(world, name)) {
       const verdict = judgeName(name, holder, taking);
       if ('refusal' in verdict) return verdict;
-      const heldBy = (holder as Extract<NameHolder, { by: 'analysis' }>).analysisId;
       // a landed name comes once per act, and each analysis holds it once (`NameWorld.held`). A column
       // of the table before is not displaced: it went with that table, whose name the act says it took
-      if (verdict.supersedes && !cut.includes(name)) supersedes.push({ ...name, heldBy });
+      if (verdict.supersedes && !cut.includes(name)) supersedes.push({ ...name, heldBy: holder.analysisId });
     }
   }
   return { supersedes };

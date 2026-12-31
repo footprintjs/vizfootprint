@@ -102,14 +102,17 @@ export interface AnalysisAct {
    */
   readonly rows?: 'given' | { readonly columns: readonly string[] };
   /**
-   * The columns that an act of CODE computed for its table to take. A record says which
-   * names its act lands and code cannot, so a replay without that code would not know
-   * which names are missing. A column without values is not among them, nor one whose name
-   * the table is known to hold itself. They are named before they are written, so one that
-   * the engine then refuses is among them, and the act's `gap` says so.
+   * The columns that the act computed for its table to take, where its record alone does not
+   * say them: a replay makes these and no others, and knows which are missing where it cannot.
+   * A column without values is not among them, nor one whose name the table is known to hold
+   * itself. They are named before they are written, so one that the engine then refuses is
+   * among them, and the act's `gap` says so.
    *
-   * On every act of code, and empty where it computed no such column (a number, a table).
-   * An act of code without it was recorded by a version before 11.8.0.
+   * - On every act of CODE, which has no record, and empty where it computed no such column
+   *   (a number, a table). One without it was recorded by a version before 11.8.0.
+   * - On an act of a `bringOver`, which calls its columns after the relations of the dashboard,
+   *   and of a record that landed only some of the columns it names. One of 14.0.0 or before does
+   *   not have it.
    */
   readonly lands?: readonly string[];
   /**
@@ -140,10 +143,10 @@ export interface AnalysisAct {
    * an act that was refused though its declaration stayed in force.
    *
    * Present on every act of an agent, on every act that ran what an agent declared, and on
-   * every step that was brought over, as the path it came from need not be in the log. So where
-   * an act that is not an agent's lacks it, no agent is involved. Up to 14.0.0 no act said it
-   * (`./names/standing.ts` says how those are read), and an agent's act that runs what such a
-   * log left open does not say it either.
+   * every step that was brought over, as the path it came from need not be in the log. Up to
+   * 14.0.0 no act said it (`./names/standing.ts` says how those are read), and an act that runs
+   * what such a log left open does not say it either. Where any other act lacks it, no agent is
+   * involved.
    */
   readonly declaredBy?: 'definition' | 'host' | Actor;
   /**

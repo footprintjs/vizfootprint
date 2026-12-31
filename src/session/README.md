@@ -122,7 +122,12 @@ Four things stay an act, with the gap beside its commit:
 - **A name the engine took after the library last read its columns.** The check
   asks the columns on record, so that an act which may land is not kept waiting;
   the write asks the engine, and finds the name taken. Before an act is refused,
-  the engine is always asked.
+  or one of its columns is kept off the table, the engine is always asked.
+
+Only the columns that this check lets through are written, and the commit says
+which they are. Where the table loses a column of its own while an act lands, that
+act does not take the name: nobody was asked about it. Pinned by
+`runtime/analysis/ownNames.test.ts`.
 
 A log written before this rule can hold a step that landed nothing. A replay
 keeps it: the step stands, and the gap is filed again. Pinned by
@@ -2338,11 +2343,21 @@ may have run what an agent declared. A log that carries neither is not checked.
 What the log cannot show is no contradiction, and is taken at its word:
 
 - No commit says whether its values were written. It names what its act was
-  about to write (a record's names, or `lands` for code), and the engine may
+  about to write (its record's names, or `lands`), and the engine may
   refuse that afterwards. So a later act that names the same column does not
   show that the earlier holder lost it.
 - A commit of 14.0.0 or before does not say whose declaration it ran. So its
   code may be an agent's, and so may what a step of another path ran.
+- Nor does it name the columns that its record leaves open, so the step makes what
+  its record gives here, and nothing says that it made more. The columns of a
+  `bringOver` are called after the relations of the dashboard: with one more relation
+  here, it makes one more. A step that landed only some of its columns, because its
+  table had one of that name itself, lands that one too where the table has it no more.
+- So a step of an agent on such a log takes no name from whoever is not one. It makes
+  its column, and whoever held the name before holds it too from there on: an agent is
+  refused it. That also holds where the agent had taken the name rightly, because it ran
+  what the host had declared. The name is the agent's where its commit says that it took
+  it from the very analysis that held it (`supersedes`).
 
 Up to 14.0.0 a log could be refused where a column was taken over from an
 agent's code, or taken from its holder after another step had failed to write
@@ -2603,14 +2618,21 @@ gets the rows as they are now, without it, and answers for such rows. The next r
 leaves that answer out too. A step that was made with the column cannot be brought over
 from another path instead (*A step carried to another path declares nothing*, below).
 
-**Code says which columns it lands.** A record says which names its act lands and
-code cannot, so every commit of code says it: `lands: ['risk']`, or `lands: []` where
+**A commit names the columns it lands where its record alone does not say them.** Code
+has no record, so every commit of code names them: `lands: ['risk']`, or `lands: []` where
 the code computed no column. Without the code here, a replay still knows what is
 missing. With other code under the id, which computes none of these names, the step
 is a gap and not another column. A column that came out without values is not in the
 list: it never landed, and an older one of its name is still the one in force. The
 names are said before the values are written, so one that an engine then turns down
 is in the list, and the act's `gap` says so.
+
+The record of a `bringOver` does not say them either: it calls its columns after the
+relations that the dashboard declares. Nor does a record that lands only some of its
+columns, because the table has one of that name itself. Their commits name them too,
+and a replay makes no others. Without that, a dashboard that has got one more relation
+since would have the step make one more column, maybe over a person's. Where a relation
+is gone, the column that came with it is a gap.
 
 What a replay cannot see: code that goes by anything beside the cells of its rows,
 such as which row object it was handed, a list of its own or the time of day, may
@@ -2743,7 +2765,7 @@ meant to guarantee the opposite. So the value slot carries the ACT:
 
 ```ts
 made.commit.value;   // { id: 'byPrice', table: 'data', lands: ['risk'] }
-//                   // …`lands` since 11.8.0: the columns that code landed
+//                   // …`lands` since 11.8.0: the columns that code landed, or a record that does not say them
 ```
 
 There is no alias and no fallback for the old spelling. A slot whose whole
@@ -2874,9 +2896,9 @@ run.commit.value;   // an agent ran what the dashboard's definition declares
 It is `'definition'`, `'host'` or an actor: `'agent'` where an agent declared it. A step
 that was brought over from another path says it too, as that path need not be in the log.
 The log cannot show it otherwise: a host's registration is not in it, nor is an act that
-was refused though its declaration stayed in force. Where an act that is not an agent's
-lacks it, no agent is involved. Where an agent's lacks it, nobody can tell: a version up to
-14.0.0 wrote it, or it ran what such a log left open. After a replay `definition` and `host`
+was refused though its declaration stayed in force. No agent is involved in a commit
+without it, unless a version up to 14.0.0 wrote it, or it ran what such a log left open: that
+commit does not tell. After a replay `definition` and `host`
 can be those of the dashboard that the log was made with.
 
 **Who holds a name** (`./names/`, its own [README](names/README.md); the one

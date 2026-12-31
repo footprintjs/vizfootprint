@@ -226,7 +226,8 @@ export function readsNotMadeWords(commitId: string, analysisId: string, names: r
   return `${readsAbsentWords(commitId, analysisId, missing)}${theseAre(names)} not here either`;
 }
 
-/** An act of code that computes other columns here than its commit says, in words. */
-export function otherColumnsWords(commitId: string, analysisId: string, names: readonly LandedName[]): string {
-  return `commit ${commitId} ran analysis "${analysisId}" and says that it computed ${names.map(spoken).join(' and ')}, but re-running it computes none of that name: its code is not the code that ran there`;
+/** An act that computes other columns here than its commit says, in words. A record does so where it names them after other relations here. */
+export function otherColumnsWords(commitId: string, analysisId: string, names: readonly LandedName[], isRecord = false): string {
+  const why = isRecord ? 'the relations of this dashboard are not those of the one where it ran' : 'its code is not the code that ran there';
+  return `commit ${commitId} ran analysis "${analysisId}" and says that it computed ${names.map(spoken).join(' and ')}, but re-running it computes none of that name: ${why}`;
 }
