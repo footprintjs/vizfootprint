@@ -51,6 +51,6 @@ export function stepLanded(session: LiveSession, step: StepOnLog): StepLanded {
 function notTaken(session: LiveSession, { commit, act, declarer }: StepOnLog, holds: readonly LandedName[]): readonly LandedName[] {
   if (act?.declaredBy !== undefined || !isAgentDeclarer(declarer)) return [];
   const world = nameWorld(session, commit.parent);
-  const saysItTook = ({ kind, name }: LandedName): boolean => act?.supersedes?.some((taken) => taken.kind === kind && taken.name === name) ?? false;
-  return holds.filter((name) => !saysItTook(name) && world.held(name.kind, name.table).get(name.name)?.some((by) => !isAgentDeclarer(by.declarer)));
+  const saysItTook = (act?.supersedes ?? []).map(({ name }) => name);
+  return holds.filter((name) => !saysItTook.includes(name.name) && world.held(name.kind, name.table).get(name.name)?.some((by) => !isAgentDeclarer(by.declarer)));
 }

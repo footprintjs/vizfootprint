@@ -104,10 +104,23 @@ describe('a step of 14.0.0 or before, whose commit does not name them', () => {
     const next = await opened([...older(again), { ...older(again)[1]!, id: 's3', parent: 's2' }], [START, END]);
     expect(await agentTakes(next, 'end_size')).toBe(false);
   });
-  it('a person can take it, and the commit says from whom', async () => {
-    const again = await opened(older(await besideAPersons('agent')), [START, END]);
-    const { commit } = await again.declareAnalysis('Q', { def: { builtin: 'formula', expression: 'km', name: 'end_size', table: 'legs' }, cause: by('user') });
-    expect((commit!.value as AnalysisAct).supersedes).toEqual([{ kind: 'column', name: 'end_size', table: 'legs', heldBy: 'B' }]);
+  it('a person can take it, and the commit says from whom: the agent’s step that made the one that stood there', async () => {
+    const agents = session([START]);
+    for (const [id, def] of [['A', { builtin: 'formula', expression: 'km', name: 'end_size', table: 'legs' }], ['B', BRING]] as const) await agents.declareAnalysis(id, { def, cause: by('agent') });
+    for (const s of [await besideAPersons('agent'), agents]) {
+      const again = await opened(older(s), [START, END]);
+      const { commit } = await again.declareAnalysis('Q', { def: { builtin: 'formula', expression: 'km', name: 'end_size', table: 'legs' }, cause: by('user') });
+      expect((commit!.value as AnalysisAct).supersedes).toEqual([{ kind: 'column', name: 'end_size', table: 'legs', heldBy: 'B' }]);
+    }
+  });
+  it('takes none beside the one that its commit says it took', async () => {
+    const s = session([START], { P: minutes(3) });
+    await s.declareAnalysis('A', { def: { builtin: 'formula', expression: 'km', name: 'start_size', table: 'legs' }, cause: by('agent') });
+    await s.declareAnalysis('P', { cause: by('user') });
+    await s.declareAnalysis('B', { def: BRING, cause: by('agent') });
+    expect(actsOf(s)[2]).toMatchObject({ supersedes: [{ name: 'start_size', heldBy: 'A' }] });
+    const again = await opened(older(s), [START, END]);
+    expect([await agentTakes(again, 'end_size'), await agentTakes(again, 'start_size')]).toEqual([false, true]);
   });
   it('makes what it makes here where the name is free, only declared, or an agent’s', async () => {
     const s = session([START]);
@@ -135,6 +148,7 @@ describe('a step of 14.0.0 or before, whose commit does not name them', () => {
   it.each(WHO.slice(1))('and where the %s ran what the %s had declared: no agent is given the name', async (ran, declared) => {
     const again = await opened(older(await besideAPersons(ran, declared)), [START, END]);
     expect([await column(again, 'end_size'), again.gaps(), await agentTakes(again, 'end_size')]).toEqual([FROM_END, [], false]);
+    expect(again.gaps().map(({ detail }) => detail)).toEqual([expect.stringContaining('which analysis "B" holds')]);
   });
   it('takes no name from a person either where its record says the column itself', async () => {
     const s = session([START], { P: minutes(3) });
