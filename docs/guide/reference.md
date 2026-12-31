@@ -15,7 +15,7 @@ import { fileSource } from 'vizfootprint/source/file';   // the node carrier, of
 
 Charts come from `vizfootprint/ui`. Import its stylesheet once and put the charts inside one root,
 `<VizTheme>` or an element of yours with `className="vzf"`. A chart outside a root has no colours or
-layout. The [UI guide](https://github.com/footprintjs/vizfootprint/blob/v14.0.0/ui/README.md) shows
+layout. The [UI guide](https://github.com/footprintjs/vizfootprint/blob/v14.1.0/ui/README.md) shows
 the smallest example.
 
 A relative path into `src/` is not a door and stops resolving the moment it
@@ -103,9 +103,9 @@ scope, units, methods, coverage and saved references. See the
 [semantic context guide](../../src/data/profile/semantics.README.md). Agent hosts can
 serve these through their existing skill state and context ledger.
 
-The optional [semantic evaluation harness](https://github.com/footprintjs/vizfootprint/blob/v14.0.0/scripts/profile-semantics-eval/README.md)
+The optional [semantic evaluation harness](https://github.com/footprintjs/vizfootprint/blob/v14.1.0/scripts/profile-semantics-eval/README.md)
 checks this path through a real SkillGraph and recorded model requests. See the
-[first controlled Haiku result](https://github.com/footprintjs/vizfootprint/blob/v14.0.0/docs/PROFILE_SEMANTICS_EVALUATION_2026-09-13.md)
+[first controlled Haiku result](https://github.com/footprintjs/vizfootprint/blob/v14.1.0/docs/PROFILE_SEMANTICS_EVALUATION_2026-09-13.md)
 for measured outcomes, experiment corrections and limits.
 
 `rankData` ranks a declared numeric observation over a bounded selected snapshot,
@@ -123,7 +123,7 @@ structural test). footprintjs records a run of a pre-drawn plan, so its log
 is a straight line; this records an exploration with no pre-drawn plan, so
 its log is a tree — a branching record of everywhere you went, not just
 where you ended up. Read
-[`docs/interaction-trail.md`](https://github.com/footprintjs/vizfootprint/blob/v14.0.0/docs/interaction-trail.md) for what it promises and what it
+[`docs/interaction-trail.md`](https://github.com/footprintjs/vizfootprint/blob/v14.1.0/docs/interaction-trail.md) for what it promises and what it
 is not.
 
 ## The interaction grammar — four planes, one shape
@@ -135,7 +135,7 @@ Hover or focus a bin to preview its records. Select it once to filter a table, h
 Replay restores the confirmed selection.
 
 In React, bind each view with `useViewInteractions` from `vizfootprint/ui`.
-The [shared interaction example](https://github.com/footprintjs/vizfootprint/blob/v14.0.0/examples/composition/README.md#shared-interactions) connects `DataTime` to a histogram and detail bars. Its browser check shows which chart descriptions change on each turn.
+The [shared interaction example](https://github.com/footprintjs/vizfootprint/blob/v14.1.0/examples/composition/README.md#shared-interactions) connects `DataTime` to a histogram and detail bars. Its browser check shows which chart descriptions change on each turn.
 
 ## Named paths over your analysis history
 
