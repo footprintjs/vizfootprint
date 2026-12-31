@@ -142,7 +142,7 @@ export interface AnalysisAct {
    * Present only where one of the two, the act's actor and the declarer, is an agent and the
    * other is not, and on every act of code by an agent, as no record shows that it brought any.
    * So an act without it ran what its own actor declared, or no agent is involved. Up to 14.0.0
-   * no act said it (`./names/standing.ts` reads those on the safe side).
+   * no act said it (`./names/standing.ts` says how those are read).
    */
   readonly declaredBy?: 'definition' | 'host' | Actor;
   /**

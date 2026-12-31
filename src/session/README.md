@@ -2349,11 +2349,13 @@ it.
 
 **Whose each step is, its commit says** (`declaredBy`, [below](#whose-declaration-a-step-ran)),
 so the names of a replayed log answer for the same declarers as before. A commit of 14.0.0 or
-before does not say it, and is read on the safe side: a name that may be a
-person's is not given to an agent. An agent's run of the record that stood there
-belongs to who declared that. An agent's run of code belongs to nobody known, unless
-this session has code of its own there; then to who declared that. Any other step
-is its actor's.
+before does not say it. An agent's run of the record that stood there belongs to who
+declared that. An agent's run of code belongs to nobody known, and an agent may not take
+its names, unless this session has code of its own there; then it belongs to who
+declared that. Any other step is its actor's. So one case of such a log stays open:
+where an agent ran a record of the host or the definition, and no commit before it has
+that record, it counts as the agent's, unless the session that opens the log declares
+that record itself.
 
 ### It judges EVERYTHING, and a refusal moves nothing at all
 

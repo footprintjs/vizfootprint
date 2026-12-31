@@ -153,6 +153,8 @@ describe('a log of 14.0.0 or before does not say whose it is', () => {
     ['a person’s record again after an agent’s code', [declares('agent', record(2)), declares('agent', code(4)), declares('user', record(2))], false],
     ['code that an agent ran, and may not have brought', [declares('agent', code(4))], false],
     ['an agent’s record', [declares('agent', record(2))], true],
+    // what such a log cannot show: it looks like the one above
+    ['an agent’s run of a record that the host had registered', [registers(record(2)), runs('agent')], true],
   ])('%s', async (_what, acts, agents) => {
     const { log } = await made({ what: '', acts, z: 0, whose: 'an agent’s' });
     expect(await agentTakes(await opened(asOlder(log.records), undefined), 'other')).toBe(agents);

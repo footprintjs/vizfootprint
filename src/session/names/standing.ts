@@ -16,8 +16,9 @@
  * WHOSE A STEP IS, its commit says (`./declarer.ts`). A commit of 14.0.0 or before does not: it is
  * its actor's then, but for an agent's, who may have run anybody's. That one belongs to who declared
  * the record that stood there, and for code nobody can tell (`undefined`), unless this session has
- * code of its own there. An older log is read on the safe side: a name that may be a person's is not
- * given to an agent.
+ * code of its own there. WHAT SUCH A LOG CANNOT SHOW: that an agent's run was the first of a record
+ * which the host or the definition of that time declared, or an act that did not land. It looks like
+ * a declaration of the agent's own, and is read as one, unless this session declares that record too.
  */
 import type { Actor } from '../../cause/index.js';
 import type { BuiltinAnalysisDecl } from '../../def/builtinAnalyses.js';

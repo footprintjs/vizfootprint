@@ -49,8 +49,8 @@ whoever ran it.
 
 **A log says whose each step is, and a replay does not guess.** The definition of the
 session that opens it may be another one by then, and what a host registered is in no
-log. So the commit says it. Only a commit of 14.0.0 or before does not, and `standing.ts`
-reads those on the safe side.
+log. So the commit says it. Only a commit of 14.0.0 or before does not: `standing.ts` says how
+those are read, and what they cannot show.
 
 Run `npm test -- src/session/names/keptColumn.session.test.ts` to check that a person's column
 stays a person's, live and opened again.

@@ -7,9 +7,9 @@
   - in a saved session that was opened again, where the person had run code under an id that the agent had declared, or declared the agent's record once more after the agent's code;
   - in a saved session, too, where an agent had only run what the dashboard's definition or the host declared, and the dashboard that opened it did not declare the same any more.
 
-  A column answers now for who declared the step that made it, and no longer for who ran it, or for what has been declared under its id since. A commit says whose declaration it ran (`declaredBy`) where an agent ran somebody else's, where somebody ran an agent's, and where an agent ran code. No other commit changes.
+  A column answers now for who declared the step that made it, and no longer for who ran it, or for what has been declared under its id since. A commit says whose declaration it ran (`declaredBy`) where an agent ran somebody else's, where somebody ran an agent's, and where an agent ran code. A step of code that is brought to another path says, as one with a record does, when it is not what is in force there (`declares: false`). No other commit changes.
 
-  Sessions that were saved before do not say it. They open, and are read on the safe side: an agent can be refused a column that its own code had made, or its own analysis after a person ran it.
+  Sessions that were saved before do not say it. They open, and what they leave open is not given to an agent: it can be refused a column that its own code had made, or its own analysis after a person ran it. One case they cannot show: where an agent had run a record of the host or the definition, it still counts as the agent's, unless the dashboard that opens the session declares that record too.
 - **After a replay, code puts an end to the record that was declared under its id before.** What the session has there by itself is in force then, or nothing. That record was in force again up to now, though it had been replaced.
 - Fixed: four kinds of saved sessions open again. `replay` refused the whole log, and `restoreOrderedHistory` the whole history:
   - where an agent's act brought code that wrote a column, and another analysis then took that column over. No commit says who brought code;
