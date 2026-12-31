@@ -23,7 +23,7 @@ import { placementFor } from '../analysis/placement.js';
 import { foldEveryLanding } from '../relations/fold.js';
 import { withColumns } from '../analysis/handedRows.js';
 import { resolveAnalysisInput } from '../analysis/rows.js';
-import { columnsLanding, writeColumns } from '../analysis/columns.js';
+import { columnsOnRecord, writeColumns, type LandingRefusal } from '../analysis/columns.js';
 import { writeTable, writeFilledTable } from '../analysis/tables.js';
 import { analysisOver } from '../analysis/context.js';
 import { nameWorld } from '../analysis/nameWorld.js';
@@ -192,6 +192,7 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
       const act = acts.get(rec.id);
       const { holds, notGiven, ...there } = stepLanded(session, { commit: rec, analysisId, record: act?.analysis.record ?? recorded?.def, act: recorded, declarer: replayNames.declarers.get(rec.id) });
       let { lands } = there;
+      let refusals: readonly LandingRefusal[] = [];
       session.names.landed(rec.id, holds); // held, whether it can be made again or not
       /** The act stands in the log, but what it landed is not here, and this gap is why. */
       const failed = async (code: GapCode, detail: string): Promise<void> => {
@@ -287,8 +288,9 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
       }
       const output = run.result.ok ? run.result.output : undefined;
       if (output?.as === 'columns' && unnamed) {
-        const { columns: here } = await columnsLanding(session, { analysisId, out: output, trace: run.trace, analysis: performing, takenAsAgent: false });
-        lands = here.map((name) => ({ kind: 'column', name, table: output.table }));
+        const here = columnsOnRecord(session, { analysisId, out: output, trace: run.trace, analysis: performing, takenAsAgent: false });
+        lands = here.columns.map((name) => ({ kind: 'column', name, table: output.table }));
+        refusals = here.refusals;
         session.names.landed(rec.id, lands);
       }
       if (absent !== undefined) {
@@ -319,7 +321,7 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
         }
         // …but none that the step did not land: the code here may not be the code that ran there, and compute more, and so may a record that follows other relations here
         if (notGiven !== undefined) session.gapLedger.file('guard-failed', 'replay', notGiven, analysisId);
-        const written = await writeColumns(session, { analysisId, out: output, trace: run.trace, analysis: performing, takenAsAgent: false, commitId: rec.id }, 'replay', { columns: lands.map(({ name }) => name), refusals: [] }, placing);
+        const written = await writeColumns(session, { analysisId, out: output, trace: run.trace, analysis: performing, takenAsAgent: false, commitId: rec.id }, 'replay', { columns: lands.map(({ name }) => name), refusals }, placing);
         slots = written.slots;
         const left = lands.filter(({ name }) => !written.materialized.includes(name));
         if (left.length > 0) {

@@ -136,8 +136,21 @@ function onItsOwnNames(session: LiveSession, table: string, judge: (own: OwnName
  * that nobody was asked about, and that a replay does not make.
  */
 export function columnsLanding(session: LiveSession, landing: ColumnsLanding): Landing | Promise<Landing> {
-  const names = Object.keys(landing.out.columns);
-  return onItsOwnNames(session, landing.out.table, (own) => landingOf(session, landing, names, own, (name, its) => columnRefusal(session, landing, name, its)));
+  return onItsOwnNames(session, landing.out.table, (own) => columnsOnto(session, landing, own));
+}
+
+/**
+ * …for an act of old, whose commit should name its columns and does not: by the names on record alone. Its engine is asked
+ * once, by {@link writeColumns}, and what it refuses then is a gap. Asked here too, an engine that fails now and answers
+ * then would lose a column without a word.
+ */
+export function columnsOnRecord(session: LiveSession, landing: ColumnsLanding): Landing {
+  return columnsOnto(session, landing, ownColumnsOf(session, landing.out.table) ?? new Set());
+}
+
+/** All the columns of an answer, on a table with these names of its own. */
+function columnsOnto(session: LiveSession, landing: ColumnsLanding, own: OwnNames): Landing {
+  return landingOf(session, landing, Object.keys(landing.out.columns), own, (name, its) => columnRefusal(session, landing, name, its));
 }
 
 /**

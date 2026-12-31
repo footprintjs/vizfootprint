@@ -108,3 +108,35 @@ describe('an act that is only asked about, while the engine does not answer', ()
     expect(await askedFirst(s, 'K', { def: layout('zone', 'size'), cause: by('agent') })).toBeUndefined();
   });
 });
+
+/** Until 11.7.0 no commit said which columns its code made. So a replay works them out, and it asks the engine as well. */
+describe('a step of code whose commit does not name its columns, opened', () => {
+  const opened = async (s: InteractionSession): Promise<{ readonly column: (name: string) => Promise<unknown>; readonly details: readonly string[] }> => {
+    const saved = await session(() => true);
+    await saved.declareAnalysis('K', { def: code(['zone', 'up']), cause: by('user') });
+    const log = saved.log.records.map((one) => { const { lands: _, ...act } = one.value as AnalysisAct; return { ...one, value: act }; });
+    s.registerAnalysis('K', code(['zone', 'up']));
+    expect(await s.replay(JSON.stringify(log))).toMatchObject({ ok: true, landed: 1 });
+    const column = async (name: string): Promise<unknown> => { const rows = await s.viewQuery({ table: 'stops', columns: [name], limit: 1 }); return rows.ok ? rows.rows[0]![name] : 'nothing'; };
+    return { column, details: s.gaps().map(({ detail }) => detail) };
+  };
+
+  it('does not lose one without a word where the engine fails to answer once, whenever that is', async () => {
+    const seen: unknown[] = [];
+    for (const fails of [1, 2, 3, 4]) {
+      let asked = 0;
+      const s = await session(() => (++asked === fails ? undefined : true), false);
+      const { column, details } = await opened(s);
+      asked = 9;
+      const lost = await column('up') === 'nothing';
+      expect([fails, lost]).toEqual([fails, details.some((one) => one.includes('the engine is busy'))]);
+      expect((await s.declareAnalysis('A', { def: formula('up'), cause: by('agent') })).commit).toBeUndefined();
+      seen.push(lost);
+    }
+    expect(new Set(seen)).toEqual(new Set([true, false]));
+  });
+  it('is not given one that the table had itself when the session read it, and a gap says so', async () => {
+    const { column, details } = await opened(await session(() => false));
+    expect([await column('up'), await column('zone'), details]).toEqual([7, 1, [expect.stringContaining('would write column "zone" over the declared source column "zone"')]]);
+  });
+});

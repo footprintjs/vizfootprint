@@ -2348,12 +2348,17 @@ What the log cannot show is no contradiction, and is taken at its word:
   show that the earlier holder lost it.
 - A commit of 14.0.0 or before does not say whose declaration it ran. So its
   code may be an agent's, and so may what a step of another path ran.
-- Nor does it name the columns of a `bringOver`, which are called after the
-  relations of the dashboard. With one more relation here, the step makes one
-  more column. Where an agent declared that step, or nobody can tell who did, it is
-  not given a name that is somebody else's there: held by an analysis that a person
-  or the host declared, or one that such an analysis is declared to write. That is a
-  gap. Any other such step makes what it makes here, and nothing says so.
+- Nor does it name the columns that its record leaves open, so the step makes what
+  its record gives here, and nothing says that it made more. The columns of a
+  `bringOver` are called after the relations of the dashboard: with one more relation
+  here, it makes one more. A step that landed only some of its columns, because its
+  table had one of that name itself, lands that one too where the table has it no more.
+- One such column is not given. Where an agent declared the `bringOver`, or nobody can
+  tell who did, it gets no column that another analysis holds there and that is not an
+  agent's, unless its commit says that it took it (`supersedes`). That is a gap, and
+  what is held stays, also for the steps that read it later. Where a person had run an
+  agent's `bringOver` over such a column the log does not show it, so that step is not
+  given it either.
 
 Up to 14.0.0 a log could be refused where a column was taken over from an
 agent's code, or taken from its holder after another step had failed to write

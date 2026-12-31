@@ -53,10 +53,10 @@ describe('an agent’s act that also computes a column which the table has itsel
     expect([await column(s, 'total'), await column(s, 'y')]).toEqual([[1, 2, 3], [7, 7, 7]]);
   });
 
-  /** A person had cut `per_ride` with the measures `total` and `mine`. The dashboard has come to declare that table, with `total` in it. */
-  async function declaredByNow(): Promise<InteractionSession> {
+  /** Somebody had cut `per_ride` with the measures `total` and `mine`. The dashboard has come to declare that table, with `total` in it. */
+  async function declaredByNow(who: Actor = 'user'): Promise<InteractionSession> {
     const s = session();
-    await s.declareAnalysis('T', { def: cut('total', 'mine'), cause: by('user') });
+    await s.declareAnalysis('T', { def: cut('total', 'mine'), cause: by(who) });
     const again = session({ perRide: rows({ id: 'r1', total: 5 }, { id: 'r2', total: 5 }, { id: 'r3', total: 5 }) });
     expect(await again.replay(JSON.stringify(s.log.records))).toMatchObject({ ok: true, filed: 1 });
     return again;
@@ -78,6 +78,11 @@ describe('an agent’s act that also computes a column which the table has itsel
     for (const [name, gap] of [['mine', expect.stringContaining('which analysis "T" holds')], ['free', undefined]] as const) {
       expect((await s.declareAnalysis('K', { def: { builtin: 'formula', expression: 'total', name, table: 'per_ride' }, cause: by('agent'), table: 'per_ride' })).gap?.detail).toEqual(gap);
     }
+  });
+  it.each(['user', 'agent'] as const)('an agent’s measure is held for nobody there: the %s’s column of that name took nothing from it', async (who) => {
+    const s = await declaredByNow('agent');
+    const made = await s.declareAnalysis('K', { def: { builtin: 'formula', expression: 'total', name: 'mine', table: 'per_ride' }, cause: by(who), table: 'per_ride' });
+    expect([made.materialized, said(made)?.supersedes, await column(s, 'mine')]).toEqual([['mine'], undefined, [5, 5, 5]]);
   });
 });
 
