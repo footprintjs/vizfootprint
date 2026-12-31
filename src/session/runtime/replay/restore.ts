@@ -23,7 +23,7 @@ import { placementFor } from '../analysis/placement.js';
 import { foldEveryLanding } from '../relations/fold.js';
 import { withColumns } from '../analysis/handedRows.js';
 import { resolveAnalysisInput } from '../analysis/rows.js';
-import { columnsToLand, writeColumns } from '../analysis/columns.js';
+import { columnsLanding, writeColumns } from '../analysis/columns.js';
 import { writeTable, writeFilledTable } from '../analysis/tables.js';
 import { analysisOver } from '../analysis/context.js';
 import { nameWorld } from '../analysis/nameWorld.js';
@@ -286,10 +286,9 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
         continue;
       }
       const output = run.result.ok ? run.result.output : undefined;
-      /** The columns that would land here. */
-      const would = output?.as === 'columns' ? columnsToLand(session, { analysisId, out: output, trace: run.trace, analysis: performing, takenAsAgent: false }) : [];
       if (output?.as === 'columns' && unnamed) {
-        lands = would.map((name) => ({ kind: 'column', name, table: output.table }));
+        const { columns: here } = await columnsLanding(session, { analysisId, out: output, trace: run.trace, analysis: performing, takenAsAgent: false });
+        lands = here.map((name) => ({ kind: 'column', name, table: output.table }));
         session.names.landed(rec.id, lands);
       }
       if (absent !== undefined) {
@@ -319,10 +318,8 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
           continue;
         }
         // …but none that the step did not land: the code here may not be the code that ran there, and compute more, and so may a record that follows other relations here
-        const more = would.filter((name) => !lands.some((one) => one.name === name));
         if (notGiven !== undefined) session.gapLedger.file('guard-failed', 'replay', notGiven, analysisId);
-        const landing = more.length === 0 ? output : { ...output, columns: Object.fromEntries(Object.entries(output.columns).filter(([name]) => !more.includes(name))) };
-        const written = await writeColumns(session, analysisId, landing, run.trace, rec.id, 'replay', performing, false, placing);
+        const written = await writeColumns(session, { analysisId, out: output, trace: run.trace, analysis: performing, takenAsAgent: false, commitId: rec.id }, 'replay', { columns: lands.map(({ name }) => name), refusals: [] }, placing);
         slots = written.slots;
         const left = lands.filter(({ name }) => !written.materialized.includes(name));
         if (left.length > 0) {

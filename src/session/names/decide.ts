@@ -26,8 +26,8 @@ import {
   spoken,
   takesAsAgent,
   whose,
+  type AnalysisHolder,
   type LandedName,
-  type NameHolder,
   type NameTaker,
   type SessionName,
   type SupersededName,
@@ -155,8 +155,8 @@ function* reserved(world: NameWorld): Iterable<{ readonly name: LandedName; read
 const sameName = (a: LandedName, b: LandedName): boolean => a.kind === b.kind && a.name === b.name && (a.kind === 'table' || a.table === b.table);
 
 /** Who holds one name: every analysis that landed it, and every declaration in force — no agent's — that reserves it. */
-export function holdersOf(world: NameWorld, name: LandedName): NameHolder[] {
-  const holders: NameHolder[] = [];
+export function holdersOf(world: NameWorld, name: LandedName): AnalysisHolder[] {
+  const holders: AnalysisHolder[] = [];
   for (const held of world.held(name.kind, name.table).get(name.name) ?? []) holders.push({ by: 'analysis', ...held, landed: true });
   for (const r of reserved(world)) if (sameName(r.name, name)) holders.push({ by: 'analysis', analysisId: r.id, declarer: r.declarer, landed: false });
   return holders;
@@ -244,10 +244,9 @@ function decide(world: NameWorld, taking: Taking, landed: readonly LandedName[])
     for (const holder of holdersOf(world, name)) {
       const verdict = judgeName(name, holder, taking);
       if ('refusal' in verdict) return verdict;
-      const heldBy = (holder as Extract<NameHolder, { by: 'analysis' }>).analysisId;
       // a landed name comes once per act, and each analysis holds it once (`NameWorld.held`). A column
       // of the table before is not displaced: it went with that table, whose name the act says it took
-      if (verdict.supersedes && !cut.includes(name)) supersedes.push({ ...name, heldBy });
+      if (verdict.supersedes && !cut.includes(name)) supersedes.push({ ...name, heldBy: holder.analysisId });
     }
   }
   return { supersedes };

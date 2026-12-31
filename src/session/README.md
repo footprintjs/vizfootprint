@@ -122,7 +122,12 @@ Four things stay an act, with the gap beside its commit:
 - **A name the engine took after the library last read its columns.** The check
   asks the columns on record, so that an act which may land is not kept waiting;
   the write asks the engine, and finds the name taken. Before an act is refused,
-  the engine is always asked.
+  or one of its columns is kept off the table, the engine is always asked.
+
+Only the columns that this check lets through are written, and the commit says
+which they are. Where the table loses a column of its own while an act lands, that
+act does not take the name: nobody was asked about it. Pinned by
+`runtime/analysis/ownNames.test.ts`.
 
 A log written before this rule can hold a step that landed nothing. A replay
 keeps it: the step stands, and the gap is filed again. Pinned by
@@ -2345,9 +2350,10 @@ What the log cannot show is no contradiction, and is taken at its word:
   code may be an agent's, and so may what a step of another path ran.
 - Nor does it name the columns of a `bringOver`, which are called after the
   relations of the dashboard. With one more relation here, the step makes one
-  more column. It is not given one that a person or the host holds there, where
-  an agent declared it or nobody can tell who did: that is a gap. Any other such
-  step makes what it makes here, and nothing says so.
+  more column. Where an agent declared that step, or nobody can tell who did, it is
+  not given a name that is somebody else's there: held by an analysis that a person
+  or the host declared, or one that such an analysis is declared to write. That is a
+  gap. Any other such step makes what it makes here, and nothing says so.
 
 Up to 14.0.0 a log could be refused where a column was taken over from an
 agent's code, or taken from its holder after another step had failed to write

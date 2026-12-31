@@ -31,8 +31,8 @@ import { givenRows, type RowsTold } from './givenRows.js';
 import { withColumns } from './handedRows.js';
 import { resolveAnalysisInput, resolveRelatedRows } from './rows.js';
 import { analysisOver, gapCodeFor } from './context.js';
-import { columnsToLand, writeColumns, type LandingRefusal } from './columns.js';
-import { nothingLands, nowhereToLand } from './landing.js';
+import { writeColumns, type LandingRefusal } from './columns.js';
+import { nothingLands, nowhereToLand, whatLands } from './landing.js';
 import { testResult } from './testResult.js';
 import { writeTable, writeFilledTable, cutOf } from './tables.js';
 import { noteProvenance } from './provenance.js';
@@ -234,16 +234,16 @@ export async function performGated(session: LiveSession,
         : output.as === 'table' && fills !== undefined
           ? [{ kind: 'table', name: fills, table: fills }]
           : [];
-  // MAY NOTHING IT COMPUTED LAND (`./landing.ts`)? Asked here, where the engine can still be asked, and answered below, once
+  // WHAT OF IT LANDS (`./landing.ts`)? Asked here, where the engine can still be asked. That nothing does is answered below, once
   // everything that could refuse the act before it has spoken. A test that reported its result left that behind: it stays an act
-  const asked = hypothesis === undefined ? nothingLands(session, { analysisId: id, analysis, output, trace: run.trace, reads: table, takenAsAgent: gate.agent, cuts: cut !== undefined, fills }) : [];
-  const barred = asked instanceof Promise ? await asked : asked;
+  const asked = whatLands(session, { analysisId: id, analysis, output, trace: run.trace, reads: table, takenAsAgent: gate.agent, cuts: cut !== undefined, fills });
+  const landing = asked instanceof Promise ? await asked : asked;
+  const barred = hypothesis === undefined ? nothingLands({ analysisId: id, output }, landing) : [];
   // …and the commit of an act over rows that a replay would not read from the table says what they were (`AnalysisAct.rows`)
   const telling: RowsTold | Promise<RowsTold> = askRows === undefined || barred.length > 0 ? { ...(columns === undefined ? {} : { rows: { columns } }), picks: [] } : askRows({ output, trace: run.trace, placing });
   const { picks: ownPicks, ...brought } = telling instanceof Promise ? await telling : telling;
   // …and which columns it lands, none among them, where no record says just those (`AnalysisAct.lands`)
-  const columnsLanding = output.as !== 'columns' ? [] : columnsToLand(session, { analysisId: id, out: output, trace: run.trace, analysis, takenAsAgent: gate.agent });
-  const named = columnsToName(analysis.record, columnsLanding);
+  const named = columnsToName(analysis.record, landing.columns);
   // an approval's position is judged again here, with nothing awaited before the commit and before the budget is
   // spent: the reads and the run above may have let another act land (`positionGuard` says the same of every door)
   const shownAt = approved?.asOf;
@@ -255,7 +255,7 @@ export async function performGated(session: LiveSession,
   if (movedUnder !== undefined) return refused(session.gapLedger.file('stale-offer', 'declareAnalysis', movedUnder, id));
   // THE NAME RULE'S LAST WORD, with no await between it and the commit (`../../names/decide.ts`), on the names that the act takes:
   // no other, as that one stays with whoever holds it. Where nothing may land, on all of them: the rule speaks first
-  const taken = barred.length > 0 ? lands : lands.filter(({ kind, name }) => kind === 'table' || columnsLanding.includes(name));
+  const taken = barred.length > 0 ? lands : lands.filter(({ kind, name }) => kind === 'table' || landing.columns.includes(name));
   const admitted = gate.admit(taken);
   if ('refusal' in admitted) return refused(session.gapLedger.file('guard-failed', 'declareAnalysis', admitted.refusal, id));
   // an act that would leave nothing behind is refused, in the sentence of each thing it could not leave: no step stands for it
@@ -336,7 +336,7 @@ export async function performGated(session: LiveSession,
   let slots: ReadonlyMap<string, string> = EMPTY_SLOTS;
   let gap: AnalysisCommit['gap'];
   if (run.result.output.as === 'columns') {
-    const written = await writeColumns(session, id, run.result.output, run.trace, record.id, 'declareAnalysis', analysis, gate.agent, placing);
+    const written = await writeColumns(session, { analysisId: id, out: run.result.output, trace: run.trace, analysis, takenAsAgent: gate.agent, commitId: record.id }, 'declareAnalysis', landing, placing);
     materialized = written.materialized;
     slots = written.slots;
     gap = written.gap;

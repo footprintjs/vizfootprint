@@ -104,6 +104,14 @@ describe('a step of 14.0.0 or before, whose commit does not name them', () => {
     const again = await opened(older(s), [START, END]);
     expect([await column(again, 'end_size'), again.gaps().length, await agentTakes(again, 'end_size')]).toEqual([PERSONS, 1, false]);
   });
+  it('nor one that a person’s or the dashboard’s analysis is declared to write, as an agent cannot take that either', async () => {
+    const s = session([START]);
+    await s.declareAnalysis('B', { def: BRING, cause: by('agent') });
+    const again = await opened(older(s), [START, END], { D: { builtin: 'formula', expression: 'km', name: 'end_size', table: 'legs' } });
+    expect([await column(again, 'start_size'), await column(again, 'end_size')]).toEqual([FROM_START, 'nothing']);
+    expect(again.gaps().map(({ detail }) => detail)).toEqual([expect.stringContaining('it would land column "end_size" on table "legs", which analysis "D" is declared to write, which the dashboard\'s definition declares. Nothing shows that it did')]);
+    expect((await opened(s.log.records, [START, END], { D: { builtin: 'formula', expression: 'km', name: 'end_size', table: 'legs' } })).gaps()).toEqual([]);
+  });
   it('makes what it makes here where the name is free, or an agent’s', async () => {
     const s = session([START]);
     await s.declareAnalysis('B', { def: BRING, cause: by('agent') });

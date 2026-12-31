@@ -68,7 +68,15 @@ export type SessionName = { readonly kind: 'analysis'; readonly name: string } |
  */
 export type NameHolder =
   | { readonly by: 'source'; readonly as: string }
-  | { readonly by: 'analysis'; readonly analysisId: string; readonly declarer: NameDeclarer | undefined; readonly landed: boolean };
+  | AnalysisHolder;
+
+/** …an analysis among them ({@link NameHolder}). */
+export interface AnalysisHolder {
+  readonly by: 'analysis';
+  readonly analysisId: string;
+  readonly declarer: NameDeclarer | undefined;
+  readonly landed: boolean;
+}
 
 /** Who declared an analysis, as the name rule speaks of it: the session's own answer (`analysisDeclaredBy`). */
 export type NameDeclarer = AnalysisDeclarer;
