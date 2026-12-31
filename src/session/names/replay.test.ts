@@ -127,6 +127,16 @@ describe('supersedes', () => {
     expect([taking([], {}), taking([], table)]).toEqual([expect.stringContaining('does not show holding it'), undefined]);
     expect([taking(undefined, {}), taking(undefined, table)]).toEqual([undefined, undefined]);
   });
+  it('and so does a record that follows relations: what it names is what it may have landed', () => {
+    const record = { builtin: 'bringOver', table: 'cells', from: 'places', columns: ['c'] } as never;
+    const taking = (columns: ReplayedAct['columns'], name: string) => {
+      const names = new ReplayNames([]);
+      names.step(act({ commitId: 's1', analysisId: 'g', actor: 'agent', record, columns }));
+      return names.step(act({ commitId: 's2', parent: 's1', analysisId: 'p', supersedes: [{ ...held, name }] }));
+    };
+    const named = [{ kind: 'column', name: 'here_c', table: 'cells' }] as const;
+    expect([taking(named, 'here_c'), taking(named, 'there_c'), taking(undefined, 'there_c')]).toEqual([undefined, expect.stringContaining('does not show holding it'), undefined]);
+  });
   it('a holder that ran a record no agent declared stays refused, also where the session itself has code under its id', () => {
     const names = new ReplayNames([{ id: 'g', record: undefined, declarer: { by: 'definition' } }]);
     names.step(act({ commitId: 's1', analysisId: 'g', record: formula('c') }));

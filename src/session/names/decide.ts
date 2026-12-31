@@ -15,6 +15,7 @@ import type { BuiltinAnalysisDecl } from '../../def/builtinAnalyses.js';
 import { escapeQuote } from '../../name/quote.js';
 import { nameProblem, readsAs } from '../../name/visible.js';
 import {
+  actOf,
   fixedTableOf,
   isAgentDeclarer,
   type NameDeclarer,
@@ -126,8 +127,8 @@ function by(declarer: NameDeclarer | undefined): string {
   switch (declarer.by) {
     case 'definition': return "the dashboard's definition declares it";
     case 'host': return 'the host registered it';
-    case 'act': return `a ${declarer.actor}'s act declared it (commit ${declarer.commitId})`;
-    case 'unlanded': return declarer.ended ? `a ${declarer.actor}'s act brought it, its commit did not land` : `a ${declarer.actor}'s act is declaring it, its commit not landed yet`;
+    case 'act': return `${actOf(declarer.actor)} declared it (commit ${declarer.commitId})`;
+    case 'unlanded': return declarer.ended ? `${actOf(declarer.actor)} brought it, its commit did not land` : `${actOf(declarer.actor)} is declaring it, its commit not landed yet`;
   }
 }
 

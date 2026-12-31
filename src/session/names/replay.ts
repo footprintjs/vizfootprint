@@ -40,7 +40,7 @@ import { Standings, type StepSaid } from './standing.js';
 /** One analysis commit, as the replay reads it. Its `record` is as this library built it (id injected). */
 export interface ReplayedAct extends Omit<StepSaid, 'declares' | 'adopts'> {
   readonly parent: string | null;
-  /** The columns its commit names for its code (`./landed.ts` · `columnsOfCode`). */
+  /** The columns its commit names (`./landed.ts` · `columnsNamed`). */
   readonly columns: readonly LandedName[] | undefined;
   /** The commit value's own `declares`, `adopts` and `supersedes`, unread. */
   readonly declares: unknown;
@@ -50,7 +50,8 @@ export interface ReplayedAct extends Omit<StepSaid, 'declares' | 'adopts'> {
 
 /** May the act have landed the name, by what its own commit says? Not whether it did: that no commit says. */
 function mayHaveLanded({ record, columns }: ReplayedAct, name: LandedName): boolean {
-  if (record === undefined) return columns === undefined || (name.kind === 'table' ? columns.length === 0 : columns.some(sameAs(name)));
+  if (columns !== undefined) return name.kind === 'table' ? columns.length === 0 : columns.some(sameAs(name));
+  if (record === undefined) return true;
   const kind = kindOf(record);
   const saysAll = kind.cuts !== undefined || kind.names?.(record).all === true;
   return !saysAll || heldWith(record, namesDeclaredBy(record)).some(sameAs(name));

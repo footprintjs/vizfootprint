@@ -44,7 +44,7 @@ describe('the id an agent declares', () => {
       'analysis "Hosted" would bring analysis "Hosted", which reads like analysis "hosted", which is declared, which the dashboard\'s definition declares — a reader cannot tell the two apart; choose a name that reads differently',
     );
     expect(refusal(decideTaking(w, taking({ analysisId: 'ＨＯＳＴＥＤ' }), []))).toContain('reads like analysis "hosted"');
-    expect(refusal(decideTaking(w, taking({ analysisId: '__PROTO__' }), []))).toContain('reads like analysis "__proto__", which is declared, which a agent\'s act declared');
+    expect(refusal(decideTaking(w, taking({ analysisId: '__PROTO__' }), []))).toContain('reads like analysis "__proto__", which is declared, which an agent\'s act declared');
   });
   it('a person is never refused for an id', () => {
     expect(decideTaking(w, taking({ analysisId: 'Hosted', actor: 'user' }), [])).toEqual({ supersedes: [] });

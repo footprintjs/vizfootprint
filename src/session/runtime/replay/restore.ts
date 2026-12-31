@@ -5,9 +5,8 @@ import { replayInput } from '../../../log/log.js';
 import { tableFilledBy } from '../../../def/filledBy.js';
 import type { RegisteredAnalysis } from '../../../def/types.js';
 import { messageOf } from '../../gapLedger.js';
-import { columnsOfCode, landedWhereMade } from '../../names/landed.js';
+import { columnsNamed } from '../../names/landed.js';
 import { ReplayNames } from '../../names/replay.js';
-import { heldWith } from '../../names/rule.js';
 import { analysisActOf, columnsOfRows } from '../../namespaces.js';
 import { ANALYSIS_VIEW_PREFIX } from '../../../branches/index.js';
 import type { GapCode, NotMadeAct, ReplayResult } from '../../types.js';
@@ -17,6 +16,7 @@ import { withPublication } from '../changes/publication.js';
 import { seekTo } from '../navigation/move.js';
 import { replayRefusal, actToReperform, type ToPerform } from './intent.js';
 import { CutTables } from './cutTables.js';
+import { stepLanded } from './stepLanded.js';
 import { carryErrorBudget } from './errorBudget.js';
 import { markNotMade, notBroughtStepWords, otherColumnsWords, readsNotMade, readsNotMadeWords, rowsGivenWords, type MissingRead } from './notMade.js';
 import { placementFor } from '../analysis/placement.js';
@@ -105,7 +105,7 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
         analysisId,
         actor: rec.cause.requestedBy,
         record: act?.module?.record,
-        columns: columnsOfCode(said),
+        columns: columnsNamed(said),
         declaredBy: said?.declaredBy,
         carried: rec.cause.replayedFrom !== undefined,
         declares: value?.declares,
@@ -190,9 +190,9 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
       const ran = { commitId: rec.id, analysisId };
       const recorded = analysisActOf(rec.value);
       const act = acts.get(rec.id);
-      const ranRecord = act?.analysis.record ?? recorded?.def;
-      let lands = landedWhereMade(session.runtime, analysisId, ranRecord, recorded);
-      session.names.landed(rec.id, heldWith(ranRecord, lands)); // held, whether it can be made again or not
+      const { holds, notGiven, ...there } = stepLanded(session, { commit: rec, analysisId, record: act?.analysis.record ?? recorded?.def, act: recorded, declarer: replayNames.declarers.get(rec.id) });
+      let { lands } = there;
+      session.names.landed(rec.id, holds); // held, whether it can be made again or not
       /** The act stands in the log, but what it landed is not here, and this gap is why. */
       const failed = async (code: GapCode, detail: string): Promise<void> => {
         session.gapLedger.file(code, 'replay', detail, analysisId);
@@ -318,15 +318,16 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
           await failed('guard-failed', `commit ${rec.id} ran analysis "${analysisId}", but its values could not be placed again: ${'refusal' in placing ? placing.refusal : placing.rejected}`);
           continue;
         }
-        // …but none that the commit does not name: the code here may not be the code that ran there, and compute more
-        const more = recorded?.lands === undefined ? [] : would.filter((name) => !recorded.lands!.includes(name));
+        // …but none that the step did not land: the code here may not be the code that ran there, and compute more, and so may a record that follows other relations here
+        const more = would.filter((name) => !lands.some((one) => one.name === name));
+        if (notGiven !== undefined) session.gapLedger.file('guard-failed', 'replay', notGiven, analysisId);
         const landing = more.length === 0 ? output : { ...output, columns: Object.fromEntries(Object.entries(output.columns).filter(([name]) => !more.includes(name))) };
         const written = await writeColumns(session, analysisId, landing, run.trace, rec.id, 'replay', performing, false, placing);
         slots = written.slots;
         const left = lands.filter(({ name }) => !written.materialized.includes(name));
         if (left.length > 0) {
-          // its commit says that it computed them, and what runs under its id here does not
-          if (written.gap === undefined) session.gapLedger.file('guard-failed', 'replay', otherColumnsWords(rec.id, analysisId, left), analysisId);
+          // its commit says that it computed them, and what it runs here does not
+          if (written.gap === undefined) session.gapLedger.file('guard-failed', 'replay', otherColumnsWords(rec.id, analysisId, left, recorded?.def !== undefined), analysisId);
           await markNotMade(session, ran, left, false);
         }
         // a placement the record did not say (a log written before the record said one), or one whose counts moved, is reported

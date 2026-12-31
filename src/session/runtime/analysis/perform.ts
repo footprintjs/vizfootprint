@@ -10,6 +10,7 @@ import { deepFreeze } from '../../../detach/index.js';
 import type { RegisteredAnalysis } from '../../../def/types.js';
 import { PublicationScope } from '../../publicationScope.js';
 import { declaredByOn } from '../../names/declarer.js';
+import { columnsToName } from '../../names/landed.js';
 import { heldWith, type LandedName } from '../../names/rule.js';
 import { stampCause } from '../../stampCause.js';
 import { ANALYSIS_FIELD, type AnalysisAct } from '../../namespaces.js';
@@ -240,9 +241,9 @@ export async function performGated(session: LiveSession,
   // …and the commit of an act over rows that a replay would not read from the table says what they were (`AnalysisAct.rows`)
   const telling: RowsTold | Promise<RowsTold> = askRows === undefined || barred.length > 0 ? { ...(columns === undefined ? {} : { rows: { columns } }), picks: [] } : askRows({ output, trace: run.trace, placing });
   const { picks: ownPicks, ...brought } = telling instanceof Promise ? await telling : telling;
-  // …and one of code says which columns it lands, none among them, as no record says it (`AnalysisAct.lands`)
+  // …and which columns it lands, none among them, where no record says just those (`AnalysisAct.lands`)
   const columnsLanding = output.as !== 'columns' ? [] : columnsToLand(session, { analysisId: id, out: output, trace: run.trace, analysis, takenAsAgent: gate.agent });
-  const named = analysis.record !== undefined ? {} : { lands: columnsLanding };
+  const named = columnsToName(analysis.record, columnsLanding);
   // an approval's position is judged again here, with nothing awaited before the commit and before the budget is
   // spent: the reads and the run above may have let another act land (`positionGuard` says the same of every door)
   const shownAt = approved?.asOf;
@@ -252,11 +253,11 @@ export async function performGated(session: LiveSession,
   // …and so is the position the act read its rows at (`heldGuard`): no column, no budget, no commit lands elsewhere
   const movedUnder = movedFrom(session, publication.readAt);
   if (movedUnder !== undefined) return refused(session.gapLedger.file('stale-offer', 'declareAnalysis', movedUnder, id));
-  // THE NAME RULE'S LAST WORD, with no await between it and the commit (`../../names/decide.ts`)
-  const admitted = gate.admit(lands);
+  // THE NAME RULE'S LAST WORD, with no await between it and the commit (`../../names/decide.ts`), on the names that the act takes:
+  // no other, as that one stays with whoever holds it. Where nothing may land, on all of them: the rule speaks first
+  const taken = barred.length > 0 ? lands : lands.filter(({ kind, name }) => kind === 'table' || columnsLanding.includes(name));
+  const admitted = gate.admit(taken);
   if ('refusal' in admitted) return refused(session.gapLedger.file('guard-failed', 'declareAnalysis', admitted.refusal, id));
-  // …and what the act took: no name for which it has nothing to land, as that one stays with whoever holds it
-  const supersedes = admitted.supersedes.filter(({ kind, name }) => kind === 'table' || columnsLanding.includes(name));
   // an act that would leave nothing behind is refused, in the sentence of each thing it could not leave: no step stands for it
   if (barred.length > 0) return landsNothing(barred);
 
@@ -286,7 +287,7 @@ export async function performGated(session: LiveSession,
     ...(admitted.declares ? {} : { declares: false as const }),
     ...declaredByOn(admitted.declaredBy, { actor: stamped.requestedBy, carried: stamped.replayedFrom !== undefined }),
     ...(admitted.adopts ? { adopts: true as const } : {}),
-    ...(supersedes.length > 0 ? { supersedes } : {}),
+    ...(admitted.supersedes.length > 0 ? { supersedes: admitted.supersedes } : {}),
   };
   const dataStamp = dataStampFor(session, table);
   const act = { id, table, ...landsOn, ...brought, ...named, ...declaration } satisfies AnalysisAct;
@@ -323,8 +324,8 @@ export async function performGated(session: LiveSession,
   // the act brought its own declaration: it takes force now that its commit landed, before anything is told
   gate.confirm(record.id);
   if (declared.record === undefined) session.ranCode.set(record.id, { analysis: declared, here: true }); // its commit cannot carry code
-  // …and the names it lands are held from this commit on, while their values are written: of code, the columns its commit names
-  const writes = heldWith(analysis.record, lands.filter(({ kind, name }) => kind === 'table' || (named.lands?.includes(name) ?? true)));
+  // …and the names it takes are held from this commit on, while their values are written
+  const writes = heldWith(analysis.record, taken);
   session.names.landing(record.id, writes);
   session.landed(record);
 

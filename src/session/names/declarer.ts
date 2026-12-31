@@ -9,9 +9,9 @@
  *
  * So a commit says it wherever an agent is involved: every commit of an agent's act, and every
  * one that ran what an agent declared. A step that was brought over from another path says it
- * too, as that path may not be in the log. Any other commit says nothing, and no agent is
- * involved. An agent's commit without the word is one of an older version, or it ran what such
- * a log left open: it does not say, and is not read as if it did.
+ * too, as that path may not be in the log. Any other commit says nothing, as no agent is
+ * involved. Two kinds of commits lack the word though one may be: those of a version up to 14.0.0,
+ * and those that ran what such a log left open. `./standing.ts` says how they are read.
  */
 import { ACTORS, type Actor } from '../../cause/index.js';
 import type { AnalysisAct } from '../namespaces.js';

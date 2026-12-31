@@ -11,7 +11,7 @@ import { ownTableOf, type LandedName } from '../../names/rule.js';
 import { gapCodeFor } from './context.js';
 import type { ActGate } from './contract.js';
 import { noKeyBetween } from './placement.js';
-import { noColumnLands, noNameLands, type ColumnsLanding, type LandingRefusal } from './columns.js';
+import { namesToLand, noColumnLands, noNameLands, type ColumnsLanding, type LandingRefusal } from './columns.js';
 import { cutOf, derivedTableRefusal, filledTableRefusal } from './tables.js';
 
 /** What an act computed and where it would leave it: the run's answer, and the table its declaration cuts or fills. */
@@ -71,7 +71,11 @@ export function nowhereToLand(session: LiveSession, { analysisId, analysis, read
   const noKey = noKeyBetween(session, analysisId, { table: reads, ...(given === undefined ? {} : { rows: given, handed: true }) }, table);
   if (noKey !== undefined) return [{ code: gapCodeFor(session, analysisId, 'invalid', analysis), detail: noKey, target: analysisId }];
   const names = columnsLandedBy(record, relationsAt(session));
-  return notAdmitted(names.map((name) => ({ kind: 'column', name, table }))) ?? onItsOwnColumns(session, table, (own) => noNameLands(session, { analysisId, out: { table }, analysis, takenAsAgent, reads }, names, own));
+  const landing = { analysisId, out: { table }, analysis, takenAsAgent, reads };
+  // a name that its table keeps is not taken from anybody, so the rule is asked of the others, and of all where there is no other
+  const mayLand = namesToLand(session, landing, names);
+  const taken = mayLand.length === 0 ? names : mayLand;
+  return notAdmitted(taken.map((name) => ({ kind: 'column', name, table }))) ?? onItsOwnColumns(session, table, (own) => noNameLands(session, landing, names, own));
 }
 
 /**

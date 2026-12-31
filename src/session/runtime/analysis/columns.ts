@@ -107,13 +107,20 @@ const NO_NAMES: ReadonlySet<string> = new Set();
 /**
  * The columns that an answer has for its table, as far as is known before they are written: the ones with values, in words
  * that this library takes, and under no name that the table is known to hold itself. None where the table takes no new
- * column at all. A commit of code says these (`../../namespaces.ts` · `AnalysisAct.lands`): any other left an older column
- * of its name in place where it was made.
+ * column at all. A commit says these where its record does not (`../../namespaces.ts` · `AnalysisAct.lands`): any other left
+ * an older column of its name in place where it was made.
  */
 export function columnsToLand(session: LiveSession, landing: ColumnsLanding): readonly string[] {
   const { table, columns } = landing.out;
   const onto = landsOnto(session, landing, providerOf(session, table), ownColumnsOf(session, table) ?? NO_NAMES);
   return 'refusal' in onto ? [] : Object.keys(columns).filter((name) => columnRefusal(session, landing, name, onto.own) === undefined);
+}
+
+/** The twin of {@link columnsToLand} before a value is computed: of `names`, the ones that nothing known by then keeps off the table. */
+export function namesToLand(session: LiveSession, landing: NamesLanding, names: readonly string[]): readonly string[] {
+  const { table } = landing.out;
+  const onto = landsOnto(session, landing, providerOf(session, table), ownColumnsOf(session, table) ?? NO_NAMES);
+  return 'refusal' in onto ? [] : names.filter((name) => nameRefusal(session, landing, name, onto.own) === undefined);
 }
 
 /**
