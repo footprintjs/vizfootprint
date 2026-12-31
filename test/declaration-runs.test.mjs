@@ -33,7 +33,11 @@ describe('for every sequence of acts, overlapping ones included, in which no act
   const now = JSON.parse(JSON.stringify(await runDeclarationRuns({ buildDashboard, memoryProvider, allCalculations })));
 
   it('one actor\'s acts, one after another: answers, commits, tables, rows and registered analyses', () => {
-    expect(now.sequential).toEqual(before.sequential);
+    // an agent's commit says since whose analysis it ran (`declaredBy`); a person's and the system's say nothing new
+    const without = JSON.parse(JSON.stringify(now.sequential), function (key, value) { return key === 'declaredBy' ? undefined : value; });
+    expect(without).toEqual(before.sequential);
+    const says = Object.fromEntries(now.sequential.map((run) => [run.actor, [...new Set(JSON.stringify(run).match(/(?<="declaredBy":")\w+/g))].sort()]));
+    expect(says).toEqual({ agent: ['definition', 'host'], user: [], system: [] });
   });
 
   it('seeded interleavings of a person\'s, the system\'s and the host\'s acts', () => {
