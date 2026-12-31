@@ -172,6 +172,22 @@ describe('a step that ran code, in a log that declares a record under its id lat
       expect(await z(again, 'rides')).toBe('nothing');
     });
 
+    it.each([
+      ['a column that the code did not land', { name: 'q' }],
+      ['a column of a table that it did not write to', { table: 'cities' }],
+      ['a table', { kind: 'table' }],
+    ])('but not where the log says that %s was taken from it: its own commit says otherwise', async (_, lie) => {
+      const s = fresh();
+      await s.declareAnalysis('K', { def: code, cause: agent });
+      await s.declareAnalysis('other', { def: record('z', 'rides'), cause });
+      const records = JSON.parse(JSON.stringify(s.log.records)) as { value: { supersedes?: object[] } }[];
+      records[1]!.value.supersedes = [{ ...taken[0], ...lie }];
+      const again = fresh();
+      again.registerAnalysis('K', code);
+      expect(await again.replay(JSON.stringify(records))).toMatchObject({ ok: false, gap: { detail: expect.stringContaining('from analysis "K", which the log does not show holding it there') as unknown as string } });
+      expect(again.log.records).toHaveLength(0);
+    });
+
     it('on another path, where a person brought the agent’s step over and then took its column', async () => {
       const s = fresh();
       await s.dispatch({ verb: 'annotate', target: '', note: 'start', cause });

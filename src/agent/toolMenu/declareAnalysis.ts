@@ -5,7 +5,7 @@ import { OPTIONAL_INTENT } from './schemas.js';
 /** A record is easiest to write from one like it. These are the ones an agent asks for that no other tool shows. */
 const EXAMPLES: readonly (readonly [BuiltinAnalysisName, string])[] = [
   ['formula', '{ builtin: "formula", name: "ratio", expression: "a / b * 100" }'],
-  ['keyedColumn', '{ builtin: "keyedColumn", name, values: [[key, value], …], receipt? } for a column of values you computed, joined on the table\'s key'],
+  ['keyedColumn', '{ builtin: "keyedColumn", table, name, values: [[key, value], …], receipt? } for a column of values you computed, joined on the table\'s key'],
   ['derive', '{ builtin: "derive", name, column, receipt? }'],
   ['rollup', '{ builtin: "rollup", table, from, by?, measures: [{ as, expr }] } ' +
     'to land on each row of table a count, sum … of the rows of from that a declared relation ties to it; by, the pointing column of from, when several do'],

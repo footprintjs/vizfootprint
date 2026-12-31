@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { ReplayNames, type ReplayedAct } from './replay.js';
 
 const formula = (name: string, value = 2) => ({ builtin: 'formula', expression: `cases * ${String(value)}`, name, table: 'cells', id: 'x' }) as never;
-const act = (over: Partial<ReplayedAct> & Pick<ReplayedAct, 'commitId'>): ReplayedAct => ({ parent: null, analysisId: 'x', actor: 'user', record: undefined, declares: undefined, adopts: undefined, supersedes: undefined, ...over });
+const act = (over: Partial<ReplayedAct> & Pick<ReplayedAct, 'commitId'>): ReplayedAct => ({ parent: null, analysisId: 'x', actor: 'user', record: undefined, landed: undefined, declares: undefined, adopts: undefined, supersedes: undefined, ...over });
 
 describe('adopts', () => {
   it('only a non-agent act, carrying the very record an agent declared', () => {
@@ -93,6 +93,17 @@ describe('supersedes', () => {
       expect(names.step(act({ commitId: 's5', parent: null, analysisId: 'p', record: formula('c'), supersedes: [held] }))).toContain('does not show holding it');
       expect(names.step(act({ commitId: 's6', parent: 's2', analysisId: 'p', record: formula('c'), supersedes: [{ ...held, heldBy: 'q' }] }))).toContain('does not show holding it');
     }
+  });
+  it('what code landed, its commit says: a name it does not say, one on another table and a table are refused, and so is one that other code took since', () => {
+    const c = { kind: 'column', name: 'c', table: 'cells' } as const;
+    const names = new ReplayNames([]);
+    names.step(act({ commitId: 's1', analysisId: 'g', actor: 'agent', landed: [c] }));
+    const taking = (commitId: string, parent: string, over: object) => names.step(act({ commitId, parent, analysisId: 'p', record: formula('c'), supersedes: [{ ...held, ...over }] }));
+    expect(taking('s2', 's1', {})).toBeUndefined();
+    for (const [i, lie] of [{ name: 'd' }, { table: 'other' }, { kind: 'table' }].entries()) expect(taking(`t${String(i)}`, 's1', lie)).toContain('does not show holding it');
+    names.step(act({ commitId: 's3', parent: 's1', analysisId: 'later', landed: [c] }));
+    expect(taking('s4', 's3', {})).toContain('does not show holding it');
+    expect(taking('s5', 's3', { heldBy: 'later' })).toBeUndefined();
   });
   it('a holder that ran a record no agent declared stays refused, also where the session itself has code under its id', () => {
     const names = new ReplayNames([{ id: 'g', record: undefined, agent: false }]);

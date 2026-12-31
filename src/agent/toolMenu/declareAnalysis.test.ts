@@ -1,6 +1,7 @@
 /** AN AGENT IS OFFERED A RECORD OF ITS OWN FOR THE CALCULATIONS THAT THE PAGE BROUGHT, AND FOR NO OTHERS. */
 import { describe, expect, it } from 'vitest';
 import { allCalculations, correlation, derive, formula, keyedColumn, type Calculation } from '../../calculations/index.js';
+import { kindNamed } from '../../def/builtin/kinds/index.js';
 import { buildDashboard } from '../../def/index.js';
 import { vizAsTools, vizToolDescriptors, type VizTool } from '../index.js';
 
@@ -34,6 +35,15 @@ describe('declare_analysis', () => {
     const port = vizAsTools(session);
     expect(await port.call('viz.declare_analysis', { analysisId: 'ratio', def })).toMatchObject({ ok: true });
     expect(await port.call('viz.whats_here', { of: ['columns'] })).toMatchObject({ columns: { sales: expect.arrayContaining([expect.objectContaining({ field: 'ratio', type: 'number' })]) } });
+  });
+
+  it('shows an example with every option that its calculation needs', () => {
+    const { def } = offered(menuOf(allCalculations));
+    for (const builtin of ['formula', 'keyedColumn', 'derive', 'rollup'] as const) {
+      const example = new RegExp(`\\{ builtin: "${builtin}", .*? \\}(?=[ ,)])`).exec(def!)![0];
+      const named = [...example.matchAll(/\b\w+\b/g)].map(([word]) => word);
+      expect(named, builtin).toEqual(expect.arrayContaining(Object.keys(kindNamed(builtin)!.takes.required)));
+    }
   });
 
   it('is short enough, with the calculations of an ordinary page, for a list that shows a form of 1,000 letters', () => {

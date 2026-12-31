@@ -2335,10 +2335,12 @@ nearest earlier commit on the act's branch that lands the name is that
 analysis's, declared by an agent's act. A log that carries neither is not
 checked.
 
-Only a log that contradicts itself is refused. No commit says who brought the
-code it ran. So where an analysis took over a column that code had written, and
-says that it was an agent's, the log is taken at its word and opens. Up to
-14.0.0 such a session could not be opened again.
+What the log cannot show is no contradiction. A commit of code says which
+columns it landed (`lands`), and never who brought that code. So where an
+analysis took over such a column and says that it was an agent's, the log is
+taken at its word and opens; where it names another column, another table or a
+holder that lost the column since, it is refused. Up to 14.0.0 most such
+sessions could not be opened again.
 
 ### It judges EVERYTHING, and a refusal moves nothing at all
 

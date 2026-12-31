@@ -18,9 +18,12 @@
  *   that lands the name is that analysis's, and an agent's act declared it.
  *
  * What a log CANNOT show is no contradiction, and is taken at its word. No commit
- * says who brought the code it ran, or that anybody did: an analysis that ran
- * code may be an agent's. So may what was in force be the host's where a commit
- * says `declares: false`. Old logs carry neither field and are not checked.
+ * says who brought the code it ran, so an analysis that ran code may be an
+ * agent's, also where every act of it in this log is somebody else's: the log of
+ * one path alone need not hold the agent's. Which columns the code landed, its
+ * commit does say, but for one written before 11.8.0. So may what was in force be
+ * the host's where a commit says `declares: false`. Old logs carry neither field
+ * and are not checked.
  * Read in log order, one analysis commit at a time ({@link ReplayNames.step}).
  */
 import { kindOf } from '../../def/builtin/kinds/index.js';
@@ -37,15 +40,17 @@ export interface ReplayedAct {
   readonly actor: string;
   /** The record it carries, as this library built it (id injected), when it carries one. */
   readonly record: BuiltinAnalysisDecl | undefined;
+  /** The columns its commit says its code landed (`./landed.ts` · `landedByCode`), when it ran code and says them. */
+  readonly landed: readonly LandedName[] | undefined;
   /** The commit value's own `declares`, `adopts` and `supersedes`, unread. */
   readonly declares: unknown;
   readonly adopts: unknown;
   readonly supersedes: unknown;
 }
 
-/** The names a record says its act lands, or `'unknown'` where a default or a module decides them only when it runs. */
-function landsOf(record: BuiltinAnalysisDecl | undefined): readonly LandedName[] | 'unknown' {
-  if (record === undefined) return 'unknown';
+/** The names an act lands, by its record or, for code, by its commit. `'unknown'` where neither says them: a default decides, or an older commit is silent. */
+function landsOf({ record, landed }: ReplayedAct): readonly LandedName[] | 'unknown' {
+  if (record === undefined) return landed ?? 'unknown';
   const kind = kindOf(record);
   return kind.cuts !== undefined || kind.names?.(record).all === true ? namesDeclaredBy(record) : 'unknown';
 }
@@ -92,7 +97,7 @@ export class ReplayNames {
     }
     // the rule of `adoptDeclaration` (`../runtime/analysis/declaration.ts`)
     if (json !== undefined && (act.declares !== false || before === undefined) && (act.adopts === true || before?.json !== json)) this.inForce.set(act.analysisId, { json, agent: act.actor === 'agent' });
-    this.commits.set(act.commitId, { parent: act.parent, analysisId: act.analysisId, lands: landsOf(act.record), agent: json === undefined ? 'unknown' : (this.inForce.get(act.analysisId)?.agent ?? false) });
+    this.commits.set(act.commitId, { parent: act.parent, analysisId: act.analysisId, lands: landsOf(act), agent: json === undefined ? 'unknown' : this.inForce.get(act.analysisId)!.agent });
     return undefined;
   }
 
