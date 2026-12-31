@@ -2,7 +2,13 @@
 
 ## Unreleased
 
-- Fixed: a saved session in which an agent's act brought code that wrote a column, and another analysis then took that column over, opens again. `replay` refused the whole log, and `restoreOrderedHistory` the whole history, because no commit says who brought code. What a log cannot show is no contradiction now. A log whose own commits say otherwise is refused as before. Sessions that were saved by an earlier version open too: nothing in them changes.
+- Fixed: two kinds of saved sessions open again. `replay` refused the whole log, and `restoreOrderedHistory` the whole history:
+  - where an agent's act brought code that wrote a column, and another analysis then took that column over. No commit says who brought code;
+  - where the engine refused the write of a step, and a later step then took the column over from the one that held it still. No commit says that its write was refused.
+
+  A step made while code still wrote its columns could also say that it took a column for which that code had no values. It no longer says so; a session saved with such a step stays closed.
+
+  What a log cannot show is no contradiction now. A log is still refused where it says that a column was taken from an analysis that never ran on that path, whose own steps do not name that column, or whose record somebody other than an agent declared. Such sessions open too where an earlier version saved them: nothing in them changes.
 - **What an AI agent reads about the tools is clearer**, where agents went wrong most often. No tool takes or does anything new.
   - `viz.declare_analysis` shows how a formula is written, on a page that brought `formula`.
   - A calculation that is refused for an option it does not take says which options it needs and which it can take, and the words of an option that takes only those: `type ("int" | "float")`.

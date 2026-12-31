@@ -2330,17 +2330,22 @@ Two fields the rule writes state facts about the log itself, and those are
 checked in the dry run (`./names/replay.ts`), refusing the replay in words:
 `adopts` only on an act whose actor is not an agent, carrying the very record
 in force under its id, which an agent's act declared; `supersedes` only naming
-an analysis the log shows holding that name on that table at that point — the
-nearest earlier commit on the act's branch that lands the name is that
-analysis's, declared by an agent's act. A log that carries neither is not
-checked.
+an analysis that may have held that name on that table at that point — the
+nearest earlier commit of that analysis on the act's branch that names it ran
+no record that somebody but an agent declared. A log that carries neither is
+not checked.
 
-What the log cannot show is no contradiction. A commit of code says which
-columns it landed (`lands`), and never who brought that code. So where an
-analysis took over such a column and says that it was an agent's, the log is
-taken at its word and opens; where it names another column, another table or a
-holder that lost the column since, it is refused. Up to 14.0.0 most such
-sessions could not be opened again.
+What the log cannot show is no contradiction, and is taken at its word:
+
+- No commit says whether its values were written. It names what its act was
+  about to write (a record's names, or `lands` for code), and the engine may
+  refuse that afterwards. So a later act that names the same column does not
+  show that the earlier holder lost it.
+- No commit says who brought the code it ran. So that code may be an agent's.
+
+Up to 14.0.0 a log could be refused where a column was taken over from an
+agent's code, or taken from its holder after another step had failed to write
+it.
 
 ### It judges EVERYTHING, and a refusal moves nothing at all
 

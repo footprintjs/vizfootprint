@@ -9,6 +9,7 @@
 import { describe, expect, it } from 'vitest';
 import { allCalculations, correlationAnalysis, defineAnalysis, formulaAnalysis, groupByAnalysis, type DataRow } from '../../../calculations/index.js';
 import type { Cause } from '../../../cause/index.js';
+import { reject, type DataProvider } from '../../../data/index.js';
 import { buildDashboard, type AnalysisSlot, type DashboardDef } from '../../../def/index.js';
 import { aggregateAnalysis } from '../../../calculations/derived/index.js';
 import { openOrderedHistory, restoreOrderedHistory, type InteractionSession } from '../../index.js';
@@ -200,6 +201,49 @@ describe('a step that ran code, in a log that declares a record under its id lat
       again.registerAnalysis('K', code);
       expect(await again.replay(s.log.records)).toMatchObject({ ok: true, filed: 0 });
       expect(await z(again, 'rides')).toEqual([7, 14, 21, 28]);
+    });
+
+    // a commit names what its act was about to write, and the engine may refuse that after it
+    describe.each([['code', code], ['a record', record('z', 'rides')]])('and also %s of an agent', (_, holder) => {
+      it.each([['code', formulaAnalysis({ expression: 'm * 9', name: 'z', table: 'rides' })], ['a record', record('z', 'rides')]])('where the write of %s after it was refused: the column is taken from the one that held it', async (__, def) => {
+        const s = fresh();
+        await s.declareAnalysis('K', { def: holder, cause: agent });
+        const engine = (s as unknown as { runtime: { providerFor(t: string): DataProvider } }).runtime.providerFor('rides');
+        const write = engine.materializeColumn;
+        engine.materializeColumn = async () => reject('memory', 'materializeColumn', 'no-backend-connection', 'not now');
+        expect(await s.declareAnalysis('L', { def, cause })).toMatchObject({ commit: { id: 's2' }, gap: { detail: 'not now' } });
+        engine.materializeColumn = write;
+        expect((await s.declareAnalysis('other', { def: record('z', 'rides'), cause })).commit!.value).toMatchObject({ supersedes: taken });
+        const again = fresh();
+        again.registerAnalysis('K', code);
+        again.registerAnalysis('L', def);
+        expect(await again.replay(s.log.records)).toMatchObject({ ok: true, landed: 3, filed: 0 });
+        expect(await z(again, 'rides')).toEqual([7, 14, 21, 28]);
+      });
+    });
+
+    it('nor is a column taken from code that computed no values for it, while that code still writes another', async () => {
+      const two = defineAnalysis({
+        ...code.def,
+        id: 'K',
+        readOutput: () => ({ ok: true, output: { as: 'columns', table: 'rides', columns: { z: { type: 'float' }, w: { type: 'float' } } } }),
+      });
+      const s = fresh();
+      const engine = (s as unknown as { runtime: { providerFor(t: string): DataProvider } }).runtime.providerFor('rides');
+      const write = engine.materializeColumn.bind(engine);
+      let taking: ReturnType<typeof s.declareAnalysis> | undefined;
+      engine.materializeColumn = async (...asked) => {
+        engine.materializeColumn = write;
+        taking = s.declareAnalysis('other', { def: record('w', 'rides'), cause });
+        await taking;
+        return write(...asked);
+      };
+      expect((await s.declareAnalysis('K', { def: two, cause: agent })).commit!.value).toMatchObject({ lands: ['z'] });
+      expect((await taking!).commit!.value).not.toHaveProperty('supersedes');
+      const again = fresh();
+      again.registerAnalysis('K', two);
+      expect(await again.replay(s.log.records)).toMatchObject({ ok: true, landed: 2 });
+      expect(await z(again, 'rides', 'w')).toEqual([7, 14, 21, 28]);
     });
 
     it('in an ordered history, which opens whole or not at all', async () => {

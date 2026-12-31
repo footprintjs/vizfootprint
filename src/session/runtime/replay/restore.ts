@@ -5,8 +5,7 @@ import { replayInput } from '../../../log/log.js';
 import { tableFilledBy } from '../../../def/filledBy.js';
 import type { RegisteredAnalysis } from '../../../def/types.js';
 import { messageOf } from '../../gapLedger.js';
-import { landedWhereMade } from '../../names/landed.js';
-import { landedByCode } from '../../names/landed.js';
+import { columnsOfCode, landedWhereMade } from '../../names/landed.js';
 import { ReplayNames } from '../../names/replay.js';
 import { isAgentDeclarer } from '../../names/rule.js';
 import { analysisActOf, columnsOfRows } from '../../namespaces.js';
@@ -106,7 +105,7 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
         analysisId,
         actor: rec.cause.requestedBy,
         record: act?.module?.record,
-        landed: landedByCode(said),
+        columns: columnsOfCode(said),
         declares: value?.declares,
         adopts: value?.adopts,
         supersedes: value?.supersedes,

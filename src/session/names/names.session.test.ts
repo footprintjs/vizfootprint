@@ -289,10 +289,15 @@ describe('the names a rollup reserves are the names it lands', () => {
     await s.declareAnalysis('p', { def: keyed('score', 3), cause });
     expect(s.log.records.map((record) => (record.value as { supersedes?: unknown }).supersedes)).toEqual([undefined, [{ kind: 'column', name: 'score', table: 'cells', heldBy: 'g' }], undefined]);
     await replayOf(s, open);
-    // the log shows the rollup holding the name, so a record that says the agent still did is refused
-    const forged = JSON.parse(JSON.stringify(s.log.records)) as { value: Record<string, unknown> }[];
-    forged[2]!.value['supersedes'] = [{ kind: 'column', name: 'score', table: 'cells', heldBy: 'g' }];
-    expect(await buildDashboard(open, { analyses: allCalculations }).createSession().replay(JSON.stringify(forged))).toMatchObject({ ok: false, gap: { detail: expect.stringContaining('says it displaced column "score" on table "cells" from analysis "g"') } });
+    // the rollup is a person's, so a log that says it was taken from it as an agent's is refused. That it was still the
+    // agent's is what an honest log says where the engine refused the rollup's write, and no commit tells the two apart
+    const says = (heldBy: string) => {
+      const edited = JSON.parse(JSON.stringify(s.log.records)) as { value: Record<string, unknown> }[];
+      edited[2]!.value['supersedes'] = [{ kind: 'column', name: 'score', table: 'cells', heldBy }];
+      return buildDashboard(open, { analyses: allCalculations }).createSession().replay(JSON.stringify(edited));
+    };
+    expect(await says('h')).toMatchObject({ ok: false, gap: { detail: expect.stringContaining('says it displaced column "score" on table "cells" from analysis "h"') } });
+    expect(await says('g')).toMatchObject({ ok: true });
   });
 });
 

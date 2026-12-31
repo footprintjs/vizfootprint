@@ -321,8 +321,9 @@ export async function performGated(session: LiveSession,
   // the act brought its own declaration: it takes force now that its commit landed, before anything is told
   gate.confirm(record.id);
   if (declared.record === undefined) session.ranCode.set(record.id, { analysis: declared, here: true }); // its commit cannot carry code
-  // …and the names it lands are held from this commit on, while their values are written
-  if (lands.length > 0) releases.push(session.names.landing(id, lands));
+  // …and the names it lands are held from this commit on, while their values are written: of code, the columns its commit names
+  const writes = lands.filter(({ kind, name }) => kind === 'table' || (named.lands?.includes(name) ?? true));
+  if (writes.length > 0) releases.push(session.names.landing(id, writes));
   session.landed(record);
 
   // R11: a columns-channel output materializes back into the data space so it

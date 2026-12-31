@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { ReplayNames, type ReplayedAct } from './replay.js';
 
 const formula = (name: string, value = 2) => ({ builtin: 'formula', expression: `cases * ${String(value)}`, name, table: 'cells', id: 'x' }) as never;
-const act = (over: Partial<ReplayedAct> & Pick<ReplayedAct, 'commitId'>): ReplayedAct => ({ parent: null, analysisId: 'x', actor: 'user', record: undefined, landed: undefined, declares: undefined, adopts: undefined, supersedes: undefined, ...over });
+const act = (over: Partial<ReplayedAct> & Pick<ReplayedAct, 'commitId'>): ReplayedAct => ({ parent: null, analysisId: 'x', actor: 'user', record: undefined, columns: undefined, declares: undefined, adopts: undefined, supersedes: undefined, ...over });
 
 describe('adopts', () => {
   it('only a non-agent act, carrying the very record an agent declared', () => {
@@ -56,9 +56,11 @@ describe('supersedes', () => {
     expect(names.step(act({ commitId: 's1', analysisId: 'g', actor: 'agent', record: formula('c') }))).toBeUndefined();
     names.pass('s2', 's1');
     expect(names.step(act({ commitId: 's3', parent: 's2', analysisId: 'p', record: formula('c'), supersedes: [held] }))).toBeUndefined();
-    // p holds it now: a later run saying g held it says what did not happen
-    expect(names.step(act({ commitId: 's4', parent: 's3', analysisId: 'p', record: formula('c'), supersedes: [held] }))).toBe(
-      'says it displaced column "c" on table "cells" from analysis "g", which the log does not show holding it there, as an agent\'s, at that point',
+    // p names it now, but no commit says that its values were written: g may hold it still
+    expect(names.step(act({ commitId: 's4', parent: 's3', analysisId: 'p', record: formula('c'), supersedes: [held] }))).toBeUndefined();
+    // …and p is no agent's, so nobody takes it from p as one
+    expect(names.step(act({ commitId: 's5', parent: 's4', analysisId: 'q', record: formula('c'), supersedes: [{ ...held, heldBy: 'p' }] }))).toBe(
+      'says it displaced column "c" on table "cells" from analysis "p", which the log does not show holding it there, as an agent\'s, at that point',
     );
   });
   it('a holder no agent declared, a holder on another branch, a name it never landed: refused', () => {
@@ -88,22 +90,24 @@ describe('supersedes', () => {
       names.step(act({ commitId: 's1', analysisId: 'g', actor }));
       names.pass('s2', 's1');
       expect(names.step(act({ commitId: 's3', parent: 's2', analysisId: 'p', record: formula('c'), supersedes: [held] }))).toBeUndefined();
-      // p holds it now, off that branch g never ran, and nobody but g ran: these the log does contradict
-      expect(names.step(act({ commitId: 's4', parent: 's3', analysisId: 'q', record: formula('c'), supersedes: [held] }))).toContain('does not show holding it');
+      // off that branch g never ran, and nobody but g ran: these the log does contradict
       expect(names.step(act({ commitId: 's5', parent: null, analysisId: 'p', record: formula('c'), supersedes: [held] }))).toContain('does not show holding it');
       expect(names.step(act({ commitId: 's6', parent: 's2', analysisId: 'p', record: formula('c'), supersedes: [{ ...held, heldBy: 'q' }] }))).toContain('does not show holding it');
     }
   });
-  it('what code landed, its commit says: a name it does not say, one on another table and a table are refused, and so is one that other code took since', () => {
+  it('code names its columns on its commit: another column, one on another table and a table are refused', () => {
     const c = { kind: 'column', name: 'c', table: 'cells' } as const;
-    const names = new ReplayNames([]);
-    names.step(act({ commitId: 's1', analysisId: 'g', actor: 'agent', landed: [c] }));
-    const taking = (commitId: string, parent: string, over: object) => names.step(act({ commitId, parent, analysisId: 'p', record: formula('c'), supersedes: [{ ...held, ...over }] }));
-    expect(taking('s2', 's1', {})).toBeUndefined();
-    for (const [i, lie] of [{ name: 'd' }, { table: 'other' }, { kind: 'table' }].entries()) expect(taking(`t${String(i)}`, 's1', lie)).toContain('does not show holding it');
-    names.step(act({ commitId: 's3', parent: 's1', analysisId: 'later', landed: [c] }));
-    expect(taking('s4', 's3', {})).toContain('does not show holding it');
-    expect(taking('s5', 's3', { heldBy: 'later' })).toBeUndefined();
+    const table = { kind: 'table', name: 'c', table: 'c' } as const;
+    const taking = (columns: ReplayedAct['columns'], over: object) => {
+      const names = new ReplayNames([]);
+      names.step(act({ commitId: 's1', analysisId: 'g', actor: 'agent', columns }));
+      return names.step(act({ commitId: 's2', parent: 's1', analysisId: 'p', supersedes: [{ ...held, ...over }] }));
+    };
+    expect(taking([c], {})).toBeUndefined();
+    for (const lie of [{ name: 'd' }, { table: 'other' }, table]) expect(taking([c], lie)).toContain('does not show holding it');
+    // one that names none computed no column: it may have cut a table. An older commit does not say
+    expect([taking([], {}), taking([], table)]).toEqual([expect.stringContaining('does not show holding it'), undefined]);
+    expect([taking(undefined, {}), taking(undefined, table)]).toEqual([undefined, undefined]);
   });
   it('a holder that ran a record no agent declared stays refused, also where the session itself has code under its id', () => {
     const names = new ReplayNames([{ id: 'g', record: undefined, agent: false }]);
