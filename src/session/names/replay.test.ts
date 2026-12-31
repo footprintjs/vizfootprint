@@ -95,6 +95,13 @@ describe('supersedes', () => {
     expect(names.step(act({ commitId: 's2', parent: 's1', analysisId: 'p', supersedes: [{ ...held, name: 'faults' }] }))).toBeUndefined();
     expect(names.step(act({ commitId: 's3', parent: 's1', analysisId: 'p', supersedes: [{ ...held, name: 'at_faults' }] }))).toContain('does not show holding it');
   });
+  it('a cut lands its table, with the groups and the measures as its columns', () => {
+    const names = new ReplayNames([]);
+    names.step(act({ commitId: 's1', analysisId: 'g', actor: 'agent', record: { builtin: 'aggregate', table: 'cells', name: 't', ops: 1, groupBy: ['region'], measures: [{ as: 'total', expr: { op: 'count', args: [{ col: 'day' }] } }] } as never }));
+    const took = (name: object) => names.step(act({ commitId: 's2', parent: 's1', analysisId: 'p', supersedes: [{ kind: 'column', table: 't', heldBy: 'g', ...name }] }));
+    for (const name of [{ kind: 'table', name: 't' }, { name: 'region' }, { name: 'total' }]) expect(took(name)).toBeUndefined();
+    for (const name of [{ name: 'other' }, { name: 'total', table: 'cells' }]) expect(took(name)).toContain('does not show holding it');
+  });
   it('a holder that ran code is taken at the log\'s word: no commit says who brought code, so nothing here contradicts it', () => {
     for (const actor of ['agent', 'user'] as const) {
       const names = new ReplayNames([]);

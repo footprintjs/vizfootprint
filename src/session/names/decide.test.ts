@@ -24,7 +24,7 @@ function world(declarations: DeclarationInForce[], landed: Record<string, Record
   return {
     declarations: () => declarations,
     declaredUnder,
-    held: (kind, table) => new Map([...ledger.held(kind, table, names.keys())].map(([name, ids]) => [name, ids.map((analysisId) => ({ analysisId, declarer: declaredUnder(analysisId)?.declarer }))])),
+    held: (kind, table) => new Map([...ledger.held(kind, table, names.keys())].map(([name, { commitIds }]) => [name, commitIds.map((analysisId) => ({ analysisId, declarer: declaredUnder(analysisId)?.declarer }))])),
   };
 }
 const taking = (over: Partial<Taking> = {}): Taking => ({ analysisId: 'x', actor: 'agent', declarer: 'this act', record: undefined, declares: true, rows: { input: false, table: undefined, defaultTable: 'cells', fixedByHostDoor: false }, actorStated: true, ...over });
@@ -182,9 +182,14 @@ describe('the columns of a table that an act cuts are that table\'s own from the
     const w = world([{ id: 'p', record: formula('m', 't'), declarer: { by: 'definition' } }]);
     expect(refusal(decideTaking(w, taking({ record: cut }), [table]))).toContain('which analysis "p" is declared to write');
   });
-  it('and of an agent\'s column there it says that it displaced it, whoever cuts the table', () => {
-    const w = world([{ id: 'q', record: undefined, declarer: AGENT }], { t: { m: 'q' } });
-    for (const actor of ['agent', 'user'] as const) expect(decideTaking(w, taking({ record: cut, actor }), [table])).toEqual({ supersedes: [{ kind: 'column', name: 'm', table: 't', heldBy: 'q' }] });
+  it('and an agent\'s column there goes with the table before: it is said of the table alone, whoever cuts it', () => {
+    const w = world([{ id: 'q', record: undefined, declarer: AGENT }], { t: { m: 'q' }, '*': { t: 'q' } });
+    for (const actor of ['agent', 'user'] as const) expect(decideTaking(w, taking({ record: cut, actor }), [table])).toEqual({ supersedes: [{ ...table, heldBy: 'q' }] });
+  });
+  it.each([['g', 'Ｇ'], ['m', 'M']])('nor does it bring column %s where a person has %s there, which reads like it. An agent\'s goes with the table', (name, other) => {
+    const holds = (declarer: AnalysisDeclarer) => decideTaking(world([{ id: 'p', record: undefined, declarer }], { t: { [other]: 'p' } }), taking({ record: cut }), [table]);
+    expect(refusal(holds(PERSON))).toContain(`would bring column "${name}" on table "t", which reads like column "${other}" on table "t", which analysis "p" holds, which a user's act declared`);
+    expect(holds(AGENT)).toEqual({ supersedes: [] });
   });
 });
 

@@ -8,9 +8,12 @@ import { declaredLast } from './registry.js';
 
 /**
  * The WORLD the name rule reads (`../../names/decide.ts`), assembled when it is
- * asked: the analyses in force and who declared each, and the names held at the
- * cursor (`../../names/ledger.ts`), each with who declared what the commit that
+ * asked: the analyses that are declared and who declared each, and the names held at
+ * the cursor (`../../names/ledger.ts`), each with who declared what the commit that
  * landed it ran.
+ *
+ * A name is held to keep it for whoever is not an agent. So a column that went with its
+ * table, and that only agents made, is held for nobody.
  */
 export function nameWorld(session: LiveSession): NameWorld {
   const holder = (commitId: string): HeldBy => ({ analysisId: recordById(session.log, commitId)!.viewId.slice(ANALYSIS_VIEW_PREFIX.length), declarer: session.stepDeclaredBy.get(commitId) });
@@ -24,11 +27,15 @@ export function nameWorld(session: LiveSession): NameWorld {
     return [...byId.values()];
   };
   return {
-    declarations: () => session.analysisIds().map((id) => ({ id, record: session.analysis(id)!.record, declarer: session.analysisDeclaredBy(id) })),
+    declarations: () => {
+      const ids = new Set([...session.analysisIds(), ...session.localDeclaredBy.keys()]);
+      return [...ids].map((id) => ({ id, record: session.analysis(id)?.record, declarer: declaredLast(session, id)!.declarer }));
+    },
     declaredUnder: (id) => declaredLast(session, id),
     held: (kind, table) => {
       const path = branchPath(session, session._cursor).map(({ id }) => id);
-      return new Map([...session.names.held(kind, table, path)].map(([name, commitIds]) => [name, holders(commitIds)]));
+      const names = [...session.names.held(kind, table, path)].map(([name, { commitIds, gone }]) => ({ name, gone, by: holders(commitIds) }));
+      return new Map(names.filter(({ gone, by }) => !gone || !by.every(({ declarer }) => isAgentDeclarer(declarer))).map(({ name, by }) => [name, by]));
     },
   };
 }

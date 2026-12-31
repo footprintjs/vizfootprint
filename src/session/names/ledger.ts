@@ -8,12 +8,21 @@
  *
  * It is held for as long as the path goes on, also where its values are gone since: a refresh of
  * the table drops its computed columns, a table that is cut again starts without them, and a
- * replay cannot make every act again. Whoever lands the name then takes it from that act.
+ * replay cannot make every act again. Whoever lands the name then takes it from that act. Which
+ * columns went with a table that was cut or filled again, the ledger says (`HeldName.gone`).
  *
  * It speaks of commits only: whose analysis a commit ran is the session's to say. And it is
  * bookkeeping, not a lock: nothing waits on it.
  */
 import type { LandedName } from './rule.js';
+
+/** A name that is held where a path ends. */
+export interface HeldName {
+  /** The commits that hold it: the last that landed it, and any after that one that is still writing it. */
+  readonly commitIds: readonly string[];
+  /** It is a column of a table that was cut or filled again since, without it. No later step of the path has it, nor does the log make it again. */
+  readonly gone: boolean;
+}
 
 export class NameLedger {
   private readonly byCommit = new Map<string, { readonly names: readonly LandedName[]; readonly writing: boolean }>();
@@ -29,16 +38,19 @@ export class NameLedger {
   }
 
   /**
-   * The names held where `path` ends (its commits, the first one first), each with the commits
-   * holding it: the last that landed it, and any after that one that is still writing it. For
-   * `column`, the columns of `table`; for `table`, every table (`table` is ignored).
+   * The names held where `path` ends (its commits, the first one first). For `column`, the
+   * columns of `table`; for `table`, every table (`table` is ignored).
    */
-  held(kind: LandedName['kind'], table: string, path: Iterable<string>): ReadonlyMap<string, readonly string[]> {
-    const held = new Map<string, readonly string[]>();
+  held(kind: LandedName['kind'], table: string, path: Iterable<string>): ReadonlyMap<string, HeldName> {
+    const held = new Map<string, HeldName>();
     for (const commitId of path) {
       const { names, writing } = this.byCommit.get(commitId) ?? NONE;
+      const isNewTable = kind === 'column' && !writing && names.some((name) => name.kind === 'table' && name.name === table);
+      if (isNewTable) for (const [name, { commitIds }] of held) held.set(name, { commitIds, gone: true });
       for (const name of names) {
-        if (name.kind === kind && (kind === 'table' || name.table === table)) held.set(name.name, writing ? [...(held.get(name.name) ?? []), commitId] : [commitId]);
+        if (name.kind !== kind || (kind === 'column' && name.table !== table)) continue;
+        const before = writing ? (held.get(name.name)?.commitIds ?? []) : [];
+        held.set(name.name, { commitIds: [...before, commitId], gone: false });
       }
     }
     return held;

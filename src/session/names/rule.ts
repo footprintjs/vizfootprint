@@ -229,6 +229,11 @@ export function columnsOfCut(record: BuiltinAnalysisDecl): readonly LandedName[]
   return cut === undefined ? [] : columnsCutBy(record).map((name) => ({ kind: 'column', name, table: cut.name }));
 }
 
+/** The names that an act holds from its commit on: those it landed, and with a table that its record cut, the columns of that table. */
+export function heldWith(record: BuiltinAnalysisDecl | undefined, landed: readonly LandedName[]): readonly LandedName[] {
+  return record === undefined || !landed.some(({ kind }) => kind === 'table') ? landed : [...landed, ...columnsOfCut(record)];
+}
+
 /** Every name a record brings that a reader will see: the names it lands ({@link namesDeclaredBy}) and an aggregate's measures, the columns of its table. */
 export function namesIntroducedBy(record: BuiltinAnalysisDecl): readonly LandedName[] {
   const { name: table, measures } = kindOf(record).cuts?.(record) ?? { name: '', measures: [] };

@@ -21,18 +21,18 @@ describe('the word for a declarer', () => {
 
 describe('a commit says it', () => {
   it.each([
-    ['user', 'agent', false, true],
-    ['definition', 'agent', false, true],
-    ['host', 'agent', false, true],
-    ['agent', 'user', false, true],
-    ['agent', 'system', true, true],
-    ['agent', 'agent', true, true],
-    ['agent', 'agent', false, false],
-    ['user', 'system', false, false],
-    ['definition', 'user', true, false],
-  ] as const)('of what the %s declared, run by the %s (code: %s): %s', (whose, actor, ranCode, says) => {
-    expect(declaredByOn(whose, { actor, ranCode, carried: false })).toEqual(says ? { declaredBy: whose } : {});
-    expect(declaredByOn(whose, { actor, ranCode, carried: true })).toEqual({ declaredBy: whose }); // brought over from another path
+    ['user', 'agent', true],
+    ['definition', 'agent', true],
+    ['host', 'agent', true],
+    ['agent', 'agent', true],
+    ['agent', 'user', true],
+    ['agent', 'system', true],
+    ['user', 'user', false],
+    ['user', 'system', false],
+    ['definition', 'user', false],
+  ] as const)('of what the %s declared, run by the %s: %s', (whose, actor, says) => {
+    expect(declaredByOn(whose, { actor, carried: false })).toEqual(says ? { declaredBy: whose } : {});
+    expect(declaredByOn(whose, { actor, carried: true })).toEqual({ declaredBy: whose }); // brought over from another path
   });
-  it('and nothing where nobody can tell', () => expect(declaredByOn(undefined, { actor: 'agent', ranCode: true, carried: true })).toEqual({}));
+  it('and nothing where nobody can tell', () => expect(declaredByOn(undefined, { actor: 'agent', carried: true })).toEqual({}));
 });

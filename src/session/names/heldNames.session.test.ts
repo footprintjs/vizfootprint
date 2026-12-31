@@ -9,7 +9,8 @@ import { allCalculations, correlationAnalysis, defineAnalysis } from '../../calc
 import { memoryProvider } from '../../data/index.js';
 import { buildDashboard, buildDashboardAsync, type AnalysisSlot } from '../../def/index.js';
 import type { SourceAdapter } from '../../source/index.js';
-import { actOf, agentTakes, by, code, column, cut, declares, last, notes, opened, record, RIDES, runs, session, times } from './acts.fixture.js';
+import type { InteractionSession } from '../index.js';
+import { actOf, agentTakes, by, code, column, cut, declares, last, notes, opened, record, RIDES, runs, session, times, type Act, type Has } from './acts.fixture.js';
 
 describe('a table that an agent cuts again', () => {
   const personsColumn = (slot: AnalysisSlot) => async () => {
@@ -39,13 +40,69 @@ describe('a table that an agent cuts again', () => {
     const s = session({ P: record(2, 'z', 'per_ride', 'total') });
     expect((await s.declareAnalysis('T', { def: cut('z'), cause: by('agent') })).gap?.detail).toContain('which analysis "P" is declared to write');
   });
-  it('says so where the measure takes the name of an agent’s column, and that log opens again', async () => {
+  it('takes an agent’s column with it, and says that of the table, once', async () => {
     const s = session();
     await declares('agent', cut('total'), 'T')(s);
     await declares('agent', record(2, 'z', 'per_ride', 'total'), 'A', 'per_ride')(s);
     await declares('user', cut('z'), 'mine')(s);
-    expect(actOf(s).supersedes).toEqual([{ kind: 'table', name: 'per_ride', table: 'per_ride', heldBy: 'T' }, { kind: 'column', name: 'z', table: 'per_ride', heldBy: 'A' }]);
+    expect(actOf(s).supersedes).toEqual([{ kind: 'table', name: 'per_ride', table: 'per_ride', heldBy: 'T' }]);
+    await runs('user', 'mine')(s);
+    expect(actOf(s).supersedes).toBeUndefined();
     expect(await column(await opened(s.log.records), 'z', 'per_ride')).toEqual(times(1));
+  });
+  it.each<[string, Has]>([['a person cut', {}], ['the definition declares', { T: cut('z') }]])('and not a measure that it had, of a table that %s', async (_, has) => {
+    const s = session(has);
+    await (Object.keys(has).length === 0 ? declares('user', cut('z'), 'T') : runs('user', 'T'))(s);
+    expect(await column(s, 'z', 'per_ride')).toEqual(times(1));
+    await declares('user', cut('total'), 'T')(s);
+    expect(await column(s, 'z', 'per_ride')).toBe('nothing');
+    for (const one of [s, await opened(s.log.records), await opened(s.log.records, has)]) {
+      expect(await agentTakes(one, 'other', 'z', 'per_ride', 'total')).toBe(false);
+      expect(await agentTakes(one, 'other', 'free', 'per_ride', 'total')).toBe(true);
+    }
+  });
+  it('and a name that reads like a column that went with it is refused where that was a person’s, and not where it was an agent’s', async () => {
+    for (const who of ['user', 'agent'] as const) {
+      const s = session();
+      await declares('agent', cut('total'), 'T')(s);
+      await declares(who, record(2, 'Score', 'per_ride', 'total'), 'P', 'per_ride')(s);
+      const takes = (one: InteractionSession, name: string, id = 'other') => agentTakes(one, id, name, 'per_ride', 'total');
+      expect(await takes(s, 'score')).toBe(false); // it is there
+      await declares('agent', cut('total'), 'T')(s);
+      for (const one of [s, await opened(s.log.records)]) {
+        expect(await takes(one, 'score')).toBe(who === 'agent');
+        if (who === 'user') continue;
+        await declares('agent', cut('total'), 'T')(one);
+        expect(await takes(one, 'Score')).toBe(true);
+        expect(actOf(one).supersedes).toBeUndefined(); // there was nothing to take
+      }
+    }
+  });
+});
+
+describe('a step says that it took a name only where it has something to land under it', () => {
+  /** Code that answers with the columns `y` and `z` of a table, and has the values of these. */
+  const answers = (table: string, has: readonly string[]) => defineAnalysis<unknown, ColumnsOutput>({
+    id: 'K',
+    kind: 'transform',
+    produces: 'columns',
+    inputs: [],
+    build: () => flowChart<Record<string, unknown>>('answer', (scope) => { for (const name of has) scope.$setValue(name, [7, 7, 7]); }, 'answer').build(),
+    toRunInput: () => ({}),
+    readOutput: () => ({ ok: true, output: { as: 'columns', table, columns: { y: { type: 'int' }, z: { type: 'int' } } } }),
+  });
+  it.each<[string, Act, string, readonly string[], number]>([
+    ['the table has that column of its own', declares('agent', cut('z'), 'A'), 'per_ride', ['y', 'z'], 1],
+    ['it has no values for it', declares('agent', record(2), 'A'), 'rides', ['y'], 2],
+  ])('not where %s', async (_, first, table, has, n) => {
+    const s = session();
+    await first(s);
+    const slot = answers(table, has);
+    await declares('user', slot, 'K', table)(s);
+    expect(actOf(s)).toEqual({ id: 'K', table, lands: ['y'] });
+    expect([await column(s, 'z', table), await column(s, 'y', table)]).toEqual([times(n), [7, 7, 7]]);
+    const again = await opened(s.log.records, { K: slot });
+    expect([await column(again, 'z', table), await column(again, 'y', table)]).toEqual([times(n), [7, 7, 7]]);
   });
 });
 
@@ -96,7 +153,7 @@ describe('while the engine is still writing it', () => {
       await settled();
       go();
       expect((await one).materialized).toEqual(['z']);
-      expect((await other).commit!.value).toEqual({ id: 'P', table: 'rides', def: { ...record(5), id: 'P' } });
+      expect((await other).commit!.value).toEqual({ id: 'P', table: 'rides', def: { ...record(5), id: 'P' }, ...(second === 'agent' ? { declaredBy: 'agent' } : {}) });
       expect(await column(await opened(s.log.records, { K: code(2) }))).toEqual(times(5));
     }
   });
@@ -112,6 +169,25 @@ describe('while the engine is still writing it', () => {
     expect((await ran).gap).toBeDefined();
     expect(await agentTakes(s, 'other')).toBe(false);
     expect(await column(s)).toEqual(times(3));
+  });
+  it('and so where both are of one analysis: a person brings an agent’s step over to where their own landed it', async () => {
+    const { s, holds } = slow();
+    await notes(s);
+    const start = last(s).id;
+    await declares('agent', record(2))(s);
+    const agents = last(s).id;
+    s.newPathAt(start, 'mine');
+    await declares('user', record(3))(s);
+    const go = holds();
+    const brought = s.bringOver(agents, { as: 'user' });
+    await settled();
+    expect(actOf(s)).toMatchObject({ def: record(2), declaredBy: 'agent' });
+    expect((await s.declareAnalysis('other', { def: record(9), cause: by('agent') })).gap?.detail).toContain('which analysis "K" holds, which a user\'s act declared');
+    go();
+    expect(await brought).toMatchObject({ ok: true });
+    expect(await column(s)).toEqual(times(2));
+    s.registerAnalysis('K', code(1, 'free')); // the record of the person's reserves the column as long as it is in force
+    expect(await agentTakes(s, 'other')).toBe(true);
   });
 });
 
@@ -144,6 +220,18 @@ describe('a session that has something else under the id than the code that ran 
     // the older column of that name does not stand in for it, and the person's other column is as it was
     expect([await column(again), await column(again, 'y'), again.tablesAt()]).toEqual([z, times(3), ['rides']]);
     expect(await agentTakes(again, 'other', 'y')).toBe(false);
+  });
+  it.each<[string, AnalysisSlot]>([['the code that the agent brought there after', code(3, 'y')], ['another record', record(5, 'y')]])('and what an agent made there is an agent’s: %s', async (_, has) => {
+    const s = session();
+    await declares('agent', record(2))(s);
+    await declares('agent', code(3, 'y'))(s);
+    for (const registered of [false, true]) {
+      const again = session(registered ? {} : { K: has });
+      if (registered) again.registerAnalysis('K', has);
+      expect(await again.replay(s.log.records)).toMatchObject({ ok: true });
+      expect(await agentTakes(again, 'other')).toBe(true);
+      expect(actOf(again).supersedes).toEqual([{ kind: 'column', name: 'z', table: 'rides', heldBy: 'K' }]);
+    }
   });
   it('makes nothing of a step whose commit names nothing', async () => {
     const s = session();

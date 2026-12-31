@@ -75,7 +75,7 @@ describe('the log of the path that it was brought to, alone', () => {
 
 describe('two paths with the same step are the same, however it stands to what else was declared and landed there', () => {
   const same = { ok: true, changed: [], onlyA: [], onlyB: [] };
-  it.each([['a record', record(2)], ['code', code(2)]])('where a person brought an agent’s step over: %s', async (what, slot) => {
+  it.each([['a record', record(2)], ['code', code(2)]])('where a person brought an agent’s step over: %s', async (_, slot) => {
     const s = session();
     await notes(s);
     const start = last(s).id;
@@ -83,7 +83,7 @@ describe('two paths with the same step are the same, however it stands to what e
     const step = last(s).id;
     s.newPathAt(start, 'mine');
     await s.bringOver(step, { as: 'user' });
-    expect([actOf(s, step).declaredBy, actOf(s).declaredBy]).toEqual([what === 'code' ? 'agent' : undefined, 'agent']);
+    expect([actOf(s, step).declaredBy, actOf(s).declaredBy]).toEqual(['agent', 'agent']);
     expect(await s.compare('main', 'mine')).toMatchObject(same);
   });
   it('where a person took the record as their own, and then ran it on the other path', async () => {
@@ -118,6 +118,7 @@ it('code that is not here is nothing to run, and its id is still its declarer’
   const t = await opened(s.log.records);
   await expect(t.declareAnalysis('K', { cause: by('agent') })).rejects.toThrow('unknown analysis "K"');
   expect((await t.declareAnalysis('K', { def: record(9, 'other'), cause: by('agent') })).gap?.detail).toContain('user');
+  expect((await t.declareAnalysis('k', { def: record(9, 'other'), cause: by('agent') })).gap?.detail).toContain('which reads like analysis "K", which is declared, which a user\'s act declared');
   await declares('user', code(2))(t);
   expect(await column(t)).toEqual(times(2));
 });

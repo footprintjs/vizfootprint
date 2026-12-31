@@ -7,6 +7,7 @@ import type { RegisteredAnalysis } from '../../../def/types.js';
 import { messageOf } from '../../gapLedger.js';
 import { columnsOfCode, landedWhereMade } from '../../names/landed.js';
 import { ReplayNames } from '../../names/replay.js';
+import { heldWith } from '../../names/rule.js';
 import { analysisActOf, columnsOfRows } from '../../namespaces.js';
 import { ANALYSIS_VIEW_PREFIX } from '../../../branches/index.js';
 import type { GapCode, NotMadeAct, ReplayResult } from '../../types.js';
@@ -189,8 +190,9 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
       const ran = { commitId: rec.id, analysisId };
       const recorded = analysisActOf(rec.value);
       const act = acts.get(rec.id);
-      let lands = landedWhereMade(session.runtime, analysisId, act?.analysis.record ?? recorded?.def, recorded);
-      session.names.landed(rec.id, lands); // held, whether it can be made again or not
+      const ranRecord = act?.analysis.record ?? recorded?.def;
+      let lands = landedWhereMade(session.runtime, analysisId, ranRecord, recorded);
+      session.names.landed(rec.id, heldWith(ranRecord, lands)); // held, whether it can be made again or not
       /** The act stands in the log, but what it landed is not here, and this gap is why. */
       const failed = async (code: GapCode, detail: string): Promise<void> => {
         session.gapLedger.file(code, 'replay', detail, analysisId);

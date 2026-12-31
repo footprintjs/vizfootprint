@@ -139,12 +139,11 @@ export interface AnalysisAct {
    * and a log cannot show who that was by itself: a host's registration is not in it, nor is
    * an act that was refused though its declaration stayed in force.
    *
-   * Present only where one of the two, the act's actor and the declarer, is an agent and the
-   * other is not, on every act of code by an agent, as no record shows that it brought any, and
-   * on every step that was brought over, as the path it came from need not be in the log. So an
-   * act without it ran what its own actor declared, or no agent is involved. Up to 14.0.0 no act
-   * said it (`./names/standing.ts` says how those are read), and one that runs what such a log
-   * left open does not say it either.
+   * Present on every act of an agent, on every act that ran what an agent declared, and on
+   * every step that was brought over, as the path it came from need not be in the log. So where
+   * an act that is not an agent's lacks it, no agent is involved. Up to 14.0.0 no act said it
+   * (`./names/standing.ts` says how those are read), and an agent's act that runs what such a
+   * log left open does not say it either.
    */
   readonly declaredBy?: 'definition' | 'host' | Actor;
   /**

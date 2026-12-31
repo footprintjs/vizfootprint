@@ -10,7 +10,7 @@ import { deepFreeze } from '../../../detach/index.js';
 import type { RegisteredAnalysis } from '../../../def/types.js';
 import { PublicationScope } from '../../publicationScope.js';
 import { declaredByOn } from '../../names/declarer.js';
-import type { LandedName } from '../../names/rule.js';
+import { heldWith, type LandedName } from '../../names/rule.js';
 import { stampCause } from '../../stampCause.js';
 import { ANALYSIS_FIELD, type AnalysisAct } from '../../namespaces.js';
 import type { ReadRefusal } from '../../viewReadTypes.js';
@@ -241,7 +241,8 @@ export async function performGated(session: LiveSession,
   const telling: RowsTold | Promise<RowsTold> = askRows === undefined || barred.length > 0 ? { ...(columns === undefined ? {} : { rows: { columns } }), picks: [] } : askRows({ output, trace: run.trace, placing });
   const { picks: ownPicks, ...brought } = telling instanceof Promise ? await telling : telling;
   // …and one of code says which columns it lands, none among them, as no record says it (`AnalysisAct.lands`)
-  const named = analysis.record !== undefined ? {} : { lands: output.as !== 'columns' ? [] : columnsToLand(session, { analysisId: id, out: output, trace: run.trace, analysis, takenAsAgent: gate.agent }) };
+  const columnsLanding = output.as !== 'columns' ? [] : columnsToLand(session, { analysisId: id, out: output, trace: run.trace, analysis, takenAsAgent: gate.agent });
+  const named = analysis.record !== undefined ? {} : { lands: columnsLanding };
   // an approval's position is judged again here, with nothing awaited before the commit and before the budget is
   // spent: the reads and the run above may have let another act land (`positionGuard` says the same of every door)
   const shownAt = approved?.asOf;
@@ -254,6 +255,8 @@ export async function performGated(session: LiveSession,
   // THE NAME RULE'S LAST WORD, with no await between it and the commit (`../../names/decide.ts`)
   const admitted = gate.admit(lands);
   if ('refusal' in admitted) return refused(session.gapLedger.file('guard-failed', 'declareAnalysis', admitted.refusal, id));
+  // …and what the act took: no name for which it has nothing to land, as that one stays with whoever holds it
+  const supersedes = admitted.supersedes.filter(({ kind, name }) => kind === 'table' || columnsLanding.includes(name));
   // an act that would leave nothing behind is refused, in the sentence of each thing it could not leave: no step stands for it
   if (barred.length > 0) return landsNothing(barred);
 
@@ -281,9 +284,9 @@ export async function performGated(session: LiveSession,
   const declaration = {
     ...(analysis.record !== undefined ? { def: analysis.record } : {}),
     ...(admitted.declares ? {} : { declares: false as const }),
-    ...declaredByOn(admitted.declaredBy, { actor: stamped.requestedBy, ranCode: analysis.record === undefined, carried: stamped.replayedFrom !== undefined }),
+    ...declaredByOn(admitted.declaredBy, { actor: stamped.requestedBy, carried: stamped.replayedFrom !== undefined }),
     ...(admitted.adopts ? { adopts: true as const } : {}),
-    ...(admitted.supersedes.length > 0 ? { supersedes: admitted.supersedes } : {}),
+    ...(supersedes.length > 0 ? { supersedes } : {}),
   };
   const dataStamp = dataStampFor(session, table);
   const act = { id, table, ...landsOn, ...brought, ...named, ...declaration } satisfies AnalysisAct;
@@ -321,7 +324,7 @@ export async function performGated(session: LiveSession,
   gate.confirm(record.id);
   if (declared.record === undefined) session.ranCode.set(record.id, { analysis: declared, here: true }); // its commit cannot carry code
   // …and the names it lands are held from this commit on, while their values are written: of code, the columns its commit names
-  const writes = lands.filter(({ kind, name }) => kind === 'table' || (named.lands?.includes(name) ?? true));
+  const writes = heldWith(analysis.record, lands.filter(({ kind, name }) => kind === 'table' || (named.lands?.includes(name) ?? true)));
   session.names.landing(record.id, writes);
   session.landed(record);
 

@@ -34,7 +34,7 @@
 import { kindOf } from '../../def/builtin/kinds/index.js';
 import { escapeQuote } from '../../name/quote.js';
 import type { DeclarationInForce } from './decide.js';
-import { namesDeclaredBy, type LandedName, type NameDeclarer } from './rule.js';
+import { heldWith, namesDeclaredBy, type LandedName, type NameDeclarer } from './rule.js';
 import { Standings, type StepSaid } from './standing.js';
 
 /** One analysis commit, as the replay reads it. Its `record` is as this library built it (id injected). */
@@ -53,7 +53,7 @@ function mayHaveLanded({ record, columns }: ReplayedAct, name: LandedName): bool
   if (record === undefined) return columns === undefined || (name.kind === 'table' ? columns.length === 0 : columns.some(sameAs(name)));
   const kind = kindOf(record);
   const saysAll = kind.cuts !== undefined || kind.names?.(record).all === true;
-  return !saysAll || namesDeclaredBy(record).some(sameAs(name));
+  return !saysAll || heldWith(record, namesDeclaredBy(record)).some(sameAs(name));
 }
 
 const sameAs = (name: LandedName) => (other: LandedName): boolean => other.kind === name.kind && other.name === name.name && (name.kind === 'table' || other.table === name.table);

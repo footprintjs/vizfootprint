@@ -18,7 +18,7 @@ export const AGENT_ONLY: Readonly<Record<string, string>> = {
   basis: 'what an agent\'s words rest on, which the library demands of an agent only',
   // a host marks an agent's calls as steps of one request through its call context, which always names the call (`VizToolCallContext`)
   agentCall: 'the tool call that made the act, which only an act made through a tool call has',
-  // what an analysis lands answers for who declared it, so a commit says so where an agent ran what no agent declared (`AnalysisAct.declaredBy`)
+  // what an analysis lands answers for who declared it, so every commit of an agent says who that was (`AnalysisAct.declaredBy`)
   declaredBy: 'whose analysis the agent ran, which a person\'s run of the same one need not say',
 };
 

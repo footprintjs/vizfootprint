@@ -70,6 +70,8 @@ async function left(s: Session, kind: Kind, of: string): Promise<unknown> {
 /** The ways an analysis reaches a session. */
 const WAYS = ['the definition declares it', 'the host registers it', 'a person’s act brings it', 'an agent’s act brings it'] as const;
 const brings = (way: Way) => way === 'a person’s act brings it' || way === 'an agent’s act brings it';
+/** Every commit of an agent says whose declaration it ran. */
+const saysWhose = (way: Way) => (way === 'an agent’s act brings it' ? { declaredBy: 'agent' } : {});
 /** The ways an act comes to read a table: the definition's default, the one it names, or the session's own default. */
 const READS = {
   'the dashboard’s default table': { over: 'stops', options: {}, names: {} },
@@ -104,7 +106,7 @@ describe.each(['formula', 'derive', 'clustering'] as const)('a %s that names no 
       const { s, made } = await run(kind, way, reading);
       expect([made.result.ok, made.gap, made.placement]).toEqual([true, undefined, undefined]);
       expect(await left(s, kind, over)).toEqual(UNNAMED[kind][over]);
-      expect(made.commit!.value).toEqual({ id: 'mine', table: over, def: { ...record, id: 'mine', table: over } });
+      expect(made.commit!.value).toEqual({ id: 'mine', table: over, def: { ...record, id: 'mine', table: over }, ...saysWhose(way) });
       const { fresh, result } = await replayed(JSON.stringify(s.log.records));
       expect(result).toMatchObject({ ok: true, landed: 1, reran: 1, filed: 0 });
       expect(await left(fresh, kind, over)).toEqual(UNNAMED[kind][over]);
@@ -128,7 +130,7 @@ describe.each(['formula', 'derive', 'clustering'] as const)('a %s that names no 
   it.each(WAYS)('where there is a table "data" it is for that one, and is committed as it was written: %s', async (way) => {
     const { s, made } = await run(kind, way, 'the dashboard’s default table', 'data');
     expect(await left(s, kind, 'data')).toEqual(UNNAMED[kind].stops);
-    expect(made.commit!.value).toEqual({ id: 'mine', table: 'data', def: { ...record, id: 'mine' } });
+    expect(made.commit!.value).toEqual({ id: 'mine', table: 'data', def: { ...record, id: 'mine' }, ...saysWhose(way) });
   });
 });
 
@@ -141,7 +143,7 @@ describe('an aggregate that names no table', () => {
       const { s, made } = await run('aggregate', way, reading);
       expect(await left(s, 'aggregate', over)).toEqual(UNNAMED.aggregate[over]);
       // the act says which table that was; the record stays as it was written
-      expect(made.commit!.value).toEqual({ id: 'mine', table: over, def: { ...record, id: 'mine' } });
+      expect(made.commit!.value).toEqual({ id: 'mine', table: over, def: { ...record, id: 'mine' }, ...saysWhose(way) });
       const { fresh, result } = await replayed(JSON.stringify(s.log.records));
       expect(result).toMatchObject({ ok: true, landed: 1, reran: 1, filed: 0 });
       expect(await left(fresh, 'aggregate', over)).toEqual(UNNAMED.aggregate[over]);

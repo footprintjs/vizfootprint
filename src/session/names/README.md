@@ -10,11 +10,11 @@ generated from them are in the session's README, *Who holds a name*
 
 | file | one job |
 |---|---|
-| `rule.ts` | the rule for one name and one holder (`judgeName`), whose authority a taking carries (`takesAsAgent`), the table a record fixes (`fixedTableOf`), the names a record lands and the table they land on (`namesDeclaredBy`, which does not compile while a kind has no answer; `ownTableOf`), the columns of a table that it cuts (`columnsOfCut`), and the sentences |
+| `rule.ts` | the rule for one name and one holder (`judgeName`), whose authority a taking carries (`takesAsAgent`), the table a record fixes (`fixedTableOf`), the names a record lands and the table they land on (`namesDeclaredBy`, which does not compile while a kind has no answer; `ownTableOf`), the columns of a table that it cuts (`columnsOfCut`), all the names that an act holds from its commit on (`heldWith`), and the sentences |
 | `landed.ts` | what an act landed where it was made (`landedWhereMade`), from its commit, its record and the definition: asked where the act is not made again, and where a saved session is read without opening it |
 | `decide.ts` | THE ONE DECIDING FUNCTION, `decideTaking`: an agent's id and the id its record carries, the rows an act chose (rows handed in, or a table neither the session nor the record fixes, unless a library door vouched for the table), every name it introduces (is it a name, does it read like another holder's), each name it lands against every holder — held and reserved — and what it supersedes; the clause a refusal ends with when no actor was stated (`UNNAMED_ACTOR`); `judgeSource`, the source law the writers ask |
 | `hostDoor.ts` | the vouch a library door gives for the table it fixed itself (`vouchRowsFixed`, `takeVouch`): membership of one frozen action object in a module-private set, used once, on no package entry (a host that imports the file by its path can reach it; it is not a secret). Its one user is the dashboard join's `analyze()` (`../columnHistory/join.ts`), whose table the host's join profile fixes |
-| `ledger.ts` | which names each commit landed or is still writing, and so who holds a name where a path ends (`NameLedger.held`) — bookkeeping only an agent's judgement and the `supersedes` of a commit read |
+| `ledger.ts` | which names each commit landed or is still writing, and so who holds a name where a path ends, and which columns went with a table that was cut or filled again (`NameLedger.held`) — bookkeeping only an agent's judgement and the `supersedes` of a commit read |
 | `declarer.ts` | whose declaration a step ran, in the one word of its commit (`AnalysisAct.declaredBy`): when a commit says it, and what it is read as |
 | `standing.ts` | what stands under each id as a log is read in its order, and whose each step is, or that nobody can tell |
 | `acts.fixture.ts` | for the tests: one table, and a person's and an agent's acts on it |
@@ -28,6 +28,8 @@ where a declaration in force that no agent made says its act will land it.
 A held name answers for who declared what that commit ran (`declaredBy`, else its
 actor), and never for who ran it, nor for what stands under the analysis's id by now:
 a person's column stays a person's after the id has got another declaration.
+A name is held to keep it for whoever is not an agent: a column that went with its
+table, and that only agents made, is held for nobody (`../runtime/analysis/nameWorld.ts`).
 Reserved blocks an agent's taking. Only a held name can be superseded, and the
 commit that displaces it from an agent's analysis records that once. An
 agent's declaration that has not landed reserves nothing.
@@ -51,8 +53,9 @@ act's actor where an agent runs it, and otherwise it is its own actor's, who is 
 
 **A log says whose each step is, and a replay does not guess.** The definition of the
 session that opens it may be another one by then, and what a host registered is in no
-log. So the commit says it. Only a commit of 14.0.0 or before does not: `standing.ts` says how
-those are read, and what they cannot show.
+log. So every commit of an agent's act says it, and every one that ran what an agent declared.
+Only a commit of 14.0.0 or before does not, and one that ran what such a log left open:
+`standing.ts` says how those are read, and what they cannot show.
 
 Run `npm test -- src/session/names/keptColumn.session.test.ts` to check that a person's column
 stays a person's, live and opened again. `heldNames.session.test.ts` checks names whose values are
