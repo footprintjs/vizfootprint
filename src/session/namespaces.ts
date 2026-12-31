@@ -24,9 +24,11 @@
  * hazard this file exists to keep in one place.
  */
 import { TEST_ANALOG_FIELD } from '../fdr/fromLog.js';
+import type { Actor } from '../cause/index.js';
 // TYPE only: the act's declaration is the def layer's shape, and naming it here
 // adds no value edge between the two layers (see `../def/register.ts`).
 import type { BuiltinAnalysisDecl } from '../def/builtinAnalyses.js';
+import { isDeclaredBy } from './names/declarer.js';
 import type { SupersededName } from './names/rule.js';
 import { CHART_VIEW_PREFIX, ENCODING_VIEW_PREFIX, LINK_VIEW_PREFIX } from '../branches/fold.js';
 
@@ -126,11 +128,24 @@ export interface AnalysisAct {
    */
   readonly def?: BuiltinAnalysisDecl;
   /**
-   * `false` when `def` is not the declaration in force under the id, and leaves
+   * `false` when what the act ran is not the declaration in force under the id, and leaves
    * that one in force: a step brought over from another path runs what it ran
    * there (`./runtime/analysis/carriedStep.ts`). Present only then.
    */
   readonly declares?: false;
+  /**
+   * WHOSE DECLARATION THE ACT RAN: the definition's, the host's, or that of an act of this
+   * actor. A name answers for who declared it and never for who ran it (`./names/rule.ts`),
+   * and a log cannot show who that was by itself: a host's registration is not in it, nor is
+   * an act that was refused though its declaration stayed in force.
+   *
+   * Present on every act of an agent, on every act that ran what an agent declared, and on
+   * every step that was brought over, as the path it came from need not be in the log. So where
+   * an act that is not an agent's lacks it, no agent is involved. Up to 14.0.0 no act said it
+   * (`./names/standing.ts` says how those are read), and an agent's act that runs what such a
+   * log left open does not say it either.
+   */
+  readonly declaredBy?: 'definition' | 'host' | Actor;
   /**
    * The names this act took from an analysis an agent declared — present only
    * when it took one, so every act that took none is the bytes it always was.
@@ -158,7 +173,7 @@ export interface AnalysisAct {
  */
 export function analysisActOf(value: unknown): AnalysisAct | undefined {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined;
-  const { id, table, landsOn, missing, unplaced, rows, lands, def, declares, supersedes, adopts } = value as { readonly [K in keyof AnalysisAct]?: unknown };
+  const { id, table, landsOn, missing, unplaced, rows, lands, def, declares, declaredBy, supersedes, adopts } = value as { readonly [K in keyof AnalysisAct]?: unknown };
   if (typeof id !== 'string' || id.length === 0) return undefined;
   if (typeof table !== 'string' || table.length === 0) return undefined;
   // The declaration is read back as SHAPE only — an object, or nothing. What it
@@ -176,6 +191,7 @@ export function analysisActOf(value: unknown): AnalysisAct | undefined {
     ...(Array.isArray(lands) ? { lands: lands.filter((name) => typeof name === 'string') } : {}),
     ...(declared ? { def: def as BuiltinAnalysisDecl } : {}),
     ...(declares === false ? { declares } : {}),
+    ...(isDeclaredBy(declaredBy) ? { declaredBy } : {}),
     ...(Array.isArray(supersedes) ? { supersedes: supersedes as readonly SupersededName[] } : {}),
     ...(adopts === true ? { adopts } : {}),
   };

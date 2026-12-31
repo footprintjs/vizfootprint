@@ -18,6 +18,9 @@ const columnsOn = (names: readonly string[], table: string): LandedName[] => nam
  * names its record gives, or the table that the definition says it fills. An older commit of code does not name its
  * columns, and then nobody can tell. Empty for an act that is wholly in its own answer.
  *
+ * `record`: the one it ran. For code that is the record, if any, that this session has under its id by now. It is not what
+ * ran there, so it is asked only where the commit does not say what landed.
+ *
  * A replay asks this of an act that it cannot make again (`../runtime/replay/notMade.ts`), and so does whoever reads a
  * saved session without opening it (`../../record/`): it needs the definition and the commit, and no session.
  */
@@ -29,8 +32,9 @@ export function landedWhereMade(
 ): readonly LandedName[] {
   const byCode = columnsOfCode(act);
   if (byCode !== undefined && byCode.length > 0) return byCode;
-  if (record !== undefined && kindOf(record).lands === 'columns') return columnsOn(columnsLandedBy(record, relations), ownTableOf(record));
-  const cut = record === undefined ? undefined : kindOf(record).cuts?.(record);
+  const asked = byCode === undefined ? record : undefined;
+  if (asked !== undefined && kindOf(asked).lands === 'columns') return columnsOn(columnsLandedBy(asked, relations), ownTableOf(asked));
+  const cut = asked === undefined ? undefined : kindOf(asked).cuts?.(asked);
   const table = cut?.name ?? tableFilledBy(def, analysisId);
   // where the dashboard has come to declare a table that this act cut, the declared one is read
   return table === undefined || (cut !== undefined && tables.includes(table)) ? [] : [{ kind: 'table', name: table, table }];

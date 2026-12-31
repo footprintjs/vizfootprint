@@ -143,8 +143,8 @@ describe('an analysis step carried to another path', () => {
     const brought = await s.bringOver(steps[0]!, { as: 'user' });
     const { id, value } = s.log.records.at(-1)!;
     expect(brought).toMatchObject({ ok: true, commit: { id } });
-    // the commit is the step's own, and says that it declares nothing
-    expect(value).toEqual({ ...(s.log.records.find((record) => record.id === steps[0])!.value as AnalysisAct), declares: false });
+    // the commit is the step's own, and says that it declares nothing and whose it is
+    expect(value).toEqual({ ...(s.log.records.find((record) => record.id === steps[0])!.value as AnalysisAct), declares: false, declaredBy: 'user' });
     for (const session of [await replayed(s), s]) {
       expect(await rowsOf(session, table, columns)).toEqual(rows);
       expect(await inForce(session)).toEqual({ by: { by: 'act', commitId: mine.commit!.id, actor: 'user' }, runs: (mine.commit!.value as AnalysisAct).def });
@@ -367,20 +367,20 @@ describe('an analysis step carried to another path', () => {
 
   const CODED = [{ id: 'a', m: 10 }, { id: 'y', m: 14 }];
   // no commit carries code, so the session keeps what it ran
-  it.each<[string, (s: InteractionSession) => unknown]>([
-    ['the same code', () => undefined],
-    ['a record that an act declared', (s) => s.declareAnalysis('coded', { def: times(3, 'legs'), table: 'legs', cause: by('user') })],
-    ['a record that an act brought, though its commit did not land', (s) => s.declareAnalysis('coded', { def: times(3, 'legs'), table: 'nowhere', cause: by('user') })],
-    ['a record that the host registered', (s) => s.registerAnalysis('coded', times(3, 'legs'))],
-    ['other code that the host registered', (s) => s.registerAnalysis('coded', formulaAnalysis({ expression: 'minutes * 3', name: 'm', table: 'legs' }))],
-  ])('runs the code it ran where its id is now %s, and leaves that in force', async (_, later) => {
+  it.each<[string, (s: InteractionSession) => unknown, boolean]>([
+    ['the same code', () => undefined, false],
+    ['a record that an act declared', (s) => s.declareAnalysis('coded', { def: times(3, 'legs'), table: 'legs', cause: by('user') }), true],
+    ['a record that an act brought, though its commit did not land', (s) => s.declareAnalysis('coded', { def: times(3, 'legs'), table: 'nowhere', cause: by('user') }), true],
+    ['a record that the host registered', (s) => s.registerAnalysis('coded', times(3, 'legs')), true],
+    ['other code that the host registered', (s) => s.registerAnalysis('coded', formulaAnalysis({ expression: 'minutes * 3', name: 'm', table: 'legs' })), true],
+  ])('runs the code it ran where its id is now %s, and leaves that in force', async (_, later, changes) => {
     const { s, steps } = await withSide(['coded', { table: 'legs', cause: by('user') }]);
     await later(s);
     const declarer = s.analysisDeclaredBy('coded');
     const brought = await s.bringOver(steps[0]!, { as: 'user' });
     expect(brought).toMatchObject({ ok: true });
-    // its commit is the step's own, which carries no record and so declares none
-    expect((brought as { commit: { value: unknown } }).commit.value).toEqual({ id: 'coded', table: 'legs', lands: ['m'] });
+    // its commit is the step's own and says whose it is, and says so where something else is in force: a replay puts no end to that
+    expect((brought as { commit: { value: unknown } }).commit.value).toEqual({ id: 'coded', table: 'legs', lands: ['m'], ...(changes ? { declares: false } : {}), declaredBy: 'definition' });
     expect(s.analysisDeclaredBy('coded')).toEqual(declarer);
     for (const session of [await replayed(s), s]) expect(await rowsOf(session, 'legs', ['id', 'm'])).toEqual(CODED);
     // and carried on from there
@@ -525,13 +525,13 @@ describe('an analysis step carried to another path', () => {
   it.each<Actor>(['user', 'agent'])('declares its id after all where its own record came into force while the act of the %s ran, and a replay says the same', async (actor) => {
     const { s, steps } = await withSide(['M', { def: times(2, 'stops'), cause: by('agent') }], ['M', { def: times(3, 'stops'), cause: by('agent') }]);
     const carrying = s.bringOver(steps[0]!, { as: actor });
-    // a person brings the step's very record again: refused, and in force all the same
+    // a person brings the step's very record again: refused, and in force all the same, as that person's
     expect(await s.declareAnalysis('M', { def: times(2, 'stops'), table: 'nowhere', cause: by('user') })).not.toHaveProperty('commit');
     const brought = await carrying;
     expect(brought).toMatchObject({ ok: true, commit: { value: { def: { expression: 'minutes * 2' } } } });
     const { commit } = brought as { commit: { id: string; value: AnalysisAct } };
     expect(commit.value).not.toHaveProperty('declares');
-    for (const session of [await replayed(s), s]) expect(await inForce(session)).toEqual({ by: { by: 'act', commitId: commit.id, actor }, runs: commit.value.def });
+    for (const session of [await replayed(s), s]) expect(await inForce(session)).toEqual({ by: { by: 'act', commitId: commit.id, actor: 'user' }, runs: commit.value.def });
   });
 
   it('is the declaration of its id in a log that holds only the path it was carried to: no other is known there', async () => {
@@ -541,10 +541,24 @@ describe('an analysis step carried to another path', () => {
     const again = buildDashboard(DEF, { analyses: allCalculations }).createSession();
     expect(await again.replay(s.log.records.filter((record) => !steps.includes(record.id)))).toMatchObject({ ok: true, reran: 1, filed: 0 });
     expect(await rowsOf(again, 'stops', ['id', 'm'])).toEqual(OF_STOPS);
-    // so the column that a person brought is not an agent's to take, a person may run it, and the step can be carried on
-    expect(await again.declareAnalysis('M', { def: times(4, 'stops'), cause: by('agent') })).toMatchObject({ gap: { detail: expect.stringContaining(`analysis "M" was declared by a user's act (commit ${brought.commit.id})`) as unknown as string } });
-    expect(await inForce(again)).toEqual({ by: { by: 'act', commitId: brought.commit.id, actor: 'user' }, runs: brought.commit.value.def });
+    // the step can be carried on, and it is the agent's there too, whoever carried it: the agent may correct it
+    expect(brought.commit.value.declaredBy).toBe('agent');
     expect(await again.bringOver(brought.commit.id, { as: 'user' })).toMatchObject({ ok: true });
+    expect(await inForce(again)).toEqual({ by: { by: 'act', commitId: brought.commit.id, actor: 'agent' }, runs: brought.commit.value.def });
+    for (const session of [s, again]) expect(await session.declareAnalysis('M', { def: times(4, 'stops'), cause: by('agent') })).toMatchObject({ materialized: ['m'] });
+  });
+
+  it('stays a person’s in such a log where an agent carried it: the agent takes neither its id nor its column', async () => {
+    const { s, steps } = await withSide(['M', { def: times(2, 'stops'), cause: by('user') }]);
+    const brought = (await s.bringOver(steps[0]!, { as: 'agent' })) as { commit: { id: string; value: AnalysisAct } };
+    expect(brought.commit.value).toMatchObject({ declaredBy: 'user' });
+    const again = buildDashboard(DEF, { analyses: allCalculations }).createSession();
+    expect(await again.replay(s.log.records.filter((record) => !steps.includes(record.id)))).toMatchObject({ ok: true, reran: 1, filed: 0 });
+    expect(await inForce(again)).toEqual({ by: { by: 'act', commitId: brought.commit.id, actor: 'user' }, runs: brought.commit.value.def });
+    for (const session of [s, again]) {
+      for (const id of ['M', 'other']) expect(await session.declareAnalysis(id, { def: times(4, 'stops'), cause: by('agent') })).toMatchObject({ gap: { detail: expect.stringContaining("a user's act") as unknown as string } });
+      expect(await rowsOf(session, 'stops', ['id', 'm'])).toEqual(OF_STOPS);
+    }
   });
 
   it('leaves the dashboard its own analysis in such a log: a person may carry the step on, and an agent may not', async () => {

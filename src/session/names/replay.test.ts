@@ -4,9 +4,12 @@
  */
 import { describe, expect, it } from 'vitest';
 import { ReplayNames, type ReplayedAct } from './replay.js';
+import type { NameDeclarer } from './rule.js';
+
+const AGENT: NameDeclarer = { by: 'act', actor: 'agent', commitId: 's0' };
 
 const formula = (name: string, value = 2) => ({ builtin: 'formula', expression: `cases * ${String(value)}`, name, table: 'cells', id: 'x' }) as never;
-const act = (over: Partial<ReplayedAct> & Pick<ReplayedAct, 'commitId'>): ReplayedAct => ({ parent: null, analysisId: 'x', actor: 'user', record: undefined, columns: undefined, declares: undefined, adopts: undefined, supersedes: undefined, ...over });
+const act = (over: Partial<ReplayedAct> & Pick<ReplayedAct, 'commitId'>): ReplayedAct => ({ parent: null, analysisId: 'x', actor: 'user', record: undefined, columns: undefined, declaredBy: undefined, carried: false, declares: undefined, adopts: undefined, supersedes: undefined, ...over });
 
 describe('adopts', () => {
   it('only a non-agent act, carrying the very record an agent declared', () => {
@@ -18,15 +21,14 @@ describe('adopts', () => {
   });
   it.each([
     ['an agent adopts', { actor: 'agent', record: formula('c'), adopts: true }],
-    ['another record', { record: formula('c', 3), adopts: true }],
     ['no record', { adopts: true }],
     ['not `true`', { record: formula('c'), adopts: 'yes' }],
   ] as const)('refused: %s', (_case, over) => {
-    const names = new ReplayNames([{ id: 'x', record: formula('c'), agent: true }]);
+    const names = new ReplayNames([{ id: 'x', record: formula('c'), declarer: AGENT }]);
     expect(names.step(act({ commitId: 's1', ...over }))).toMatch(/^says it adopts analysis "x", but /);
   });
   it('an act that declares nothing adopts nothing: a commit that says both is refused', () => {
-    const names = new ReplayNames([{ id: 'x', record: formula('c'), agent: true }]);
+    const names = new ReplayNames([{ id: 'x', record: formula('c'), declarer: AGENT }]);
     expect(names.step(act({ commitId: 's1', record: formula('c'), declares: false, adopts: true }))).toBe('says it adopts analysis "x", and that it declares nothing');
   });
   it('an act that declares nothing leaves what is in force, and is all there is where nothing is', () => {
@@ -35,17 +37,26 @@ describe('adopts', () => {
     const alone = new ReplayNames([]);
     expect(alone.step(act({ commitId: 's1', ...agents }))).toBeUndefined();
     expect(adopts(alone)).toBeUndefined();
-    const beside = new ReplayNames([{ id: 'x', record: formula('c', 3), agent: true }]);
-    expect(beside.step(act({ commitId: 's1', ...agents }))).toBeUndefined();
+    const beside = new ReplayNames([]);
+    expect(beside.step(act({ commitId: 's0', record: formula('c', 3) }))).toBeUndefined(); // a person's, and it stays
+    expect(beside.step(act({ commitId: 's1', parent: 's0', ...agents }))).toBeUndefined();
     expect(adopts(beside)).toContain('adopts only');
   });
   it.each([true, null, 'no', 0])('only `false` says that an act declares nothing: %s does not', (declares) => {
-    const names = new ReplayNames([{ id: 'x', record: formula('c', 3), agent: false }]);
+    const names = new ReplayNames([{ id: 'x', record: formula('c', 3), declarer: { by: 'definition' } }]);
     names.step(act({ commitId: 's1', actor: 'agent', record: formula('c'), declares }));
     expect(names.step(act({ commitId: 's2', parent: 's1', record: formula('c'), adopts: true }))).toBeUndefined();
   });
-  it('a definition the replaying session holds counts as in force', () => {
-    expect(new ReplayNames([{ id: 'x', record: formula('c'), agent: false }]).step(act({ commitId: 's1', record: formula('c'), adopts: true }))).toContain('adopts only');
+  it('a log of one path need not have the step of the agent whose record it was: nothing here says that it was no agent\'s', () => {
+    const adopts = act({ commitId: 's2', parent: 's1', record: formula('c'), adopts: true });
+    expect(new ReplayNames([]).step(adopts)).toBeUndefined();
+    expect(new ReplayNames([{ id: 'x', record: formula('c'), declarer: { by: 'definition' } }]).step(adopts)).toBeUndefined();
+    const agents = new ReplayNames([]);
+    agents.step(act({ commitId: 's1', actor: 'agent', record: formula('c', 3) }));
+    expect(agents.step(adopts)).toBeUndefined(); // the agent declared it anew on the other path
+    const persons = new ReplayNames([]);
+    persons.step(act({ commitId: 's1', record: formula('c', 3) }));
+    expect(persons.step(adopts)).toContain('adopts only');
   });
 });
 
@@ -84,8 +95,15 @@ describe('supersedes', () => {
     expect(names.step(act({ commitId: 's2', parent: 's1', analysisId: 'p', supersedes: [{ ...held, name: 'faults' }] }))).toBeUndefined();
     expect(names.step(act({ commitId: 's3', parent: 's1', analysisId: 'p', supersedes: [{ ...held, name: 'at_faults' }] }))).toContain('does not show holding it');
   });
+  it('a cut lands its table, with the groups and the measures as its columns', () => {
+    const names = new ReplayNames([]);
+    names.step(act({ commitId: 's1', analysisId: 'g', actor: 'agent', record: { builtin: 'aggregate', table: 'cells', name: 't', ops: 1, groupBy: ['region'], measures: [{ as: 'total', expr: { op: 'count', args: [{ col: 'day' }] } }] } as never }));
+    const took = (name: object) => names.step(act({ commitId: 's2', parent: 's1', analysisId: 'p', supersedes: [{ kind: 'column', table: 't', heldBy: 'g', ...name }] }));
+    for (const name of [{ kind: 'table', name: 't' }, { name: 'region' }, { name: 'total' }]) expect(took(name)).toBeUndefined();
+    for (const name of [{ name: 'other' }, { name: 'total', table: 'cells' }]) expect(took(name)).toContain('does not show holding it');
+  });
   it('a holder that ran code is taken at the log\'s word: no commit says who brought code, so nothing here contradicts it', () => {
-    for (const actor of ['agent', 'user']) {
+    for (const actor of ['agent', 'user'] as const) {
       const names = new ReplayNames([]);
       names.step(act({ commitId: 's1', analysisId: 'g', actor }));
       names.pass('s2', 's1');
@@ -110,7 +128,7 @@ describe('supersedes', () => {
     expect([taking(undefined, {}), taking(undefined, table)]).toEqual([undefined, undefined]);
   });
   it('a holder that ran a record no agent declared stays refused, also where the session itself has code under its id', () => {
-    const names = new ReplayNames([{ id: 'g', record: undefined, agent: false }]);
+    const names = new ReplayNames([{ id: 'g', record: undefined, declarer: { by: 'definition' } }]);
     names.step(act({ commitId: 's1', analysisId: 'g', record: formula('c') }));
     expect(names.step(act({ commitId: 's2', parent: 's1', analysisId: 'p', record: formula('c'), supersedes: [held] }))).toContain('does not show holding it');
   });

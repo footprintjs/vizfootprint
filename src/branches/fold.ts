@@ -264,13 +264,14 @@ function enc(v: unknown): string {
  * clock, budget) — a fact about the order tests were made in, held by the FDR
  * ledger, not a fact about the state. The same test with the same p-value on
  * two paths is the same state, and must not be reported as a change. Nor must a
- * step beside the same step carried here, whose commit adds that it declares nothing.
+ * step beside the same step carried here. Its commit adds how it stands to what else
+ * was declared and landed on this path, and the state is the same.
  * The columns that its code landed count only where both sides say them (`bothLand`):
  * a commit of version 11.7.0 or earlier does not, and is no other step for it.
  */
 function actOnly(value: unknown, bothLand: boolean): unknown {
   if (!isRecord(value)) return value;
-  const { ledgerRow: _row, declares: _declares, lands, ...act } = value;
+  const { ledgerRow: _row, declares: _declares, declaredBy: _declaredBy, adopts: _adopts, supersedes: _supersedes, lands, ...act } = value;
   return bothLand ? { ...act, lands } : act;
 }
 

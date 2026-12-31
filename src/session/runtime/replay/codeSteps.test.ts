@@ -120,22 +120,31 @@ describe('a step that ran code, in a log that declares a record under its id lat
     }
   });
 
-  // a known limit: the log does not say that code was declared, so the last record it declares is in force after a replay
-  it('leaves the record in force where code came after it, until the host registers that code once more', async () => {
+  // a commit without a record ran code, so the record that stood there had been replaced by then
+  it('puts an end to the record that stood under its id: this session’s own code is in force after the replay, as it was', async () => {
     const code = formulaAnalysis({ expression: 'm * 100', name: 'z', table: 'rides' });
     const s = buildDashboard(defOver('rides', false), { analyses: allCalculations }).createSession();
-    const declared = (await s.declareAnalysis('K', { def: record('z', 'rides'), cause })).commit!.id;
+    await s.declareAnalysis('K', { def: record('z', 'rides'), cause });
     s.registerAnalysis('K', code);
     await s.declareAnalysis('K', { cause });
     const again = buildDashboard(defOver('rides', false), { analyses: allCalculations }).createSession();
     again.registerAnalysis('K', code);
     expect(await again.replay(s.log.records)).toMatchObject({ ok: true, filed: 0 });
-    expect([await z(again, 'rides'), again.analysisDeclaredBy('K')]).toEqual([[100, 200, 300, 400], { by: 'act', commitId: declared, actor: 'user' }]);
-    await again.declareAnalysis('K', { cause });
-    expect(await z(again, 'rides')).toEqual([7, 14, 21, 28]);
-    again.registerAnalysis('K', code);
-    await again.declareAnalysis('K', { cause });
-    expect(await z(again, 'rides')).toEqual([100, 200, 300, 400]);
+    for (const session of [s, again]) {
+      expect(session.analysisDeclaredBy('K')).toEqual({ by: 'host' });
+      await session.declareAnalysis('K', { cause });
+      expect(await z(session, 'rides')).toEqual([100, 200, 300, 400]);
+    }
+  });
+
+  it('puts an end to it, too, where this session has no code there: the id stands for nothing, and never for a record that was replaced', async () => {
+    const s = buildDashboard(defOver('rides', false), { analyses: allCalculations }).createSession();
+    await s.declareAnalysis('K', { def: record('z', 'rides'), cause });
+    await s.declareAnalysis('K', { def: formulaAnalysis({ expression: 'm * 100', name: 'z', table: 'rides' }), cause });
+    const bare = buildDashboard(defOver('rides', false), { analyses: allCalculations }).createSession();
+    expect(await bare.replay(s.log.records)).toMatchObject({ ok: true, filed: 1 });
+    expect([bare.hasAnalysis('K'), bare.analysisDeclaredBy('K')]).toEqual([false, undefined]);
+    await expect(bare.declareAnalysis('K', { cause })).rejects.toThrow('"K"');
   });
 
   // no commit says who brought code, so the log cannot show that the column was an agent's: it is taken at its word
@@ -275,6 +284,18 @@ describe('a step that ran code, in a log that declares a record under its id lat
     }
   });
 
+  it('is a test still where it landed no column: `why` answers for it, and nothing else is there', async () => {
+    const made = formulaAnalysis({ expression: 'm * 100', name: 'z', table: 'rides' });
+    // it names a column, and has no values for it
+    const test = defineAnalysis({ ...made.def, kind: 'test', test: { statistic: 'made up', pValue: () => 0.01 }, readOutput: () => ({ ok: true, output: { as: 'columns', table: 'rides', columns: { none: { type: 'float' } } } }) });
+    const def: DashboardDef = { ...defOver('rides', false), analyses: { K: test } };
+    const s = buildDashboard(def, { analyses: allCalculations }).createSession();
+    expect((await s.declareAnalysis('K', { cause })).commit!.value).toMatchObject({ lands: [], pValue: 0.01 });
+    const again = buildDashboard(def, { analyses: allCalculations }).createSession();
+    expect(await again.replay(s.log.records)).toMatchObject({ ok: true, reran: 1, tests: { carried: 1 } });
+    for (const session of [s, again]) expect(await session.why({ kind: 'hypothesis', analysisId: 'K' })).toMatchObject({ ok: true });
+  });
+
   // a known limit: the commit names the analysis and no more, so nothing here can tell that this is not the code that ran
   it.each<[string, AnalysisSlot]>([
     ['other code', formulaAnalysis({ expression: 'm * 9', name: 'z', table: 'rides' })],
@@ -319,14 +340,19 @@ describe('a step that ran code, in a log that declares a record under its id lat
     }
   });
 
-  it('is carried by an agent over an agent’s declaration, as an older log may hold one, and its commit says no more than the step’s', async () => {
-    const { s, step } = await wroteOver('rides', 'q');
-    const later = s.log.records.at(-1)!.id;
+  it('is carried by an agent over an agent’s declaration, as a log may hold one, where nobody holds its column, and stays the definition’s step', async () => {
+    const s = buildDashboard(defOver('rides'), { analyses: allCalculations }).createSession();
+    await s.dispatch({ verb: 'annotate', target: '', note: 'start', cause });
+    const start = s.log.records.at(-1)!.id;
+    const step = (await s.declareAnalysis('K', { cause })).commit!.id;
+    const later = (await s.declareAnalysis('K', { def: record('q', 'rides'), cause })).commit!.id;
     const again = buildDashboard(defOver('rides'), { analyses: allCalculations }).createSession();
-    expect(await again.replay(s.log.records.map((one) => (one.id === later ? { ...one, cause: { ...one.cause, requestedBy: 'agent' as const } } : one)))).toMatchObject({ ok: true, filed: 0 });
+    expect(await again.replay(s.log.records.map((one) => (one.id === later ? { ...one, value: { ...(one.value as object), declaredBy: 'agent' }, cause: { ...one.cause, requestedBy: 'agent' as const } } : one)))).toMatchObject({ ok: true, filed: 0 });
+    expect(await again.bringOver(step, { as: 'agent' })).toMatchObject({ ok: false, gap: { detail: expect.stringContaining('which analysis "K" holds, which the dashboard\'s definition declares') as unknown as string } });
+    again.newPathAt(start, 'side'); // begins without that column
     const brought = await again.bringOver(step, { as: 'agent' });
     expect(brought).toMatchObject({ ok: true });
-    expect((brought as { commit: { value: unknown } }).commit.value).toEqual({ id: 'K', table: 'rides', lands: ['z'] });
+    expect((brought as { commit: { value: unknown } }).commit.value).toEqual({ id: 'K', table: 'rides', lands: ['z'], declares: false, declaredBy: 'definition' });
     expect(await z(again, 'rides')).toEqual([100, 200, 300, 400]);
     expect(again.analysisDeclaredBy('K')).toEqual({ by: 'act', commitId: later, actor: 'agent' });
   });

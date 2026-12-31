@@ -256,7 +256,7 @@ export const TABLE: readonly Row[] = [
   row('analyze', 'Run a declared analysis',
     yes('1 commit by user, with the reason; opt-in journal: analyze by user'),
     yes('acts page: analyze by user; recent acts: analyze by user; selection changes: none; since: views, columns, time, paths moved'),
-    yes('1 call (viz.declare_analysis) ends in the person\'s state; every entry it added names agent'),
+    yes('1 call (viz.declare_analysis) ends in the person\'s state; every entry it added names agent; it also leaves declaredBy (whose analysis the agent ran, which a person\'s run of the same one need not say): commits.value is {"id":"revenue","table":"sales","def":{"builtin":"formula","expression":"units * price","name":"revenue","table":"sales","id":"revenue"}} for the person and {"id":"revenue","table":"sales","def":{"builtin":"formula","expression":"units * price","name":"revenue","table":"sales","id":"revenue"},"declaredBy":"definition"} for the agent'),
     yes('the same 6 parts change: commit log, time bar, branch map, editor of sizes, editor of regions, editor of grid; editor of sizes says what was done')),
   row('add-column', 'Add a computed column',
     yes('1 commit by user, with the reason; opt-in journal: analyze by user'),

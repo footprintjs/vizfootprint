@@ -93,13 +93,14 @@ session's refusal back in the session's words:
 
 A name is HELD by the analysis whose act landed it, and RESERVED by a
 declaration in force that no agent made and that says its act will land it.
-Who declared an analysis is read from the record (`analysisDeclaredBy`), so it
-answers the same after a replay and on any branch — never by whoever ran it.
+A held name answers for who declared what landed it. That is read from the record,
+so it answers the same after a replay and on any branch — never by whoever ran it,
+nor by what has been declared under the id since.
 
 | the name (an id, a column, a derived table) | an agent's declaration taking it |
 |---|---|
 | held and reserved by nothing | takes it |
-| the same analysis's own name, landed again | takes it |
+| the same analysis's own name, landed again as an agent declared it | takes it |
 | held by an analysis an agent's act declared | takes it, superseding it (recorded once, on the commit that displaced it) |
 | held or reserved by an analysis the definition declares, the host registered, or a person's act declared | refused |
 | reads like one of those (the same once folded: NFKC, case, characters nobody sees) | refused, reads alike |

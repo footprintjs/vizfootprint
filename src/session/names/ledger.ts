@@ -1,63 +1,60 @@
 /**
- * THE NAMES STILL BEING WRITTEN — the one piece of name bookkeeping the
- * session's state does not already hold.
+ * WHICH NAMES EACH COMMIT LANDED. A name is held by the act of the path that landed it last
+ * (`./rule.ts`), and this is where the session looks that up.
  *
- * A name is HELD from the moment the commit that lands it is in the log: the
- * commit is the record of the act. Writing the values behind it awaits a
- * provider, so between the commit and the write the cursor does not show it
- * yet. The ledger carries it across that gap: an act notes the names its
- * commit lands ({@link NameLedger.landing}) and releases them once its writes
- * settle, however they settle.
+ * A name is held from its commit on: the commit is the record of the act, and its values are
+ * written after it. While they are being written the act before still holds the name too, for the
+ * write may fail. An act that throws there leaves it open whether it wrote them, and so both stay.
  *
- * It is bookkeeping, not a lock. Nothing waits on it and no act is refused for
- * it unless an agent's act is the one asking (`./decide.ts`): every act notes
- * its names, and only an agent's judgement reads them.
+ * It is held for as long as the path goes on, also where its values are gone since: a refresh of
+ * the table drops its computed columns, a table that is cut again starts without them, and a
+ * replay cannot make every act again. Whoever lands the name then takes it from that act. Which
+ * columns went with a table that was cut or filled again, the ledger says (`HeldName.gone`).
+ *
+ * It speaks of commits only: whose analysis a commit ran is the session's to say. And it is
+ * bookkeeping, not a lock: nothing waits on it.
  */
 import type { LandedName } from './rule.js';
 
-/** A key no two names share: the parts as a JSON array, so no character inside a name can join two of them. */
-const keyOf = (name: LandedName): string => JSON.stringify(name.kind === 'table' ? ['table', name.name] : ['column', name.table, name.name]);
+/** A name that is held where a path ends. */
+export interface HeldName {
+  /** The commits that hold it: the last that landed it, and any after that one that is still writing it. */
+  readonly commitIds: readonly string[];
+  /** It is a column of a table that was cut or filled again since, without it. No later step of the path has it, nor does the log make it again. */
+  readonly gone: boolean;
+}
 
 export class NameLedger {
-  /** key → the analyses whose committed acts are writing it → how many of their acts are. */
-  private readonly writing = new Map<string, { readonly name: LandedName; readonly by: Map<string, number> }>();
+  private readonly byCommit = new Map<string, { readonly names: readonly LandedName[]; readonly writing: boolean }>();
 
-  /** Note that `analysisId`'s commit lands `names`; the answer releases them, once. */
-  landing(analysisId: string, names: readonly LandedName[]): () => void {
-    const byKey = new Map(names.map((name) => [keyOf(name), name] as const));
-    const keys = [...byKey.keys()];
-    byKey.forEach((name, key) => {
-      const entry = this.writing.get(key) ?? { name, by: new Map<string, number>() };
-      entry.by.set(analysisId, (entry.by.get(analysisId) ?? 0) + 1);
-      this.writing.set(key, entry);
-    });
-    let released = false;
-    return () => {
-      if (released) return;
-      released = true;
-      for (const key of keys) {
-        const entry = this.writing.get(key)!;
-        const left = entry.by.get(analysisId)! - 1;
-        if (left === 0) entry.by.delete(analysisId);
-        else entry.by.set(analysisId, left);
-        if (entry.by.size === 0) this.writing.delete(key);
-      }
-    };
+  /** The commit lands these names, and writes their values from now on. */
+  landing(commitId: string, names: readonly LandedName[]): void {
+    this.byCommit.set(commitId, { names, writing: true });
+  }
+
+  /** The commit landed these names: its writes are done, or it is read back from a log. */
+  landed(commitId: string, names: readonly LandedName[]): void {
+    this.byCommit.set(commitId, { names, writing: false });
   }
 
   /**
-   * `landed` (name → the analysis whose act landed it at the cursor) with the
-   * names still being written added: name → every analysis holding it.
+   * The names held where `path` ends (its commits, the first one first). For `column`, the
+   * columns of `table`; for `table`, every table (`table` is ignored).
    */
-  held(kind: 'column' | 'table', table: string, landed: ReadonlyMap<string, string>): ReadonlyMap<string, readonly string[]> {
-    const out = new Map<string, string[]>();
-    for (const [name, analysisId] of landed) out.set(name, [analysisId]);
-    for (const { name, by } of this.writing.values()) {
-      if (name.kind !== kind || (kind === 'column' && name.table !== table)) continue;
-      const holders = out.get(name.name) ?? [];
-      for (const analysisId of by.keys()) if (!holders.includes(analysisId)) holders.push(analysisId);
-      out.set(name.name, holders);
+  held(kind: LandedName['kind'], table: string, path: Iterable<string>): ReadonlyMap<string, HeldName> {
+    const held = new Map<string, HeldName>();
+    for (const commitId of path) {
+      const { names, writing } = this.byCommit.get(commitId) ?? NONE;
+      const isNewTable = kind === 'column' && !writing && names.some((name) => name.kind === 'table' && name.name === table);
+      if (isNewTable) for (const [name, { commitIds }] of held) held.set(name, { commitIds, gone: true });
+      for (const name of names) {
+        if (name.kind !== kind || (kind === 'column' && name.table !== table)) continue;
+        const before = writing ? (held.get(name.name)?.commitIds ?? []) : [];
+        held.set(name.name, { commitIds: [...before, commitId], gone: false });
+      }
     }
-    return out;
+    return held;
   }
 }
+
+const NONE = { names: [], writing: false };

@@ -42,8 +42,8 @@ export interface SessionActions {
   analysisIds(): string[];
   /**
    * Who declared the analysis now in force under `id`, or `undefined` for an id
-   * the session does not know. Read-only, and read from the record: the act's
-   * own commit names its actor, so the answer survives a replay. The agent door
+   * the session does not know. Read-only, and read from the record: a commit
+   * names who declared what it ran, so the answer survives a replay. The agent door
    * asks it before an agent's declaration may take an id.
    */
   analysisDeclaredBy(id: string): AnalysisDeclarer | undefined;

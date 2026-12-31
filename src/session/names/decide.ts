@@ -18,6 +18,7 @@ import {
   fixedTableOf,
   isAgentDeclarer,
   type NameDeclarer,
+  columnsOfCut,
   judgeName,
   namesDeclaredBy,
   namesIntroducedBy,
@@ -31,25 +32,33 @@ import {
   type SupersededName,
 } from './rule.js';
 
-/** One analysis in force under its id: its record when it is data, and who declared it. */
+/** One analysis that is declared under its id: its record when it is data, and who declared it. */
 export interface DeclarationInForce {
   readonly id: string;
+  /** `undefined` for code, also where a replayed log ran it and it is not here. */
   readonly record: BuiltinAnalysisDecl | undefined;
+  readonly declarer: NameDeclarer | undefined;
+}
+
+/** One analysis holding a landed name, and who declared what its act ran (`undefined` when this session does not know). */
+export interface HeldBy {
+  readonly analysisId: string;
   readonly declarer: NameDeclarer | undefined;
 }
 
 /** What the rule reads, assembled by the session at the moment it asks. */
 export interface NameWorld {
-  /** Every analysis in force. */
+  /** Every analysis that is declared, also one whose code is not here. */
   declarations(): Iterable<DeclarationInForce>;
-  /** Who declared the analysis in force under an id, or `undefined` for an id nothing declares. */
-  declarerOf(id: string): NameDeclarer | undefined;
+  /** Who declared what was declared last under an id, whether it is here or not; `undefined` for an id nothing was declared under. */
+  declaredUnder(id: string): Pick<DeclarationInForce, 'declarer'> | undefined;
   /**
-   * The names HELD, each with the analyses holding it: landed at the cursor, or
-   * committed and still being written. For `column`, the columns of `table`;
-   * for `table`, every derived or filled table (`table` is ignored).
+   * The names HELD at the cursor, each with the analyses holding it, once each
+   * (`./ledger.ts`). For `column`, the columns of `table`; for `table`, every
+   * derived or filled table (`table` is ignored). A column that only agents made
+   * and that went with its table is held for nobody, and is not among them.
    */
-  held(kind: 'column' | 'table', table: string): ReadonlyMap<string, readonly string[]>;
+  held(kind: 'column' | 'table', table: string): ReadonlyMap<string, readonly HeldBy[]>;
 }
 
 /** The act that would take names, and what it ran: the record, whether it declares, and the rows it chose. */
@@ -147,7 +156,7 @@ const sameName = (a: LandedName, b: LandedName): boolean => a.kind === b.kind &&
 /** Who holds one name: every analysis that landed it, and every declaration in force — no agent's — that reserves it. */
 export function holdersOf(world: NameWorld, name: LandedName): NameHolder[] {
   const holders: NameHolder[] = [];
-  for (const analysisId of world.held(name.kind, name.table).get(name.name) ?? []) holders.push({ by: 'analysis', analysisId, declarer: world.declarerOf(analysisId), landed: true });
+  for (const held of world.held(name.kind, name.table).get(name.name) ?? []) holders.push({ by: 'analysis', ...held, landed: true });
   for (const r of reserved(world)) if (sameName(r.name, name)) holders.push({ by: 'analysis', analysisId: r.id, declarer: r.declarer, landed: false });
   return holders;
 }
@@ -163,13 +172,16 @@ function badName(taker: string, name: SessionName): string | undefined {
   return problem === undefined ? undefined : `analysis "${taker}": the ${name.kind === 'analysis' ? 'analysis id' : name.kind === 'column' ? 'column name' : 'table name'} ${escapeQuote(name.name)} ${problem}`;
 }
 
-/** A name an agent's act brings that reads like — but is not — a name another holder holds or reserves. */
-function readsLikeAnother(world: NameWorld, taker: string, name: LandedName): string | undefined {
+/**
+ * A name an agent's act brings that reads like — but is not — a name another holder holds or reserves.
+ * `cutAnew`: a column of a table that the act cuts. What agents made on the table before goes with it.
+ */
+function readsLikeAnother(world: NameWorld, taker: string, name: LandedName, cutAnew: boolean): string | undefined {
   const reads = readsAs(name.name);
   for (const [other, holders] of world.held(name.kind, name.table)) {
     if (other === name.name || readsAs(other) !== reads) continue;
-    const holder = holders.find((h) => h !== taker);
-    if (holder !== undefined) return alikeRefusal(taker, name, { ...name, name: other }, holder, true, world.declarerOf(holder));
+    const holder = holders.find((h) => !isAgentDeclarer(h.declarer) || (h.analysisId !== taker && !cutAnew));
+    if (holder !== undefined) return alikeRefusal(taker, name, { ...name, name: other }, holder.analysisId, true, holder.declarer);
   }
   for (const r of reserved(world)) {
     if (r.id === taker || r.name.kind !== name.kind || (name.kind === 'column' && r.name.table !== name.table)) continue;
@@ -193,6 +205,8 @@ export function decideTaking(world: NameWorld, taking: Taking, landed: readonly 
 
 function decide(world: NameWorld, taking: Taking, landed: readonly LandedName[]): TakingDecision {
   const id = taking.analysisId;
+  /** The columns of a table that it cuts: that table's own from then on. */
+  const cut = taking.record === undefined ? [] : columnsOfCut(taking.record);
   if (taking.actor === 'agent') {
     if (taking.declares) {
       const bad = badName(id, { kind: 'analysis', name: id });
@@ -202,8 +216,8 @@ function decide(world: NameWorld, taking: Taking, landed: readonly LandedName[])
       if (recordId !== undefined && recordId !== id) {
         return { refusal: `analysis "${id}": its record says it is analysis ${escapeQuote(recordId)} — an agent's record may carry only the id it is declared under` };
       }
-      const declarer = world.declarerOf(id);
-      const verdict = judgeName({ kind: 'analysis', name: id }, declarer === undefined ? undefined : { by: 'analysis', analysisId: id, declarer, landed: true }, taking);
+      const last = world.declaredUnder(id);
+      const verdict = judgeName({ kind: 'analysis', name: id }, last === undefined ? undefined : { by: 'analysis', analysisId: id, declarer: last.declarer, landed: true }, taking);
       if ('refusal' in verdict) return verdict;
       const reads = readsAs(id);
       for (const other of world.declarations()) {
@@ -214,21 +228,25 @@ function decide(world: NameWorld, taking: Taking, landed: readonly LandedName[])
     // (an agent's act bringing its own declaration takes as an agent, so the declarer here is one in force)
     if (choseRows(taking) && !takesAsAgent(taking)) return { refusal: chosenRowsRefusal(taking, taking.declarer as NameDeclarer | undefined) };
     if (takesAsAgent(taking)) {
-      const introduced = [...landed, ...(taking.record === undefined ? [] : namesIntroducedBy(taking.record))];
-      for (const name of introduced) {
-        const refusal = badName(id, name) ?? readsLikeAnother(world, id, name);
+      for (const name of [...landed, ...(taking.record === undefined ? [] : namesIntroducedBy(taking.record))]) {
+        const refusal = badName(id, name);
+        if (refusal !== undefined) return { refusal };
+      }
+      for (const name of [...landed, ...(taking.record === undefined ? [] : namesDeclaredBy(taking.record)), ...cut]) {
+        const refusal = readsLikeAnother(world, id, name, cut.includes(name));
         if (refusal !== undefined) return { refusal };
       }
     }
   }
   const supersedes: SupersededName[] = [];
-  for (const name of landed) {
+  for (const name of [...landed, ...cut]) {
     for (const holder of holdersOf(world, name)) {
       const verdict = judgeName(name, holder, taking);
       if ('refusal' in verdict) return verdict;
       const heldBy = (holder as Extract<NameHolder, { by: 'analysis' }>).analysisId;
-      // a landed name comes once per act, and each analysis holds it once (`NameWorld.held`)
-      if (verdict.supersedes) supersedes.push({ ...name, heldBy });
+      // a landed name comes once per act, and each analysis holds it once (`NameWorld.held`). A column
+      // of the table before is not displaced: it went with that table, whose name the act says it took
+      if (verdict.supersedes && !cut.includes(name)) supersedes.push({ ...name, heldBy });
     }
   }
   return { supersedes };

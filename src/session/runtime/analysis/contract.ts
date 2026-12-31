@@ -1,14 +1,16 @@
 import type { Row } from '../../../data/index.js';
+import type { DeclaredBy } from '../../names/declarer.js';
 import type { LandedName, SupersededName } from '../../names/rule.js';
 
 /** How a declaring act stands to the declaration in force under its id (`declaringHow`). */
 export type Declaring = 'new' | 'same' | 'adopts';
 
-/** What an act's commit records of the declaration it ran, beside the record itself (`AnalysisAct`): `declares` is false for the record of a carried step, where another one is in force. */
+/** What an act's commit records of the declaration it ran, beside the record itself (`AnalysisAct`): `declares` is false for a carried step, where something else is in force; `declaredBy` is who declared what it ran, `undefined` where nobody can tell, and the commit says it where its actor would mislead (`declaredByOn`). */
 export interface Admitted {
   readonly supersedes: readonly SupersededName[];
   readonly adopts: boolean;
   readonly declares: boolean;
+  readonly declaredBy: DeclaredBy | undefined;
 }
 
 /**

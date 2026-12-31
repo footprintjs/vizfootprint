@@ -14,12 +14,17 @@ const PERSON: AnalysisDeclarer = { by: 'act', actor: 'user', commitId: 's1' };
 const AGENT: AnalysisDeclarer = { by: 'act', actor: 'agent', commitId: 's2' };
 const formula = (name: string, table = 'cells') => ({ builtin: 'formula', expression: 'cases * 2', name, table }) as never;
 
-/** A world: the declarations in force and the names landed, each `table → name → analysis`. */
-function world(declarations: DeclarationInForce[], landed: Record<string, Record<string, string>> = {}, ledger = new NameLedger()): NameWorld {
+/** A world: the declarations in force and the names landed, each `table → name → analysis`. Each analysis made one commit, of its id. */
+function world(declarations: DeclarationInForce[], landed: Record<string, Record<string, string>> = {}): NameWorld {
+  const names = new Map<string, LandedName[]>();
+  for (const [table, held] of Object.entries(landed)) for (const [name, id] of Object.entries(held)) names.set(id, [...(names.get(id) ?? []), table === '*' ? { kind: 'table', name, table: name } : { kind: 'column', name, table }]);
+  const ledger = new NameLedger();
+  for (const [id, its] of names) ledger.landed(id, its);
+  const declaredUnder = (id: string) => declarations.find((d) => d.id === id);
   return {
     declarations: () => declarations,
-    declarerOf: (id) => declarations.find((d) => d.id === id)?.declarer,
-    held: (kind, table) => ledger.held(kind, table, new Map(Object.entries(landed[kind === 'table' ? '*' : table] ?? {}))),
+    declaredUnder,
+    held: (kind, table) => new Map([...ledger.held(kind, table, names.keys())].map(([name, { commitIds }]) => [name, commitIds.map((analysisId) => ({ analysisId, declarer: declaredUnder(analysisId)?.declarer }))])),
   };
 }
 const taking = (over: Partial<Taking> = {}): Taking => ({ analysisId: 'x', actor: 'agent', declarer: 'this act', record: undefined, declares: true, rows: { input: false, table: undefined, defaultTable: 'cells', fixedByHostDoor: false }, actorStated: true, ...over });
@@ -157,29 +162,34 @@ describe('the source law', () => {
   });
 });
 
-describe('the ledger holds a name from its commit on', () => {
-  it('a name a committed act is still writing is held; released once, it is not', () => {
-    const ledger = new NameLedger();
-    const w = world([{ id: 'p', record: undefined, declarer: PERSON }], {}, ledger);
-    const release = ledger.landing('p', [column('score'), column('score')]);
-    const again = ledger.landing('p', [column('score')]);
-    const other = ledger.landing('q', [{ kind: 'table', name: 't', table: 't' }]);
-    expect(w.held('column', 'cells').get('score')).toEqual(['p']);
-    expect(w.held('table', 'ignored').get('t')).toEqual(['q']);
-    expect(refusal(decideTaking(w, taking(), [column('score')]))).toContain('which analysis "p" holds');
-    release();
-    release();
-    expect(w.held('column', 'cells').get('score')).toEqual(['p']);
-    again();
-    other();
-    expect(w.held('column', 'cells').size).toBe(0);
-    expect(w.held('table', 'x').size).toBe(0);
+describe('an id that something was declared under', () => {
+  it('is no agent\'s to declare over where nobody can tell who declared it', () => {
+    const w = world([{ id: 'k', record: undefined, declarer: undefined }]);
+    expect(refusal(decideTaking(w, taking({ analysisId: 'k' }), []))).toBe('analysis "k" is declared, and this session does not know by whom, so an agent\'s act may not declare over it — choose another id');
+    expect(decideTaking(w, taking({ analysisId: 'other' }), [])).toEqual({ supersedes: [] });
   });
-  it('a name with a character that joined keys once is its own key', () => {
-    const ledger = new NameLedger();
-    ledger.landing('p', [column('a\u0000b', 'c')]);
-    expect(ledger.held('column', 'a', new Map()).size).toBe(0);
-    expect(ledger.held('column', 'c', new Map([['z', 'q']]))).toEqual(new Map([['z', ['q']], ['a\u0000b', ['p']]]));
+});
+
+describe('the columns of a table that an act cuts are that table\'s own from then on', () => {
+  const cut = { builtin: 'aggregate', name: 't', groupBy: ['g'], measures: [{ as: 'm', op: 'count' }] } as never;
+  const table: LandedName = { kind: 'table', name: 't', table: 't' };
+  it.each(['g', 'm'])('so an agent\'s cut does not take column %s that a person computed on the table before', (name) => {
+    const w = world([{ id: 'p', record: undefined, declarer: PERSON }, { id: 'x', record: cut, declarer: AGENT }], { t: { [name]: 'p' }, '*': { t: 'x' } });
+    expect(refusal(decideTaking(w, taking({ record: cut }), [table]))).toBe(`analysis "x" would land column "${name}" on table "t", which analysis "p" holds, which a user's act declared (commit s1) — an analysis an agent declared may not take it; choose another name`);
+    expect(refusal(decideTaking(w, taking({ record: cut }), []))).toContain('which analysis "p" holds'); // said before it runs
+  });
+  it('nor one that a declaration in force is to write there', () => {
+    const w = world([{ id: 'p', record: formula('m', 't'), declarer: { by: 'definition' } }]);
+    expect(refusal(decideTaking(w, taking({ record: cut }), [table]))).toContain('which analysis "p" is declared to write');
+  });
+  it('and an agent\'s column there goes with the table before: it is said of the table alone, whoever cuts it', () => {
+    const w = world([{ id: 'q', record: undefined, declarer: AGENT }], { t: { m: 'q' }, '*': { t: 'q' } });
+    for (const actor of ['agent', 'user'] as const) expect(decideTaking(w, taking({ record: cut, actor }), [table])).toEqual({ supersedes: [{ ...table, heldBy: 'q' }] });
+  });
+  it.each([['g', 'Ｇ'], ['m', 'M']])('nor does it bring column %s where a person has %s there, which reads like it. An agent\'s goes with the table', (name, other) => {
+    const holds = (declarer: AnalysisDeclarer) => decideTaking(world([{ id: 'p', record: undefined, declarer }], { t: { [other]: 'p' } }), taking({ record: cut }), [table]);
+    expect(refusal(holds(PERSON))).toContain(`would bring column "${name}" on table "t", which reads like column "${other}" on table "t", which analysis "p" holds, which a user's act declared`);
+    expect(holds(AGENT)).toEqual({ supersedes: [] });
   });
 });
 

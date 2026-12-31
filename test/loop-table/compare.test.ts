@@ -1,7 +1,7 @@
 /**
  * THE AGENT COLUMN'S ONE STANDARD, read against four small records. The agent's side is `yes`
  * when it holds everything the person's side holds, who acted and when aside; it may hold more
- * only of the fields in `AGENT_ONLY` (today `basis`); a field the person's side holds that the
+ * only of the fields in `AGENT_ONLY` (today `basis`, `agentCall` and `declaredBy`); a field the person's side holds that the
  * agent's lacks makes it `no`, named; any other extra field has no answer and throws.
  *
  * | # | case                                  | answer                                  |

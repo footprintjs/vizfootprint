@@ -19,6 +19,7 @@ describe('what an act landed where it was made', () => {
     ['code: the columns that its commit names, on the table it ran over', undefined, act({ lands: ['risk', 'grade'] }), ['column risk on data', 'column grade on data']],
     ['…or on the table that it lands them on', undefined, act({ lands: ['x'], landsOn: 'nodes' }), ['column x on nodes']],
     ['code that landed no column', undefined, act({ lands: [] }), []],
+    ['…where this session has a record under its id by now, which is not what ran there', { builtin: 'formula', expression: 'size * 2', name: 'twice' }, act({ lands: [] }), []],
     ['code of a commit that does not say: nobody can tell', undefined, act({}), []],
     ['a record: the names that it gives, on the table that it is about', { builtin: 'layout', algo: 'layered', xColumn: 'across' }, act({}), ['column across on nodes', 'column y on nodes']],
     ['…which its commit need not repeat', { builtin: 'formula', expression: 'size * 2', name: 'twice' }, undefined, ['column twice on data']],

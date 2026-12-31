@@ -2328,12 +2328,12 @@ before it replays it.
 
 Two fields the rule writes state facts about the log itself, and those are
 checked in the dry run (`./names/replay.ts`), refusing the replay in words:
-`adopts` only on an act whose actor is not an agent, carrying the very record
-in force under its id, which an agent's act declared; `supersedes` only naming
-an analysis that may have held that name on that table at that point — the
-nearest earlier commit of that analysis on the act's branch that names it ran
-no record that somebody but an agent declared. A log that carries neither is
-not checked.
+`adopts` only on an act with a record whose actor is not an agent, where what stood
+under its id may have been an agent's (the agent's own step can be on a path that is
+not in the log); `supersedes` only naming
+an analysis that may have held that name on that table at that point, as an
+agent's — an earlier commit of that analysis on the act's branch names it, and
+may have run what an agent declared. A log that carries neither is not checked.
 
 What the log cannot show is no contradiction, and is taken at its word:
 
@@ -2341,11 +2341,30 @@ What the log cannot show is no contradiction, and is taken at its word:
   about to write (a record's names, or `lands` for code), and the engine may
   refuse that afterwards. So a later act that names the same column does not
   show that the earlier holder lost it.
-- No commit says who brought the code it ran. So that code may be an agent's.
+- A commit of 14.0.0 or before does not say whose declaration it ran. So its
+  code may be an agent's, and so may what a step of another path ran.
 
 Up to 14.0.0 a log could be refused where a column was taken over from an
 agent's code, or taken from its holder after another step had failed to write
 it.
+
+**Whose each step is, its commit says** (`declaredBy`, [below](#whose-declaration-a-step-ran)),
+so the names of a replayed log answer for the same declarers as before, and so they do in the
+log of one path alone. A commit of 14.0.0 or before does not say it. It is read like this:
+
+- a step that no agent made is no agent's: it is its actor's, or that of whoever else had
+  declared the same record there;
+- an agent's run of the record that stood there belongs to who declared that;
+- an agent's run of another record, where something that is not an agent's stood, and an
+  agent's step that was brought over from another path: nobody can tell;
+- an agent's run of code: nobody can tell, unless this session has code of its own there.
+  Then it belongs to who declared that.
+
+Where nobody can tell, an agent may not take the names, and may not declare over the id.
+One case stays open: a record that an agent ran under an id where nothing stood. It counts
+as the agent's, and such a log does not show where somebody else had declared it: the host,
+the definition of that time, a person whose act did not land, or one whose step is on a path
+that is not in the log.
 
 ### It judges EVERYTHING, and a refusal moves nothing at all
 
@@ -2470,14 +2489,15 @@ s.gaps().at(-1);
 So code that the host registered, or that an act brought, is registered on the
 fresh session BEFORE the replay (`registerAnalysis`). Register the code that ran:
 the commit does not say which code that was, so whatever the session has under
-the id is taken for it, and other code there leaves other numbers and no gap.
+the id is taken for it, and other code there leaves other numbers and no gap. It
+lands no column that the commit does not name (`lands`), and a column that the
+commit names and that it does not compute is a gap.
 Where two codes ran under one id, both steps run the one that is registered.
 
-Nor does the log say that code was declared. So the record that the log declares
-last under an id is in force there after a replay, also where code came after it.
-Register that code once more then, as the very same module. Without it a plain run
-of the id runs the record, and an agent that carries a step of the code can be
-refused.
+A step of code puts an end to the record that stood under its id. What this session
+has there by itself is in force again after the replay: that code, or nothing.
+Where it has nothing, the id is still that of who declared the code: an agent does
+not declare over a person's.
 
 Missing code is a gap as well where the log declares a record under the same id,
 earlier or later, as that is not what the step ran. The gap says "any column it
@@ -2765,8 +2785,9 @@ finds it.
 answers for the declaration now in force under an id: `{ by: 'definition' }`
 when only the dashboard's definition declares it, `{ by: 'host' }` when the
 host's `registerAnalysis` put it there, `{ by: 'act', commitId, actor }` when
-an act's commit brought it — the actor is that commit's `cause.requestedBy`,
-looked up in the log when asked — and `{ by: 'unlanded', actor, ended }` when
+an act's commit brought it — the actor is the one that commit names, looked up in the
+log when asked: its own (`cause.requestedBy`) or, where it was the first to run what
+another act had brought, that act's (`declaredBy`) — and `{ by: 'unlanded', actor, ended }` when
 an act no agent made brought it and that act's commit has not landed: the act
 is still running (`ended: false`), or it ended without landing (`ended: true`).
 Such a declaration is in force from the moment its act begins and stays in
@@ -2775,9 +2796,10 @@ replay of the log does not bring it back, and the name rule's sentences name
 that act, never the host. A landed act comes ahead of an unlanded one: when
 any act — an agent's or not, a plain run or the same record brought again —
 lands a commit carrying the very record such an act brought, that commit is
-the first landed act that declares it, and `analysisDeclaredBy` answers
+the first with that declaration, and `analysisDeclaredBy` answers
 `{ by: 'act', commitId, actor }` — what a replay, which never sees the
-unlanded act, reads back. A commit carrying another record (a run that began
+unlanded act, reads back. An agent that runs what a
+person declared in vain does not make it an agent's: its commit names the person. A commit carrying another record (a run that began
 before the unlanded act registered its own) does not. The registration itself
 is untouched.
 
@@ -2799,8 +2821,9 @@ first to commit lands; the other is refused as moved, as every act is — see
 "An act is bound to the position it read"), and the host's `registerAnalysis` may
 register any id at any time. What the session adds is bookkeeping only: who
 declared what is in force (the act's commit, once it lands, if its
-declaration is still the one in force), and two fields on its commit, absent
-unless an agent's analysis is involved — `adopts` and `supersedes`, below. A
+declaration is still the one in force), and three fields on its commit, absent
+unless an agent or an agent's analysis is involved — `adopts`, `supersedes` and `declaredBy`,
+below (a step brought over from another path has the last one in any case). A
 differential test performs the same acts, overlapping ones included, on this
 build and on the build before the name rule, and compares the answers, the
 commits, the tables, the rows and the analyses registered
@@ -2823,8 +2846,8 @@ is refused as moved, whoever made it. On any other way out — a refusal, a thro
 registered. The session's default actor is `agent`: an act handed to it with
 no `cause` and no `as` is an agent's act.
 
-One rule adopts a carried declaration on replay (`adoptDeclaration`), and the
-live session follows it: a declaration a commit carries takes force and its
+One rule says what stands under an id as a log is read back (`./names/standing.ts`), and
+the live session follows it: a declaration a commit carries takes force and its
 commit is who declared it, unless it is the declaration already in force (the
 same record, carried again by a plain run or re-declared unchanged), whose
 declarer stands, or the commit says that it declares nothing, as that of a step
@@ -2837,16 +2860,46 @@ the very record someone else declared brings the same declaration and changes
 nothing. So a plain run never changes who declared a name, and a definition's
 own analysis stays the definition's.
 
+#### Whose declaration a step ran
+
+An agent runs what a person declared, and a person runs what an agent declared. So
+every commit of an agent's act says whose declaration it ran, and so does every commit
+that ran what an agent declared.
+
+```ts
+run.commit.value;   // an agent ran what the dashboard's definition declares
+// { id: 'rate', table: 'data', def: { … }, declaredBy: 'definition' }
+```
+
+It is `'definition'`, `'host'` or an actor: `'agent'` where an agent declared it. A step
+that was brought over from another path says it too, as that path need not be in the log.
+The log cannot show it otherwise: a host's registration is not in it, nor is an act that
+was refused though its declaration stayed in force. Where an act that is not an agent's
+lacks it, no agent is involved. Where an agent's lacks it, nobody can tell: a version up to
+14.0.0 wrote it, or it ran what such a log left open. After a replay `definition` and `host`
+can be those of the dashboard that the log was made with.
+
 **Who holds a name** (`./names/`, its own [README](names/README.md); the one
 deciding function is `./names/decide.ts` · `decideTaking`). Every name an
 analysis's act can put into the session — its id, a column on a table, a
 derived table (its measures are that table's columns), a declared table it
-fills — answers for the DECLARER of the analysis that holds it, never for
-whoever ran it.
+fills — answers for the DECLARER of what put it there, never for whoever ran it.
 
 - A name is HELD where it has LANDED: by the analysis whose act's commit landed
-  it, at the cursor, from that commit on (while the values are still being
-  written too, `./names/ledger.ts`).
+  it, on the path of the cursor, from that commit on (`./names/ledger.ts`). While
+  the values are still being written it is held already, and by the act before too,
+  as the write may fail. It stays held where the values are gone since: after a
+  refresh of the table, after the table was cut again, or where a replay could not
+  make them again. It answers for who declared what THAT act ran, whatever stands
+  under the analysis's id by now. So a declaration that an agent may replace does
+  not give the agent a column that a person's one landed.
+- An act that cuts a table takes the names of its columns too, its groups and its
+  measures. An agent that cuts its own table again does not give one of them the name of
+  a column that a person computed there. It may cut the table without that name. The
+  column is not there then, and its name is still the person's. So is that of a measure
+  of a person's own table, after that table is cut again without it.
+- What an agent made on a table goes with it when it is cut or filled again. It is held
+  for nobody then: its name is free, and the act says only of the table that it took it.
 - A name is RESERVED where a declaration in force that no agent made says its
   act will land it (`namesDeclaredBy`: a formula's, derive's or keyed column's
   `name`; a clustering's `outColumn` and a layout's `xColumn`/`yColumn` when
@@ -2863,13 +2916,14 @@ whoever ran it.
   heldBy }]` is recorded once, on the commit that displaces a landed name an
   agent's analysis held on that table, and never again by later re-runs: from
   that commit on, the name is the displacing analysis's. The field is absent
-  whenever nothing was displaced, so every log written before it, and every
-  act that displaced nothing, is byte for byte what it was.
+  whenever nothing was displaced, also where the act had nothing to land under
+  that name itself.
 - A name an agent's act introduces — an analysis id, a column, an aggregate's
   measures, a table — is 1 to 128 characters with at least one a reader can see; it holds no control, format or surrogate character, no line or paragraph separator, no character a renderer may draw as nothing (`Default_Ignorable_Code_Point`, the blank braille pattern U+2800), no white space but U+0020, never two spaces in a row and no space at either end. Combining marks stand, and an accent is part of the spelling. Letters of another script that look the same (a Cyrillic `о` for a Latin `o`) are not caught — a known limit. It is refused when it READS LIKE a
   name another holder holds or reserves: the same after NFKC, case folding and
   removal of the characters a renderer may draw as nothing and of white space
-  (`../name/visible.ts` · `nameProblem`, `readsAs`; `./names/README.md`). The refusal names the
+  (`../name/visible.ts` · `nameProblem`, `readsAs`; `./names/README.md`). An id is compared with
+  the ids of code that is not here, too, after a replay. The refusal names the
   name it reads like and who holds it. Acts no agent made are not newly
   refused.
 - The table itself — a source column, a table the definition declares — is no
@@ -3013,7 +3067,7 @@ tests:
 | a filled table's analysis | none | — | refused, no row read | refused, no row read | as with no table | — |
 
 *as a person's*: the agent's act runs, and its answer and commit are the bytes
-a person's run over that table gives, apart from the actor. *as with no
+a person's run over that table gives, apart from the actor and `declaredBy`. *as with no
 table*: the act's answer and commit are the bytes a run with no options
 gives, apart from ids and clocks. *not refused*: the rule does not refuse it;
 what the analysis makes of those rows is its own answer. A module is not data
@@ -3028,7 +3082,7 @@ naming the name it reads like. *not landed*: the gap names the source column
 or the declared table the act would have covered (for a person, the source law;
 *reads alike* only for an agent's), and the act, which brings nothing else here,
 is refused before its commit. *the same
-analysis*: re-landing its own name. *as the same declaration*: the act runs
+analysis*: re-landing a name that it landed as this actor declared it. *as the same declaration*: the act runs
 the declaration in force, whose declarer stands. *adopting it*: the act's
 actor declares it from now on (`adopts: true` on its act). *filled table*: the
 definition names the analysis that fills each declared table, and the def door
@@ -3212,15 +3266,16 @@ not sent at all ("With an approval, an adopt stops", above). The answer names ev
 step that is not here, with the reason (`steps`, `skippedReason`).
 
 Its id may have been declared again since. That declaration stays in force and
-stays its declarer's, so an assistant whose path a person adopted can still
-correct its own analysis. (Where the act that brought it did not land, the first
-landed commit with that very record declares it, a carried one too.) A commit
-whose record is not the one in force says so, and a replay reads it there:
+stays its declarer's, and so does what the step ran: whoever carries it, the names
+that it lands here answer for who declared it (`declaredBy`). So an assistant whose
+path a person adopted can still correct its own analysis, and does not get a
+person's column by carrying it. A commit that ran something else than what is in
+force says so, and a replay reads it there:
 
 ```ts
 brought.commit.value;
 // { id: 'rate', table: 'data', def: { builtin: 'formula', expression: 'cases / people', … },
-//   declares: false }   ← present only then
+//   declares: false, … }   ← present only then
 ```
 
 An agent carries a step that ran what is in force now, whoever declared that, by
@@ -3237,7 +3292,7 @@ Nobody carries a step of code that this session did not declare when it replayed
 log, not even once the code is registered: its commit does not say what ran.
 
 In a log of the receiving path alone, the step's record may be the only one under
-its id. It is then in force there, as the declaration of whoever carried it.
+its id. It is then in force there, as its declarer's.
 
 What the step ran reaches its act with the cause that the library made for it. So a
 host that wraps `dispatch` passes on the action it was given: the act of a copy is a

@@ -539,7 +539,8 @@ describe('an analysis commit records the table it read', () => {
     const s = buildDashboard(def, { analyses: allCalculations }).createSession();
     const made = await s.declareAnalysis('byPrice');
     expect(made.commit!.field).toBe('__analysis__');
-    expect(made.commit!.value).toEqual({ id: 'byPrice', table: 'data', lands: ['risk'] }); // the default, named, and the column its code computed
+    // the default, named; the column its code computed; and, as nobody named the actor, whose code an agent ran
+    expect(made.commit!.value).toEqual({ id: 'byPrice', table: 'data', lands: ['risk'], declaredBy: 'definition' });
   });
 
   it('…and the table a caller NAMED, not the default one', async () => {

@@ -1,12 +1,8 @@
-import { recordById } from '../../../log/log.js';
 import { absenceByTable, absenceRead, keysByTable, kindOf, unnamedTable, type BuiltinAnalysisContext } from '../../../def/builtinAnalyses.js';
 import { registerAnalysisSlot } from '../../../def/register.js';
 import type { RegisteredAnalysis } from '../../../def/types.js';
-import type { NameWorld } from '../../names/decide.js';
-import { ANALYSIS_VIEW_PREFIX } from '../../../branches/index.js';
 import type { GapCode } from '../../types.js';
 import type { LiveSession } from '../state.js';
-import { columnsGoneAt, derivedAt, derivedTablesAt, filledTablesAt, tablesGoneAt } from '../read/derived.js';
 
 // ── declareAnalysis (the L3 flags' landing spot) ─────────────────────────────
 
@@ -64,29 +60,6 @@ export function analysisOver(session: LiveSession, analysis: RegisteredAnalysis,
  * repair from a source it cannot reach; everything else answers in the
  * general two, exactly as it always has.
  */
-/**
- * The WORLD the name rule reads (`../../names/decide.ts`), assembled when it is
- * asked: the analyses in force and who declared each, and the names held —
- * landed at the cursor (a derived column or table resolves only along the
- * cursor's branch path, whose commits are all in the log), with the names
- * committed acts are still writing (`../../names/ledger.ts`).
- */
-export function nameWorld(session: LiveSession): NameWorld {
-  const landedBy = (commitId: string): string => recordById(session.log, commitId)!.viewId.slice(ANALYSIS_VIEW_PREFIX.length);
-  const world: NameWorld = {
-    declarations: () => session.analysisIds().map((id) => ({ id, record: session.analysis(id)!.record, declarer: world.declarerOf(id) })),
-    declarerOf: (id) => session.analysisDeclaredBy(id),
-    held: (kind, table) => {
-      const landed = new Map<string, string>();
-      // …with the names whose act could not be made again: they stay that analysis's, though nothing stands under them
-      const lists = kind === 'column' ? [derivedAt(session, table), columnsGoneAt(session, table)] : [derivedTablesAt(session), filledTablesAt(session), tablesGoneAt(session)];
-      for (const names of lists) for (const [name, entry] of names) landed.set(name, landedBy(entry.commitId));
-      return session.names.held(kind, table, landed);
-    },
-  };
-  return world;
-}
-
 export function gapCodeFor(session: LiveSession, analysisId: string, when: 'invalid' | 'source', analysis: RegisteredAnalysis | undefined = session.analysis(analysisId)): GapCode {
   const derived = analysis?.def.refusalTaxonomy === 'derive';
   if (when === 'invalid') return derived ? 'derive-invalid' : 'guard-failed';

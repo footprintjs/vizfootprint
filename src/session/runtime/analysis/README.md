@@ -17,6 +17,10 @@ run how a replay can make the act again, and the act's commit says what it has t
 [Handed rows](handedRows.ts) holds what was handed in against the rows of the table: are
 they its own, and which of its columns do they have?
 
+Its commit also says [who declared what it ran](ranBy.ts), where that is an agent and its
+actor is not, or the other way round: the names that it lands answer for that one.
+[Name world](nameWorld.ts) tells the name rule who holds and who declared what, here and now.
+
 A step brought over from another path runs [what it ran there](carriedStep.ts), and
 declares nothing. A call that a person says yes to runs [what they were shown](shown.ts),
 or nothing.

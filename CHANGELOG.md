@@ -2,13 +2,28 @@
 
 ## Unreleased
 
-- Fixed: two kinds of saved sessions open again. `replay` refused the whole log, and `restoreOrderedHistory` the whole history:
+- **Fixed: an agent could take a column that a person or the host had made.** The rule that refuses it did not hold everywhere:
+  - in a running session, after a person's next declaration under the same id was refused because the history had moved meanwhile, and the agent then ran that analysis;
+  - in a running session, too, after a refresh of the table, where code had made the column, and where the agent cut a table of its own again with a measure or a group of that name;
+  - where the column was a measure of a person's own table, and the table was cut again without it;
+  - in a saved session that was opened again, where the person had run code under an id that the agent had declared, or declared the agent's record once more after the agent's code;
+  - in a saved session, too, where an agent had only run what the dashboard's definition or the host declared, and the dashboard that opened it did not declare the same any more.
+
+  A column answers now for who declared the step that made it, for as long as its path goes on, also where its values are gone. It no longer answers for who ran the step, or for what has been declared under its id since. Every commit of an agent's step says whose declaration it ran (`declaredBy`), and so does one that ran what an agent declared, or that was brought over from another path. A step of code that is brought to another path says, as one with a record does, when it is not what is in force there (`declares: false`). A commit no longer says that it took a column (`supersedes`) from an act that is only on another path, or whose write had failed, nor where it had nothing to land under that name itself.
+
+  Sessions that were saved before do not say whose a step was. They open, and what they leave open is not given to an agent: it can be refused a column of its own code, a column of its own record where the dashboard has something else under that id by now, and its own analysis after a person ran it. One case they cannot show: a record that an agent ran counts as the agent's where nothing in the session speaks for somebody else.
+- **After a replay, code puts an end to the record that was declared under its id before.** What the session has there by itself is in force then, or nothing. That record was in force again up to now, though it had been replaced. Where the code is not there, its id is still that of who declared it, and an agent does not declare over a person's, nor under an id that reads like it.
+- **Fixed: a replay of code lands only the columns that its commit names.** The code that a dashboard has under an id may not be the code that ran there. It could write over a person's column that the step had nothing to do with. A column that the commit names, and that is not computed any more, is now a gap also where the dashboard has something under the id that lands no column.
+- `compare` takes two steps for the same where they differ only in whose declaration they ran, or in what they took from an agent's analysis.
+- Fixed: four kinds of saved sessions open again. `replay` refused the whole log, and `restoreOrderedHistory` the whole history:
   - where an agent's act brought code that wrote a column, and another analysis then took that column over. No commit says who brought code;
-  - where the engine refused the write of a step, and a later step then took the column over from the one that held it still. No commit says that its write was refused.
+  - where the engine refused the write of a step, and a later step then took the column over from the one that held it still. No commit says that its write was refused;
+  - where an agent declared an analysis, somebody then took its column over, and the dashboard that opens the session has that very analysis in its own definition by now;
+  - where the log has one path only, and a person had brought an agent's step over to it before its column was taken over.
 
   A step made while code still wrote its columns could also say that it took a column for which that code had no values. It no longer says so; a session saved with such a step stays closed.
 
-  What a log cannot show is no contradiction now. A log is still refused where it says that a column was taken from an analysis that never ran on that path, whose own steps do not name that column, or whose record somebody other than an agent declared. Such sessions open too where an earlier version saved them: nothing in them changes.
+  What a log cannot show is no contradiction now. All four open too where an earlier version saved them, and nothing in them changes. A log is still refused where it says that a column was taken from an analysis that never ran on that path, whose own steps say that they made others, or that no agent declared.
 - **What an AI agent reads about the tools is clearer**, where agents went wrong most often. No tool takes or does anything new.
   - `viz.declare_analysis` shows how a formula is written, on a page that brought `formula`.
   - A calculation that is refused for an option it does not take says which options it needs and which it can take, and the words of an option that takes only those: `type ("int" | "float")`.
