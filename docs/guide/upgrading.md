@@ -2,7 +2,7 @@
 
 **14.1.0 · Moving from 14.0** — Your code changes nothing. Look here for three cases:
 
-- **Your app opens saved sessions.** Four kinds that were refused open now. An assistant can no longer take a column that a person or the host made, also not in a session that is opened again. The [changelog](../../CHANGELOG.md) names one limit, for sessions that an older version saved. Such a session does not say whose each step was, so an assistant can also be refused a column there that it could take before.
+- **Your app opens saved sessions.** Four kinds that were refused open now. An assistant can no longer take a column that a person or the host made, also not in a session that is saved now and opened again. A session that an older version saved does not say whose each step was. So there are cases there in which an assistant still can, and others in which it is refused a column that it could take before. The [changelog](../../CHANGELOG.md) names them.
 - **Your app reads commits.** The act of a commit can say more: whose declaration it ran (`declaredBy`), and for more steps than before which columns it made (`lands`).
 - **You pin the digest of the tools.** Some tools have clearer words, so pin the new one. They take and do the same as before.
 
