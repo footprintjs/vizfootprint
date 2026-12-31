@@ -15,6 +15,7 @@ import { allCalculations, buildBuiltinAnalysis, BUILTIN_ANALYSES, type DataRow }
 import { memoryProvider } from '../../data/index.js';
 import type { Cause } from '../../cause/index.js';
 import { vizAsTools } from '../../agent/vizAsTools.js';
+import type { AnalysisAct } from '../namespaces.js';
 import { fixedTableOf, type SessionName } from './rule.js';
 import { UNNAMED_ACTOR } from './decide.js';
 
@@ -429,8 +430,8 @@ describe('an agent\'s run of every kind of analysis — every row of the README\
   }
   /** An answer as bytes, without what differs between two acts of one build: ids and clocks. */
   const bytes = (res: unknown) => JSON.stringify(res, (key, value: unknown) => (key === 'ts' || key === 'timestamp' || key === 'elapsedMs' ? undefined : value));
-  /** The same, without the actor too. */
-  const actorless = (res: unknown) => JSON.stringify(res, (key, value: unknown) => (key === 'ts' || key === 'timestamp' || key === 'elapsedMs' || key === 'cause' || key === 'actorMeta' ? undefined : value));
+  /** The same, without the actor too, and without what the commit says of whose analysis it ran. */
+  const actorless = (res: unknown) => JSON.stringify(res, (key, value: unknown) => (['ts', 'timestamp', 'elapsedMs', 'cause', 'actorMeta', 'declaredBy'].includes(key) ? undefined : value));
 
   it('has a row for every builtin kind, a module and a filled table', () => {
     expect(rows.map((row) => row[0])).toEqual([...BUILTIN_ANALYSES, 'a module', "a filled table's analysis"]);
@@ -450,6 +451,7 @@ describe('an agent\'s run of every kind of analysis — every row of the README\
         expect(agentRun.gap?.detail ?? '').not.toContain('as declared, or not at all');
         expect(agentRun.commit?.cause.requestedBy).toBe('agent');
         expect(actorless(agentRun)).toBe(actorless(personRun));
+        expect([agentRun, personRun].map((run) => (run.commit!.value as AnalysisAct).declaredBy)).toEqual([kind === 'a module' ? 'host' : 'definition', undefined]);
       });
     }
 
@@ -688,7 +690,7 @@ describe('an agent\'s declaration is private until its commit, and judged again 
     expect((await replayOf(s, DEF)).analysisDeclaredBy('mine')).toEqual(s.analysisDeclaredBy('mine'));
   });
 
-  it('a person brings the very record an agent\'s act brings, while it runs: the agent\'s commit lands and declares it, live as on replay, and the person\'s, read at the same position, is refused as moved', async () => {
+  it('a person brings the very record an agent\'s act brings, while it runs: the agent\'s commit lands and says that it is the person\'s, live as on replay, and the person\'s own, read at the same position, is refused as moved', async () => {
     const { s, hold } = gatedColumns();
     const open = hold();
     const agent = s.declareAnalysis('mine', { def: keyed('same', 1), cause: asAgent });
@@ -698,8 +700,9 @@ describe('an agent\'s declaration is private until its commit, and judged again 
     expect(a.commit).toBeDefined();
     expect(p.commit).toBeUndefined();
     expect(p.gap).toMatchObject({ code: 'stale-offer', op: 'declareAnalysis' });
-    // the agent's commit is the first LANDED act that declares the record, so it is who declared it — live as on replay
-    expect(s.analysisDeclaredBy('mine')).toEqual({ by: 'act', actor: 'agent', commitId: a.commit!.id });
+    // the agent's commit is the first that carries the record, and by then a person had brought it: it stays that person's
+    expect(a.commit!.value).toMatchObject({ declaredBy: 'user' });
+    expect(s.analysisDeclaredBy('mine')).toEqual({ by: 'act', actor: 'user', commitId: a.commit!.id });
     const replayed = await replayOf(s, DEF);
     expect(replayed.analysisDeclaredBy('mine')).toEqual(s.analysisDeclaredBy('mine'));
     expect(replayed.log.records.map((r) => [r.id, r.value])).toEqual(s.log.records.map((r) => [r.id, r.value]));
@@ -720,11 +723,11 @@ describe('an agent\'s declaration is private until its commit, and judged again 
     return world;
   }
 
-  it.each([['an agent', asAgent], ['the person', cause]] as const)('a person\'s declaration refused as moved stays registered; a plain run of it by %s then lands, and is who declared it, live as on replay', async (_who, by) => {
+  it.each([['an agent', asAgent], ['the person', cause]] as const)('a person\'s declaration refused as moved stays registered; a plain run of it by %s then lands, and it is that person\'s still, live as on replay', async (_who, by) => {
     const { s } = await personsDeclarationMovedUnder();
     const run = await s.declareAnalysis('mine', { cause: by });
     expect(run.commit).toBeDefined();
-    expect(s.analysisDeclaredBy('mine')).toEqual({ by: 'act', actor: by.requestedBy, commitId: run.commit!.id });
+    expect(s.analysisDeclaredBy('mine')).toEqual({ by: 'act', actor: 'user', commitId: run.commit!.id });
     const replayed = await replayOf(s, DEF);
     expect(replayed.analysisDeclaredBy('mine')).toEqual(s.analysisDeclaredBy('mine'));
   });
@@ -919,11 +922,11 @@ describe('the cases a review proved, each by name', () => {
       const values: [string, number][] = [['a', 1]];
       const receipt = { formula: 'z', parameters: { w: 1 } };
       const first = await s.declareAnalysis('k', { def: { builtin: 'keyedColumn', table: 'cells', name: 'kv', values, receipt } as never, cause });
-      const declared = JSON.stringify(first.commit!.value);
+      const declared = JSON.parse(JSON.stringify(first.commit!.value)) as object;
       if (what === 'values') values[0]![1] = 555;
       else receipt.parameters.w = 999;
       const run = await s.declareAnalysis('k', { cause: asAgent });
-      expect(JSON.stringify(run.commit!.value)).toBe(declared);
+      expect(run.commit!.value).toStrictEqual({ ...declared, declaredBy: 'user' });
       expect(await column(s, 'kv')).toEqual([1, null, null]);
       expect(s.analysisDeclaredBy('k')).toEqual({ by: 'act', actor: 'user', commitId: first.commit!.id });
       const fresh = await replayOf(s, DEF);

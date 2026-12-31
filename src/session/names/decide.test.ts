@@ -14,12 +14,13 @@ const PERSON: AnalysisDeclarer = { by: 'act', actor: 'user', commitId: 's1' };
 const AGENT: AnalysisDeclarer = { by: 'act', actor: 'agent', commitId: 's2' };
 const formula = (name: string, table = 'cells') => ({ builtin: 'formula', expression: 'cases * 2', name, table }) as never;
 
-/** A world: the declarations in force and the names landed, each `table → name → analysis`. */
+/** A world: the declarations in force and the names landed, each `table → name → analysis`. Each analysis made one commit, of its id. */
 function world(declarations: DeclarationInForce[], landed: Record<string, Record<string, string>> = {}, ledger = new NameLedger()): NameWorld {
+  const declarerOf = (id: string) => declarations.find((d) => d.id === id)?.declarer;
   return {
     declarations: () => declarations,
-    declarerOf: (id) => declarations.find((d) => d.id === id)?.declarer,
-    held: (kind, table) => ledger.held(kind, table, new Map(Object.entries(landed[kind === 'table' ? '*' : table] ?? {}))),
+    declarerOf,
+    held: (kind, table) => new Map([...ledger.held(kind, table, new Map(Object.entries(landed[kind === 'table' ? '*' : table] ?? {})))].map(([name, ids]) => [name, ids.map((analysisId) => ({ analysisId, declarer: declarerOf(analysisId) }))])),
   };
 }
 const taking = (over: Partial<Taking> = {}): Taking => ({ analysisId: 'x', actor: 'agent', declarer: 'this act', record: undefined, declares: true, rows: { input: false, table: undefined, defaultTable: 'cells', fixedByHostDoor: false }, actorStated: true, ...over });
@@ -162,14 +163,14 @@ describe('the ledger holds a name from its commit on', () => {
     const ledger = new NameLedger();
     const w = world([{ id: 'p', record: undefined, declarer: PERSON }], {}, ledger);
     const release = ledger.landing('p', [column('score'), column('score')]);
-    const again = ledger.landing('p', [column('score')]);
+    const again = ledger.landing('p2', [column('score')]);
     const other = ledger.landing('q', [{ kind: 'table', name: 't', table: 't' }]);
-    expect(w.held('column', 'cells').get('score')).toEqual(['p']);
-    expect(w.held('table', 'ignored').get('t')).toEqual(['q']);
+    expect(ledger.held('column', 'cells', new Map([['score', 'p0']])).get('score')).toEqual(['p0', 'p', 'p2']);
+    expect(ledger.held('table', 'ignored', new Map()).get('t')).toEqual(['q']);
     expect(refusal(decideTaking(w, taking(), [column('score')]))).toContain('which analysis "p" holds');
     release();
     release();
-    expect(w.held('column', 'cells').get('score')).toEqual(['p']);
+    expect(ledger.held('column', 'cells', new Map()).get('score')).toEqual(['p2']);
     again();
     other();
     expect(w.held('column', 'cells').size).toBe(0);

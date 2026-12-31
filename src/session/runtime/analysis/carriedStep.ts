@@ -6,7 +6,7 @@ import type { CommitRecord } from '../../../log/index.js';
 import { recordById } from '../../../log/log.js';
 import { escapeQuote } from '../../../name/quote.js';
 import { landedWhereMade } from '../../names/landed.js';
-import { isAgentDeclarer, whose } from '../../names/rule.js';
+import { isAgentDeclarer, whose, type NameDeclarer } from '../../names/rule.js';
 import { analysisActOf, columnsOfRows } from '../../namespaces.js';
 import type { GapCode, GapOp, GapRow } from '../../types.js';
 import { noteRefused } from '../changes/refusal.js';
@@ -24,13 +24,15 @@ import { builtinContext } from './context.js';
  * what is in force: the record on its commit or, as a commit cannot carry code, the code
  * this session ran it with (`SessionState.ranCode`). The act DECLARES NOTHING: what is in
  * force under the id stays in force, and stays its declarer's, so an assistant whose path
- * a person adopted can still correct its own analysis. Where that is another record than
- * the step's, the commit says so (`AnalysisAct.declares`).
+ * a person adopted can still correct its own analysis. Where that is something else than
+ * the step ran, the commit says so (`AnalysisAct.declares`).
  */
 
 /** What a step ran, for the act that carries it to another path. */
 export interface CarriedStep {
   readonly analysis: RegisteredAnalysis;
+  /** Who declared it, and so whose the names stay that it lands on the other path. */
+  readonly declarer: NameDeclarer;
   /** The columns of the rows it was handed, where they were the table's own rows with these columns only (`AnalysisAct.rows`). The act hands over the same from its own path's table. */
   readonly columns?: readonly string[];
 }
@@ -124,7 +126,8 @@ export function carryStep(session: LiveSession, cause: Cause): NotCarried | unde
   const why = notToBeMade(step);
   if (why !== undefined) return why;
   const columns = columnsOfRows(step.act);
-  carried.set(cause, { analysis: step.analysis!, ...(columns === undefined ? {} : { columns }) });
+  // known wherever what it ran is (`../../names/standing.ts`)
+  carried.set(cause, { analysis: step.analysis!, declarer: session.stepDeclaredBy.get(step.commitId)!, ...(columns === undefined ? {} : { columns }) });
   return session.notMade.length === 0 ? undefined : readsMissing(session, step);
 }
 

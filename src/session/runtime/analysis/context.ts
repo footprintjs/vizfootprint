@@ -2,7 +2,7 @@ import { recordById } from '../../../log/log.js';
 import { absenceByTable, absenceRead, keysByTable, kindOf, unnamedTable, type BuiltinAnalysisContext } from '../../../def/builtinAnalyses.js';
 import { registerAnalysisSlot } from '../../../def/register.js';
 import type { RegisteredAnalysis } from '../../../def/types.js';
-import type { NameWorld } from '../../names/decide.js';
+import type { HeldBy, NameWorld } from '../../names/decide.js';
 import { ANALYSIS_VIEW_PREFIX } from '../../../branches/index.js';
 import type { GapCode } from '../../types.js';
 import type { LiveSession } from '../state.js';
@@ -69,10 +69,13 @@ export function analysisOver(session: LiveSession, analysis: RegisteredAnalysis,
  * asked: the analyses in force and who declared each, and the names held —
  * landed at the cursor (a derived column or table resolves only along the
  * cursor's branch path, whose commits are all in the log), with the names
- * committed acts are still writing (`../../names/ledger.ts`).
+ * committed acts are still writing (`../../names/ledger.ts`) — each with who
+ * declared what the commit that landed it ran.
  */
 export function nameWorld(session: LiveSession): NameWorld {
-  const landedBy = (commitId: string): string => recordById(session.log, commitId)!.viewId.slice(ANALYSIS_VIEW_PREFIX.length);
+  const holder = (commitId: string): HeldBy => ({ analysisId: recordById(session.log, commitId)!.viewId.slice(ANALYSIS_VIEW_PREFIX.length), declarer: session.stepDeclaredBy.get(commitId) });
+  /** …each analysis once, for the last of its commits. */
+  const holders = (commitIds: readonly string[]): readonly HeldBy[] => [...new Map(commitIds.map(holder).map((held) => [held.analysisId, held])).values()];
   const world: NameWorld = {
     declarations: () => session.analysisIds().map((id) => ({ id, record: session.analysis(id)!.record, declarer: world.declarerOf(id) })),
     declarerOf: (id) => session.analysisDeclaredBy(id),
@@ -80,8 +83,8 @@ export function nameWorld(session: LiveSession): NameWorld {
       const landed = new Map<string, string>();
       // …with the names whose act could not be made again: they stay that analysis's, though nothing stands under them
       const lists = kind === 'column' ? [derivedAt(session, table), columnsGoneAt(session, table)] : [derivedTablesAt(session), filledTablesAt(session), tablesGoneAt(session)];
-      for (const names of lists) for (const [name, entry] of names) landed.set(name, landedBy(entry.commitId));
-      return session.names.held(kind, table, landed);
+      for (const names of lists) for (const [name, entry] of names) landed.set(name, entry.commitId);
+      return new Map([...session.names.held(kind, table, landed)].map(([name, commitIds]) => [name, holders(commitIds)]));
     },
   };
   return world;

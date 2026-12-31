@@ -15,6 +15,7 @@ import type { Bindings, Fit } from '../../encoding/index.js';
 import { GapLedger } from '../gapLedger.js';
 import { PublicationScope } from '../publicationScope.js';
 import { NameLedger } from '../names/ledger.js';
+import type { NameDeclarer } from '../names/rule.js';
 import type { ReadRefusal, ViewReach, ViewReachRefused } from '../viewReadTypes.js';
 import { BranchRefs } from '../../branches/index.js';
 import type { ChartView, ColumnFacet, SessionOptions, ViewAdapter, EffectiveEncoding } from '../types.js';
@@ -40,10 +41,11 @@ export abstract class SessionState {
   readonly adapters = new Map<string, ViewAdapter>();
   readonly localAnalyses = new Map<string, RegisteredAnalysis>();
   /**
-   * id → the commit whose act brought the session-local declaration now in
-   * force, or `null` when the host's own `registerAnalysis` put it there (no
-   * act, no commit). Kept beside `localAnalyses` and written wherever it is: a
-   * replay rebuilds both from the log, so the answer never lives only here.
+   * id → the first commit that carries the session-local declaration now in
+   * force, and says who declared it, or `null` when the host's own
+   * `registerAnalysis` put it there (no act, no commit). Kept beside
+   * `localAnalyses` and written wherever it is: a replay rebuilds both from
+   * the log, so the answer never lives only here.
    */
   readonly localDeclaredBy = new Map<string, string | null>();
 
@@ -54,6 +56,12 @@ export abstract class SessionState {
    * module in force is still the one that act brought.
    */
   readonly broughtBy = new Map<string, { readonly module: RegisteredAnalysis; readonly actor: Actor; ended: boolean }>();
+  /**
+   * commit id → who declared what its act ran. A name that a commit landed answers for
+   * that one (`../names/rule.ts`), whatever stands under the id by now. Absent where nobody
+   * can tell: a replayed step of code whose commit does not say it (`../names/standing.ts`).
+   */
+  readonly stepDeclaredBy = new Map<string, NameDeclarer>();
   /**
    * commit id → the analysis its act ran, for each act whose commit carries no record of
    * it: a commit cannot carry code. What a step ran is read off the step, never off its id,

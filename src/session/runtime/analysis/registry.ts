@@ -1,7 +1,10 @@
 import { changed } from '../../../def/changeSignal.js';
+import type { CommitRecord } from '../../../log/index.js';
 import { recordById } from '../../../log/log.js';
 import { registerAnalysisSlot } from '../../../def/register.js';
 import type { AnalysisSlot, RegisteredAnalysis } from '../../../def/types.js';
+import { declarerSaidBy } from '../../names/declarer.js';
+import { analysisActOf } from '../../namespaces.js';
 import type { AnalysisDeclarer } from '../../types.js';
 import type { LiveSession } from '../state.js';
 import { builtinContext } from './context.js';
@@ -20,20 +23,23 @@ export function declaredByUnlandedAct(session: LiveSession, id: string): boolean
 }
 
 /**
- * Is a commit landing now, of an act that ran `ran`, the first LANDED act that declares the record in force?
- * Yes when that record is one an act brought and has not landed, and the commit carries that very record —
- * a plain run of it or the same record brought again, by anyone. A replay never sees the unlanded act, so it
- * reads this commit back as the declarer; live answers the same. A commit carrying another record does not.
+ * Is a commit landing now, of an act that ran `ran`, the first that carries the record in force? Yes when that
+ * record is one an act brought and has not landed, and the commit carries that very record — a plain run of it or
+ * the same record brought again, by anyone. A replay never sees the unlanded act, so the log knows the declaration
+ * by this commit, and where an agent ran it the commit says whose it is. A commit carrying another record does not.
  */
-export function firstLandedDeclarer(session: LiveSession, id: string, ran: RegisteredAnalysis | undefined): boolean {
+export function firstToCarry(session: LiveSession, id: string, ran: RegisteredAnalysis | undefined): boolean {
   return ran !== undefined && declaredByUnlandedAct(session, id) && sameDeclaration(session, id, ran);
 }
+
+/** Who declared what an act brought, as the commit that landed it says: the actor it names, else its own. */
+export const declarerOnCommit = ({ id, value, cause }: CommitRecord): AnalysisDeclarer => declarerSaidBy(id, analysisActOf(value)?.declaredBy ?? cause.requestedBy);
 
 export function analysisDeclaredBy(session: LiveSession, id: string): AnalysisDeclarer | undefined {
   if (session.localAnalyses.has(id)) {
     const commitId = session.localDeclaredBy.get(id);
     const record = commitId == null ? undefined : recordById(session.log, commitId);
-    if (record !== undefined) return { by: 'act', commitId: record.id, actor: record.cause.requestedBy };
+    if (record !== undefined) return declarerOnCommit(record);
     const brought = session.broughtBy.get(id);
     return brought !== undefined && brought.module === session.localAnalyses.get(id) ? { by: 'unlanded', actor: brought.actor, ended: brought.ended } : { by: 'host' };
   }

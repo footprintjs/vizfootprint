@@ -9,8 +9,9 @@
  * - a name is HELD by the analysis whose act LANDED it (at the cursor, or
  *   committed and still being written), and RESERVED by a declaration in force
  *   that no agent made, where that declaration says its act will land it;
- * - a holder answers for its DECLARER, never for whoever ran it: a plain run
- *   never changes who holds a name;
+ * - a held name answers for who DECLARED what the act that landed it ran, never
+ *   for whoever ran it: a plain run never changes who holds a name. Nor does what
+ *   stands under that analysis's id by now, which may be another declaration;
  * - the table itself (a source column, a table the definition declares) is no
  *   act's to take, whoever its actor — the source law, as old as the session;
  * - an act whose actor is not an agent is never refused by this rule. Where it
@@ -18,8 +19,8 @@
  *   (`supersedes`), once;
  * - an agent's act takes with an agent's authority when it brings its own
  *   declaration or runs one an agent's act declared. Then it may take a name
- *   nothing holds or reserves, its own analysis's name, or a name an agent's
- *   analysis holds — and no other. An agent's act that runs a declaration no
+ *   nothing holds or reserves, or one that an agent's analysis holds, its own
+ *   among them — and no other. An agent's act that runs a declaration no
  *   agent made runs it as declared, with that declaration's authority, or not
  *   at all (`./decide.ts`, chosen rows): over no table it names, the
  *   session's default table, or the table its record fixes ({@link fixedTableOf}),
@@ -61,8 +62,8 @@ export type SessionName = { readonly kind: 'analysis'; readonly name: string } |
  *   — no act's to take, whoever its actor (`as` is the name it collides under).
  * - `analysis`: the analysis whose act landed the name (`landed: true`, HELD),
  *   or whose declaration in force — no agent's — says it will (`landed: false`,
- *   RESERVED), answering for that analysis's DECLARER (`undefined` when this
- *   session does not know it).
+ *   RESERVED), and who declared it: what that act ran, or what is in force
+ *   (`undefined` when this session does not know).
  */
 export type NameHolder =
   | { readonly by: 'source'; readonly as: string }
@@ -162,10 +163,10 @@ export function judgeName(name: SessionName, holder: NameHolder | undefined, tak
     // an id is the analysis itself: only an agent's declaration may be declared over by an agent
     return !takesAsAgent(taker) || isAgentDeclarer(holder.declarer) ? { supersedes: false } : { refusal: idRefusal(name.name, holder.declarer) };
   }
-  const same = holder.analysisId === taker.analysisId;
-  // only a name that LANDED can be displaced, and only another analysis displaces it
-  const supersedes = holder.landed && !same && isAgentDeclarer(holder.declarer);
-  if (!takesAsAgent(taker) || same || isAgentDeclarer(holder.declarer)) return { supersedes };
+  const agents = isAgentDeclarer(holder.declarer);
+  // WHY its own id is no reason: the id may have stood for a person's declaration when the name landed.
+  // Only a name that LANDED can be displaced, and only another analysis displaces it
+  if (agents || !takesAsAgent(taker)) return { supersedes: agents && holder.landed && holder.analysisId !== taker.analysisId };
   return {
     refusal: `analysis "${taker.analysisId}" would land ${spoken(name)}, which analysis "${holder.analysisId}" ${holder.landed ? 'holds' : 'is declared to write'}, ${whose(holder.declarer)} — an analysis an agent declared may not take it; choose another name`,
   };

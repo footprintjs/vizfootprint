@@ -9,6 +9,7 @@ import { tableFilledBy } from '../../../def/filledBy.js';
 import { deepFreeze } from '../../../detach/index.js';
 import type { RegisteredAnalysis } from '../../../def/types.js';
 import { PublicationScope } from '../../publicationScope.js';
+import { declaredByOn } from '../../names/declarer.js';
 import type { LandedName } from '../../names/rule.js';
 import { stampCause } from '../../stampCause.js';
 import { ANALYSIS_FIELD, type AnalysisAct } from '../../namespaces.js';
@@ -283,6 +284,7 @@ export async function performGated(session: LiveSession,
   const declaration = {
     ...(analysis.record !== undefined ? { def: analysis.record } : {}),
     ...(admitted.declares ? {} : { declares: false as const }),
+    ...declaredByOn(admitted.whose, stamped.requestedBy, analysis.record === undefined),
     ...(admitted.adopts ? { adopts: true as const } : {}),
     ...(admitted.supersedes.length > 0 ? { supersedes: admitted.supersedes } : {}),
   };
@@ -323,7 +325,7 @@ export async function performGated(session: LiveSession,
   if (declared.record === undefined) session.ranCode.set(record.id, { analysis: declared, here: true }); // its commit cannot carry code
   // …and the names it lands are held from this commit on, while their values are written: of code, the columns its commit names
   const writes = lands.filter(({ kind, name }) => kind === 'table' || (named.lands?.includes(name) ?? true));
-  if (writes.length > 0) releases.push(session.names.landing(id, writes));
+  if (writes.length > 0) releases.push(session.names.landing(record.id, writes));
   session.landed(record);
 
   // R11: a columns-channel output materializes back into the data space so it

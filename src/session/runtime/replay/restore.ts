@@ -7,7 +7,6 @@ import type { RegisteredAnalysis } from '../../../def/types.js';
 import { messageOf } from '../../gapLedger.js';
 import { columnsOfCode, landedWhereMade } from '../../names/landed.js';
 import { ReplayNames } from '../../names/replay.js';
-import { isAgentDeclarer } from '../../names/rule.js';
 import { analysisActOf, columnsOfRows } from '../../namespaces.js';
 import { ANALYSIS_VIEW_PREFIX } from '../../../branches/index.js';
 import type { GapCode, NotMadeAct, ReplayResult } from '../../types.js';
@@ -25,8 +24,7 @@ import { withColumns } from '../analysis/handedRows.js';
 import { resolveAnalysisInput } from '../analysis/rows.js';
 import { columnsToLand, writeColumns } from '../analysis/columns.js';
 import { writeTable, writeFilledTable } from '../analysis/tables.js';
-import { analysisOver } from '../analysis/context.js';
-import { adoptDeclaration } from '../analysis/declaration.js';
+import { analysisOver, nameWorld } from '../analysis/context.js';
 import { noteAnalysisProvenance } from '../analysis/provenance.js';
 
 export async function replay(session: LiveSession, log: readonly CommitRecord[] | string): Promise<ReplayResult> {
@@ -70,14 +68,14 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
   const scratch = new CauseSelectionSession();
   /** commit id → what to perform again, for exactly the acts this replay must re-perform. */
   const acts = new Map<string, ToPerform>();
-  /** The record each act's own commit carries, built, and what that commit says of it. */
-  const declared: { readonly module: RegisteredAnalysis; readonly commitId: string; readonly adopts: boolean; readonly declares: boolean }[] = [];
+  /** commit id → the record that the act's own commit carries, built. */
+  const declared = new Map<string, RegisteredAnalysis>();
   /** commit id → this session's own analysis, or that it has none, for each act whose commit carries no record. */
   const own = new Map<string, RegisteredAnalysis | undefined>();
   const cuts = new CutTables();
   // WHAT THE LOG SAYS ABOUT NAMES is read from the log, not judged again (`../../names/replay.ts`): only
   // an `adopts` or a `supersedes` the log itself contradicts refuses the replay
-  const replayNames = new ReplayNames(session.analysisIds().map((id) => ({ id, record: session.analysis(id)!.record, agent: isAgentDeclarer(session.analysisDeclaredBy(id)) })));
+  const replayNames = new ReplayNames(nameWorld(session).declarations());
   for (const [index, rec] of records.entries()) {
     const input = inputs[index]!;
     try {
@@ -106,6 +104,8 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
         actor: rec.cause.requestedBy,
         record: act?.module?.record,
         columns: columnsOfCode(said),
+        declaredBy: said?.declaredBy,
+        carried: rec.cause.replayedFrom !== undefined,
         declares: value?.declares,
         adopts: value?.adopts,
         supersedes: value?.supersedes,
@@ -119,10 +119,7 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
     // earlier act's column from the later formula, under the earlier
     // provenance, and look exactly like a correct answer.
     if (act.performs !== undefined) acts.set(rec.id, act.performs);
-    // A later act declaring the same id supersedes an earlier one AT THE TIP,
-    // exactly as a re-registration does on a walk — the log is read in order,
-    // so the last word is the last word for what this session declares.
-    if (act.module !== undefined) declared.push({ module: act.module, commitId: rec.id, adopts: said?.adopts === true, declares: said?.declares !== false });
+    if (act.module !== undefined) declared.set(rec.id, act.module);
   }
   const gapsBefore = session.gapLedger.size;
 
@@ -148,13 +145,18 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
     } finally {
       [session.log.stampData, session.log.stampExtents] = [stamp, stampExtents];
     }
-    // Every analysis a record declared FOR ITSELF, registered before anything is
+    // Every record that the log leaves in force, registered before anything is
     // re-performed — assignment only, over modules the judge already built. A
     // log holding record-declared analyses therefore needs nothing registered
     // on this session first; one holding module-declared ones still does, and
-    // says so in the gap below.
-    // in log order, by the same rule a live act's commit follows (`adoptDeclaration`)
-    for (const { module, commitId, ...said } of declared) adoptDeclaration(session, module.id, module, commitId, said);
+    // says so in the gap below. An id declared twice stands for the last word,
+    // as on a walk, and for this session's own analysis where code came after it.
+    for (const { id, commitId } of replayNames.inForce()) {
+      session.localAnalyses.set(id, declared.get(commitId)!);
+      session.localDeclaredBy.set(id, commitId);
+    }
+    // …and who declared what each act ran: the names it landed answer for that one
+    for (const [commitId, declarer] of replayNames.declarers) if (declarer !== undefined) session.stepDeclaredBy.set(commitId, declarer);
     // …and what each act without a record ran, for whoever carries its step on (`../analysis/carriedStep.ts`)
     for (const [commitId, analysis] of own) if (analysis !== undefined) session.ranCode.set(commitId, { analysis, here: false });
     // THE ERROR BUDGET COMES WITH THE LOG. Every test the log holds was made,

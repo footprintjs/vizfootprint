@@ -38,6 +38,12 @@ export interface DeclarationInForce {
   readonly declarer: NameDeclarer | undefined;
 }
 
+/** One analysis holding a landed name, and who declared what its act ran (`undefined` when this session does not know). */
+export interface HeldBy {
+  readonly analysisId: string;
+  readonly declarer: NameDeclarer | undefined;
+}
+
 /** What the rule reads, assembled by the session at the moment it asks. */
 export interface NameWorld {
   /** Every analysis in force. */
@@ -45,11 +51,11 @@ export interface NameWorld {
   /** Who declared the analysis in force under an id, or `undefined` for an id nothing declares. */
   declarerOf(id: string): NameDeclarer | undefined;
   /**
-   * The names HELD, each with the analyses holding it: landed at the cursor, or
-   * committed and still being written. For `column`, the columns of `table`;
-   * for `table`, every derived or filled table (`table` is ignored).
+   * The names HELD, each with the analyses holding it, once each: landed at the
+   * cursor, or committed and still being written. For `column`, the columns of
+   * `table`; for `table`, every derived or filled table (`table` is ignored).
    */
-  held(kind: 'column' | 'table', table: string): ReadonlyMap<string, readonly string[]>;
+  held(kind: 'column' | 'table', table: string): ReadonlyMap<string, readonly HeldBy[]>;
 }
 
 /** The act that would take names, and what it ran: the record, whether it declares, and the rows it chose. */
@@ -147,7 +153,7 @@ const sameName = (a: LandedName, b: LandedName): boolean => a.kind === b.kind &&
 /** Who holds one name: every analysis that landed it, and every declaration in force — no agent's — that reserves it. */
 export function holdersOf(world: NameWorld, name: LandedName): NameHolder[] {
   const holders: NameHolder[] = [];
-  for (const analysisId of world.held(name.kind, name.table).get(name.name) ?? []) holders.push({ by: 'analysis', analysisId, declarer: world.declarerOf(analysisId), landed: true });
+  for (const held of world.held(name.kind, name.table).get(name.name) ?? []) holders.push({ by: 'analysis', ...held, landed: true });
   for (const r of reserved(world)) if (sameName(r.name, name)) holders.push({ by: 'analysis', analysisId: r.id, declarer: r.declarer, landed: false });
   return holders;
 }
@@ -168,8 +174,8 @@ function readsLikeAnother(world: NameWorld, taker: string, name: LandedName): st
   const reads = readsAs(name.name);
   for (const [other, holders] of world.held(name.kind, name.table)) {
     if (other === name.name || readsAs(other) !== reads) continue;
-    const holder = holders.find((h) => h !== taker);
-    if (holder !== undefined) return alikeRefusal(taker, name, { ...name, name: other }, holder, true, world.declarerOf(holder));
+    const holder = holders.find((h) => h.analysisId !== taker || !isAgentDeclarer(h.declarer));
+    if (holder !== undefined) return alikeRefusal(taker, name, { ...name, name: other }, holder.analysisId, true, holder.declarer);
   }
   for (const r of reserved(world)) {
     if (r.id === taker || r.name.kind !== name.kind || (name.kind === 'column' && r.name.table !== name.table)) continue;

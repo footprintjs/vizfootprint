@@ -12,8 +12,9 @@ import type { AnalysisCommit, DeclareAnalysisOptions } from '../../types.js';
 import type { LiveSession } from '../state.js';
 import { type Declaring, unknownAnalysis } from './contract.js';
 import { broughtContext, nameWorld } from './context.js';
-import { firstLandedDeclarer } from './registry.js';
-import { sameDeclaration, declarationOf, actorStated } from './declaration.js';
+import { firstToCarry } from './registry.js';
+import { noteRanBy, ranByNow, whoseRan, type RanBy } from './ranBy.js';
+import { sameDeclaration, declarationOf, actorStated, isInForce } from './declaration.js';
 import { barredToAgents, type CarriedStep } from './carriedStep.js';
 import { performAnalysis } from './perform.js';
 
@@ -49,8 +50,8 @@ export function declaringHow(session: LiveSession, id: string, module: Registere
  * the act ends; no id and no name is held for it, and the name rule never
  * refuses it. What the session adds is bookkeeping only: who declared what
  * is in force (the act's commit, once it lands, if its declaration is still
- * the one in force), and on its commit, `adopts` and `supersedes` when an
- * agent's analysis is involved — absent otherwise.
+ * the one in force), and on its commit, `adopts`, `supersedes` and
+ * `declaredBy` when an agent's analysis is involved — absent otherwise.
  *
  * `carried` is what a step carried to this path ran (`./carriedStep.ts`): the
  * act runs it, registers nothing and declares nothing.
@@ -58,6 +59,9 @@ export function declaringHow(session: LiveSession, id: string, module: Registere
 export function otherAct(session: LiveSession, id: string, opts: DeclareAnalysisOptions, agentCall: AgentCallIdentity | undefined, approved: Approved | undefined, publication: PublicationScope, built: RegisteredAnalysis | undefined, carried: CarriedStep | undefined): Promise<AnalysisCommit> {
   let how: Declaring | 'run' = 'run';
   let module = carried?.analysis;
+  /** Who declared what it runs, as it begins and then as it commits. An id nothing declares throws before that is asked. */
+  const before = carried?.declarer ?? session.analysisDeclaredBy(id)!;
+  let ranBy: RanBy = 'this act';
   if (opts.def) {
     module = built ?? registerAnalysisSlot(id, opts.def, broughtContext(session, opts.table));
     how = declaringHow(session, id, module, false);
@@ -74,14 +78,17 @@ export function otherAct(session: LiveSession, id: string, opts: DeclareAnalysis
   return performAnalysis(session, id, opts, agentCall, approved, publication, analysis, {
     agent: false,
     admit: (lands) => {
-      const decided = decideTaking(nameWorld(session), declaration(how === 'new' || how === 'adopts' ? 'this act' : undefined), lands);
-      const supersedes = (decided as { readonly supersedes: readonly SupersededName[] }).supersedes;
+      const brings = how === 'new' || how === 'adopts';
+      const taking = declaration(brings ? 'this act' : undefined);
+      const { supersedes } = decideTaking(nameWorld(session), taking, lands) as { readonly supersedes: readonly SupersededName[] };
+      if (!brings) ranBy = ranByNow(session, id, analysis!, before);
       // it adopts only if its declaration is still the one in force when its commit lands
-      return { supersedes, adopts: how === 'adopts' && session.localAnalyses.get(id) === module, declares: carried?.analysis.record === undefined || sameDeclaration(session, id, carried.analysis) };
+      return { supersedes, adopts: how === 'adopts' && session.localAnalyses.get(id) === module, declares: carried === undefined || isInForce(session, id, carried.analysis), whose: whoseRan(ranBy, taking.actor) };
     },
     confirm: (commitId) => {
       if (how !== 'run' && how !== 'same' && session.localAnalyses.get(id) === module) session.localDeclaredBy.set(id, commitId);
-      else if (firstLandedDeclarer(session, id, analysis)) session.localDeclaredBy.set(id, commitId);
+      else if (firstToCarry(session, id, analysis)) session.localDeclaredBy.set(id, commitId);
+      noteRanBy(session, commitId, ranBy);
     },
     ended: () => {
       const brought = session.broughtBy.get(id);
@@ -136,6 +143,7 @@ export function agentAct(session: LiveSession, id: string, opts: DeclareAnalysis
   if ('refusal' in early) return Promise.resolve(refuse(analysis.kind, early.refusal));
   /** How the act stands at its commit: a new declaration may meanwhile have become the very record in force. */
   let landing: Declaring | 'run' = how;
+  let ranBy: RanBy = 'this act';
   return performAnalysis(session, id, opts, agentCall, approved, publication, analysis, {
     agent: true,
     rowsRead: (rows) => {
@@ -146,11 +154,15 @@ export function agentAct(session: LiveSession, id: string, opts: DeclareAnalysis
       if (how === 'new') landing = sameDeclaration(session, id, module!) ? 'same' : 'new';
       // a run of the declaration in force lands only if it still is: its commit carries the record it ran
       else if (session.analysis(id) !== inForce) return { refusal: refusalFor(`analysis "${id}" was declared again while this act ran — nothing landed; run it again to run the declaration now in force`, stated) };
-      const decided = decideTaking(nameWorld(session), declaration(landing === 'new' ? 'this act' : undefined), lands);
-      return 'refusal' in decided ? decided : { supersedes: decided.supersedes, adopts: false, declares: carried?.analysis.record === undefined || landing !== 'new' };
+      const taking = declaration(landing === 'new' ? 'this act' : undefined);
+      const decided = decideTaking(nameWorld(session), taking, lands);
+      if ('refusal' in decided) return decided;
+      if (landing !== 'new' || carried !== undefined) ranBy = ranByNow(session, id, analysis, carried?.declarer ?? session.analysisDeclaredBy(id)!);
+      return { supersedes: decided.supersedes, adopts: false, declares: carried === undefined || landing !== 'new', whose: whoseRan(ranBy, taking.actor) };
     },
     confirm: (commitId) => {
-      if (firstLandedDeclarer(session, id, analysis)) session.localDeclaredBy.set(id, commitId);
+      if (firstToCarry(session, id, analysis)) session.localDeclaredBy.set(id, commitId);
+      noteRanBy(session, commitId, ranBy);
       if (landing !== 'new' || carried !== undefined) return;
       session.localAnalyses.set(id, module!);
       session.localDeclaredBy.set(id, commitId);
