@@ -107,7 +107,7 @@ describe('who may take the column', () => {
         expect(await agentTakes(s, id)).toBe(agents);
         expect(await zOf(s)).toEqual(times(agents ? 9 : row.z));
       });
-      it.each((row.opensWith ?? [undefined]).map((has) => [has === undefined ? 'nothing' : 'build' in has ? 'code' : has.expression, has] as const))('opened again, with %s under K', async (_has, has) => {
+      it.each((row.opensWith ?? [undefined]).map((has) => [has === undefined ? 'nothing' : 'expression' in has ? has.expression : 'code', has] as const))('opened again, with %s under K', async (_has, has) => {
         const log = (await made(row)).log.records;
         for (const id of ['K', 'other']) {
           const s = await opened(log, has);
@@ -119,6 +119,27 @@ describe('who may take the column', () => {
       });
     });
   }
+});
+
+describe('a log opens where a person took the column from an agent', () => {
+  const persons: Act = async (s) => {
+    const { commit } = await s.declareAnalysis('other', { def: record(7), cause: by('user') });
+    expect(commit!.value).toMatchObject({ supersedes: [{ kind: 'column', name: 'z', table: 'rides', heldBy: 'K' }] });
+  };
+  const start: Act = (s) => s.dispatch({ verb: 'annotate', target: '', note: 'start', cause: by('user') });
+  it.each<[string, readonly Act[], Has]>([
+    ['whose very record the definition has by now', [declares('agent', record(2)), persons], record(2)],
+    ['whose very record the definition has by now, and a person had run it', [declares('agent', record(2)), runs('user'), persons], record(2)],
+    ['that had only run once more what a person ran in between', [declares('agent', record(2)), runs('user'), runs('agent'), persons], undefined],
+  ])('%s', async (_what, acts, has) => {
+    const { log } = await made({ what: '', acts, z: 7, whose: 'a person’s or the host’s' });
+    expect(await zOf(await opened(log.records, has))).toEqual(times(7));
+  });
+  it.each([['its record', record(2)], ['its code', code(4)]])('on a path that a person had brought the agent’s step to, and the log has that path alone: %s', async (_what, slot) => {
+    const { log } = await made({ what: '', acts: [start, declares('agent', slot), carriesTheLastStep, persons], z: 7, whose: 'a person’s or the host’s' });
+    const agents = log.records.find(({ cause }) => cause.requestedBy === 'agent')!;
+    expect(await zOf(await opened(log.records.filter((one) => one !== agents), undefined))).toEqual(times(7));
+  });
 });
 
 describe('a log of 14.0.0 or before does not say whose it is', () => {

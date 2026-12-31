@@ -2,13 +2,24 @@
 
 ## Unreleased
 
-- Fixed: two kinds of saved sessions open again. `replay` refused the whole log, and `restoreOrderedHistory` the whole history:
+- **Fixed: an agent could take a column that a person or the host had made.** It was refused at first, as it should be, and then no longer:
+  - in a running session, after a person's next declaration under the same id was refused because the history had moved meanwhile, and the agent then ran that analysis;
+  - in a saved session that was opened again, where the person had run code under an id that the agent had declared, or declared the agent's record once more after the agent's code;
+  - in a saved session, too, where an agent had only run what the dashboard's definition or the host declared, and the dashboard that opened it did not declare the same any more.
+
+  A column answers now for who declared the step that made it, and no longer for who ran it, or for what has been declared under its id since. A commit says whose declaration it ran (`declaredBy`) where an agent ran somebody else's, where somebody ran an agent's, and where an agent ran code. No other commit changes.
+
+  Sessions that were saved before do not say it. They open, and are read on the safe side: an agent can be refused a column that its own code had made, or its own analysis after a person ran it.
+- **After a replay, code puts an end to the record that was declared under its id before.** What the session has there by itself is in force then, or nothing. That record was in force again up to now, though it had been replaced.
+- Fixed: four kinds of saved sessions open again. `replay` refused the whole log, and `restoreOrderedHistory` the whole history:
   - where an agent's act brought code that wrote a column, and another analysis then took that column over. No commit says who brought code;
-  - where the engine refused the write of a step, and a later step then took the column over from the one that held it still. No commit says that its write was refused.
+  - where the engine refused the write of a step, and a later step then took the column over from the one that held it still. No commit says that its write was refused;
+  - where an agent declared an analysis, somebody then took its column over, and the dashboard that opens the session has that very analysis in its own definition by now;
+  - where the log has one path only, and a person had brought an agent's step over to it before its column was taken over.
 
   A step made while code still wrote its columns could also say that it took a column for which that code had no values. It no longer says so; a session saved with such a step stays closed.
 
-  What a log cannot show is no contradiction now. A log is still refused where it says that a column was taken from an analysis that never ran on that path, whose own steps do not name that column, or whose record somebody other than an agent declared. Such sessions open too where an earlier version saved them: nothing in them changes.
+  What a log cannot show is no contradiction now. All four open too where an earlier version saved them, and nothing in them changes. A log is still refused where it says that a column was taken from an analysis that never ran on that path, whose own steps say that they made others, or that no agent declared.
 - **What an AI agent reads about the tools is clearer**, where agents went wrong most often. No tool takes or does anything new.
   - `viz.declare_analysis` shows how a formula is written, on a page that brought `formula`.
   - A calculation that is refused for an option it does not take says which options it needs and which it can take, and the words of an option that takes only those: `type ("int" | "float")`.

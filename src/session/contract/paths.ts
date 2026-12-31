@@ -131,7 +131,7 @@ export interface SessionPaths {
    * commit whose cause carries `replayedFrom` (+ `conflicts` when any).
    *
    * An analysis runs again here as that step ran it, over the table it read.
-   * It declares nothing (`AnalysisAct.declares`).
+   * It declares nothing (`AnalysisAct.declares`), and stays whose it was (`AnalysisAct.declaredBy`).
    */
   bringOver(commitId: string, opts?: { as?: Actor }): Promise<BringOverResult>;
 

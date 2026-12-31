@@ -87,10 +87,11 @@ export interface FdrSummary {
  * Who declared the analysis now in force under an id. `definition`: the
  * dashboard's own definition declares it, and nothing session-local covers it.
  * `host`: the host called the session's own `registerAnalysis` for it, outside
- * any act — no commit stands behind it. `act`: the `analyze` commit that
- * brought the declaration, and the actor who asked for it (that commit's
- * `cause.requestedBy`) — read from the record, so it answers the same after a
- * replay from a log. `unlanded`: an act that is not an agent's brought it and
+ * any act — no commit stands behind it. After a replay both can be those of the
+ * dashboard that the log was made with. `act`: the first `analyze` commit that
+ * has the declaration, and the actor who brought it (that commit's
+ * `declaredBy`, else its `cause.requestedBy`) — read from the record, so it
+ * answers the same after a replay from a log. `unlanded`: an act that is not an agent's brought it and
  * its commit has not landed — the act is still running (`ended: false`), or it
  * ended without landing (`ended: true`: refused or failed). Such an act's
  * declaration is in force from the moment the act begins and stays in force
