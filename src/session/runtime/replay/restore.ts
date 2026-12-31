@@ -5,7 +5,7 @@ import { replayInput } from '../../../log/log.js';
 import { tableFilledBy } from '../../../def/filledBy.js';
 import type { RegisteredAnalysis } from '../../../def/types.js';
 import { messageOf } from '../../gapLedger.js';
-import { landedWhereMade } from '../../names/landed.js';
+import { columnsOfCode, landedWhereMade } from '../../names/landed.js';
 import { ReplayNames } from '../../names/replay.js';
 import { isAgentDeclarer } from '../../names/rule.js';
 import { analysisActOf, columnsOfRows } from '../../namespaces.js';
@@ -94,6 +94,7 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
       return replayRefusal(session, `commit #${index} "${rec.id}" cannot be re-performed: ${act.unperformable}`);
     }
     cuts.step(rec.id, rec.parent, act?.performs?.cut?.name);
+    const said = analysisActOf(rec.value);
     if (rec.viewId.startsWith(ANALYSIS_VIEW_PREFIX)) {
       const analysisId = rec.viewId.slice(ANALYSIS_VIEW_PREFIX.length);
       if (act?.module === undefined) own.set(rec.id, session.analysis(analysisId));
@@ -104,6 +105,7 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
         analysisId,
         actor: rec.cause.requestedBy,
         record: act?.module?.record,
+        columns: columnsOfCode(said),
         declares: value?.declares,
         adopts: value?.adopts,
         supersedes: value?.supersedes,
@@ -120,7 +122,6 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
     // A later act declaring the same id supersedes an earlier one AT THE TIP,
     // exactly as a re-registration does on a walk — the log is read in order,
     // so the last word is the last word for what this session declares.
-    const said = analysisActOf(rec.value);
     if (act.module !== undefined) declared.push({ module: act.module, commitId: rec.id, adopts: said?.adopts === true, declares: said?.declares !== false });
   }
   const gapsBefore = session.gapLedger.size;

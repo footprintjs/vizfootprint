@@ -213,7 +213,7 @@ Every refusal is a sentence naming the analysis and the problem:
 
 ```
 analyses["bins"].k must be a whole number of at least 1 (the "clustering" analysis needs it)
-analyses["a"].pValue is not an option of the "correlation" analysis — it takes x, y, id, branchId
+analyses["a"].pValue is not an option of the "correlation" analysis — it takes x, y, and optionally id, branchId
 analyses["a"].builtin "kmeans" is not a builtin analysis — one of groupBy | correlation | regression | clustering | formula | layout | bringOver | derive | aggregate | rank | keyedColumn | rollup
 analyses["rate"].expression is not a formula: the formula has no rule for "%" at position 7
 analyses["map"].algo must name a layout algorithm — "stress" | "layered" | "grid" (the "layout" analysis needs it)

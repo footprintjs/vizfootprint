@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- Fixed: two kinds of saved sessions open again. `replay` refused the whole log, and `restoreOrderedHistory` the whole history:
+  - where an agent's act brought code that wrote a column, and another analysis then took that column over. No commit says who brought code;
+  - where the engine refused the write of a step, and a later step then took the column over from the one that held it still. No commit says that its write was refused.
+
+  A step made while code still wrote its columns could also say that it took a column for which that code had no values. It no longer says so; a session saved with such a step stays closed.
+
+  What a log cannot show is no contradiction now. A log is still refused where it says that a column was taken from an analysis that never ran on that path, whose own steps do not name that column, or whose record somebody other than an agent declared. Such sessions open too where an earlier version saved them: nothing in them changes.
+- **What an AI agent reads about the tools is clearer**, where agents went wrong most often. No tool takes or does anything new.
+  - `viz.declare_analysis` shows how a formula is written, on a page that brought `formula`.
+  - A calculation that is refused for an option it does not take says which options it needs and which it can take, and the words of an option that takes only those: `type ("int" | "float")`.
+  - `viz.whats_here` gives the names of its parts as it lists them: `views`, `activeSelections`, `analyses`.
+  - `viz.hover` says first that it counts, and `viz.rows` sends an agent that only wants a number there, where the page offers both.
+
 ## 14.0.0 — 2026-12-30
 
 - **Breaking. VizFootprint has no MCP server of its own any more.** The entry `vizfootprint/mcp` is gone, with `mcpServer` and `storyMcpServer`. FootTrail, which this package requires, has a server, and one is enough for a page with buttons, with charts or with both. Two functions give it the tools: `vizAgentTools(session, options)` from `vizfootprint/agent`, and `storyAgentTools(resolve, ask)` from `vizfootprint/conversation`.

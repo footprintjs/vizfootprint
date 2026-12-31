@@ -21,13 +21,13 @@ export const SWEEPING: ReadonlySet<string> = new Set(['clear_all', 'step', 'fork
 
 /** The same for those that only look something up. */
 export const LOOKS: ReadonlyMap<string, string> = new Map([
-  ['whats_here', 'Says what the dashboard shows now: charts, columns, picks, calculations, notes, paths. Read it before you act.'],
+  ['whats_here', 'Says what the dashboard shows now: charts (views), columns, picks (activeSelections), calculations (analyses), notes, paths. Before you act, look with this name and the input {}.'],
   ['why', 'Says why a column, a pick or a chart is as it is, and which steps made it so.'],
   ['compare', 'Compares two paths or steps: what differs, and how many rows each keeps.'],
   ['chart_kinds', 'Lists the kinds of charts, and what each takes.'],
   ['rows', 'Reads the rows of a chart or a table under the picks of now, in the order you say.'],
   ['selection_changes', 'Reads the picks of single values that came after the marker of an earlier answer, or all of them without one.'],
-  ['hover', 'Points at a mark, a column or a chart, and counts its rows. It picks nothing.'],
+  ['hover', 'Counts the rows of a mark, a column or a chart in one call, and points at it. It picks nothing.'],
 ]);
 
 /** The form of `dispatch` is so long that a list shows it only to one who looks for it by name. So the long text for a model goes with it. */

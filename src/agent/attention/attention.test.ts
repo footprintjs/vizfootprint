@@ -36,7 +36,7 @@ import { readAttention } from './read.js';
 import { allCalculations } from '../../calculations/index.js';
 
 type Answer = Record<string, unknown>;
-const MENU_DIGEST = 'c87819b33e80425b72b77f7dd58b40aa459ef9d3f5fb864ba2fdea8ee753aecb';
+const MENU_DIGEST = '1a24015de8fc6f91fee0ea15fd0be9b59d6f626bfbf8fa0c1b106e825a7d63d0';
 const GESTURES: VizGestureTool[] = ['step', 'clear_all', 'rows', 'open', 'hover'];
 const digest = (value: unknown): string => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const bytes = (value: unknown): number => Buffer.byteLength(JSON.stringify(value));
@@ -104,15 +104,15 @@ describe('with the option, the menu', () => {
     };
     expect(pinned).toMatchInlineSnapshot(`
       {
-        "all": "aca0d8e2a025047e70727e9a62ce0b04f4b77c08e799e071454600b4c10e3e8c",
-        "attention": "092c812b462c9f9d5b5306231198021dc6fdac26d1f09871836026d52ecbd5c9",
-        "withGestures": "2bdb3dd647088ee5e8c0047e2e8b351ea9aac06a57a5b748493a2d129026642a",
-        "withMeanings": "664cf2710ea478380f5cf07269ad19a6180aa43302ef945113fca8605e89838b",
+        "all": "08d60b9f4690a6fd30a550210dcc4fd83d660fbb00404a9045e30932681afb08",
+        "attention": "efe38644f5ab2fa1508f5e8628d25e562004764e75af8724cf68a5aafd03b758",
+        "withGestures": "34b3cb506988321201c03d09b3fb3f5c466183fbc112f4e357e7381882c3e00b",
+        "withMeanings": "af618aa0f85bcb14dd533d6c7fa917fecd486d8d5a4f94344d84624329b9dfcf",
       }
     `);
     // each other option alone keeps the bytes it had
-    expect(digest(vizToolDescriptors({ meanings: true }))).toBe('f27c23c5e664401096c89b0140a88ffe37623cf08488ed0704cc3d6f0aad00df');
-    expect(digest(vizToolDescriptors({ gestures: GESTURES }))).toBe('ba3bccab24e02c0648bc835230d4836accc45de9261a73bdfb353c5d611e94b1');
+    expect(digest(vizToolDescriptors({ meanings: true }))).toBe('7db8ce7df50f6402064e52750c2ba45ba3d32d8ebeb178a02faa915bb66e9db9');
+    expect(digest(vizToolDescriptors({ gestures: GESTURES }))).toBe('1e8527e6e30645e8afd2b4852546cc7f3c29e339186401e5afbb0b6e1114d81c');
   });
 
   it('beside `meanings` its sentence comes after theirs, and the gesture tools come after, untouched', () => {

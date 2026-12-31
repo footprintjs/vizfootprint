@@ -6,6 +6,13 @@ import type { DashboardRuntime } from '../../def/types.js';
 import type { AnalysisAct } from '../namespaces.js';
 import { ownTableOf, type LandedName } from './rule.js';
 
+/** The columns of an act of code, as its commit says them: none where it computed no column of its table, `undefined` where a version before 11.8.0 wrote it. */
+export function columnsOfCode(act: AnalysisAct | undefined): readonly LandedName[] | undefined {
+  return act?.lands === undefined ? undefined : columnsOn(act.lands, act.landsOn ?? act.table);
+}
+
+const columnsOn = (names: readonly string[], table: string): LandedName[] => names.map((name) => ({ kind: 'column', name, table }));
+
 /**
  * WHAT AN ACT LANDED WHERE IT WAS MADE: the columns of its code, as its commit says them (`AnalysisAct.lands`), or the
  * names its record gives, or the table that the definition says it fills. An older commit of code does not name its
@@ -20,9 +27,9 @@ export function landedWhereMade(
   record: BuiltinAnalysisDecl | undefined,
   act: AnalysisAct | undefined,
 ): readonly LandedName[] {
-  const columns = (names: readonly string[], table: string): LandedName[] => names.map((name) => ({ kind: 'column', name, table }));
-  if (act?.lands !== undefined && act.lands.length > 0) return columns(act.lands, act.landsOn ?? act.table);
-  if (record !== undefined && kindOf(record).lands === 'columns') return columns(columnsLandedBy(record, relations), ownTableOf(record));
+  const byCode = columnsOfCode(act);
+  if (byCode !== undefined && byCode.length > 0) return byCode;
+  if (record !== undefined && kindOf(record).lands === 'columns') return columnsOn(columnsLandedBy(record, relations), ownTableOf(record));
   const cut = record === undefined ? undefined : kindOf(record).cuts?.(record);
   const table = cut?.name ?? tableFilledBy(def, analysisId);
   // where the dashboard has come to declare a table that this act cut, the declared one is read

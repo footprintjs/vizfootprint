@@ -2,9 +2,10 @@ import { BUILTIN_ANALYSES, type BuiltinAnalysisName } from '../../def/builtin/na
 import type { VizTool } from '../port.js';
 import { OPTIONAL_INTENT } from './schemas.js';
 
-/** A record is easiest to write from one like it. These three are the ones an agent asks for that no other tool shows. */
+/** A record is easiest to write from one like it. These are the ones an agent asks for that no other tool shows. */
 const EXAMPLES: readonly (readonly [BuiltinAnalysisName, string])[] = [
-  ['keyedColumn', '{ builtin: "keyedColumn", name, values: [[key, value], …], receipt? } to land values you computed as a column joined on the table\'s declared key'],
+  ['formula', '{ builtin: "formula", name: "ratio", expression: "a / b * 100" }'],
+  ['keyedColumn', '{ builtin: "keyedColumn", table, name, values: [[key, value], …], receipt? } for a column of values you computed, joined on the table\'s key'],
   ['derive', '{ builtin: "derive", name, column, receipt? }'],
   ['rollup', '{ builtin: "rollup", table, from, by?, measures: [{ as, expr }] } ' +
     'to land on each row of table a count, sum … of the rows of from that a declared relation ties to it; by, the pointing column of from, when several do'],
@@ -36,9 +37,9 @@ function defOf(brought: readonly BuiltinAnalysisName[]) {
   const examples = listed(EXAMPLES.flatMap(([name, example]) => brought.includes(name) ? [example] : []));
   return {
     type: 'object',
-    description: 'Optional: declare the analysis as data under analysisId, then run it — a builtin record { builtin, … }' +
+    description: 'Optional: declare the analysis under analysisId, then run it — a builtin record { builtin, … }' +
       `${every ? '' : `, where builtin is ${listed(brought)}`}${examples === '' ? '' : ` (for example ${examples})`}` +
-      '. Judged by the library\'s own validator; a malformed record lands nothing.',
+      '. A malformed record lands nothing.',
   };
 }
 

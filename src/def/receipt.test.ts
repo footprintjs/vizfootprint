@@ -102,7 +102,7 @@ describe('a receipt on a record — at the def door', () => {
 
   it('no other builtin takes one — a receipt is not an option of an analysis that computes its own answer', () => {
     expect(judge({ builtin: 'groupBy', by: 'disease', measure: 'cases', receipt: {} })).toEqual([
-      'analyses["a"].receipt is not an option of the "groupBy" analysis — it takes by, measure, name, id',
+      'analyses["a"].receipt is not an option of the "groupBy" analysis — it takes by, measure, and optionally name, id',
     ]);
   });
 });
