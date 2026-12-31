@@ -1,52 +1,48 @@
 /**
- * THE NAMES STILL BEING WRITTEN — the one piece of name bookkeeping the
- * session's state does not already hold.
+ * WHICH NAMES EACH COMMIT LANDED. A name is held by the act of the path that landed it last
+ * (`./rule.ts`), and this is where the session looks that up.
  *
- * A name is HELD from the moment the commit that lands it is in the log: the
- * commit is the record of the act. Writing the values behind it awaits a
- * provider, so between the commit and the write the cursor does not show it
- * yet. The ledger carries it across that gap: an act notes the names its
- * commit lands ({@link NameLedger.landing}) and releases them once its writes
- * settle, however they settle. It speaks of commits only: whose analysis a
- * commit ran is the session's to say.
+ * A name is held from its commit on: the commit is the record of the act, and its values are
+ * written after it. While they are being written the act before still holds the name too, for the
+ * write may fail. An act that throws there leaves it open whether it wrote them, and so both stay.
  *
- * It is bookkeeping, not a lock. Nothing waits on it and no act is refused for
- * it unless an agent's act is the one asking (`./decide.ts`): every act notes
- * its names, and only an agent's judgement reads them.
+ * It is held for as long as the path goes on, also where its values are gone since: a refresh of
+ * the table drops its computed columns, a table that is cut again starts without them, and a
+ * replay cannot make every act again. Whoever lands the name then takes it from that act.
+ *
+ * It speaks of commits only: whose analysis a commit ran is the session's to say. And it is
+ * bookkeeping, not a lock: nothing waits on it.
  */
 import type { LandedName } from './rule.js';
 
-/** A key no two names share: the parts as a JSON array, so no character inside a name can join two of them. */
-const keyOf = (name: LandedName): string => JSON.stringify(name.kind === 'table' ? ['table', name.name] : ['column', name.table, name.name]);
-
 export class NameLedger {
-  /** key → the commits that are writing it, the earliest first. */
-  private readonly writing = new Map<string, { readonly name: LandedName; readonly by: Set<string> }>();
+  private readonly byCommit = new Map<string, { readonly names: readonly LandedName[]; readonly writing: boolean }>();
 
-  /** Note that the commit `commitId` lands `names`; the answer releases them. */
-  landing(commitId: string, names: readonly LandedName[]): () => void {
-    for (const name of names) {
-      const entry = this.writing.get(keyOf(name)) ?? { name, by: new Set<string>() };
-      entry.by.add(commitId);
-      this.writing.set(keyOf(name), entry);
-    }
-    return () => {
-      for (const [key, { by }] of this.writing) if (by.delete(commitId) && by.size === 0) this.writing.delete(key);
-    };
+  /** The commit lands these names, and writes their values from now on. */
+  landing(commitId: string, names: readonly LandedName[]): void {
+    this.byCommit.set(commitId, { names, writing: true });
+  }
+
+  /** The commit landed these names: its writes are done, or it is read back from a log. */
+  landed(commitId: string, names: readonly LandedName[]): void {
+    this.byCommit.set(commitId, { names, writing: false });
   }
 
   /**
-   * `landed` (name → the commit that landed it at the cursor) with the names
-   * still being written added: name → every commit holding it, the one that
-   * landed it first.
+   * The names held where `path` ends (its commits, the first one first), each with the commits
+   * holding it: the last that landed it, and any after that one that is still writing it. For
+   * `column`, the columns of `table`; for `table`, every table (`table` is ignored).
    */
-  held(kind: 'column' | 'table', table: string, landed: ReadonlyMap<string, string>): ReadonlyMap<string, readonly string[]> {
-    const out = new Map<string, string[]>();
-    for (const [name, commitId] of landed) out.set(name, [commitId]);
-    for (const { name, by } of this.writing.values()) {
-      if (name.kind !== kind || (kind === 'column' && name.table !== table)) continue;
-      out.set(name.name, [...(out.get(name.name) ?? []), ...by]);
+  held(kind: LandedName['kind'], table: string, path: Iterable<string>): ReadonlyMap<string, readonly string[]> {
+    const held = new Map<string, readonly string[]>();
+    for (const commitId of path) {
+      const { names, writing } = this.byCommit.get(commitId) ?? NONE;
+      for (const name of names) {
+        if (name.kind === kind && (kind === 'table' || name.table === table)) held.set(name.name, writing ? [...(held.get(name.name) ?? []), commitId] : [commitId]);
+      }
     }
-    return out;
+    return held;
   }
 }
+
+const NONE = { names: [], writing: false };

@@ -143,8 +143,8 @@ describe('an analysis step carried to another path', () => {
     const brought = await s.bringOver(steps[0]!, { as: 'user' });
     const { id, value } = s.log.records.at(-1)!;
     expect(brought).toMatchObject({ ok: true, commit: { id } });
-    // the commit is the step's own, and says that it declares nothing
-    expect(value).toEqual({ ...(s.log.records.find((record) => record.id === steps[0])!.value as AnalysisAct), declares: false });
+    // the commit is the step's own, and says that it declares nothing and whose it is
+    expect(value).toEqual({ ...(s.log.records.find((record) => record.id === steps[0])!.value as AnalysisAct), declares: false, declaredBy: 'user' });
     for (const session of [await replayed(s), s]) {
       expect(await rowsOf(session, table, columns)).toEqual(rows);
       expect(await inForce(session)).toEqual({ by: { by: 'act', commitId: mine.commit!.id, actor: 'user' }, runs: (mine.commit!.value as AnalysisAct).def });
@@ -379,8 +379,8 @@ describe('an analysis step carried to another path', () => {
     const declarer = s.analysisDeclaredBy('coded');
     const brought = await s.bringOver(steps[0]!, { as: 'user' });
     expect(brought).toMatchObject({ ok: true });
-    // its commit is the step's own, and says so where something else is in force: a replay puts no end to that
-    expect((brought as { commit: { value: unknown } }).commit.value).toEqual({ id: 'coded', table: 'legs', lands: ['m'], ...(changes ? { declares: false } : {}) });
+    // its commit is the step's own and says whose it is, and says so where something else is in force: a replay puts no end to that
+    expect((brought as { commit: { value: unknown } }).commit.value).toEqual({ id: 'coded', table: 'legs', lands: ['m'], ...(changes ? { declares: false } : {}), declaredBy: 'definition' });
     expect(s.analysisDeclaredBy('coded')).toEqual(declarer);
     for (const session of [await replayed(s), s]) expect(await rowsOf(session, 'legs', ['id', 'm'])).toEqual(CODED);
     // and carried on from there

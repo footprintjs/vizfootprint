@@ -21,7 +21,6 @@ describe('adopts', () => {
   });
   it.each([
     ['an agent adopts', { actor: 'agent', record: formula('c'), adopts: true }],
-    ['another record', { record: formula('c', 3), adopts: true }],
     ['no record', { adopts: true }],
     ['not `true`', { record: formula('c'), adopts: 'yes' }],
   ] as const)('refused: %s', (_case, over) => {
@@ -38,8 +37,9 @@ describe('adopts', () => {
     const alone = new ReplayNames([]);
     expect(alone.step(act({ commitId: 's1', ...agents }))).toBeUndefined();
     expect(adopts(alone)).toBeUndefined();
-    const beside = new ReplayNames([{ id: 'x', record: formula('c', 3), declarer: AGENT }]);
-    expect(beside.step(act({ commitId: 's1', ...agents }))).toBeUndefined();
+    const beside = new ReplayNames([]);
+    expect(beside.step(act({ commitId: 's0', record: formula('c', 3) }))).toBeUndefined(); // a person's, and it stays
+    expect(beside.step(act({ commitId: 's1', parent: 's0', ...agents }))).toBeUndefined();
     expect(adopts(beside)).toContain('adopts only');
   });
   it.each([true, null, 'no', 0])('only `false` says that an act declares nothing: %s does not', (declares) => {
@@ -47,8 +47,16 @@ describe('adopts', () => {
     names.step(act({ commitId: 's1', actor: 'agent', record: formula('c'), declares }));
     expect(names.step(act({ commitId: 's2', parent: 's1', record: formula('c'), adopts: true }))).toBeUndefined();
   });
-  it('a definition the replaying session holds counts as in force', () => {
-    expect(new ReplayNames([{ id: 'x', record: formula('c'), declarer: { by: 'definition' } }]).step(act({ commitId: 's1', record: formula('c'), adopts: true }))).toContain('adopts only');
+  it('a log of one path need not have the step of the agent whose record it was: nothing here says that it was no agent\'s', () => {
+    const adopts = act({ commitId: 's2', parent: 's1', record: formula('c'), adopts: true });
+    expect(new ReplayNames([]).step(adopts)).toBeUndefined();
+    expect(new ReplayNames([{ id: 'x', record: formula('c'), declarer: { by: 'definition' } }]).step(adopts)).toBeUndefined();
+    const agents = new ReplayNames([]);
+    agents.step(act({ commitId: 's1', actor: 'agent', record: formula('c', 3) }));
+    expect(agents.step(adopts)).toBeUndefined(); // the agent declared it anew on the other path
+    const persons = new ReplayNames([]);
+    persons.step(act({ commitId: 's1', record: formula('c', 3) }));
+    expect(persons.step(adopts)).toContain('adopts only');
   });
 });
 

@@ -56,11 +56,9 @@ export async function performAnalysis(session: LiveSession,
   gate: ActGate,
   columns?: readonly string[],
 ): Promise<AnalysisCommit> {
-  const releases: (() => void)[] = [];
   try {
-    return await performGated(session, id, opts, agentCall, approved, publication, analysis, gate, releases, columns);
+    return await performGated(session, id, opts, agentCall, approved, publication, analysis, gate, columns);
   } finally {
-    for (const release of releases) release();
     gate.ended?.();
   }
 }
@@ -81,7 +79,6 @@ export async function performGated(session: LiveSession,
   publication: PublicationScope,
   declared: RegisteredAnalysis | undefined,
   gate: ActGate,
-  releases: (() => void)[],
   columns: readonly string[] | undefined,
 ): Promise<AnalysisCommit> {
   if (!declared) throw unknownAnalysis(id);
@@ -284,7 +281,7 @@ export async function performGated(session: LiveSession,
   const declaration = {
     ...(analysis.record !== undefined ? { def: analysis.record } : {}),
     ...(admitted.declares ? {} : { declares: false as const }),
-    ...declaredByOn(admitted.whose, stamped.requestedBy, analysis.record === undefined),
+    ...declaredByOn(admitted.declaredBy, { actor: stamped.requestedBy, ranCode: analysis.record === undefined, carried: stamped.replayedFrom !== undefined }),
     ...(admitted.adopts ? { adopts: true as const } : {}),
     ...(admitted.supersedes.length > 0 ? { supersedes: admitted.supersedes } : {}),
   };
@@ -325,7 +322,7 @@ export async function performGated(session: LiveSession,
   if (declared.record === undefined) session.ranCode.set(record.id, { analysis: declared, here: true }); // its commit cannot carry code
   // …and the names it lands are held from this commit on, while their values are written: of code, the columns its commit names
   const writes = lands.filter(({ kind, name }) => kind === 'table' || (named.lands?.includes(name) ?? true));
-  if (writes.length > 0) releases.push(session.names.landing(record.id, writes));
+  session.names.landing(record.id, writes);
   session.landed(record);
 
   // R11: a columns-channel output materializes back into the data space so it
@@ -353,6 +350,8 @@ export async function performGated(session: LiveSession,
     // lands what its own record says, exactly as it always did.
     gap = writeFilledTable(session, id, run.result.output, fills, table, record.id, 'declareAnalysis', analysis);
   }
+  // …and from here on only those that were written
+  session.names.landed(record.id, writes.filter(({ name }) => (materialized === undefined ? gap === undefined : materialized.includes(name))));
 
   // ── L6 provenance capture (collect during the run, never post-process) ──────
   // `why()` names the picks that the reads above were made under, and no other

@@ -140,9 +140,11 @@ export interface AnalysisAct {
    * an act that was refused though its declaration stayed in force.
    *
    * Present only where one of the two, the act's actor and the declarer, is an agent and the
-   * other is not, and on every act of code by an agent, as no record shows that it brought any.
-   * So an act without it ran what its own actor declared, or no agent is involved. Up to 14.0.0
-   * no act said it (`./names/standing.ts` says how those are read).
+   * other is not, on every act of code by an agent, as no record shows that it brought any, and
+   * on every step that was brought over, as the path it came from need not be in the log. So an
+   * act without it ran what its own actor declared, or no agent is involved. Up to 14.0.0 no act
+   * said it (`./names/standing.ts` says how those are read), and one that runs what such a log
+   * left open does not say it either.
    */
   readonly declaredBy?: 'definition' | 'host' | Actor;
   /**

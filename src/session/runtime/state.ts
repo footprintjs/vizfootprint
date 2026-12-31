@@ -41,11 +41,12 @@ export abstract class SessionState {
   readonly adapters = new Map<string, ViewAdapter>();
   readonly localAnalyses = new Map<string, RegisteredAnalysis>();
   /**
-   * id → the first commit that carries the session-local declaration now in
-   * force, and says who declared it, or `null` when the host's own
-   * `registerAnalysis` put it there (no act, no commit). Kept beside
-   * `localAnalyses` and written wherever it is: a replay rebuilds both from
-   * the log, so the answer never lives only here.
+   * id → the first commit that carries what an act declared last there, and
+   * says who declared it, or `null` when the host's own `registerAnalysis` put
+   * it there (no act, no commit). Kept beside `localAnalyses` and written
+   * wherever it is: a replay rebuilds both from the log, so the answer never
+   * lives only here. After a replay an id can have one and nothing in
+   * `localAnalyses`: code that is not here.
    */
   readonly localDeclaredBy = new Map<string, string | null>();
 
@@ -59,7 +60,7 @@ export abstract class SessionState {
   /**
    * commit id → who declared what its act ran. A name that a commit landed answers for
    * that one (`../names/rule.ts`), whatever stands under the id by now. Absent where nobody
-   * can tell: a replayed step of code whose commit does not say it (`../names/standing.ts`).
+   * can tell: a replayed step whose commit does not say it (`../names/standing.ts`).
    */
   readonly stepDeclaredBy = new Map<string, NameDeclarer>();
   /**
@@ -73,7 +74,7 @@ export abstract class SessionState {
   readonly notMade: NotMadeName[] = [];
   /** Did the host state the session's actor (`createSession({ as })`)? The name rule's refusals say how to when nothing did. */
   readonly actorStatedBySession: boolean;
-  /** The names committed acts are still writing (`../names/ledger.ts`) — bookkeeping only an agent's judgement reads. */
+  /** Which names each commit landed or is still writing (`../names/ledger.ts`): who holds a name, for the judgement of an act. */
   readonly names = new NameLedger();
   readonly activeFilters = new Map<string, PredicateClause>();
   /** viewId → the latest still-active select/filter commit id (the L6 input-selection provenance). */

@@ -886,8 +886,11 @@ describe('the cases a review proved, each by name', () => {
     forged[0]!.cause.requestedBy = 'agent';
     const fresh = buildDashboard(DEF, { analyses: allCalculations }).createSession();
     expect(await fresh.replay(JSON.stringify(forged))).toMatchObject({ ok: true });
-    expect(fresh.analysisDeclaredBy('hosted')).toMatchObject({ by: 'act', actor: 'agent' });
     expect(await column(fresh, 'hostScore')).toEqual([77, null, null]);
+    // no agent could have declared over the definition's own, so nobody can tell whose that record is, and no agent gets it
+    expect([fresh.hasAnalysis('hosted'), fresh.analysisDeclaredBy('hosted')]).toEqual([true, undefined]);
+    expect((await fresh.declareAnalysis('hosted', { def: keyed('hostScore', 78) as never, cause: asAgent })).gap?.detail).toContain('this session does not know by whom');
+    expect((await fresh.declareAnalysis('mine', { def: keyed('hostScore', 78) as never, cause: asAgent })).gap?.detail).toContain('which analysis "hosted" holds, whose declarer this session does not know');
     const live = await buildDashboard(DEF, { analyses: allCalculations }).createSession().declareAnalysis('hosted', { def: keyed('hostScore', 77) as never, cause: asAgent });
     expect(live.gap?.detail).toContain("is the dashboard's own");
   });

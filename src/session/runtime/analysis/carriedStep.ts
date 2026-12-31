@@ -14,6 +14,7 @@ import type { AbsentName } from '../read/derived.js';
 import { absentAt, picksHere, readsAbsent, readsAbsentWords, type ActReading, type MissingRead } from '../replay/notMade.js';
 import type { LiveSession } from '../state.js';
 import { builtinContext } from './context.js';
+import { declaredLast } from './registry.js';
 
 /**
  * A STEP CARRIED TO ANOTHER PATH IS THE STEP IT WAS (`bringOver`, `adoptPath`):
@@ -31,8 +32,8 @@ import { builtinContext } from './context.js';
 /** What a step ran, for the act that carries it to another path. */
 export interface CarriedStep {
   readonly analysis: RegisteredAnalysis;
-  /** Who declared it, and so whose the names stay that it lands on the other path. */
-  readonly declarer: NameDeclarer;
+  /** Who declared it, and so whose the names stay that it lands on the other path. `undefined` where nobody can tell. */
+  readonly declarer: NameDeclarer | undefined;
   /** The columns of the rows it was handed, where they were the table's own rows with these columns only (`AnalysisAct.rows`). The act hands over the same from its own path's table. */
   readonly columns?: readonly string[];
 }
@@ -126,8 +127,7 @@ export function carryStep(session: LiveSession, cause: Cause): NotCarried | unde
   const why = notToBeMade(step);
   if (why !== undefined) return why;
   const columns = columnsOfRows(step.act);
-  // known wherever what it ran is (`../../names/standing.ts`)
-  carried.set(cause, { analysis: step.analysis!, declarer: session.stepDeclaredBy.get(step.commitId)!, ...(columns === undefined ? {} : { columns }) });
+  carried.set(cause, { analysis: step.analysis!, declarer: session.stepDeclaredBy.get(step.commitId), ...(columns === undefined ? {} : { columns }) });
   return session.notMade.length === 0 ? undefined : readsMissing(session, step);
 }
 
@@ -138,10 +138,10 @@ export function takeCarried(cause: Cause): CarriedStep | undefined {
   return step;
 }
 
-/** Why an agent does not carry a step that ran another declaration than the one in force under `id`: no agent declared that one. */
+/** Why an agent does not carry a step that ran another declaration than the last one under `id`: no agent declared that one. */
 export function barredToAgents(session: LiveSession, id: string): string | undefined {
-  const declarer = session.analysisDeclaredBy(id);
+  const declarer = declaredLast(session, id)!.declarer; // the step itself is on the log, so something was
   return isAgentDeclarer(declarer)
     ? undefined
-    : `this step ran another declaration than the one in force under ${escapeQuote(id)}, ${whose(declarer)}: an agent runs an analysis as it is declared now, or not at all — a person may bring the step over, or what it ran may be declared under another id`;
+    : `this step ran another declaration than the ${session.hasAnalysis(id) ? 'one in force' : 'last one'} under ${escapeQuote(id)}, ${whose(declarer)}: an agent runs an analysis as it is declared now, or not at all — a person may bring the step over, or what it ran may be declared under another id`;
 }

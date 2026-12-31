@@ -92,8 +92,13 @@ export function actToReperform(session: LiveSession, record: CommitRecord, cuts:
   // saying this session does not would be false twice over (it is declared, and it wrote nothing).
   // Two channels leave something outside: a COLUMN on the table it read, and a TABLE beside it. The
   // rest — a statistic, a fit, a geometry — are wholly in their own answer.
-  if (analysis === undefined || !landsOutsideTheLog(session, analysis)) return module !== undefined ? { module } : undefined;
   const act = analysisActOf(record.value);
+  // …and what a commit of code says it landed counts, whatever this session has under its id by now. Code there is taken for what
+  // ran, and so it runs where that landed no column too, as a test can: `why` answers for it. A record is not what ran, and fills
+  // no declared table either.
+  const saidOfCode = module === undefined ? act?.lands : undefined;
+  const nothingToMake = saidOfCode?.length === 0 && analysis?.record !== undefined;
+  if (analysis === undefined || !landsOutsideTheLog(session, analysis) || nothingToMake) return module !== undefined ? { module } : undefined;
   if (act === undefined) {
     // Both lanes carry the act now — the `__analysis__` one and the `pValue`
     // one — so this is reached only by a record this library did not write:
@@ -107,7 +112,7 @@ export function actToReperform(session: LiveSession, record: CommitRecord, cuts:
       return { unperformable: `analysis "${analysisId}" read table "${act.table}", which this dashboard does not declare and no earlier step of its path cut — the tables there are ${[...session.runtime.tables, ...cut].join(', ')}` };
     }
   }
-  const cut = cutOf(analysis);
+  const cut = saidOfCode === undefined ? cutOf(analysis) : undefined; // code cuts no table
   return { ...(module !== undefined ? { module } : {}), performs: { table: act.table, analysis, ...(cut !== undefined ? { cut } : {}) } };
 }
 

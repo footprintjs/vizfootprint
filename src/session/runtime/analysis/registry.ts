@@ -1,6 +1,5 @@
 import { changed } from '../../../def/changeSignal.js';
 import type { CommitRecord } from '../../../log/index.js';
-import { recordById } from '../../../log/log.js';
 import { registerAnalysisSlot } from '../../../def/register.js';
 import type { AnalysisSlot, RegisteredAnalysis } from '../../../def/types.js';
 import { declarerSaidBy } from '../../names/declarer.js';
@@ -35,16 +34,22 @@ export function firstToCarry(session: LiveSession, id: string, ran: RegisteredAn
 /** Who declared what an act brought, as the commit that landed it says: the actor it names, else its own. */
 export const declarerOnCommit = ({ id, value, cause }: CommitRecord): AnalysisDeclarer => declarerSaidBy(id, analysisActOf(value)?.declaredBy ?? cause.requestedBy);
 
-export function analysisDeclaredBy(session: LiveSession, id: string): AnalysisDeclarer | undefined {
+/**
+ * What was declared last under `id`, by who declared it (`undefined` where nobody can tell); nothing where nothing was. It need
+ * not be here: a replayed log may have run code there that this session was not given, and the id is still its declarer's.
+ */
+export function declaredLast(session: LiveSession, id: string): { readonly declarer: AnalysisDeclarer | undefined } | undefined {
+  const commitId = session.localDeclaredBy.get(id);
+  if (commitId != null) return { declarer: session.stepDeclaredBy.get(commitId) };
   if (session.localAnalyses.has(id)) {
-    const commitId = session.localDeclaredBy.get(id);
-    const record = commitId == null ? undefined : recordById(session.log, commitId);
-    if (record !== undefined) return declarerOnCommit(record);
     const brought = session.broughtBy.get(id);
-    return brought !== undefined && brought.module === session.localAnalyses.get(id) ? { by: 'unlanded', actor: brought.actor, ended: brought.ended } : { by: 'host' };
+    return { declarer: brought !== undefined && brought.module === session.localAnalyses.get(id) ? { by: 'unlanded', actor: brought.actor, ended: brought.ended } : { by: 'host' } };
   }
-  return session.runtime.analyses.has(id) ? { by: 'definition' } : undefined;
+  return session.runtime.analyses.has(id) ? { declarer: { by: 'definition' } } : undefined;
 }
+
+/** Who declared what is in force under `id`. */
+export const analysisDeclaredBy = (session: LiveSession, id: string): AnalysisDeclarer | undefined => (hasAnalysis(session, id) ? declaredLast(session, id)!.declarer : undefined);
 
 export function hasAnalysis(session: LiveSession, id: string): boolean {
   return session.localAnalyses.has(id) || session.runtime.analyses.has(id);

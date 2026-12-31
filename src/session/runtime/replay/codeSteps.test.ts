@@ -284,6 +284,18 @@ describe('a step that ran code, in a log that declares a record under its id lat
     }
   });
 
+  it('is a test still where it landed no column: `why` answers for it, and nothing else is there', async () => {
+    const made = formulaAnalysis({ expression: 'm * 100', name: 'z', table: 'rides' });
+    // it names a column, and has no values for it
+    const test = defineAnalysis({ ...made.def, kind: 'test', test: { statistic: 'made up', pValue: () => 0.01 }, readOutput: () => ({ ok: true, output: { as: 'columns', table: 'rides', columns: { none: { type: 'float' } } } }) });
+    const def: DashboardDef = { ...defOver('rides', false), analyses: { K: test } };
+    const s = buildDashboard(def, { analyses: allCalculations }).createSession();
+    expect((await s.declareAnalysis('K', { cause })).commit!.value).toMatchObject({ lands: [], pValue: 0.01 });
+    const again = buildDashboard(def, { analyses: allCalculations }).createSession();
+    expect(await again.replay(s.log.records)).toMatchObject({ ok: true, reran: 1, tests: { carried: 1 } });
+    for (const session of [s, again]) expect(await session.why({ kind: 'hypothesis', analysisId: 'K' })).toMatchObject({ ok: true });
+  });
+
   // a known limit: the commit names the analysis and no more, so nothing here can tell that this is not the code that ran
   it.each<[string, AnalysisSlot]>([
     ['other code', formulaAnalysis({ expression: 'm * 9', name: 'z', table: 'rides' })],
@@ -328,14 +340,14 @@ describe('a step that ran code, in a log that declares a record under its id lat
     }
   });
 
-  it('is carried by an agent over an agent’s declaration, as an older log may hold one, where nobody holds its column, and stays the definition’s step', async () => {
+  it('is carried by an agent over an agent’s declaration, as a log may hold one, where nobody holds its column, and stays the definition’s step', async () => {
     const s = buildDashboard(defOver('rides'), { analyses: allCalculations }).createSession();
     await s.dispatch({ verb: 'annotate', target: '', note: 'start', cause });
     const start = s.log.records.at(-1)!.id;
     const step = (await s.declareAnalysis('K', { cause })).commit!.id;
     const later = (await s.declareAnalysis('K', { def: record('q', 'rides'), cause })).commit!.id;
     const again = buildDashboard(defOver('rides'), { analyses: allCalculations }).createSession();
-    expect(await again.replay(s.log.records.map((one) => (one.id === later ? { ...one, cause: { ...one.cause, requestedBy: 'agent' as const } } : one)))).toMatchObject({ ok: true, filed: 0 });
+    expect(await again.replay(s.log.records.map((one) => (one.id === later ? { ...one, value: { ...(one.value as object), declaredBy: 'agent' }, cause: { ...one.cause, requestedBy: 'agent' as const } } : one)))).toMatchObject({ ok: true, filed: 0 });
     expect(await again.bringOver(step, { as: 'agent' })).toMatchObject({ ok: false, gap: { detail: expect.stringContaining('which analysis "K" holds, which the dashboard\'s definition declares') as unknown as string } });
     again.newPathAt(start, 'side'); // begins without that column
     const brought = await again.bringOver(step, { as: 'agent' });

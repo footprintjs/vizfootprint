@@ -24,7 +24,8 @@ import { withColumns } from '../analysis/handedRows.js';
 import { resolveAnalysisInput } from '../analysis/rows.js';
 import { columnsToLand, writeColumns } from '../analysis/columns.js';
 import { writeTable, writeFilledTable } from '../analysis/tables.js';
-import { analysisOver, nameWorld } from '../analysis/context.js';
+import { analysisOver } from '../analysis/context.js';
+import { nameWorld } from '../analysis/nameWorld.js';
 import { noteAnalysisProvenance } from '../analysis/provenance.js';
 
 export async function replay(session: LiveSession, log: readonly CommitRecord[] | string): Promise<ReplayResult> {
@@ -151,8 +152,10 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
     // on this session first; one holding module-declared ones still does, and
     // says so in the gap below. An id declared twice stands for the last word,
     // as on a walk, and for this session's own analysis where code came after it.
-    for (const { id, commitId } of replayNames.inForce()) {
-      session.localAnalyses.set(id, declared.get(commitId)!);
+    // Where it has none, the id is still that of whoever declared the code.
+    for (const { id, commitId } of replayNames.lastDeclared()) {
+      const module = declared.get(commitId);
+      if (module !== undefined) session.localAnalyses.set(id, module);
       session.localDeclaredBy.set(id, commitId);
     }
     // …and who declared what each act ran: the names it landed answer for that one
@@ -187,6 +190,7 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
       const recorded = analysisActOf(rec.value);
       const act = acts.get(rec.id);
       let lands = landedWhereMade(session.runtime, analysisId, act?.analysis.record ?? recorded?.def, recorded);
+      session.names.landed(rec.id, lands); // held, whether it can be made again or not
       /** The act stands in the log, but what it landed is not here, and this gap is why. */
       const failed = async (code: GapCode, detail: string): Promise<void> => {
         session.gapLedger.file(code, 'replay', detail, analysisId);
@@ -220,7 +224,11 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
       // is not in the map and is not re-run. (No `sink` is passed either: a re-performance is not
       // a new test. The budget each test spent was carried from the log above,
       // once; stepping again here would charge for it twice.)
-      if (act === undefined) continue;
+      if (act === undefined) {
+        // …unless its commit says so, and what this session has under the id by now lands nothing at all
+        if (own.has(rec.id) && lands.length > 0) await failed('guard-failed', otherColumnsWords(rec.id, analysisId, lands));
+        continue;
+      }
       // …and with what THIS ACT ran, never with what is in force under its id: that is the
       // tip's word, and this act may predate it. Where its record names no table, it keeps
       // the absence vocabulary of the rows it read, as on the walk.
@@ -276,8 +284,11 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
         continue;
       }
       const output = run.result.ok ? run.result.output : undefined;
+      /** The columns that would land here. */
+      const would = output?.as === 'columns' ? columnsToLand(session, { analysisId, out: output, trace: run.trace, analysis: performing, takenAsAgent: false }) : [];
       if (output?.as === 'columns' && unnamed) {
-        lands = columnsToLand(session, { analysisId, out: output, trace: run.trace, analysis: performing, takenAsAgent: false }).map((name) => ({ kind: 'column', name, table: output.table }));
+        lands = would.map((name) => ({ kind: 'column', name, table: output.table }));
+        session.names.landed(rec.id, lands);
       }
       if (absent !== undefined) {
         await leaveOut(absent);
@@ -305,7 +316,10 @@ export async function replay(session: LiveSession, log: readonly CommitRecord[] 
           await failed('guard-failed', `commit ${rec.id} ran analysis "${analysisId}", but its values could not be placed again: ${'refusal' in placing ? placing.refusal : placing.rejected}`);
           continue;
         }
-        const written = await writeColumns(session, analysisId, output, run.trace, rec.id, 'replay', performing, false, placing);
+        // …but none that the commit does not name: the code here may not be the code that ran there, and compute more
+        const more = recorded?.lands === undefined ? [] : would.filter((name) => !recorded.lands!.includes(name));
+        const landing = more.length === 0 ? output : { ...output, columns: Object.fromEntries(Object.entries(output.columns).filter(([name]) => !more.includes(name))) };
+        const written = await writeColumns(session, analysisId, landing, run.trace, rec.id, 'replay', performing, false, placing);
         slots = written.slots;
         const left = lands.filter(({ name }) => !written.materialized.includes(name));
         if (left.length > 0) {

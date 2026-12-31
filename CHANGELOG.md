@@ -2,15 +2,17 @@
 
 ## Unreleased
 
-- **Fixed: an agent could take a column that a person or the host had made.** It was refused at first, as it should be, and then no longer:
+- **Fixed: an agent could take a column that a person or the host had made.** The rule that refuses it did not hold everywhere:
   - in a running session, after a person's next declaration under the same id was refused because the history had moved meanwhile, and the agent then ran that analysis;
+  - in a running session, too, after a refresh of the table, where code had made the column, and where the agent cut a table of its own again with a measure or a group of that name;
   - in a saved session that was opened again, where the person had run code under an id that the agent had declared, or declared the agent's record once more after the agent's code;
   - in a saved session, too, where an agent had only run what the dashboard's definition or the host declared, and the dashboard that opened it did not declare the same any more.
 
-  A column answers now for who declared the step that made it, and no longer for who ran it, or for what has been declared under its id since. A commit says whose declaration it ran (`declaredBy`) where an agent ran somebody else's, where somebody ran an agent's, and where an agent ran code. A step of code that is brought to another path says, as one with a record does, when it is not what is in force there (`declares: false`). No other commit changes.
+  A column answers now for who declared the step that made it, for as long as its path goes on, also where its values are gone. It no longer answers for who ran the step, or for what has been declared under its id since. A commit says whose declaration it ran (`declaredBy`) where an agent ran somebody else's, where somebody ran an agent's, where an agent ran code, and where a step was brought over from another path. A step of code that is brought to another path says, as one with a record does, when it is not what is in force there (`declares: false`). A commit no longer says that it took a column (`supersedes`) from an act that is only on another path, or whose write had failed.
 
-  Sessions that were saved before do not say it. They open, and what they leave open is not given to an agent: it can be refused a column that its own code had made, or its own analysis after a person ran it. One case they cannot show: where an agent had run a record of the host or the definition, it still counts as the agent's, unless the dashboard that opens the session declares that record too.
-- **After a replay, code puts an end to the record that was declared under its id before.** What the session has there by itself is in force then, or nothing. That record was in force again up to now, though it had been replaced.
+  Sessions that were saved before do not say whose a step was. They open, and what they leave open is not given to an agent: it can be refused a column that its own code had made, or its own analysis after a person ran it. One case they cannot show: a record that an agent ran counts as the agent's where nothing in the session speaks for somebody else.
+- **After a replay, code puts an end to the record that was declared under its id before.** What the session has there by itself is in force then, or nothing. That record was in force again up to now, though it had been replaced. Where the code is not there, its id is still that of who declared it, and an agent does not declare over a person's.
+- **Fixed: a replay lands only the columns that the commit names.** The code that a dashboard has under an id may not be the code that ran there. It could write over a person's column that the step had nothing to do with. A column that the commit names, and that is not computed any more, is a gap now, also where the dashboard has something else under the id that lands no column.
 - Fixed: four kinds of saved sessions open again. `replay` refused the whole log, and `restoreOrderedHistory` the whole history:
   - where an agent's act brought code that wrote a column, and another analysis then took that column over. No commit says who brought code;
   - where the engine refused the write of a step, and a later step then took the column over from the one that held it still. No commit says that its write was refused;

@@ -2348,14 +2348,20 @@ agent's code, or taken from its holder after another step had failed to write
 it.
 
 **Whose each step is, its commit says** (`declaredBy`, [below](#whose-declaration-a-step-ran)),
-so the names of a replayed log answer for the same declarers as before. A commit of 14.0.0 or
-before does not say it. An agent's run of the record that stood there belongs to who
-declared that. An agent's run of code belongs to nobody known, and an agent may not take
-its names, unless this session has code of its own there; then it belongs to who
-declared that. Any other step is its actor's. So one case of such a log stays open:
-where an agent ran a record of the host or the definition, and no commit before it has
-that record, it counts as the agent's, unless the session that opens the log declares
-that record itself.
+so the names of a replayed log answer for the same declarers as before, and so they do in the
+log of one path alone. A commit of 14.0.0 or before does not say it. It is read like this:
+
+- a step that no agent made is its actor's;
+- an agent's run of the record that stood there belongs to who declared that;
+- an agent's run of another record, where something that is not an agent's stood, and an
+  agent's step that was brought over from another path: nobody can tell;
+- an agent's run of code: nobody can tell, unless this session has code of its own there.
+  Then it belongs to who declared that.
+
+Where nobody can tell, an agent may not take the names, and may not declare over the id.
+One case stays open: a record that an agent ran under an id where nothing stood. It counts
+as the agent's, and such a log does not show where somebody else had declared it: the host,
+or a person whose act did not land.
 
 ### It judges EVERYTHING, and a refusal moves nothing at all
 
@@ -2480,11 +2486,15 @@ s.gaps().at(-1);
 So code that the host registered, or that an act brought, is registered on the
 fresh session BEFORE the replay (`registerAnalysis`). Register the code that ran:
 the commit does not say which code that was, so whatever the session has under
-the id is taken for it, and other code there leaves other numbers and no gap.
+the id is taken for it, and other code there leaves other numbers and no gap. It
+lands no column that the commit does not name (`lands`), and a column that the
+commit names and that it does not compute is a gap.
 Where two codes ran under one id, both steps run the one that is registered.
 
 A step of code puts an end to the record that stood under its id. What this session
 has there by itself is in force again after the replay: that code, or nothing.
+Where it has nothing, the id is still that of who declared the code: an agent does
+not declare over a person's.
 
 Missing code is a gap as well where the log declares a record under the same id,
 earlier or later, as that is not what the step ran. The gap says "any column it
@@ -2785,8 +2795,8 @@ any act — an agent's or not, a plain run or the same record brought again —
 lands a commit carrying the very record such an act brought, that commit is
 the first with that declaration, and `analysisDeclaredBy` answers
 `{ by: 'act', commitId, actor }` — what a replay, which never sees the
-unlanded act, reads back. The actor stays the one who brought it: an agent that
-runs what a person declared in vain does not make it an agent's. A commit carrying another record (a run that began
+unlanded act, reads back. An agent that runs what a
+person declared in vain does not make it an agent's: its commit names the person. A commit carrying another record (a run that began
 before the unlanded act registered its own) does not. The registration itself
 is untouched.
 
@@ -2809,7 +2819,8 @@ first to commit lands; the other is refused as moved, as every act is — see
 register any id at any time. What the session adds is bookkeeping only: who
 declared what is in force (the act's commit, once it lands, if its
 declaration is still the one in force), and three fields on its commit, absent
-unless an agent's analysis is involved — `adopts`, `supersedes` and `declaredBy`, below. A
+unless an agent's analysis is involved — `adopts`, `supersedes` and `declaredBy`, below
+(a step brought over from another path has the last one in any case). A
 differential test performs the same acts, overlapping ones included, on this
 build and on the build before the name rule, and compares the answers, the
 commits, the tables, the rows and the analyses registered
@@ -2857,9 +2868,11 @@ run.commit.value;   // an agent ran what the dashboard's definition declares
 // { id: 'rate', table: 'data', def: { … }, declaredBy: 'definition' }
 ```
 
-It is `'definition'`, `'host'` or an actor. An agent's step of code says it in any
-case, `'agent'` too, as no record shows that it brought any. Where it is absent, the
-act ran what its own actor declared, or no agent is involved. The log cannot show it
+It is `'definition'`, `'host'` or an actor. Two kinds of steps say it in any case: an
+agent's step of code, `'agent'` too, as no record shows that it brought any; and a step
+that was brought over from another path, as that path need not be in the log. Where it is
+absent, the act ran what its own actor declared, or no agent is involved, or nobody can
+tell: it ran what an older log left open. The log cannot show it
 otherwise: a host's registration is not in it, nor is an act that was refused though
 its declaration stayed in force. After a replay `definition` and `host` can be those
 of the dashboard that the log was made with.
@@ -2871,10 +2884,17 @@ derived table (its measures are that table's columns), a declared table it
 fills — answers for the DECLARER of what put it there, never for whoever ran it.
 
 - A name is HELD where it has LANDED: by the analysis whose act's commit landed
-  it, at the cursor, from that commit on (while the values are still being
-  written too, `./names/ledger.ts`). It answers for who declared what THAT act
-  ran, whatever stands under the analysis's id by now. So a declaration that an
-  agent may replace does not give the agent a column that a person's one landed.
+  it, on the path of the cursor, from that commit on (`./names/ledger.ts`). While
+  the values are still being written it is held already, and by the act before too,
+  as the write may fail. It stays held where the values are gone since: after a
+  refresh of the table, after the table was cut again, or where a replay could not
+  make them again. It answers for who declared what THAT act ran, whatever stands
+  under the analysis's id by now. So a declaration that an agent may replace does
+  not give the agent a column that a person's one landed.
+- An act that cuts a table takes the names of its columns too. An agent that cuts
+  its own table again does not give a measure or a group the name of a column that
+  a person computed there. It may cut the table without that name. The column is not
+  there then, and its name is still the person's.
 - A name is RESERVED where a declaration in force that no agent made says its
   act will land it (`namesDeclaredBy`: a formula's, derive's or keyed column's
   `name`; a clustering's `outColumn` and a layout's `xColumn`/`yColumn` when
@@ -2891,8 +2911,7 @@ fills — answers for the DECLARER of what put it there, never for whoever ran i
   heldBy }]` is recorded once, on the commit that displaces a landed name an
   agent's analysis held on that table, and never again by later re-runs: from
   that commit on, the name is the displacing analysis's. The field is absent
-  whenever nothing was displaced, so every log written before it, and every
-  act that displaced nothing, is byte for byte what it was.
+  whenever nothing was displaced.
 - A name an agent's act introduces — an analysis id, a column, an aggregate's
   measures, a table — is 1 to 128 characters with at least one a reader can see; it holds no control, format or surrogate character, no line or paragraph separator, no character a renderer may draw as nothing (`Default_Ignorable_Code_Point`, the blank braille pattern U+2800), no white space but U+0020, never two spaces in a row and no space at either end. Combining marks stand, and an accent is part of the spelling. Letters of another script that look the same (a Cyrillic `о` for a Latin `o`) are not caught — a known limit. It is refused when it READS LIKE a
   name another holder holds or reserves: the same after NFKC, case folding and

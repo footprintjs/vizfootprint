@@ -18,6 +18,7 @@ import {
   fixedTableOf,
   isAgentDeclarer,
   type NameDeclarer,
+  columnsOfCut,
   judgeName,
   namesDeclaredBy,
   namesIntroducedBy,
@@ -48,12 +49,12 @@ export interface HeldBy {
 export interface NameWorld {
   /** Every analysis in force. */
   declarations(): Iterable<DeclarationInForce>;
-  /** Who declared the analysis in force under an id, or `undefined` for an id nothing declares. */
-  declarerOf(id: string): NameDeclarer | undefined;
+  /** Who declared what was declared last under an id, whether it is here or not; `undefined` for an id nothing was declared under. */
+  declaredUnder(id: string): Pick<DeclarationInForce, 'declarer'> | undefined;
   /**
-   * The names HELD, each with the analyses holding it, once each: landed at the
-   * cursor, or committed and still being written. For `column`, the columns of
-   * `table`; for `table`, every derived or filled table (`table` is ignored).
+   * The names HELD at the cursor, each with the analyses holding it, once each
+   * (`./ledger.ts`). For `column`, the columns of `table`; for `table`, every
+   * derived or filled table (`table` is ignored).
    */
   held(kind: 'column' | 'table', table: string): ReadonlyMap<string, readonly HeldBy[]>;
 }
@@ -208,8 +209,8 @@ function decide(world: NameWorld, taking: Taking, landed: readonly LandedName[])
       if (recordId !== undefined && recordId !== id) {
         return { refusal: `analysis "${id}": its record says it is analysis ${escapeQuote(recordId)} — an agent's record may carry only the id it is declared under` };
       }
-      const declarer = world.declarerOf(id);
-      const verdict = judgeName({ kind: 'analysis', name: id }, declarer === undefined ? undefined : { by: 'analysis', analysisId: id, declarer, landed: true }, taking);
+      const last = world.declaredUnder(id);
+      const verdict = judgeName({ kind: 'analysis', name: id }, last === undefined ? undefined : { by: 'analysis', analysisId: id, declarer: last.declarer, landed: true }, taking);
       if ('refusal' in verdict) return verdict;
       const reads = readsAs(id);
       for (const other of world.declarations()) {
@@ -228,7 +229,8 @@ function decide(world: NameWorld, taking: Taking, landed: readonly LandedName[])
     }
   }
   const supersedes: SupersededName[] = [];
-  for (const name of landed) {
+  // …with the columns of a table that it cuts: they are that table's own from then on
+  for (const name of [...landed, ...(taking.record === undefined ? [] : columnsOfCut(taking.record))]) {
     for (const holder of holdersOf(world, name)) {
       const verdict = judgeName(name, holder, taking);
       if ('refusal' in verdict) return verdict;

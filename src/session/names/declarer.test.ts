@@ -31,6 +31,8 @@ describe('a commit says it', () => {
     ['user', 'system', false, false],
     ['definition', 'user', true, false],
   ] as const)('of what the %s declared, run by the %s (code: %s): %s', (whose, actor, ranCode, says) => {
-    expect(declaredByOn(whose, actor, ranCode)).toEqual(says ? { declaredBy: whose } : {});
+    expect(declaredByOn(whose, { actor, ranCode, carried: false })).toEqual(says ? { declaredBy: whose } : {});
+    expect(declaredByOn(whose, { actor, ranCode, carried: true })).toEqual({ declaredBy: whose }); // brought over from another path
   });
+  it('and nothing where nobody can tell', () => expect(declaredByOn(undefined, { actor: 'agent', ranCode: true, carried: true })).toEqual({}));
 });

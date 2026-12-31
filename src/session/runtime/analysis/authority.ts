@@ -11,7 +11,8 @@ import { stampCause } from '../../stampCause.js';
 import type { AnalysisCommit, DeclareAnalysisOptions } from '../../types.js';
 import type { LiveSession } from '../state.js';
 import { type Declaring, unknownAnalysis } from './contract.js';
-import { broughtContext, nameWorld } from './context.js';
+import { broughtContext } from './context.js';
+import { nameWorld } from './nameWorld.js';
 import { firstToCarry } from './registry.js';
 import { noteRanBy, ranByNow, whoseRan, type RanBy } from './ranBy.js';
 import { sameDeclaration, declarationOf, actorStated, isInForce } from './declaration.js';
@@ -59,8 +60,8 @@ export function declaringHow(session: LiveSession, id: string, module: Registere
 export function otherAct(session: LiveSession, id: string, opts: DeclareAnalysisOptions, agentCall: AgentCallIdentity | undefined, approved: Approved | undefined, publication: PublicationScope, built: RegisteredAnalysis | undefined, carried: CarriedStep | undefined): Promise<AnalysisCommit> {
   let how: Declaring | 'run' = 'run';
   let module = carried?.analysis;
-  /** Who declared what it runs, as it begins and then as it commits. An id nothing declares throws before that is asked. */
-  const before = carried?.declarer ?? session.analysisDeclaredBy(id)!;
+  /** Who declared what it runs, as it begins and then as it commits. */
+  const before = carried === undefined ? session.analysisDeclaredBy(id) : carried.declarer;
   let ranBy: RanBy = 'this act';
   if (opts.def) {
     module = built ?? registerAnalysisSlot(id, opts.def, broughtContext(session, opts.table));
@@ -83,7 +84,7 @@ export function otherAct(session: LiveSession, id: string, opts: DeclareAnalysis
       const { supersedes } = decideTaking(nameWorld(session), taking, lands) as { readonly supersedes: readonly SupersededName[] };
       if (!brings) ranBy = ranByNow(session, id, analysis!, before);
       // it adopts only if its declaration is still the one in force when its commit lands
-      return { supersedes, adopts: how === 'adopts' && session.localAnalyses.get(id) === module, declares: carried === undefined || isInForce(session, id, carried.analysis), whose: whoseRan(ranBy, taking.actor) };
+      return { supersedes, adopts: how === 'adopts' && session.localAnalyses.get(id) === module, declares: carried === undefined || isInForce(session, id, carried.analysis), declaredBy: whoseRan(ranBy, taking.actor) };
     },
     confirm: (commitId) => {
       if (how !== 'run' && how !== 'same' && session.localAnalyses.get(id) === module) session.localDeclaredBy.set(id, commitId);
@@ -132,7 +133,7 @@ export function agentAct(session: LiveSession, id: string, opts: DeclareAnalysis
   }
   /** What the act runs: its own new declaration, or the one in force (a plain run, the same record brought again, or a carried step that ran its very code). */
   const inForce = session.analysis(id);
-  const how: Declaring | 'run' = module === undefined || (carried !== undefined && sameCode(carried.analysis, inForce!)) ? 'run' : declaringHow(session, id, module, true);
+  const how: Declaring | 'run' = module === undefined || (carried !== undefined && inForce !== undefined && sameCode(carried.analysis, inForce)) ? 'run' : declaringHow(session, id, module, true);
   const barred = carried !== undefined && how === 'new' ? barredToAgents(session, id) : undefined;
   if (barred !== undefined) return Promise.resolve(refuse(carried!.analysis.kind, barred));
   const analysis = how === 'new' ? module : inForce;
@@ -157,8 +158,8 @@ export function agentAct(session: LiveSession, id: string, opts: DeclareAnalysis
       const taking = declaration(landing === 'new' ? 'this act' : undefined);
       const decided = decideTaking(nameWorld(session), taking, lands);
       if ('refusal' in decided) return decided;
-      if (landing !== 'new' || carried !== undefined) ranBy = ranByNow(session, id, analysis, carried?.declarer ?? session.analysisDeclaredBy(id)!);
-      return { supersedes: decided.supersedes, adopts: false, declares: carried === undefined || landing !== 'new', whose: whoseRan(ranBy, taking.actor) };
+      if (landing !== 'new' || carried !== undefined) ranBy = ranByNow(session, id, analysis, carried === undefined ? session.analysisDeclaredBy(id) : carried.declarer);
+      return { supersedes: decided.supersedes, adopts: false, declares: carried === undefined || landing !== 'new', declaredBy: whoseRan(ranBy, taking.actor) };
     },
     confirm: (commitId) => {
       if (firstToCarry(session, id, analysis)) session.localDeclaredBy.set(id, commitId);

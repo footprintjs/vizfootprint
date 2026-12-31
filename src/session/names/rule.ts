@@ -35,6 +35,7 @@
  * Pure: it is handed the name, one holder, and the taker, and answers.
  * `./decide.ts` asks it for every holder of every name an act would take.
  */
+import { columnsCutBy } from '../../def/builtin/columns.js';
 import { kindOf } from '../../def/builtin/kinds/index.js';
 import type { BuiltinAnalysisDecl } from '../../def/builtinAnalyses.js';
 import type { Actor } from '../../cause/index.js';
@@ -220,6 +221,12 @@ export function namesDeclaredBy(record: BuiltinAnalysisDecl): readonly DeclaredN
   if (cut !== undefined) return [{ kind: 'table', name: cut.name, table: cut.name }];
   const table = ownTableOf(record);
   return (kind.names?.(record).columns ?? []).map((name) => ({ kind: 'column', name, table }));
+}
+
+/** The columns of the table that a record cuts, its groups and its measures. None for a record that cuts none. */
+export function columnsOfCut(record: BuiltinAnalysisDecl): readonly LandedName[] {
+  const cut = kindOf(record).cuts?.(record);
+  return cut === undefined ? [] : columnsCutBy(record).map((name) => ({ kind: 'column', name, table: cut.name }));
 }
 
 /** Every name a record brings that a reader will see: the names it lands ({@link namesDeclaredBy}) and an aggregate's measures, the columns of its table. */

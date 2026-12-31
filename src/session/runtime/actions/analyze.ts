@@ -44,7 +44,8 @@ export async function doAnalyze(session: LiveSession,
       return reject(session, 'analyze', intent, session.gapLedger.file(code, 'analyze', `analysis "${analysisId}" could not be declared: ${messageOf(error)}`, analysisId), as);
     }
   }
-  if (!session.hasAnalysis(analysisId) && built === undefined) {
+  // (a carried step brings what it ran, also where nothing is in force under its id)
+  if (!session.hasAnalysis(analysisId) && built === undefined && carried === undefined) {
     return reject(session, 'analyze', intent, session.gapLedger.file('needs-analysis-kind', 'analyze', `no declared analysis "${analysisId}"`, analysisId), as);
   }
   const analysis = await declareWith(session, analysisId, {

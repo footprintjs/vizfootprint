@@ -8,8 +8,10 @@
  * brought code.
  *
  * So a commit says it where its actor would mislead: where one of the two, the actor and the
- * declarer, is an agent and the other is not. An agent's act of code says it in any case, as no
- * record shows that it brought any. Where no agent is involved, a commit says nothing.
+ * declarer, is an agent and the other is not. Two say it in any case. An agent's act of code
+ * does, as no record shows that it brought any. And a step that was brought over from another
+ * path does: that path may not be in the log. Any other commit says nothing, and ran what its
+ * own actor declared, or no agent is involved.
  */
 import { ACTORS, type Actor } from '../../cause/index.js';
 import type { AnalysisAct } from '../namespaces.js';
@@ -23,9 +25,19 @@ export const isDeclaredBy = (value: unknown): value is DeclaredBy => value === '
 /** That word for a declarer. */
 export const wordFor = (declarer: NameDeclarer): DeclaredBy => ('actor' in declarer ? declarer.actor : declarer.by);
 
-/** What a commit says of it: the word, or nothing. */
-export const declaredByOn = (whose: DeclaredBy, actor: Actor, ranCode: boolean): Pick<AnalysisAct, 'declaredBy'> =>
-  (whose === 'agent') !== (actor === 'agent') || (ranCode && actor === 'agent') ? { declaredBy: whose } : {};
+/** The step that a commit is of: who acts, whether it ran code, and whether it was brought over from another path. */
+export interface StepOfCommit {
+  readonly actor: Actor;
+  readonly ranCode: boolean;
+  readonly carried: boolean;
+}
+
+/** What a commit says of it: the word, or nothing. Where nobody can tell (`undefined`), it cannot say it either. */
+export function declaredByOn(whose: DeclaredBy | undefined, { actor, ranCode, carried }: StepOfCommit): Pick<AnalysisAct, 'declaredBy'> {
+  if (whose === undefined) return {};
+  const misleads = (whose === 'agent') !== (actor === 'agent');
+  return misleads || carried || (ranCode && actor === 'agent') ? { declaredBy: whose } : {};
+}
 
 /** The declarer that a commit names with that word: an actor's act is known by the first commit that has its declaration. */
 export function declarerSaidBy(commitId: string, says: DeclaredBy): NameDeclarer {

@@ -11,8 +11,8 @@
  * Two fields the rule writes are checked, because each states a fact about
  * the log itself, and a log that contradicts one is refused:
  *
- * - `adopts` only on an act whose actor is not an agent, carrying the very
- *   record in force under its id, which an agent's act declared;
+ * - `adopts` only on an act with a record whose actor is not an agent, where what the
+ *   log has under its id may have been an agent's;
  * - `supersedes` only naming an analysis that may have held that name there, as an
  *   agent's: an earlier commit of that analysis on the act's branch names it, and
  *   may have run what an agent declared.
@@ -24,6 +24,8 @@
  *   that names the same column does not show that an earlier holder lost it;
  * - whose declaration the act of a commit without `declaredBy` ran, where it ran
  *   code or a step of another path, or a record that this session has by itself;
+ * - which record an act adopted, where the step of the agent who declared it is on
+ *   another path and the log has this one only;
  * - which columns the code of a commit before 11.8.0 computed.
  *
  * Old logs carry neither field and are not checked.
@@ -74,8 +76,8 @@ export class ReplayNames {
     this.standings = new Standings(declarations);
   }
 
-  /** What the log leaves in force (`Standings.fromLog`). */
-  inForce(): ReturnType<Standings['fromLog']> {
+  /** What the log declared last under each id (`Standings.fromLog`). */
+  lastDeclared(): ReturnType<Standings['fromLog']> {
     return this.standings.fromLog();
   }
 
@@ -86,10 +88,10 @@ export class ReplayNames {
 
   /** One analysis act, in log order: the sentence that refuses the replay, or `undefined` — and the adoption rule applied. */
   step(act: ReplayedAct): string | undefined {
-    const { declarer, mayBeAgents, ranAgents } = this.standings.read({ ...act, declares: act.declares !== false, adopts: act.adopts === true });
+    const { declarer, mayBeAgents, mayAdopt } = this.standings.read({ ...act, declares: act.declares !== false, adopts: act.adopts === true });
     if (act.adopts !== undefined) {
       if (act.declares === false) return `says it adopts analysis ${escapeQuote(act.analysisId)}, and that it declares nothing`;
-      if (act.adopts !== true || act.actor === 'agent' || !ranAgents) {
+      if (act.adopts !== true || act.actor === 'agent' || !mayAdopt) {
         return `says it adopts analysis ${escapeQuote(act.analysisId)}, but an act adopts only the very record an agent's act declared, and only when its own actor is not an agent`;
       }
     }
