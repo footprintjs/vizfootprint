@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 14.1.0 — 2026-12-31
+
 - **Fixed: an agent could take a column that a person or the host had made.** The rule that refuses it did not hold everywhere:
   - in a running session, after a person's next declaration under the same id was refused because the history had moved meanwhile, and the agent then ran that analysis;
   - in a running session, too, after a refresh of the table, where code had made the column, and where the agent cut a table of its own again with a measure or a group of that name;
