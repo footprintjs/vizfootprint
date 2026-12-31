@@ -50,6 +50,9 @@ export interface LandedName {
   readonly table: string;
 }
 
+/** Are they one name? A column is on its table, and a table may have the name of a column. */
+export const sameName = (a: LandedName, b: LandedName): boolean => a.kind === b.kind && a.name === b.name && (a.kind === 'table' || a.table === b.table);
+
 /**
  * Any name an analysis's act can put into the session: its own id, or a name it lands.
  * The README's table (`../README.md`, *Who holds a name*) has rows for each kind, and the

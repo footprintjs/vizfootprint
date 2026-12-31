@@ -34,7 +34,7 @@
 import { kindOf } from '../../def/builtin/kinds/index.js';
 import { escapeQuote } from '../../name/quote.js';
 import type { DeclarationInForce } from './decide.js';
-import { heldWith, namesDeclaredBy, type LandedName, type NameDeclarer } from './rule.js';
+import { heldWith, namesDeclaredBy, sameName, type LandedName, type NameDeclarer } from './rule.js';
 import { Standings, type StepSaid } from './standing.js';
 
 /** One analysis commit, as the replay reads it. Its `record` is as this library built it (id injected). */
@@ -50,14 +50,12 @@ export interface ReplayedAct extends Omit<StepSaid, 'declares' | 'adopts'> {
 
 /** May the act have landed the name, by what its own commit says? Not whether it did: that no commit says. */
 function mayHaveLanded({ record, columns }: ReplayedAct, name: LandedName): boolean {
-  if (columns !== undefined) return name.kind === 'table' ? columns.length === 0 : columns.some(sameAs(name));
+  if (columns !== undefined) return name.kind === 'table' ? columns.length === 0 : columns.some((one) => sameName(one, name));
   if (record === undefined) return true;
   const kind = kindOf(record);
   const saysAll = kind.cuts !== undefined || kind.names?.(record).all === true;
-  return !saysAll || heldWith(record, namesDeclaredBy(record)).some(sameAs(name));
+  return !saysAll || heldWith(record, namesDeclaredBy(record)).some((one) => sameName(one, name));
 }
-
-const sameAs = (name: LandedName) => (other: LandedName): boolean => other.kind === name.kind && other.name === name.name && (name.kind === 'table' || other.table === name.table);
 
 const isLandedName = (value: unknown): value is LandedName & { readonly heldBy: string } => {
   if (value === null || typeof value !== 'object') return false;

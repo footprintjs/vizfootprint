@@ -23,6 +23,7 @@ import {
   judgeName,
   namesDeclaredBy,
   namesIntroducedBy,
+  sameName,
   spoken,
   takesAsAgent,
   whose,
@@ -151,8 +152,6 @@ function* reserved(world: NameWorld): Iterable<{ readonly name: LandedName; read
     for (const name of namesDeclaredBy(record)) yield { name, id, declarer };
   }
 }
-
-const sameName = (a: LandedName, b: LandedName): boolean => a.kind === b.kind && a.name === b.name && (a.kind === 'table' || a.table === b.table);
 
 /** Who holds one name: every analysis that landed it, and every declaration in force — no agent's — that reserves it. */
 export function holdersOf(world: NameWorld, name: LandedName): AnalysisHolder[] {

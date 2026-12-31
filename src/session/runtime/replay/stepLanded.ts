@@ -1,7 +1,7 @@
 import type { BuiltinAnalysisDecl } from '../../../def/builtin/names.js';
 import type { CommitRecord } from '../../../log/index.js';
 import { heldWhereMade, landedWhereMade } from '../../names/landed.js';
-import { isAgentDeclarer, type LandedName, type NameDeclarer } from '../../names/rule.js';
+import { isAgentDeclarer, sameName, type LandedName, type NameDeclarer } from '../../names/rule.js';
 import type { AnalysisAct } from '../../namespaces.js';
 import { nameWorld } from '../analysis/nameWorld.js';
 import type { LiveSession } from '../state.js';
@@ -46,11 +46,12 @@ export function stepLanded(session: LiveSession, step: StepOnLog): StepLanded {
  * host may have declared what the agent ran. Such a log is read as it always was: the step makes what its record gives
  * here. But the name is still that of whoever had it, too, so that no agent is given it.
  *
- * Where the commit says that it took the name (`supersedes`), it was an agent's there, whoever has it here.
+ * Unless the commit says that it took the name from that very analysis (`supersedes`): it was an agent's there, whoever has
+ * it here.
  */
 function notTaken(session: LiveSession, { commit, act, declarer }: StepOnLog, holds: readonly LandedName[]): readonly LandedName[] {
   if (act?.declaredBy !== undefined || !isAgentDeclarer(declarer)) return [];
   const world = nameWorld(session, commit.parent);
-  const saysItTook = (act?.supersedes ?? []).map(({ name }) => name);
-  return holds.filter((name) => !saysItTook.includes(name.name) && world.held(name.kind, name.table).get(name.name)?.some((by) => !isAgentDeclarer(by.declarer)));
+  const saysItTook = (name: LandedName, from: string): boolean => (act?.supersedes ?? []).some((taken) => taken.heldBy === from && sameName(taken, name));
+  return holds.filter((name) => world.held(name.kind, name.table).get(name.name)?.some((by) => !isAgentDeclarer(by.declarer) && !saysItTook(name, by.analysisId)));
 }

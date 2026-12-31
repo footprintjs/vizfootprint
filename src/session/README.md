@@ -2356,8 +2356,8 @@ What the log cannot show is no contradiction, and is taken at its word:
 - So a step of an agent on such a log takes no name from whoever is not one. It makes
   its column, and whoever held the name before holds it too from there on: an agent is
   refused it. That also holds where the agent had taken the name rightly, because it ran
-  what the host had declared. Only where its commit says that it took the name
-  (`supersedes`) is it the agent's.
+  what the host had declared. The name is the agent's where its commit says that it took
+  it from the very analysis that held it (`supersedes`).
 
 Up to 14.0.0 a log could be refused where a column was taken over from an
 agent's code, or taken from its holder after another step had failed to write
