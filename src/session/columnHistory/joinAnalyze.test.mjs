@@ -22,9 +22,11 @@ const act = () => ({ verb: 'analyze', analysisId: 'byCase', table: 'answers', ca
 const joined = () => buildDashboard(extension().definition, { analyses: allCalculations }).createSession();
 const RULE = 'an agent runs that analysis as declared, or not at all';
 
-it('answers and records what the build before the name rule did, byte for byte (main a97e185)', async () => {
+it('answers and records what the build before the name rule did, but for whose analysis it ran (main a97e185)', async () => {
   const before = JSON.parse(readFileSync(new URL('./joinAnalyze.before.test.json', import.meta.url), 'utf8'));
   const now = await joinAnalyze();
+  // one word is new: the commit of an agent says whose analysis it ran
+  for (const { value } of [before.answer.analysis.commit, before.records.at(-1)]) value.declaredBy = 'definition';
   expect(now).toEqual(before);
   expect(now.answer.ok).toBe(true);
   // the act is an agent's, as it always was

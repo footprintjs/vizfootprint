@@ -823,6 +823,30 @@ describe('an agent\'s declaration is private until its commit, and judged again 
     expect(later.commit).toBeDefined();
     expect(later.commit!.parent).toBe((await earlier).commit!.id);
   });
+
+  it.each([['the agent’s, which came first', 1], ['the person’s, which came next', 2]])('a name that a person took over under one id is that person\'s while either column is still being written: %s', async (_whose, held) => {
+    const provider = memoryProvider([...ROWS], { tableName: 'cells' });
+    const write = provider.materializeColumn.bind(provider);
+    let open!: () => void;
+    const gate = new Promise<void>((resolve) => (open = resolve));
+    let calls = 0;
+    const reached = [0, 1].map(() => { let now!: () => void; return { at: new Promise<void>((resolve) => (now = resolve)), now: () => now() }; });
+    provider.materializeColumn = async (...args) => {
+      calls += 1;
+      const call = calls;
+      reached[call - 1]?.now();
+      if (call === held) await gate;
+      return write(...args);
+    };
+    const s = buildDashboard(DEF, { analyses: allCalculations, providers: { cells: provider } }).createSession();
+    const agents = s.declareAnalysis('mine', { def: keyed('score', 1), cause: asAgent });
+    await reached[0]!.at;
+    const persons = s.declareAnalysis('mine', { def: keyed('score', 2), cause });
+    await reached[1]!.at;
+    expect((await s.declareAnalysis('other', { def: keyed('score', 3), cause: asAgent })).gap?.detail).toContain('which analysis "mine" holds, which a user\'s act declared');
+    open();
+    expect((await Promise.all([agents, persons])).map(({ materialized }) => materialized)).toEqual([['score'], ['score']]);
+  });
 });
 
 describe('the cases a review proved, each by name', () => {

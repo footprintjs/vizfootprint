@@ -3,6 +3,7 @@ import { absenceByTable, absenceRead, keysByTable, kindOf, unnamedTable, type Bu
 import { registerAnalysisSlot } from '../../../def/register.js';
 import type { RegisteredAnalysis } from '../../../def/types.js';
 import type { HeldBy, NameWorld } from '../../names/decide.js';
+import { isAgentDeclarer } from '../../names/rule.js';
 import { ANALYSIS_VIEW_PREFIX } from '../../../branches/index.js';
 import type { GapCode } from '../../types.js';
 import type { LiveSession } from '../state.js';
@@ -74,8 +75,15 @@ export function analysisOver(session: LiveSession, analysis: RegisteredAnalysis,
  */
 export function nameWorld(session: LiveSession): NameWorld {
   const holder = (commitId: string): HeldBy => ({ analysisId: recordById(session.log, commitId)!.viewId.slice(ANALYSIS_VIEW_PREFIX.length), declarer: session.stepDeclaredBy.get(commitId) });
-  /** …each analysis once, for the last of its commits. */
-  const holders = (commitIds: readonly string[]): readonly HeldBy[] => [...new Map(commitIds.map(holder).map((held) => [held.analysisId, held])).values()];
+  /** …each analysis once. Two of its commits may be writing the name: it is an agent's only where every one of them ran what an agent declared. */
+  const holders = (commitIds: readonly string[]): readonly HeldBy[] => {
+    const byId = new Map<string, HeldBy>();
+    for (const held of commitIds.map(holder)) {
+      const known = byId.get(held.analysisId);
+      if (known === undefined || isAgentDeclarer(known.declarer)) byId.set(held.analysisId, held);
+    }
+    return [...byId.values()];
+  };
   const world: NameWorld = {
     declarations: () => session.analysisIds().map((id) => ({ id, record: session.analysis(id)!.record, declarer: world.declarerOf(id) })),
     declarerOf: (id) => session.analysisDeclaredBy(id),

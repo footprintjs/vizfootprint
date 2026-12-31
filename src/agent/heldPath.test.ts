@@ -232,7 +232,7 @@ describe('a step that stays behind', () => {
     ['the same analysis is registered again while its step runs', { has: twoRunsInCode }, (on) => on.registerAnalysis('more', IN_CODE), 'during', 0, 1],
     ['the one of the step is registered only now', { then: MORE_ANEW(200) }, MORE_ANEW(2), 'before', 2, 2],
     ['another name holds the column of a step now', { has: ofAnAssistant }, (on) => on.registerAnalysis('other', more(200)), 'before', 0, 0],
-    ['nothing happens to a declaration whose act did not land', { has: broughtInVain }, () => {}, 'before', 3, 3],
+    ['a person’s act brought the declaration of a step, and did not land: it is that person’s still', { has: broughtInVain }, () => {}, 'before', 1, 2],
     ['the page declares that one itself, in the same words', { has: broughtInVain }, MORE_ANEW(2), 'before', 1, 2],
     ['a chart was proposed on the path: it is proposed again, not brought over', { has: aChart }, () => {}, 'before', 1, 2],
     ['a person brings the path over: they carry each step as it was', { as: 'user' }, MORE_ANEW(200), 'before', 2, 2],
